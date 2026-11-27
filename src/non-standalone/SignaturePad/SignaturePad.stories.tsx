@@ -75,6 +75,8 @@ const meta: Meta<typeof PadHost> = {
 		initial: "",
 		setSignature: fn(),
 		onBlur: fn(),
+		onOpen: fn(),
+		onClose: fn(),
 	},
 	argTypes: {
 		initial: {
@@ -127,6 +129,19 @@ const meta: Meta<typeof PadHost> = {
 			control: "object",
 			description:
 				'Props for the dialog\'s drawing canvas, spread over its own (`role="img"`, named "Signature area"): e.g. an `aria-label` of your own. No `width` and `height`: the canvas fills the sign area.',
+		},
+		open: {
+			control: "boolean",
+			description:
+				"Whether the dialog is open, to open it from code, as MUI Select's `open`; it shows only while the field is enabled. Unset, the field keeps the state itself.",
+		},
+		onOpen: {
+			description:
+				"Called when the user asks to open the dialog (a click, Enter or Space on the tile). With `open` set, the dialog opens once `open` turns true.",
+		},
+		onClose: {
+			description:
+				"Called when the dialog closes while the field stays: the user closed it (Save, after `setSignature`; the close button, Escape, a backdrop click), or the field got disabled. With `open` set, set it to false here.",
 		},
 	},
 };
@@ -1180,5 +1195,79 @@ export const Issue3473Item16HiddenInstructionsStayInside: Story = {
 		// whether the dialog scrolls sideways is not checked here: right to left, the
 		// hidden blur target (the hiddenDiv slot, 500px left of the sign area) makes
 		// it scroll
+	},
+};
+
+/** a host that opens the field's dialog from code, as an app does for a participant it just added */
+const OpenFromCodeHost = ({ onOpen, onClose, ...props }: PadHostProps) => {
+	const [open, setOpen] = useState(false);
+	const openNow = useCallback(() => setOpen(true), []);
+	const handleOpen = useCallback(() => {
+		onOpen?.();
+		setOpen(true);
+	}, [onOpen]);
+	const handleClose = useCallback(() => {
+		onClose?.();
+		setOpen(false);
+	}, [onClose]);
+	return (
+		<>
+			<button onClick={openNow}>Sign now</button>
+			<PadHost
+				{...props}
+				open={open}
+				onOpen={handleOpen}
+				onClose={handleClose}
+			/>
+		</>
+	);
+};
+
+export const Issue3467Item28OpenFromCode: Story = {
+	args: { signerName: "Alice Müller" },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-28: code opens the field's own dialog with `open` (here the Sign now button), as MUI's Select opens its menu; it shows the field's props. `onClose` reports each close, and the host sets `open` back; `onOpen` reports a click on the tile, and the host opens the dialog. Focus returns to where it was when the dialog opened.",
+			},
+		},
+	},
+	render: (args) => <OpenFromCodeHost {...args} />,
+	play: async ({ args, canvas, userEvent }) => {
+		const signNow = canvas.getByRole("button", { name: "Sign now" });
+		await userEvent.click(signNow);
+		const dialog = await waitFor(() => {
+			const open = dialogEl();
+			if (!open) throw new Error("the sign dialog is not open");
+			return open;
+		});
+		await expect(
+			within(dialog).getByRole("heading", { level: 2 }),
+		).toHaveTextContent("Sign here (Alice Müller)");
+		await expect(
+			args.onOpen,
+			"onOpen of a dialog code opened",
+		).not.toHaveBeenCalled();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(dialogEl()).toBeNull());
+		await expect(args.onClose).toHaveBeenCalledTimes(1);
+		await expect(
+			signNow,
+			"focus after the dialog code opened closed",
+		).toHaveFocus();
+
+		const tile = canvas.getByRole("button", {
+			name: "Sign here digitally (Alice Müller)",
+		});
+		await userEvent.click(tile);
+		await expect(args.onOpen).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(dialogEl()).not.toBeNull());
+		await closeDialog();
+		await expect(args.onClose).toHaveBeenCalledTimes(2);
+		await expect(
+			tile,
+			"focus after the dialog the tile opened closed",
+		).toHaveFocus();
 	},
 };

@@ -29,6 +29,7 @@ import {
 import { ErrorDialog } from "../../src/non-standalone/Dialog/ErrorDialog";
 import { InfoDialog } from "../../src/non-standalone/Dialog/InfoDialog";
 import { FormDialog } from "../../src/non-standalone/Dialog/FormDialog";
+import { showSignDialog } from "../../src/non-standalone/Dialog/showSignDialog";
 import type { IDialogButtonConfig } from "../../src/non-standalone/Dialog/Types";
 
 let history: MemoryHistory;
@@ -99,6 +100,10 @@ const gate = () => {
 /** a dialog pushed first, below the one under test */
 const pushBelow = () =>
 	push(<InfoDialog title="Below" message="b" buttons={[{ text: "Stay" }]} />);
+
+/** a stored signature: the sign dialog shows it, without its canvas */
+const SIG =
+	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 const confirmProps = {
 	title: "Confirm",
@@ -183,6 +188,16 @@ const helperCases: [string, HelperCase][] = [
 				fireEvent.click(btn("Save"));
 			},
 			answered: ["resolved", "Pump"],
+		},
+	],
+	[
+		"[ISSUE-3467-ITEM-28] showSignDialog",
+		{
+			show: (pushDialog) => showSignDialog(pushDialog, { signature: SIG }),
+			title: "Sign Here",
+			dismissed: ["resolved", null],
+			answer: () => fireEvent.click(btn("Save Changes")),
+			answered: ["resolved", SIG],
 		},
 	],
 ];

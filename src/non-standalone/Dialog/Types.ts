@@ -230,3 +230,9 @@ export interface IDialogConfigSign {
 	 */
 	onBlur?: React.FocusEventHandler<HTMLInputElement>;
 }
+
+/**
+ * Awaitable sign dialog properties (showSignDialog): those of the sign dialog
+ * without `setSignature`, whose value the promise resolves with
+ */
+export type IDialogConfigSignAsync = Omit<IDialogConfigSign, "setSignature">;

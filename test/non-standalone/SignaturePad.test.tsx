@@ -12,6 +12,7 @@ import {
 	vi,
 } from "vitest";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -23,6 +24,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "history";
 import { setFrameworkHistory } from "../../src/framework/History";
 import DialogContextProvider, {
+	DialogContextType,
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
 import { createTheme, Theme, ThemeProvider } from "@mui/material";
@@ -35,6 +37,9 @@ import {
 	SignDialog,
 	SignPadDialogProps,
 } from "../../src/non-standalone/Dialog/SignPadDialog";
+import { showSignDialog } from "../../src/non-standalone/Dialog/showSignDialog";
+import type { DialogPromise } from "../../src/non-standalone/Dialog/Utils";
+import type { IDialogConfigSignAsync } from "../../src/non-standalone/Dialog/Types";
 
 // The real canvas wrapper cannot mount in jsdom (its CJS build does not
 // interoperate with signature_pad's UMD), and jsdom has no 2d context. The fake
@@ -715,5 +720,181 @@ describe("SignDialog backdrop clicks", () => {
 		vi.advanceTimersByTime(600);
 		clickBackdrop();
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("Opening the sign dialog from code", () => {
+	/** shows a sign dialog with showSignDialog and returns its promise */
+	const showSign = (props: IDialogConfigSignAsync) => {
+		let push: DialogContextType[0] | undefined;
+		const Grab = () => {
+			push = useDialogContext()[0];
+			return null;
+		};
+		withDialogs(<Grab />);
+		let promise: DialogPromise<string | null> | undefined;
+		act(() => {
+			promise = showSignDialog(push!, props);
+		});
+		return promise!;
+	};
+
+	it.each([
+		[
+			"Save over the stored signature",
+			SIG,
+			() => fireEvent.click(button("Save Changes")),
+			SIG,
+		],
+		[
+			"Save over an empty canvas",
+			null,
+			() => fireEvent.click(button("Save Changes")),
+			"",
+		],
+		["the close button", SIG, () => fireEvent.click(button("Close")), null],
+		[
+			"Escape",
+			null,
+			() => fireEvent.keyDown(dialog(), { key: "Escape" }),
+			null,
+		],
+	])(
+		"[ISSUE-3467-ITEM-28] showSignDialog resolves when the user closes the dialog by %s: with what Save stored, else with null",
+		async (_, signature, close, expected) => {
+			const result = showSign({ signature, signerName: "Alice Müller" });
+			expect(title()).toHaveTextContent("Sign here (Alice Müller)");
+			close();
+			await expect(result).resolves.toBe(expected);
+			expect(screen.queryByRole("dialog")).toBeNull();
+		},
+	);
+
+	it("[ISSUE-3467-ITEM-28] showSignDialog: the Clear confirmation closes only itself, and Save after Clear resolves with an empty value", async () => {
+		const result = showSign({ signature: SIG });
+		fireEvent.click(button("Clear signature"));
+		const confirm = await screen.findByRole("dialog", {
+			name: "Clear signature",
+		});
+		fireEvent.click(within(confirm).getByRole("button", { name: "Yes" }));
+		await waitFor(() => expect(canvasIn(dialog())).not.toBeNull());
+		fireEvent.click(button("Save Changes"));
+		await expect(result).resolves.toBe("");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("[ISSUE-3467-ITEM-28] SignaturePad's open opens the field's own dialog from code, and onClose reports the user's close", () => {
+		const set = vi.fn();
+		const onClose = vi.fn();
+		const Host = () => {
+			const [open, setOpen] = useState(false);
+			return (
+				<>
+					<button onClick={() => setOpen(true)}>sign now</button>
+					<SignaturePad
+						signature=""
+						signerName="Alice Müller"
+						setSignature={set}
+						open={open}
+						onClose={() => {
+							onClose();
+							setOpen(false);
+						}}
+					/>
+				</>
+			);
+		};
+		withDialogs(<Host />);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		fireEvent.click(screen.getByText("sign now"));
+		expect(title()).toHaveTextContent("Sign here (Alice Müller)");
+		fireEvent.click(button("Save Changes"));
+		expect(set).toHaveBeenCalledExactlyOnceWith("");
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("[ISSUE-3467-ITEM-28] with open set, the dialog follows it: the tile calls onOpen and opens nothing itself, and a close the parent ignores leaves it open", () => {
+		const onOpen = vi.fn();
+		const onClose = vi.fn();
+		const field = (open: boolean) => (
+			<DialogContextProvider>
+				<SignaturePad
+					signature={SIG}
+					open={open}
+					onOpen={onOpen}
+					onClose={onClose}
+				/>
+			</DialogContextProvider>
+		);
+		const { rerender } = render(field(false));
+		openPad();
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(
+			screen.queryByRole("dialog"),
+			"the dialog while open is false",
+		).toBeNull();
+		rerender(field(true));
+		expect(dialog()).toBeInTheDocument();
+		fireEvent.click(button("Close"));
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(
+			screen.queryByRole("dialog"),
+			"the dialog while open stays true",
+		).not.toBeNull();
+	});
+
+	it("[ISSUE-3467-ITEM-28] without open, onOpen and onClose report the dialog the tile opened and the user closed", () => {
+		const onOpen = vi.fn();
+		const onClose = vi.fn();
+		withDialogs(
+			<SignaturePad signature={SIG} onOpen={onOpen} onClose={onClose} />,
+		);
+		openPad();
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(dialog()).toBeInTheDocument();
+		expect(onClose, "onClose while the dialog is open").not.toHaveBeenCalled();
+		fireEvent.keyDown(dialog(), { key: "Escape" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		["with open set", true],
+		["without open", undefined],
+	])(
+		"[ISSUE-3467-ITEM-28] %s, a field getting disabled closes its dialog and calls onClose once; one disabled from the start shows none",
+		(_, open) => {
+			const onClose = vi.fn();
+			const field = (disabled: boolean) => (
+				<DialogContextProvider>
+					<SignaturePad
+						signature=""
+						open={open}
+						disabled={disabled}
+						onClose={onClose}
+					/>
+				</DialogContextProvider>
+			);
+			const { rerender } = render(field(true));
+			expect(
+				screen.queryByRole("dialog"),
+				"the dialog of a field disabled from the start",
+			).toBeNull();
+			rerender(field(false));
+			if (open === undefined) openPad();
+			expect(dialog()).toBeInTheDocument();
+			rerender(field(true));
+			expect(screen.queryByRole("dialog")).toBeNull();
+			expect(onClose).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it("[ISSUE-3467-ITEM-28] exports showSignDialog and IDialogConfigSignAsync from the package root", () => {
+		// checked by tsc (tsconfig-test.json), not at runtime
+		expectTypeOf<typeof PackageRoot.showSignDialog>().toEqualTypeOf<
+			typeof showSignDialog
+		>();
+		expectTypeOf<PackageRoot.IDialogConfigSignAsync>().toEqualTypeOf<IDialogConfigSignAsync>();
 	});
 });
