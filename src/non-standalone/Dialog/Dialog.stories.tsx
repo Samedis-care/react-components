@@ -657,6 +657,36 @@ export const Issue3497Item14NoTitleDialogHasName: StoryObj<DialogTitleArgs> = {
 	},
 };
 
+export const Issue3497Item21IdKeepsDialogNamed: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-21: DialogTitle takes no `id`. One passed anyway, e.g. from JavaScript, is left out: the heading keeps the id MUI's Dialog points `aria-labelledby` at, so the title names the dialog. To give the heading an id of your own, pass it as `aria-labelledby` to the `Dialog`.",
+			},
+		},
+	},
+	render: () => (
+		<Dialog open>
+			<DialogTitle
+				// @ts-expect-error id is no longer a prop: the Dialog's aria-labelledby sets the heading's id
+				id="custom"
+			>
+				My Title
+			</DialogTitle>
+			<DialogContent>
+				<DialogContentText>Dialog content.</DialogContentText>
+			</DialogContent>
+		</Dialog>
+	),
+	play: async () => {
+		const dialog = await page().findByRole("dialog");
+		await waitFor(() => expect(dialog).toBeVisible());
+		await expect(dialog).toHaveAccessibleName("My Title");
+	},
+};
+
 let releaseCopy: () => void = () => {};
 
 interface BusyArgs {

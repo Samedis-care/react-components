@@ -283,4 +283,30 @@ describe("DialogTitle", () => {
 			within(screen.getByRole("dialog")).getByRole("heading"),
 		).toHaveTextContent(/^My Title$/);
 	});
+
+	it("[ISSUE-3497-ITEM-21] an id keeps the dialog named by the title", () => {
+		render(
+			<Dialog open>
+				<DialogTitle
+					// @ts-expect-error id is no longer a prop: the Dialog's aria-labelledby sets the heading's id
+					id="custom"
+				>
+					My Title
+				</DialogTitle>
+			</Dialog>,
+		);
+		expect(screen.getByRole("dialog")).toHaveAccessibleName("My Title");
+	});
+
+	it("[ISSUE-3497-ITEM-21] the Dialog's aria-labelledby is the heading's id, and the title names the dialog", () => {
+		render(
+			<Dialog open aria-labelledby="custom">
+				<DialogTitle onClose={() => {}}>My Title</DialogTitle>
+			</Dialog>,
+		);
+		expect(
+			within(screen.getByRole("dialog")).getByRole("heading"),
+		).toHaveAttribute("id", "custom");
+		expect(screen.getByRole("dialog")).toHaveAccessibleName("My Title");
+	});
 });

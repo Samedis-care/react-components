@@ -18,12 +18,6 @@ import focusRing from "../../utils/internal/focusRing";
  */
 export interface DialogTitleProps {
 	/**
-	 * Element id of the heading. It replaces the id that MUI's `Dialog` points
-	 * `aria-labelledby` at, so give the `Dialog` the same value as
-	 * `aria-labelledby`.
-	 */
-	id?: string;
-	/**
 	 * The title. It is the content of the heading (an `h2`) that names the
 	 * dialog. A title too long for one line wraps onto more lines, like MUI's
 	 * `DialogTitle`, and a word too long for a line breaks where it has to.
@@ -116,7 +110,8 @@ const TextWrapper = styled("div", {
 	minWidth: "var(--cc-dialog-title-text-min-width)",
 });
 
-// MUI's DialogTitle: the h2 that MUI's Dialog is labelled by. A long title
+// MUI's DialogTitle: the h2 that MUI's Dialog is labelled by, with the id the
+// Dialog's aria-labelledby points at. A long title
 // wraps, as MUI's does; a word wider than the dialog (a German compound on a
 // phone) breaks too, also inside a flex row an app passes as the title
 const Text = styled(MuiDialogTitle, { name: "CcDialogTitle", slot: "text" })({
@@ -165,7 +160,7 @@ export type DialogTitleClassKey =
 
 const DialogTitleRaw = (inProps: DialogTitleProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcDialogTitle" });
-	const { id, children, onClose, action, noTitle, className, classes } = props;
+	const { children, onClose, action, noTitle, className, classes } = props;
 
 	const { t } = useCCTranslations();
 	// onClose takes no arguments: it doesn't get the click event
@@ -181,13 +176,7 @@ const DialogTitleRaw = (inProps: DialogTitleProps) => {
 			])}
 		>
 			<TextWrapper className={classes?.textWrapper}>
-				{noTitle ? (
-					children
-				) : (
-					<Text id={id} className={classes?.text}>
-						{children}
-					</Text>
-				)}
+				{noTitle ? children : <Text className={classes?.text}>{children}</Text>}
 			</TextWrapper>
 			{(action || onClose) && (
 				<Controls className={classes?.controls}>
@@ -212,9 +201,12 @@ const DialogTitleRaw = (inProps: DialogTitleProps) => {
  * Title row for an MUI `Dialog`: a heading with the title, optional controls
  * (`action`) and an optional close (X) button next to it. Place it inside the
  * `Dialog`: the heading is MUI's `DialogTitle`, so it names the dialog, and
- * the controls and the close button are not part of that name. With `noTitle`
- * there is no heading, only the controls and the close button, and the dialog
- * needs a name from elsewhere.
+ * the controls and the close button are not part of that name. The heading
+ * gets the id that the `Dialog` points `aria-labelledby` at: to give it an id
+ * of your own, e.g. to refer to the title from elsewhere, pass that id as
+ * `aria-labelledby` to the `Dialog`. With `noTitle` there is no heading, only
+ * the controls and the close button, and the dialog needs a name from
+ * elsewhere.
  * Theme: `CcDialogTitle` (slots `root`, `textWrapper`, `text`, `controls`,
  * `action`, `closeButton`).
  */
