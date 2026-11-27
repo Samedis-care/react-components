@@ -30,7 +30,9 @@ interface MenuItemControllerProps extends Omit<
 	 */
 	childWrapperClassName?: string;
 	/**
-	 * Should the menu item force expand if expandable?
+	 * Expand the group when this turns on and, while it is on, whenever another
+	 * entry inside it becomes the active one (IMenuItemDefinition's
+	 * `forceExpand`)
 	 */
 	forceExpand: boolean;
 }
@@ -68,10 +70,26 @@ const MenuItem = (props: MenuItemControllerProps) => {
 		onAuxClick,
 		menuItemId,
 	} = props;
-	const [expanded, setExpanded] = useState(false);
 	const menuContext = useContext(MenuContext);
 	if (!menuContext) throw new Error("MenuContext is undefined");
 	const [menuState, setMenuState] = menuContext;
+
+	// forceExpand expands the group, it does not keep it expanded: null while
+	// it is off, else the active entry if it is inside the group, or ""
+	const forceKey =
+		expandable && forceExpand
+			? menuState.startsWith(`${menuItemId}@`)
+				? menuState
+				: ""
+			: null;
+	const [expanded, setExpanded] = useState(forceKey !== null);
+	const [lastForceKey, setLastForceKey] = useState(forceKey);
+	if (forceKey !== lastForceKey) {
+		setLastForceKey(forceKey);
+		// it turned on, or another entry inside the group became the active one
+		if (forceKey !== null && (lastForceKey === null || forceKey !== ""))
+			setExpanded(true);
+	}
 
 	const entries = useContext(MenuEntryElementsContext);
 	const elementRef = useRef<HTMLElement | null>(null);
@@ -90,11 +108,11 @@ const MenuItem = (props: MenuItemControllerProps) => {
 
 	const clickProxy = useCallback(
 		(evt: React.MouseEvent) => {
-			if (expandable) setExpanded(forceExpand ? true : (prevFlag) => !prevFlag);
+			if (expandable) setExpanded((prevFlag) => !prevFlag);
 			else setMenuState(menuItemId);
 			onClick(evt);
 		},
-		[expandable, forceExpand, setMenuState, menuItemId, onClick],
+		[expandable, setMenuState, menuItemId, onClick],
 	);
 
 	// browsers fire auxclick for every non-primary button, the right one included
@@ -105,11 +123,6 @@ const MenuItem = (props: MenuItemControllerProps) => {
 		},
 		[onAuxClick],
 	);
-
-	// force expand
-	if (expandable && !expanded && forceExpand) {
-		setExpanded(true);
-	}
 
 	const active = !expandable && menuState === menuItemId;
 	const Renderer = props.menuProps.menuItem;

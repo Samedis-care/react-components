@@ -52,6 +52,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [A toast announces its severity before its text](2026-11-27-toast-announces-severity.md) | behavior, type |
 | 2026-11-27 | [Focus stays in the grid when scrolling unrenders the element that has it](2026-11-27-multi-grid-focus-stays-when-scrolled-away.md) | behavior |
 | 2026-11-27 | [A CRUD select's addToSelection runs prepareNewEntry and reports its outcome in `error`, as a pick does](2026-11-27-crud-select-add-to-selection-like-a-pick.md) | behavior |
+| 2026-11-27 | [A group with forceExpand can be collapsed](2026-11-27-menu-force-expand-collapsible.md) | behavior |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |

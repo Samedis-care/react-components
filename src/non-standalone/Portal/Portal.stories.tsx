@@ -400,6 +400,64 @@ export const Issue3498Item10GroupOnlyExpands: StoryObj = {
 	},
 };
 
+// ─── The group of the current page can be collapsed ──────────────────────────
+
+const CurrentGroupDemo = () => {
+	const [history] = useState(() =>
+		createMemoryHistory({ initialEntries: ["/settings/profile"] }),
+	);
+	return (
+		<HistoryRouter history={history}>
+			<RoutedMenu
+				definition={menuDefinition}
+				wrapper={NavWrapper}
+				menuItem={MaterialMenuItem}
+			/>
+			<Box component="main">
+				<Page title="Content" />
+			</Box>
+		</HistoryRouter>
+	);
+};
+
+export const Issue3498Item14GroupOfTheCurrentPageCollapses: StoryObj = {
+	name: "The group of the current page can be collapsed",
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'The story starts on `/settings/profile`, so RoutedMenu expands "Settings", the group of the current page. A click, Enter or Space collapses it as any other group; the page and its highlight stay. A navigation to another entry inside the group expands it again.',
+			},
+		},
+	},
+	render: () => <CurrentGroupDemo />,
+	play: async ({ canvas }) => {
+		const settings = canvas.getByRole("button", { name: "Settings" });
+		await expect(settings).toHaveAttribute("aria-expanded", "true");
+		await expect(
+			canvas.getByRole("button", { name: "Profile" }),
+		).toHaveAttribute("aria-current", "page");
+
+		await userEvent.click(settings);
+		await expect(settings).toHaveAttribute("aria-expanded", "false");
+		await waitFor(() =>
+			expect(canvas.queryByRole("button", { name: "Profile" })).toBeNull(),
+		);
+		await expect(currentPath()).toBe("/settings/profile");
+
+		settings.focus();
+		await userEvent.keyboard("{Enter}");
+		await expect(settings).toHaveAttribute("aria-expanded", "true");
+		await expect(
+			await canvas.findByRole("button", { name: "Profile" }),
+		).toBeVisible();
+		await userEvent.keyboard(" ");
+		await expect(settings).toHaveAttribute("aria-expanded", "false");
+		await expect(settings).toHaveFocus();
+	},
+};
+
 // ─── A menu the app renders itself, from links ───────────────────────────────
 
 // the title of a group that contains the current entry
@@ -410,16 +468,29 @@ const BOLD_TITLE = { primary: { sx: { fontWeight: 700 } } };
  * target, a button for an action without route, and a disclosure button
  * (`aria-expanded`) with a nested list for a group
  */
-const LinkMenuEntry = (props: { entry: IRoutedMenuEntry; depth: number }) => {
-	const { entry, depth } = props;
-	const forceExpand = !!entry.forceExpand;
-	const [open, setOpen] = useState(forceExpand);
-	// the hook keeps the group of the current page expanded
-	if (forceExpand && !open) setOpen(true);
-	const toggle = useCallback(
-		() => setOpen((prev) => forceExpand || !prev),
-		[forceExpand],
-	);
+const LinkMenuEntry = (props: {
+	entry: IRoutedMenuEntry;
+	depth: number;
+	/** The id of the entry of the current URL (`controlledState`) */
+	currentId: string;
+}) => {
+	const { entry, depth, currentId } = props;
+	// as MenuBase: forceExpand expands the group when it turns on and, while it
+	// is on, when the current entry changes to another one inside the group; a
+	// click collapses it all the same
+	const forceKey = entry.forceExpand
+		? entry.containsCurrent
+			? currentId
+			: ""
+		: null;
+	const [open, setOpen] = useState(forceKey !== null);
+	const [lastForceKey, setLastForceKey] = useState(forceKey);
+	if (forceKey !== lastForceKey) {
+		setLastForceKey(forceKey);
+		if (forceKey !== null && (lastForceKey === null || forceKey !== ""))
+			setOpen(true);
+	}
+	const toggle = useCallback(() => setOpen((prev) => !prev), []);
 	const indent = useMemo(() => ({ pl: 2 + depth * 2 }), [depth]);
 
 	if (entry.children) {
@@ -442,6 +513,7 @@ const LinkMenuEntry = (props: { entry: IRoutedMenuEntry; depth: number }) => {
 										key={child.menuItemId}
 										entry={child}
 										depth={depth + 1}
+										currentId={currentId}
 									/>
 								),
 						)}
@@ -479,7 +551,8 @@ const LinkMenuEntry = (props: { entry: IRoutedMenuEntry; depth: number }) => {
  * links instead of MenuBase's entries
  */
 const LinkMenu = (props: { definition: IRoutedMenuItemDefinition[] }) => {
-	const { definition } = useRoutedMenuLogic(props);
+	const { definition, controlledState } = useRoutedMenuLogic(props);
+	const currentId = controlledState[0];
 	return (
 		<Box
 			component="nav"
@@ -490,7 +563,12 @@ const LinkMenu = (props: { definition: IRoutedMenuItemDefinition[] }) => {
 				{definition.map(
 					(entry) =>
 						entry.shouldRender && (
-							<LinkMenuEntry key={entry.menuItemId} entry={entry} depth={0} />
+							<LinkMenuEntry
+								key={entry.menuItemId}
+								entry={entry}
+								depth={0}
+								currentId={currentId}
+							/>
 						),
 				)}
 			</List>

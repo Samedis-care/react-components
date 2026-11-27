@@ -1311,3 +1311,57 @@ describe("RoutedMenu: a click on the entry of the current location", () => {
 		expect(history.index).toBe(1);
 	});
 });
+
+describe("RoutedMenu: the group of the current page can be collapsed", () => {
+	const SETTINGS: IRoutedMenuItemDefinition[] = [
+		leaf("Home", "/"),
+		leaf("About", "/about"),
+		group("Settings", [
+			leaf("Profile", "/settings/profile"),
+			leaf("Notifications", "/settings/notifications"),
+		]),
+	];
+	it("[ISSUE-3498-ITEM-14] on a page inside a group, a click collapses the group and a second click expands it", () => {
+		const { history } = mount(SETTINGS, "/settings/profile");
+		const settings = entry("Settings");
+		expect(chevron(settings)).toBe("less");
+		fireEvent.click(settings);
+		expect(chevron(settings)).toBe("more");
+		expect(settings).toHaveAttribute("aria-expanded", "false");
+		// the page and its highlight stay
+		expect(history.location.pathname).toBe("/settings/profile");
+		expect(selected()).toEqual(["Profile"]);
+		fireEvent.click(settings);
+		expect(chevron(settings)).toBe("less");
+		expect(settings).toHaveAttribute("aria-expanded", "true");
+	});
+	it("[ISSUE-3498-ITEM-14] a navigation to another entry inside the collapsed group expands it again, one outside leaves it collapsed", () => {
+		const { history } = mount(SETTINGS, "/settings/profile");
+		fireEvent.click(entry("Settings"));
+		act(() => history.push("/settings/notifications"));
+		expect(selected()).toEqual(["Notifications"]);
+		expect(chevron(entry("Settings"))).toBe("less");
+		fireEvent.click(entry("Settings"));
+		act(() => history.push("/about"));
+		expect(chevron(entry("Settings"))).toBe("more");
+		act(() => history.push("/settings/profile"));
+		expect(chevron(entry("Settings"))).toBe("less");
+	});
+	it("[ISSUE-3498-ITEM-14] a group with forceExpand starts expanded, and a click collapses it until the next navigation into it", () => {
+		const { history } = mount(
+			[
+				leaf("Home", "/"),
+				leaf("About", "/about"),
+				group("Pinned", [leaf("Child", "/child")], { forceExpand: true }),
+			],
+			"/",
+		);
+		expect(chevron(entry("Pinned"))).toBe("less");
+		fireEvent.click(entry("Pinned"));
+		expect(chevron(entry("Pinned"))).toBe("more");
+		act(() => history.push("/about"));
+		expect(chevron(entry("Pinned"))).toBe("more");
+		act(() => history.push("/child"));
+		expect(chevron(entry("Pinned"))).toBe("less");
+	});
+});

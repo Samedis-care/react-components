@@ -272,3 +272,74 @@ describe("MenuBase: focus when the focused entry is removed", () => {
 		expect(document.activeElement).toBe(document.body);
 	});
 });
+
+describe("MenuBase: a group with forceExpand", () => {
+	const noActiveChange = () => undefined;
+	const ui = (active: string, d: IMenuItemDefinition[]) => (
+		<ThemeProvider theme={theme}>
+			<MenuBase
+				definition={d}
+				wrapper={Wrap}
+				menuItem={MaterialMenuItem}
+				customState={[active, noActiveChange]}
+			/>
+		</ThemeProvider>
+	);
+	const forced = () => defs({ Reports: { forceExpand: true } });
+	/** "less" for an expanded group, "more" for a collapsed one */
+	const chevron = (el: HTMLElement) =>
+		el.querySelector("[data-testid=ExpandLessIcon]")
+			? "less"
+			: el.querySelector("[data-testid=ExpandMoreIcon]")
+				? "more"
+				: "none";
+
+	it("[ISSUE-3498-ITEM-14] a click collapses a group with forceExpand, as any other group", () => {
+		const d = forced();
+		render(ui("Reports@Monthly", d));
+		const reports = entry("Reports");
+		expect(reports).toHaveAttribute("aria-expanded", "true");
+		expect(chevron(reports)).toBe("less");
+		fireEvent.click(reports);
+		expect(reports).toHaveAttribute("aria-expanded", "false");
+		expect(chevron(reports)).toBe("more");
+		expect(d[1].onClick).toHaveBeenCalledTimes(1);
+		fireEvent.click(reports);
+		expect(reports).toHaveAttribute("aria-expanded", "true");
+		expect(chevron(reports)).toBe("less");
+	});
+
+	it("[ISSUE-3498-ITEM-14] a collapsed group with forceExpand expands again when another entry inside it becomes the active one", () => {
+		const { rerender } = render(ui("Reports@Monthly", forced()));
+		fireEvent.click(entry("Reports"));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "false");
+		// a new definition with the same flags and the same active entry
+		rerender(ui("Reports@Monthly", forced()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "false");
+		// an active entry outside the group leaves it collapsed
+		rerender(ui("Users", forced()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "false");
+		rerender(ui("Reports@Monthly", forced()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "true");
+		// at any depth
+		fireEvent.click(entry("Reports"));
+		rerender(ui("Reports@Annual@Q1", forced()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "true");
+		expect(entry("Annual")).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("[ISSUE-3498-ITEM-14] a group expands when forceExpand turns on, and stays collapsible while it is on", () => {
+		const { rerender } = render(ui("Users", defs()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "false");
+		rerender(ui("Users", forced()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "true");
+		fireEvent.click(entry("Reports"));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "false");
+		rerender(ui("Dashboard", forced()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "false");
+		// off and on again
+		rerender(ui("Dashboard", defs()));
+		rerender(ui("Dashboard", forced()));
+		expect(entry("Reports")).toHaveAttribute("aria-expanded", "true");
+	});
+});

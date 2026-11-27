@@ -122,7 +122,14 @@ export interface IMenuItemDefinition {
 	 */
 	shouldRender: boolean;
 	/**
-	 * Should this entry forcibly expand? Used by RoutedMenu to auto-expand
+	 * Expands the group
+	 *
+	 * Default `false`. A group with it set is expanded on its first render,
+	 * when it turns on, and, while it is on, whenever another entry inside the
+	 * group (at any depth) becomes the active one. It does not keep the group
+	 * expanded: a click collapses it as any other group, and it stays collapsed
+	 * until one of these happens again. RoutedMenu sets it on the groups above
+	 * the entry of the current URL. No effect on an entry without children.
 	 */
 	forceExpand?: boolean;
 	/**
@@ -181,7 +188,8 @@ export type PortalMenuProps = MenuProps; // alias
 
 /**
  * A menu tree rendered with the given wrapper and entry renderer. A click on an
- * entry highlights it (a group expands or collapses instead).
+ * entry highlights it (a group expands or collapses instead, one with
+ * `forceExpand` too).
  *
  * Screen readers are told which groups are expanded (`aria-expanded`) and
  * which entry is highlighted (`aria-current="page"`), through the renderer's
