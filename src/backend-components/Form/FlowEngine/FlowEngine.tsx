@@ -41,26 +41,31 @@ export interface FlowStageContextType<StageT extends string> {
 	 * @param submitToServer Submit to server?
 	 * @param options The submit's further options, e.g. ignoreWarnings when the
 	 *                warnings were already confirmed by a submit just before
+	 * @returns true once the stage changed (or, for the current stage, its values were
+	 *          submitted); false when the Form's preSubmit cancelled the submit (returned
+	 *          true or threw): nothing was staged or saved, and the stage stays
 	 * @throws ValidationError
 	 * @throws Error that names nextStage when FlowEngineProps.children has no component for
 	 *         it. Nothing is submitted then, the stage stays, and the error is reported via
 	 *         the global error reporting config and logged to the console.
-	 * @remarks this calls FormEngine submitForm and if successful sets the stage
+	 * @remarks this calls FormEngine submitForm and if it submitted sets the stage
 	 */
 	goToStage: (
 		nextStage: StageT,
 		submitToServer: boolean,
 		options?: FlowStageSubmitOptions,
-	) => Promise<void>;
+	) => Promise<boolean>;
 	/**
 	 * Like goToStage, but swallows the error instead of throwing
 	 * @param nextStage The next stage
 	 * @param submitToServer Submit to server?
 	 * @param options The submit's further options, see goToStage
-	 * @returns false if submitting failed or nextStage has no component, true otherwise
-	 * @remarks if submitting fails the stage is left unchanged. The error is shown by the form's
-	 *          errorComponent and reported via the global error reporting config regardless.
-	 *          A nextStage without a component is reported and logged, see goToStage.
+	 * @returns false if submitting failed, the Form's preSubmit cancelled it, or nextStage has
+	 *          no component, true otherwise
+	 * @remarks if submitting fails or is cancelled the stage is left unchanged. The error is
+	 *          shown by the form's errorComponent and reported via the global error reporting
+	 *          config regardless. A nextStage without a component is reported and logged, see
+	 *          goToStage.
 	 * @see goToStage
 	 * @see FormContextData.safeSubmit
 	 */
@@ -242,7 +247,7 @@ const FlowEngine = <
 			nextStage: StageT,
 			submitToServer: boolean,
 			options?: FlowStageSubmitOptions,
-		) => {
+		): Promise<boolean> => {
 			// checked before the submit, so an unknown name neither stages nor saves anything,
 			// and the render below never gets a stage without a component
 			if (!getStageComponent(childrenRef.current, nextStage)) {
@@ -253,8 +258,11 @@ const FlowEngine = <
 				console.error("[Components-Care] [FlowEngine]", error);
 				throw error;
 			}
-			await submit({ ...options, submitToServer });
+			// false: the Form's preSubmit cancelled the submit, nothing was staged or saved, so
+			// the stage stays
+			if (!(await submit({ ...options, submitToServer }))) return false;
 			setStage(nextStage);
+			return true;
 		},
 		[submit],
 	);
@@ -266,8 +274,7 @@ const FlowEngine = <
 			options?: FlowStageSubmitOptions,
 		): Promise<boolean> => {
 			try {
-				await goToStage(nextStage, submitToServer, options);
-				return true;
+				return await goToStage(nextStage, submitToServer, options);
 			} catch {
 				// ignore, error is shown regardless
 				return false;

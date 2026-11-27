@@ -1788,7 +1788,7 @@ describe("FormCrudMultiSelect: the form's state", () => {
 		});
 		const input = screen.getByRole("combobox");
 
-		let saved!: Promise<void>;
+		let saved!: Promise<boolean>;
 		act(() => {
 			saved = sink.ctx!.submit();
 		});
@@ -1869,7 +1869,7 @@ describe("FormCrudMultiSelect: the form's state", () => {
 			release = resolve;
 		});
 
-		let saved!: Promise<void>;
+		let saved!: Promise<boolean>;
 		act(() => {
 			saved = sink.ctx!.submit();
 		});
@@ -1958,7 +1958,7 @@ describe("FormCrudMultiSelect: the form's state", () => {
 			release = resolve;
 		});
 
-		let saved!: Promise<void>;
+		let saved!: Promise<boolean>;
 		act(() => {
 			saved = sink.ctx!.submit();
 		});

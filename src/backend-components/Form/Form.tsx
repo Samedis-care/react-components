@@ -172,8 +172,12 @@ export interface PageProps<M extends ModelUnknown, CustomPropsT> {
 	values?: ModelRecord<M>;
 	/**
 	 * Function to trigger form submit
+	 * @returns true once the form submitted, false when it submitted nothing
+	 * @see FormContextData.submit
 	 */
-	submit: (params?: FormSubmitOptions | React.SyntheticEvent) => Promise<void>;
+	submit: (
+		params?: FormSubmitOptions | React.SyntheticEvent,
+	) => Promise<boolean>;
 	/**
 	 * Function to trigger form submit, swallowing any error
 	 * @returns false if submitting failed, true otherwise
@@ -749,8 +753,18 @@ export interface FormContextData<
 	removeSubmittingBlocker: (name: string) => void;
 	/**
 	 * Submit the form
+	 * @param params The submit options; an event (the form element's submit) counts as none
+	 * @returns true once the form submitted: the record was saved (deleted with
+	 *          deleteOnSubmit), in flow mode (FormProps.flowEngine) the values were staged,
+	 *          and saved too with FormSubmitOptions.submitToServer. false when it submitted
+	 *          nothing: the form was not dirty (outside flow mode, unless
+	 *          FormSubmitOptions.ignoreDirtyCheck is set), or FormProps.preSubmit cancelled
+	 *          the submit (returned true or threw).
+	 * @remarks Rejects when submitting fails, e.g. with a ValidationError
 	 */
-	submit: (params?: FormSubmitOptions | React.SyntheticEvent) => Promise<void>;
+	submit: (
+		params?: FormSubmitOptions | React.SyntheticEvent,
+	) => Promise<boolean>;
 	/**
 	 * Submit the form, swallowing any error
 	 *
@@ -761,7 +775,7 @@ export interface FormContextData<
 	 * @returns false if submitting failed, true otherwise
 	 * @remarks true does NOT mean the record was saved: submit is a no-op if the form isn't dirty
 	 *          (unless FormSubmitOptions.ignoreDirtyCheck is set) and when a preSubmit handler
-	 *          cancels submission. Both return true.
+	 *          cancels submission. Both return true; submit resolves false for them.
 	 * @remarks Use submit if you need the error object itself.
 	 * @remarks Nested forms (see FormProps.nestedFormName) don't render an errorComponent of their
 	 *          own, so prefer submit there and let the error propagate to the parent form.
@@ -2101,7 +2115,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 	const submitForm = useCallback(
 		async (
 			params?: FormSubmitOptions | React.SyntheticEvent,
-		): Promise<void> => {
+		): Promise<boolean> => {
 			if (params && "nativeEvent" in params) params = undefined;
 			if (!params) params = {};
 
@@ -2112,7 +2126,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 				!flowEngine &&
 				!params.ignoreDirtyCheck
 			)
-				return; // when form isn't dirty we don't have to submit unless it's flow engine and nothing has changed yet (to trigger validations)
+				return false; // when form isn't dirty we don't have to submit unless it's flow engine and nothing has changed yet (to trigger validations)
 
 			if (preSubmit) {
 				let cancelSubmit: boolean;
@@ -2136,7 +2150,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 					cancelSubmit = true;
 				}
 				if (cancelSubmit) {
-					return;
+					return false;
 				}
 			}
 			setSubmittingForm(true);
@@ -2170,7 +2184,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 					// leave this call knowing the real dirty state
 					syncDirtyState();
 				}
-				return;
+				return true;
 			}
 
 			let throwIsWarning = false;
@@ -2353,6 +2367,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 				// engine stage which only staged its values
 				syncDirtyState();
 			}
+			return true;
 		},
 		[
 			serverData,

@@ -462,7 +462,10 @@ const onClick = useCallback(async () => {
 
 Note that `true` does not mean the record was saved — `submit` is a no-op when the form isn't dirty
 (unless you pass `ignoreDirtyCheck`) and when a `preSubmit` handler cancels submission, and both of
-those resolve to `true`. Stick with `submit` when you need the error object itself. Prefer `submit`
+those resolve to `true`. `submit` itself tells them apart: it resolves to `true` once it submitted
+(saved, deleted with `deleteOnSubmit`, or in a flow form staged the values) and to `false` when it
+did nothing. A flow form's `goToStage` keeps the stage and resolves to `false` then, and
+`safeGoToStage` resolves to `false`. Stick with `submit` when you need the error object itself. Prefer `submit`
 in nested forms (`nestedFormName`) too: those don't render an error component of their own, and rely
 on the error propagating to the parent form.
 

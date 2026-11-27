@@ -13,7 +13,7 @@ import FlowEngine, {
 import { PageProps } from "../../../src/backend-components/Form/Form";
 import { ModelUnknown } from "../../../src/backend-integration";
 
-const submit = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const submit = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 
 vi.mock(
 	"../../../src/backend-components/Form/Form",

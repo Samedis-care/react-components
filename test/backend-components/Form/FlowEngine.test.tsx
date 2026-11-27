@@ -761,6 +761,78 @@ describe("FlowEngine: bugs", () => {
 		expect(await go(flow, "b", true)).toBeNull();
 		expect(childUpdate).not.toHaveBeenCalled();
 	});
+
+	it("[ISSUE-3504-ITEM-4] a preSubmit that cancels keeps the stage, and safeGoToStage resolves false", async () => {
+		const preSubmit = vi.fn(() => Promise.resolve(true));
+		const { sink, flow, update } = setup(
+			{ a: TITLE, b: NOTE },
+			{ formProps: { preSubmit } },
+		);
+		await loaded(sink);
+		await set(sink, "title", "x");
+		let result: boolean | undefined;
+		await act(async () => {
+			result = await flow.props!.safeGoToStage("b", true);
+		});
+		await settle();
+		expect(preSubmit).toHaveBeenCalledTimes(1);
+		expect(update).not.toHaveBeenCalled();
+		expect(flow.props!.stage, "the stage after a cancelled save").toBe("a");
+		expect(result).toBe(false);
+	});
+
+	it("[ISSUE-3504-ITEM-4] a preSubmit that throws keeps the stage, and safeGoToStage resolves false", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const preSubmit = vi.fn(() => Promise.reject(new Error("check failed")));
+		const { sink, flow, update } = setup(
+			{ a: TITLE, b: NOTE },
+			{ formProps: { preSubmit } },
+		);
+		await loaded(sink);
+		await set(sink, "title", "x");
+		let result: boolean | undefined;
+		await act(async () => {
+			result = await flow.props!.safeGoToStage("b", true);
+		});
+		await settle();
+		expect(update).not.toHaveBeenCalled();
+		expect(flow.props!.stage, "the stage after a failed preSubmit").toBe("a");
+		expect(result).toBe(false);
+	});
+
+	it("[ISSUE-3504-ITEM-4] goToStage resolves false while preSubmit cancels, and true once the stage changed", async () => {
+		let cancel = true;
+		const preSubmit = vi.fn(() => cancel);
+		const { sink, flow, update } = setup(
+			{ a: TITLE, b: NOTE },
+			{ formProps: { preSubmit } },
+		);
+		await loaded(sink);
+		await set(sink, "title", "x");
+		const goTo = async (stage: St, toServer: boolean) => {
+			let result: boolean | undefined;
+			await act(async () => {
+				result = await flow.props!.goToStage(stage, toServer);
+			});
+			await settle();
+			return result;
+		};
+		expect(await goTo("b", false), "a cancelled stage change").toBe(false);
+		expect(flow.props!.stage).toBe("a");
+		expect(sink.ctx!.dirty, "the edit after a cancelled stage change").toBe(
+			true,
+		);
+
+		cancel = false;
+		expect(await goTo("b", false)).toBe(true);
+		expect(flow.props!.stage).toBe("b");
+		cancel = true;
+		expect(await goTo("b", true), "a cancelled save that stays").toBe(false);
+		expect(update).not.toHaveBeenCalled();
+		cancel = false;
+		expect(await goTo("b", true), "a save that stays").toBe(true);
+		expect(update).toHaveBeenCalledTimes(1);
+	});
 	it("[ISSUE-3504-ITEM-9] a read-only FlowEngineSaveButton says why it is disabled", async () => {
 		const { sink } = setup(
 			{
