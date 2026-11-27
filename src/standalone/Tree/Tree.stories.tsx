@@ -587,6 +587,98 @@ export const Issue3476Item15FocusStaysWithItsEntry: Story = {
 	},
 };
 
+export const Issue3476Item16KeepsFocusWhenScrolledAway: Story = {
+	render: () => (
+		<Harness
+			tree={LONG_TREE}
+			initial={["root"]}
+			renderer={TreeViewCheckboxSelectionRenderer}
+			height={200}
+		/>
+	),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-16: when the row that holds focus is scrolled out of react-window's rendered range, it unmounts and focus falls back to the page body, so the next Tab starts over.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("leaf 0", {}, { timeout: 5000 });
+		const box = checkboxOf(canvasElement, "leaf 0");
+		box.focus();
+		await expect(box).toHaveFocus();
+		const scroller = scrollerOf(canvasElement);
+		scroller.scrollTop = scroller.scrollHeight;
+		await canvas.findByText("leaf 99");
+		await expect(document.activeElement).not.toBe(document.body);
+		await expect(canvasElement.contains(document.activeElement)).toBe(true);
+	},
+};
+
+export const Issue3476Item16FocusReturnsWhenScrolledBack: Story = {
+	render: () => (
+		<Harness tree={LONG_TREE} initial={["root"]} height={200} withButtons />
+	),
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-16: when the focused row is scrolled out of the rendered range, the list takes over its focus, with the rows' focus ring, and the arrow keys move on from the row's entry. Once the row is rendered again, focus goes back to it, unless focus left the tree meanwhile.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("leaf 10", {}, { timeout: 5000 });
+		const scroller = scrollerOf(canvasElement);
+		const tree = canvas.getByRole("tree");
+		const after = canvas.getByRole("button", { name: "After the tree" });
+		canvas.getByRole("button", { name: "Before the tree" }).focus();
+		await userEvent.tab();
+		await userEvent.keyboard("{ArrowDown}");
+		await expect(rowById(canvasElement, "leaf 0")).toHaveFocus();
+		// scrolled away: the list holds focus and is the tab stop
+		scroller.scrollTop = scroller.scrollHeight;
+		await waitFor(() => expect(canvas.queryByText("leaf 0")).toBeNull());
+		await waitFor(() => expect(tree).toHaveFocus());
+		const ring = getComputedStyle(tree);
+		await expect(`${ring.outlineStyle} ${ring.outlineWidth}`).toBe("solid 2px");
+		await waitFor(() => expect(tabStopsOf(canvasElement)).toEqual(["tree"]));
+		// scrolled back: the row has focus again
+		scroller.scrollTop = 0;
+		await waitFor(() => expect(rowById(canvasElement, "leaf 0")).toHaveFocus());
+		await waitFor(() => expect(tabStopsOf(canvasElement)).toEqual(["leaf 0"]));
+		// the arrow keys on the list move on from the row scrolled away
+		scroller.scrollTop = scroller.scrollHeight;
+		await waitFor(() => expect(tree).toHaveFocus());
+		await userEvent.keyboard("{ArrowDown}");
+		await waitFor(() => expect(rowById(canvasElement, "leaf 1")).toHaveFocus());
+		await waitFor(() =>
+			expectInView(scroller, rowById(canvasElement, "leaf 1")),
+		);
+		// focus that left the tree stays where it went
+		scroller.scrollTop = scroller.scrollHeight;
+		await waitFor(() => expect(tree).toHaveFocus());
+		await userEvent.tab();
+		await expect(after).toHaveFocus();
+		scroller.scrollTop = 0;
+		await waitFor(() => expect(tabStopsOf(canvasElement)).toEqual(["leaf 1"]));
+		await expect(after).toHaveFocus();
+		// and so does focus that went to the page (a click on its empty part)
+		await userEvent.tab({ shift: true });
+		await expect(rowById(canvasElement, "leaf 1")).toHaveFocus();
+		scroller.scrollTop = scroller.scrollHeight;
+		await waitFor(() => expect(tree).toHaveFocus());
+		tree.blur();
+		await expect(document.body).toHaveFocus();
+		scroller.scrollTop = 0;
+		await waitFor(() => expect(tabStopsOf(canvasElement)).toEqual(["leaf 1"]));
+		await expect(document.body).toHaveFocus();
+	},
+};
+
 /** SMALL_TREE with root and src expanded, and a button that collapses src */
 const CollapsedFromOutsideStory = () => {
 	const [expanded, toggle] = useToggleSet(["root", "src"]);

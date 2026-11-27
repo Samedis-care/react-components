@@ -167,7 +167,9 @@ export interface TreeViewRendererProps extends TreeDataForRenderer {
  * virtualized list, an instance unmounts when its row leaves the rendered
  * range, and starts with fresh state when the row is rendered again. That
  * includes a row that an update pushes past the last rendered row: the list
- * renders the rows it gained one commit later.
+ * renders the rows it gained one commit later. Focus in a row that is
+ * scrolled out of the range moves to the list element, see
+ * {@link TreeViewProps}.
  */
 export type TreeViewRenderer = React.ComponentType<TreeViewRendererProps> & {
 	/**
@@ -215,6 +217,13 @@ export type TreeViewRendererCallbacks = Pick<
  * Focus stays with its entry when an update to `data` inserts or removes rows
  * above it. When an update removes the focused entry, or hides it under a
  * collapsed ancestor, focus moves to the row in its place.
+ *
+ * The list renders only the rows in view and a few around them. When the row
+ * that holds focus, or a control in it, is scrolled out of that range (the
+ * mouse wheel, the scrollbar, a screen reader, `scrollTo`), it unmounts and
+ * focus moves to the list element, with the rows' focus ring. The arrow keys,
+ * PageDown, PageUp, Home and End then move on from that row's entry, and Tab
+ * leaves the tree. Once the row is rendered again, focus goes back to it.
  */
 export interface TreeViewProps extends TreeViewRendererCallbacks {
 	/**
@@ -446,8 +455,15 @@ export interface TreeViewContextType {
 	registerRow: (index: number, element: HTMLElement | null) => void;
 }
 
-// the list element, for the caller's sx
-const TreeList = styled(List<TreeViewContextType>)({});
+// the list element, for the caller's sx. It holds focus while it stands in
+// for the active row, with the rows' focus ring
+const TreeList = styled(List<TreeViewContextType>)(({ theme }) => ({
+	// inside the list: its parent may clip it
+	"&:focus-visible": {
+		outline: `2px solid ${theme.palette.primary.main}`,
+		outlineOffset: -2,
+	},
+}));
 
 const TreeItem = styled("div")(({ theme }) => ({
 	// inside the row: the rows touch each other, and the list clips the first
@@ -648,6 +664,9 @@ const TreeView = React.forwardRef(function TreeView(
 	// set while a commit takes a row that holds focus away from its index: it
 	// unmounts, or it moves to another index
 	const focusedRowDetached = useRef(false);
+	// set while the list holds the focus of a row that was scrolled away, to
+	// hand it back to the row once it is rendered again
+	const focusParked = useRef(false);
 	const focusRow = useCallback((element: HTMLElement) => {
 		wantedRow.current = null;
 		const doc = element.ownerDocument;
@@ -657,19 +676,43 @@ const TreeView = React.forwardRef(function TreeView(
 		if (focused && focused !== doc.body && !list?.contains(focused)) return;
 		element.focus({ preventScroll: true });
 	}, []);
+	/**
+	 * Runs after the commit that unmounted a row which held focus. Focus that
+	 * fell to the page with it goes to the list, which stands in for the active
+	 * row while that is not rendered (see `activeRendered`).
+	 */
+	const parkFocus = useCallback((row: HTMLElement) => {
+		// still in the page: the row moved to another index
+		if (row.isConnected) return;
+		const list = listRef.current?.element;
+		// TreeView itself unmounted
+		if (!list?.isConnected) return;
+		const doc = list.ownerDocument;
+		// TreeView moved focus on after an update of data, or the user did
+		if (doc.activeElement && doc.activeElement !== doc.body) return;
+		list.focus({ preventScroll: true });
+		// not focusable without rows
+		focusParked.current = doc.activeElement === list;
+	}, []);
 	const registerRow = useCallback(
 		(index: number, element: HTMLElement | null) => {
 			if (!element) {
 				const row = rowElements.current.get(index);
-				if (row?.contains(row.ownerDocument.activeElement))
+				if (row?.contains(row.ownerDocument.activeElement)) {
 					focusedRowDetached.current = true;
+					// A row that is scrolled out of the rendered range (the mouse
+					// wheel, the scrollbar, a screen reader, scrollTo) unmounts in a
+					// commit of the list alone, which runs none of TreeView's effects:
+					// focus is taken care of once that commit is done.
+					queueMicrotask(() => parkFocus(row));
+				}
 				rowElements.current.delete(index);
 				return;
 			}
 			rowElements.current.set(index, element);
 			if (wantedRow.current === index) focusRow(element);
 		},
-		[focusRow],
+		[focusRow, parkFocus],
 	);
 	const rowIndexOf = useCallback((target: EventTarget) => {
 		if (!(target instanceof Node)) return -1;
@@ -695,6 +738,17 @@ const TreeView = React.forwardRef(function TreeView(
 		renderedRows !== null &&
 		activeIndex >= renderedRows.startIndex &&
 		activeIndex <= renderedRows.stopIndex;
+	// focus the list took over from a row that was scrolled away goes back to
+	// the active row once the list renders it again, if the list still has it
+	// (not after a click elsewhere on the page, which moves focus to the body)
+	useLayoutEffect(() => {
+		if (!focusParked.current || !activeRendered) return;
+		const list = listRef.current?.element;
+		const element = rowElements.current.get(activeIndex);
+		if (!list || !element) return;
+		focusParked.current = false;
+		if (list.ownerDocument.activeElement === list) focusRow(element);
+	}, [renderedRows, activeIndex, activeRendered, focusRow]);
 
 	/**
 	 * Makes the row the active one, scrolls it into view and focuses it, at once
@@ -705,6 +759,7 @@ const TreeView = React.forwardRef(function TreeView(
 			const entry = enhancedData[index];
 			const list = listRef.current;
 			if (!entry || !list) return;
+			focusParked.current = false;
 			setActive({ id: entry.id, index });
 			list.scrollToRow({ index, align: "auto" });
 			const element = rowElements.current.get(index);
@@ -724,7 +779,7 @@ const TreeView = React.forwardRef(function TreeView(
 	// before: react-window renders the rows of a longer list one commit later.
 	// Focus then goes to the active row, the same entry at its new index or the
 	// row in its place, rather than to the page. A row the user scrolls away
-	// unmounts without a change of the rows, and is left alone here.
+	// unmounts without a change of the rows: see registerRow.
 	useLayoutEffect(() => {
 		if (!focusedRowDetached.current) return;
 		const doc = listRef.current?.element?.ownerDocument;
@@ -742,6 +797,7 @@ const TreeView = React.forwardRef(function TreeView(
 				// a row or a control in it got focus (the keys, a click): it is the
 				// active one
 				wantedRow.current = null;
+				focusParked.current = false;
 				const id = enhancedData[index]?.id;
 				if (id === undefined) return;
 				setActive((prev) =>
@@ -764,8 +820,10 @@ const TreeView = React.forwardRef(function TreeView(
 	// focus left the tree: no row waits for it anymore
 	const handleListBlur = useCallback((event: React.FocusEvent<HTMLElement>) => {
 		const next = event.relatedTarget;
-		if (next instanceof Node && !event.currentTarget.contains(next))
+		if (next instanceof Node && !event.currentTarget.contains(next)) {
 			wantedRow.current = null;
+			focusParked.current = false;
+		}
 	}, []);
 
 	// the keys of the WAI-ARIA tree pattern, see TreeViewProps
