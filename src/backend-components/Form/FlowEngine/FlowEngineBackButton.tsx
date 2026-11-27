@@ -31,7 +31,9 @@ export const useShouldRenderFlowEngineBackButton = () => {
 };
 
 /**
- * back button with same logic as DefaultFormPage back button
+ * A back button that leaves the whole flow through the Form's goBack, as DefaultFormPage's
+ * Back does: on unsaved changes it asks "Leave form page?" first, and an error of goBack is
+ * reported and shown (EnhancedGoBackType)
  * @remarks Should only be rendered if useShouldRenderFlowEngineBackButton() returns true
  * @param props The props
  */

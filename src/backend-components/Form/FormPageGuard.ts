@@ -8,14 +8,20 @@ import React, {
 import { Action, Transition } from "history";
 import { FormDirtyEvent, FormEventTarget } from "./FormEvents";
 import { FormDialogDispatchContext } from "./FormDialog";
+import type { EnhancedGoBackType } from "./BasicFormPage";
+import type { CrudFormProps } from "../CRUD";
 import { UnsafeToLeaveDispatch } from "../../framework/UnsafeToLeave";
+import { captureError } from "../../framework/ErrorReporting";
 import {
 	NavigationGuard,
 	NavigationGuardContext,
 	NavigationGuardEntry,
 } from "../../framework/NavigationGuard";
 import { useDialogContext } from "../../framework/DialogContextProvider";
-import { showConfirmDialogBool } from "../../non-standalone/Dialog/Utils";
+import {
+	showConfirmDialogBool,
+	showErrorDialog,
+} from "../../non-standalone/Dialog/Utils";
 import { RouteContext } from "../../standalone/Routes/Route";
 import matchPath, { decodeSegment } from "../../standalone/Routes/matchPath";
 import useCCTranslations from "../../utils/useCCTranslations";
@@ -31,21 +37,26 @@ export interface FormPageGuard {
 	 */
 	enable: () => void;
 	/**
-	 * Runs go, which leaves the form after the user has confirmed it (the form page's
-	 * goBack): a navigation go starts while it runs passes without asking about this form's
-	 * changes again. It still asks about the changes of other dirty forms it leaves. When go
-	 * does not leave the form, the form stays guarded.
-	 * @param go Starts the navigation, synchronously
+	 * Leaves the form through go the way a form page's Back does (the Form's goBack, see
+	 * EnhancedGoBackType): while the guard is on (enable) and the form holds unsaved changes
+	 * (dirty or, in flow mode, stagedDirty) as the form engine sees them at the call, asks
+	 * "Leave form page?" first, and runs go only after Yes. The changes are current before
+	 * React re-renders (a save that has just resolved), and also for a change a control made
+	 * in its mount effect. A form that is read-only for a reason other than a save is left
+	 * without asking, as it takes no guard. A navigation go starts passes without asking about
+	 * this form's changes again, and so does a close of the FullFormDialog the form is in
+	 * (FormDialogDispatch.close); either still asks about the changes of other dirty forms it
+	 * leaves. When go does not leave the form, the form stays guarded. Only the user's No
+	 * (Escape, a backdrop click) cancels: an error thrown by go or by the question is reported
+	 * (captureError, source "BasicFormPage.goBack") and shown in an error dialog.
+	 * @param go Leaves the form, e.g. the goBack of the customProps passed to the Form; a
+	 *           navigation or a close of the dialog it starts counts as confirmed only while
+	 *           it runs, so it starts them synchronously
+	 * @param force Skip the question? (default false)
+	 * @returns Resolves once go ran, the user chose to stay, or the error dialog was closed;
+	 *          never rejects
 	 */
-	leave: (go: () => void) => void;
-	/**
-	 * Does the form hold unsaved changes (dirty or, in flow mode, stagedDirty) right now, as
-	 * the form engine sees them? Current before React re-renders (a save that has just
-	 * resolved), and also for a change the form engine announced before the asking component
-	 * mounted (a control's mount effect in a form page that mounts after the Form)
-	 * @returns true while the form is dirty or holds staged changes
-	 */
-	isUnsaved: () => boolean;
+	confirmLeave: (go: () => void, force?: boolean) => Promise<void>;
 }
 
 /**
@@ -144,7 +155,8 @@ const isInsideFormPage = (
  * passes, also for a disableRouting Form, and so does a move of the page marked with
  * FORM_PAGE_MOVE_STATE),
  * closing the browser tab asks (UnsafeToLeave), and so does closing the FullFormDialog the
- * Form is in. A form that is read-only for a reason other than a save takes no guard.
+ * Form is in, and the Form's goBack (FormPageGuard.confirmLeave, useConfirmingCustomProps). A
+ * form that is read-only for a reason other than a save takes no guard.
  *
  * The Form holds it, because the changes are the Form's: once a form page has switched it on
  * (FormPageGuard.enable), it lasts until the Form unmounts, also while no form page is
@@ -195,6 +207,15 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 	const enabled = useRef(false);
 	// applies or releases the guards; null while the form takes none
 	const applyGuardsRef = useRef<((isDirty: boolean) => void) | null>(null);
+	// how many runs of leave are in progress: the user has confirmed leaving the form then,
+	// so the form lets the FullFormDialog it is in close without asking about it
+	const leaving = useRef(0);
+	// holds the FullFormDialog from closing without asking while the form is guarded, and
+	// lets it go while leave runs; null while the form takes no guard
+	const holdDialogRef = useRef<(() => void) | null>(null);
+	// what confirmLeave reads when it is called: the state of the latest render
+	const latest = useRef({ readOnlyBesidesSaving, pushDialog, t });
+	latest.current = { readOnlyBesidesSaving, pushDialog, t };
 	// the form's entry in the navigation guard; null while the form takes no guard
 	const entryRef = useRef<NavigationGuardEntry | null>(null);
 
@@ -253,37 +274,47 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 		// the guards are driven by the form engine's dirty event rather than by rendered
 		// state, so that submitting and then leaving in one go isn't stopped by a dirty
 		// flag which a pending re-render would have cleared. Idempotent in both directions.
-		let releaseLocks: (() => void) | null = null;
+		// set while closing the browser tab asks
+		let releaseUnloadLock: (() => void) | null = null;
+		// does the form hold the FullFormDialog it is in from closing without asking?
+		let dialogHeld = false;
+		// holds the dialog while the form is guarded, except while leave runs
+		const holdDialog = () => {
+			if (!formDialog) return;
+			const hold = releaseUnloadLock !== null && leaving.current === 0;
+			if (hold === dialogHeld) return;
+			dialogHeld = hold;
+			if (hold) formDialog.blockClosing();
+			else formDialog.unblockClosing();
+		};
 		const applyGuards = (isDirty: boolean) => {
 			if (isDirty) {
 				if (!removeEntry) removeEntry = navigationGuard.add(entry);
-				if (releaseLocks) return;
-				const safeToLeave = UnsafeToLeaveDispatch.lock("form-dirty");
-				if (formDialog) formDialog.blockClosing();
-				releaseLocks = () => {
-					safeToLeave();
-					if (formDialog) formDialog.unblockClosing();
-				};
+				if (!releaseUnloadLock)
+					releaseUnloadLock = UnsafeToLeaveDispatch.lock("form-dirty");
 			} else {
 				if (removeEntry) {
 					removeEntry();
 					removeEntry = null;
 				}
-				if (releaseLocks) {
-					releaseLocks();
-					releaseLocks = null;
+				if (releaseUnloadLock) {
+					releaseUnloadLock();
+					releaseUnloadLock = null;
 				}
 			}
+			holdDialog();
 		};
 		const handleDirtyChange = (event: FormDirtyEvent) => {
 			if (enabled.current) applyGuards(event.dirty || event.stagedDirty);
 		};
 		applyGuardsRef.current = applyGuards;
+		holdDialogRef.current = holdDialog;
 		if (enabled.current) applyGuards(dirtyRef.current);
 		addEventListener("dirty", handleDirtyChange);
 		return () => {
 			removeEventListener("dirty", handleDirtyChange);
 			applyGuardsRef.current = null;
+			holdDialogRef.current = null;
 			if (entryRef.current === entry) entryRef.current = null;
 			applyGuards(false);
 		};
@@ -308,16 +339,128 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 		applyGuardsRef.current?.(dirtyRef.current);
 	}, []);
 
+	// runs go, which leaves the form after the user has confirmed it: a navigation go starts
+	// passes without asking about this form again, and so does a close of its FullFormDialog
 	const leave = useCallback(
-		(go: () => void) => navigationGuard.leave(entryRef.current, go),
+		(go: () => void) => {
+			leaving.current += 1;
+			holdDialogRef.current?.();
+			try {
+				navigationGuard.leave(entryRef.current, go);
+			} finally {
+				leaving.current -= 1;
+				holdDialogRef.current?.();
+			}
+		},
 		[navigationGuard],
 	);
 
-	const isUnsaved = useCallback(() => dirtyRef.current, []);
+	const confirmLeave = useCallback(
+		async (go: () => void, force?: boolean) => {
+			const state = latest.current;
+			try {
+				if (
+					enabled.current &&
+					dirtyRef.current &&
+					!state.readOnlyBesidesSaving &&
+					!force
+				) {
+					const question = showConfirmDialogBool(state.pushDialog, {
+						title: state.t("backend-components.form.back-on-dirty.title"),
+						message: state.t("backend-components.form.back-on-dirty.message"),
+						textButtonYes: state.t("backend-components.form.back-on-dirty.yes"),
+						textButtonNo: state.t("backend-components.form.back-on-dirty.no"),
+					});
+					const leaveForm = await question;
+					// the question closes once the click on its button has ended, after this
+					// resumes: close it now, so that a goBack which closes the top dialog
+					// (popDialog) closes the form's dialog, not the question
+					question.close();
+					// the user stays on the form page
+					if (!leaveForm) return;
+				}
+				leave(go);
+			} catch (e) {
+				// only the user's "No" cancels: an error of go (or of the question) is
+				// reported, and shown, so that going back never fails without a word
+				captureError(e, { source: "BasicFormPage.goBack" });
+				await showErrorDialog(latest.current.pushDialog, e);
+			}
+		},
+		[leave],
+	);
 
 	return useMemo(
-		(): FormPageGuard => ({ enable, leave, isUnsaved }),
-		[enable, leave, isUnsaved],
+		(): FormPageGuard => ({ enable, confirmLeave }),
+		[enable, confirmLeave],
+	);
+};
+
+/**
+ * Do the customProps have a goBack function to replace?
+ */
+const hasGoBack = (
+	customProps: unknown,
+): customProps is Pick<CrudFormProps, "goBack"> =>
+	typeof customProps === "object" &&
+	customProps !== null &&
+	typeof (customProps as Partial<CrudFormProps>).goBack === "function";
+
+/**
+ * The customProps with their goBack replaced, or themselves when they have no goBack function
+ * @param customProps The customProps passed to the Form
+ * @param goBack The goBack replacing theirs
+ * @returns A copy with the prototype and the own properties of customProps and the given
+ *          goBack, or customProps themselves
+ */
+const replaceGoBack = <CustomPropsT>(
+	customProps: CustomPropsT,
+	goBack: EnhancedGoBackType["goBack"],
+): CustomPropsT => {
+	if (!hasGoBack(customProps)) return customProps;
+	return Object.create(Object.getPrototypeOf(customProps) as object | null, {
+		...Object.getOwnPropertyDescriptors(customProps),
+		goBack: {
+			value: goBack,
+			writable: true,
+			enumerable: true,
+			configurable: true,
+		},
+	}) as CustomPropsT;
+};
+
+/**
+ * The customProps as a Form hands them on (EnhancedCustomProps): to its page component, in
+ * its form contexts (useFormContext, useFormContextLite) and so to the footer of
+ * BasicFormPage. A goBack function in them is replaced by the one that asks "Leave form
+ * page?" first (FormPageGuard.confirmLeave, EnhancedGoBackType), wherever it is called from.
+ * @param customProps The customProps passed to the Form
+ * @param guard The Form's leave guard
+ * @returns The customProps themselves when they have no goBack function. Else a copy with
+ *          their prototype (a class instance's methods stay) and their own properties,
+ *          getters as getters, whose goBack is the confirming one. The copy is made again
+ *          when the customProps change; its goBack stays the same function for the life of
+ *          the Form and, when called, calls the goBack of the latest customProps, as their
+ *          method (a goBack method keeps its this).
+ */
+export const useConfirmingCustomProps = <CustomPropsT>(
+	customProps: CustomPropsT,
+	guard: FormPageGuard,
+): CustomPropsT => {
+	// the goBack reads the customProps of the latest render when it is called
+	const latestCustomProps = useRef(customProps);
+	latestCustomProps.current = customProps;
+	const goBack = useCallback(
+		(forceRefresh?: boolean, forceNavigate?: boolean) =>
+			guard.confirmLeave(() => {
+				const current = latestCustomProps.current;
+				if (hasGoBack(current)) current.goBack(forceRefresh);
+			}, forceNavigate),
+		[guard],
+	);
+	return useMemo(
+		() => replaceGoBack(customProps, goBack),
+		[customProps, goBack],
 	);
 };
 

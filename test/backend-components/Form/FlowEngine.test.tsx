@@ -594,7 +594,7 @@ describe("FlowEngine: bugs", () => {
 		expect(await go(flow, "b", false)).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 		await waitFor(() => expect(leavePrompts()).toHaveLength(1));
-		expect(goBack).toHaveBeenCalledTimes(1);
+		expect(goBack, "goBack runs after the answer").not.toHaveBeenCalled();
 		expect(history.location.pathname, "not left before the answer").toBe(
 			"/page",
 		);

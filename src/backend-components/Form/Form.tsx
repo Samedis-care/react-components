@@ -46,7 +46,10 @@ import ValidationError from "./ValidationError";
 import TypedEventTarget from "../../utils/TypedEventTarget";
 import { FormDirtyEvent, FormEvents, FormEventTarget } from "./FormEvents";
 import { DirtyStateContext, NO_DIRTY_STATE } from "./DirtyStateContext";
-import useFormPageGuard, { FormPageGuardContext } from "./FormPageGuard";
+import useFormPageGuard, {
+	FormPageGuardContext,
+	useConfirmingCustomProps,
+} from "./FormPageGuard";
 import deepEqual from "../../utils/deepEqual";
 import toComparisonJson from "../../utils/toComparisonJson";
 import { captureError } from "../../framework/ErrorReporting";
@@ -195,7 +198,9 @@ export interface PageProps<M extends ModelUnknown, CustomPropsT> {
 	 */
 	id: string | null;
 	/**
-	 * Custom props supplied by the parent for the children
+	 * Custom props supplied by the parent for the children: FormProps.customProps, with a
+	 * goBack function in them replaced by the one that asks "Leave form page?" first
+	 * (EnhancedGoBackType)
 	 */
 	customProps: CustomPropsT;
 }
@@ -290,6 +295,11 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 	onDeleted?: (id: string | null) => void;
 	/**
 	 * Custom props supplied by the parent for the children
+	 * @remarks A goBack function in them (CrudFormProps.goBack) leaves the form. The Form hands
+	 *          the customProps on (PageProps, useFormContext, useFormContextLite, the footer of
+	 *          a form page) with a goBack that asks "Leave form page?" first while a form page
+	 *          guards the form and it holds unsaved changes, wherever it is called from (see
+	 *          EnhancedGoBackType); called with forceNavigate it does not ask.
 	 */
 	customProps: CustomPropsT;
 	/**
@@ -474,7 +484,8 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 
 export interface FormErrorRendererProps<CustomPropsT> {
 	/**
-	 * Custom props passed to Form in props
+	 * Custom props passed to Form in props, with a goBack function in them replaced by the
+	 * one that asks "Leave form page?" first (EnhancedGoBackType)
 	 */
 	customProps: CustomPropsT;
 	/**
@@ -919,7 +930,8 @@ export interface FormContextData<
 	 */
 	parentFormContext: FormContextData<ModelUnknown> | null;
 	/**
-	 * Custom props passed in props
+	 * Custom props passed in props, with a goBack function in them replaced by the one that
+	 * asks "Leave form page?" first (EnhancedGoBackType)
 	 */
 	customProps: CustomPropsT;
 	/**
@@ -2822,6 +2834,9 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		addEventListener: formEvents.addEventListener,
 		removeEventListener: formEvents.removeEventListener,
 	});
+	// the customProps as the Form hands them on: a goBack in them asks "Leave form page?"
+	// first while a form page guards the form, wherever it is called from
+	const pageCustomProps = useConfirmingCustomProps(customProps, pageGuard);
 
 	// context and rendering
 	const Children = useMemo(() => React.memo(children), [children]);
@@ -2889,7 +2904,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			refetchForm: refetch,
 			validateForm,
 			parentFormContext: nestedFormName ? parentFormContext : null,
-			customProps,
+			customProps: pageCustomProps,
 			readOnly: readOnly,
 			readOnlyReason: readOnlyReasons[0],
 			readOnlyReasons: readOnlyReasons,
@@ -2952,7 +2967,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			validateForm,
 			nestedFormName,
 			parentFormContext,
-			customProps,
+			pageCustomProps,
 			readOnly,
 			readOnlyReasons,
 			flowEngine,
@@ -2963,7 +2978,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		() => ({
 			id,
 			model,
-			customProps,
+			customProps: pageCustomProps,
 			errorComponent: ErrorComponent,
 			onlySubmitMounted: !!onlySubmitMounted,
 			onlyValidateMounted: !!onlyValidateMounted,
@@ -3006,7 +3021,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		[
 			id,
 			model,
-			customProps,
+			pageCustomProps,
 			ErrorComponent,
 			onlySubmitMounted,
 			onlyValidateMounted,
@@ -3047,7 +3062,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 
 	if (error) {
 		if (ErrorRenderer)
-			return <ErrorRenderer customProps={customProps} error={error} />;
+			return <ErrorRenderer customProps={pageCustomProps} error={error} />;
 		return <Typography color={"error"}>{error.message}</Typography>;
 	}
 	if (
@@ -3097,7 +3112,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 						dirty={dirty}
 						stagedDirty={stagedDirty}
 						id={id}
-						customProps={customProps}
+						customProps={pageCustomProps}
 						disableRouting={!!props.disableRouting}
 					/>
 				</FormPageGuardContext.Provider>

@@ -86,12 +86,12 @@ export interface FormDialogProps {
 	 */
 	children?: React.ReactNode;
 	/**
-	 * Called when the X, Escape or a backdrop click closes the dialog, after "Leave form
-	 * page?" when a form page inside is dirty. A dialog shown with pushDialog then closes
-	 * itself, unless onClose closed it already, so `onClose={popDialog}` closes only this
-	 * dialog. A dialog rendered without pushDialog closes only through onClose, which has to
-	 * stop rendering it. Not called when the content closes the dialog (useCloseThisDialog,
-	 * popDialog, a goBack).
+	 * Called when the X, Escape, a backdrop click or the content's
+	 * `FormDialogDispatch.close` closes the dialog, after "Leave form page?" when a form page
+	 * inside is dirty. A dialog shown with pushDialog then closes itself, unless onClose closed
+	 * it already, so `onClose={popDialog}` closes only this dialog. A dialog rendered without
+	 * pushDialog closes only through onClose, which has to stop rendering it. Not called when
+	 * the content closes the dialog without asking (useCloseThisDialog, popDialog).
 	 */
 	onClose?: () => void;
 	/**
@@ -174,6 +174,16 @@ export interface FormDialogDispatch {
 	 * - "dispatch": title set via setTitle takes priority over dialogTitle prop
 	 */
 	setTitlePriorityMode: Dispatch<SetStateAction<FormDialogTitlePriorityMode>>;
+	/**
+	 * Closes the dialog the way its X does, for content that offers a close of its own (a
+	 * Done button, the back action of a page layout): while a form page in the dialog holds
+	 * unsaved changes it asks "Leave form page?" first and closes only after Yes; then it calls
+	 * the dialog's `onClose` and closes the dialog (one rendered without pushDialog closes
+	 * through `onClose`). A Form's goBack asks itself: one that closes the dialog with this
+	 * does not ask about its form a second time. useCloseThisDialog closes without asking.
+	 * @returns Resolves once the dialog was closed or the user chose to stay
+	 */
+	close: () => Promise<void>;
 }
 
 export const IsInFormDialogContext = React.createContext(false);
@@ -375,7 +385,8 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
  * without a title, so the floating labels of a form's first row of outlined fields show in full.
  * The content can set the title (`useSetFormDialogTitle`, `PageTitle`) and controls beside it
  * (`useSetFormDialogTitleAction`), guard closing while it has unsaved changes, and close the
- * dialog (`useCloseThisDialog`).
+ * dialog the way the X does (`FormDialogDispatch.close`) or without asking
+ * (`useCloseThisDialog`).
  *
  * The title names the dialog for screen readers, else `aria-label` does. MUI's Dialog puts the
  * keyboard focus on the dialog when it opens, and screen readers announce it with its name. A
@@ -443,6 +454,13 @@ const FormDialog = (inProps: FormDialogProps) => {
 		closeThisDialog?.();
 	}, [t, onClose, closeThisDialog, pushDialog]);
 
+	// close reads the latest handleClose, so that the dispatch keeps its identity
+	const handleCloseRef = useRef(handleClose);
+	useLayoutEffect(() => {
+		handleCloseRef.current = handleClose;
+	}, [handleClose]);
+	const close = useCallback(() => handleCloseRef.current(), []);
+
 	const blockClosing = useCallback(() => blockClosingCounter.current++, []);
 	const unblockClosing = useCallback(() => blockClosingCounter.current--, []);
 	const dispatch = useMemo(
@@ -453,8 +471,9 @@ const FormDialog = (inProps: FormDialogProps) => {
 			setTitleAction,
 			setOpenInNewLink,
 			setTitlePriorityMode,
+			close,
 		}),
-		[blockClosing, unblockClosing],
+		[blockClosing, unblockClosing, close],
 	);
 
 	const dialogTitle =
