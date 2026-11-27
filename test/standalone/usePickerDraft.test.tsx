@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import React from "react";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import type { PickerChangeHandlerContext } from "@mui/x-date-pickers";
@@ -613,5 +613,92 @@ describe("usePickerDraft", () => {
 			[moment("2026-08-01"), FROM_FIELD],
 			[moment("2026-08-20"), FROM_VIEW],
 		]);
+	});
+
+	it("[ISSUE-3474-ITEM-28] does not re-render when there is no draft to drop", () => {
+		let renders = 0;
+		const { result } = renderHook(
+			() => {
+				renders++;
+				return usePickerDraft(moment("2024-06-15"), vi.fn());
+			},
+			{ wrapper },
+		);
+		const before = renders;
+
+		// every blur and every calendar open calls this
+		act(() => {
+			result.current.settle();
+		});
+
+		expect(renders).toBe(before);
+	});
+
+	it("[ISSUE-3474-ITEM-28] does not re-render an uncontrolled picker for a rejected change", () => {
+		let renders = 0;
+		const { result } = renderHook(
+			() => {
+				renders++;
+				return usePickerDraft(undefined, vi.fn());
+			},
+			{ wrapper },
+		);
+		const before = renders;
+
+		// an uncontrolled picker renders from the field's own state, never the draft
+		emit(result, moment("0020-08-12"), INVALID);
+
+		expect(renders).toBe(before);
+	});
+
+	it("[ISSUE-3474-ITEM-28] does not re-render an uncontrolled picker for a date it holds back, nor when its calendar opens", () => {
+		const onChange = vi.fn();
+		let renders = 0;
+		const { result } = renderHook(
+			() => {
+				renders++;
+				return usePickerDraft(undefined, onChange);
+			},
+			{ wrapper },
+		);
+		const before = renders;
+
+		emit(result, moment("2026-08-12"), FROM_FIELD);
+		settle(result);
+		const whileTyping = renders - before;
+		finish(result);
+
+		expect({ whileTyping, reported: reportedDays(onChange) }).toEqual({
+			whileTyping: 0,
+			reported: ["2026-08-12"],
+		});
+	});
+
+	it("[ISSUE-3474-ITEM-28] renders nothing below it again when the calendar opens on the date held back", () => {
+		let pickerRenders = 0;
+		/** Stands in for the MUI picker, which the wrappers render with the hook's value */
+		const Picker = (props: { value: Moment | null | undefined }) => {
+			pickerRenders++;
+			return <span>{props.value?.format("YYYY-MM-DD")}</span>;
+		};
+		const onChange = vi.fn();
+		const draft: { current: Draft | null } = { current: null };
+		const Wrapper = () => {
+			const result = usePickerDraft(moment("2026-08-05"), onChange);
+			draft.current = result;
+			return <Picker value={result.value} />;
+		};
+		render(<Wrapper />, { wrapper });
+		const result = draft as { current: Draft };
+
+		// a date the picker accepts, held back: the calendar opens on it
+		emit(result, moment("2026-08-12"), FROM_FIELD);
+		const before = pickerRenders;
+		settle(result);
+
+		expect({
+			renders: pickerRenders - before,
+			shown: shown(result),
+		}).toEqual({ renders: 0, shown: "2026-08-12" });
 	});
 });
