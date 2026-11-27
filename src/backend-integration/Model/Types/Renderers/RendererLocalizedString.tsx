@@ -51,7 +51,7 @@ export interface ModelDataTypeLocalizedStringRendererParamsExtra {
  * MultiLanguageInput it renders while the field is editable (enabledLanguages,
  * defaultLanguage, multiline and the like), except those it sets from the
  * field (name, values, label, disabled, required, onChange, onBlur, error,
- * warning, autoFocus), plus its own params (getFallbackLabel,
+ * warning, dirty, autoFocus), plus its own params (getFallbackLabel,
  * getFallbackLabelValues). enabledLanguages and defaultLanguage also choose
  * the text stringify, a grid cell and a read-only field fall back to.
  */
@@ -67,6 +67,7 @@ export type ModelDataTypeLocalizedStringRendererParams = Omit<
 	| "error"
 	| "autoFocus"
 	| "warning"
+	| "dirty"
 > &
 	ModelDataTypeLocalizedStringRendererParamsExtra;
 

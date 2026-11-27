@@ -270,3 +270,25 @@ describe("ModelDataTypeLocalizedStringRenderer: exports", () => {
 		>();
 	});
 });
+
+describe("ModelDataTypeLocalizedStringRenderer: params", () => {
+	it("[ISSUE-3486-ITEM-25] the params offer none of the props the renderer sets from the field, dirty included", () => {
+		// checked by tsc (tsconfig-test.json), not at runtime
+		/** The props the editable field passes to MultiLanguageInput over the params */
+		type SetFromField =
+			| "name"
+			| "values"
+			| "label"
+			| "disabled"
+			| "required"
+			| "onChange"
+			| "onBlur"
+			| "error"
+			| "warning"
+			| "dirty"
+			| "autoFocus";
+		expectTypeOf<
+			Extract<keyof ModelDataTypeLocalizedStringRendererParams, SetFromField>
+		>().toBeNever();
+	});
+});
