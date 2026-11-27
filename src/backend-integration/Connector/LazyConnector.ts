@@ -19,6 +19,11 @@ interface QueuedFunction {
 	 *          record created through this connector after the queue was worked.
 	 */
 	id: string | null;
+	/**
+	 * Sends the write
+	 * @remarks update replaces it when it merges data into the entry, which is how
+	 *          workQueue tells that an entry changed while it was being sent
+	 */
 	func: () => unknown;
 	result: ModelGetResponse<ModelUnknown> | null;
 	/**
@@ -351,6 +356,9 @@ class LazyConnector extends Connector {
 	 *          request, which then carries this data over the data queued before: what the
 	 *          two requests would have written one after the other. An update of a queued
 	 *          create is still sent as the create, under the fake id the create handed out.
+	 *          While workQueue sends that request, the request takes this data all the same
+	 *          and stays queued for the next workQueue, which sends it as an update of the
+	 *          record under its real id if the create went through.
 	 *          A failure is a rejection of the returned promise, never a synchronous throw.
 	 */
 	update(
@@ -379,14 +387,15 @@ class LazyConnector extends Connector {
 		const record = { ...previousQueueEntry?.result?.[0], ...data };
 		const { id, ...fields } = record;
 		const result: ModelGetResponse<ModelUnknown> = [record, {}];
-		const func =
+		const func = () =>
+			// the entry's type as of the send: a create that went through while this was
+			// merged into it leaves an update of the record it made, see workQueue
 			previousQueueEntry?.type === "create"
-				? this.realConnector.create.bind(this.realConnector, fields, model)
-				: () =>
-						this.realConnector.update(
-							{ ...fields, id: this.mapId(id as string) },
-							model,
-						);
+				? this.realConnector.create(fields, model)
+				: this.realConnector.update(
+						{ ...fields, id: this.mapId(id as string) },
+						model,
+					);
 
 		if (previousQueueEntry) {
 			previousQueueEntry.func = func;
@@ -620,7 +629,9 @@ class LazyConnector extends Connector {
 	 *   go once the writes before them went through.
 	 * - A refused delete is dropped, as the record may be gone already.
 	 * - What was sent leaves the queue, so a retry does not write it again. A write queued
-	 *   while this runs stays queued.
+	 *   while this runs stays queued, and so does an update merged into a create or update
+	 *   while this sends it: the next workQueue writes it, as an update of the record under
+	 *   its real id once the create went through.
 	 * - The queue listeners hear of the queue once, when this is done, also when it rejects.
 	 */
 	public workQueue = async (): Promise<void> => {
@@ -630,14 +641,22 @@ class LazyConnector extends Connector {
 			for (const entry of [...this.queue]) {
 				// a delete waits for the writes queued before it, see above
 				if (entry.type === "delete" && refused.length > 0) continue;
+				// update replaces it when it merges into the entry while this is sent
+				const func = entry.func;
 				try {
-					const res: unknown = await entry.func();
+					const res: unknown = await func();
 					if (entry.type === "create") {
 						const realId = (
 							res as [Record<"id", string>, Record<never, unknown>]
 						)[0].id;
 						this.fakeIdMapping[entry.id as string] = realId;
 						this.fakeIdMappingRev[realId] = entry.id as string;
+						// what the update merged in is still to be written, to the record the
+						// create made
+						if (entry.func !== func) {
+							entry.type = "update";
+							entry.id = realId;
+						}
 					}
 				} catch (e) {
 					if (entry.type !== "delete") {
@@ -650,6 +669,8 @@ class LazyConnector extends Connector {
 					}
 					// a refused delete is dropped: the record may be gone already
 				}
+				// an update made while this was sent is not written yet, so its entry stays
+				if (entry.func !== func) continue;
 				sent.add(entry);
 			}
 		} finally {

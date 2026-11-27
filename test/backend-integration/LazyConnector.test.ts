@@ -1147,3 +1147,133 @@ describe("LazyConnector read", () => {
 		},
 	);
 });
+
+describe("LazyConnector writes made while workQueue sends", () => {
+	/**
+	 * An existing record's connector over a backend whose writes can be held, so that a test
+	 * can write while workQueue waits for one. The backend stores what they write: index
+	 * lists it, read finds it by id.
+	 * @param refused The notes of the writes the backend refuses
+	 */
+	const makeHoldingBackend = (refused: string[] = []) => {
+		const { connector, calls } = makeRealConnector();
+		const rows: Record<string, unknown>[] = [
+			{ id: "j1", name: "j", note: "before" },
+		];
+		let held = Promise.resolve();
+		let release: () => void = () => undefined;
+		/** Answers a write once the backend is not held, storing what it writes */
+		const answer = async (row: Record<string, unknown>) => {
+			await held;
+			if (refused.includes(String(row.note)))
+				throw new Error(`${String(row.note)} refused`);
+			const stored = rows.findIndex((candidate) => candidate.id === row.id);
+			if (stored === -1) rows.push(row);
+			else rows[stored] = { ...rows[stored], ...row };
+			return [{ ...row }, {}];
+		};
+		const real = connector as unknown as Record<string, unknown>;
+		real.create = vi.fn((data: Record<string, unknown>) => {
+			calls.push(`create:${String(data.name)}:${String(data.note)}`);
+			return answer({ ...data, id: `real-${String(data.name)}` });
+		});
+		real.update = vi.fn((data: Record<string, unknown>) => {
+			calls.push(`update:${String(data.id)}:${String(data.note)}`);
+			return answer({ ...data });
+		});
+		real.index = vi.fn(() =>
+			Promise.resolve([
+				rows.map((row) => ({ ...row })),
+				{ totalRows: rows.length, filteredRows: rows.length },
+			]),
+		);
+		real.read = vi.fn((id: string) => {
+			const row = rows.find((candidate) => candidate.id === id);
+			return row
+				? Promise.resolve([{ ...row }, {}])
+				: Promise.reject(new Error(`${id} not found`));
+		});
+		return {
+			lazy: new LazyConnector(connector, false),
+			calls,
+			/** Holds the writes sent from now on until release is called */
+			hold: () => {
+				held = new Promise((resolve) => {
+					release = resolve;
+				});
+			},
+			release: () => release(),
+		};
+	};
+
+	it("[ISSUE-3505-ITEM-36] an update made while workQueue sends the record's create stays queued, and the next save sends it under the real id", async () => {
+		const { lazy, calls, hold, release } = makeHoldingBackend();
+		const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+		const fakeId = (created as Record<"id", string>).id;
+		const onQueueChange = vi.fn();
+		lazy.addQueueChangeListener(onQueueChange);
+
+		hold();
+		const saving = lazy.workQueue();
+		void lazy.update({ id: fakeId, note: "second" }, undefined);
+		release();
+		await saving;
+
+		// the save sent the create as it went out, and what hears of the queue (a form's
+		// dirty flag) hears that the update is still to be saved
+		expect(calls).toStrictEqual(["create:a:first"]);
+		expect(lazy.getQueuedOperation(fakeId)).toBe("update");
+		expect(onQueueChange.mock.lastCall?.[0]).toHaveLength(1);
+		// index and read serve the record as the update leaves it, under the id the caller holds
+		const [rows] = await lazy.index(undefined, undefined);
+		expect(rows).toStrictEqual([
+			{ id: "j1", name: "j", note: "before" },
+			{ id: fakeId, name: "a", note: "second" },
+		]);
+		expect((await lazy.read(fakeId, undefined))[0]).toStrictEqual({
+			id: fakeId,
+			name: "a",
+			note: "second",
+		});
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["create:a:first", "update:real-a:second"]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	it("[ISSUE-3505-ITEM-36] an update made while workQueue sends an update of the record stays queued, and the next save sends it", async () => {
+		const { lazy, calls, hold, release } = makeHoldingBackend();
+		void lazy.update({ id: "j1", note: "first" }, undefined);
+
+		hold();
+		const saving = lazy.workQueue();
+		void lazy.update({ id: "j1", note: "second" }, undefined);
+		release();
+		await saving;
+
+		expect(calls).toStrictEqual(["update:j1:first"]);
+		expect(lazy.getQueuedOperation("j1")).toBe("update");
+		const [rows] = await lazy.index(undefined, undefined);
+		expect(rows).toStrictEqual([{ id: "j1", name: "j", note: "second" }]);
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["update:j1:first", "update:j1:second"]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	it("[ISSUE-3505-ITEM-36] a create the backend refused while an update of the record was made stays queued with the update's fields, and the next save creates the record once", async () => {
+		const { lazy, calls, hold, release } = makeHoldingBackend(["first"]);
+		const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+		const fakeId = (created as Record<"id", string>).id;
+
+		hold();
+		const saving = lazy.workQueue();
+		void lazy.update({ id: fakeId, note: "second" }, undefined);
+		release();
+		await expect(saving).rejects.toThrow("first refused");
+
+		expect(lazy.getQueuedOperation(fakeId)).toBe("create");
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["create:a:first", "create:a:second"]);
+		expect(lazy.mapId(fakeId)).toBe("real-a");
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+});
