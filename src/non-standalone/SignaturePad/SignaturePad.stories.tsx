@@ -135,6 +135,8 @@ export default meta;
 
 type Story = StoryObj<typeof PadHost>;
 
+const MOBILE = { viewport: { value: "mobile1", isRotated: false } };
+
 // ─── helpers (the dialog is portaled to document.body) ────────────────────────
 
 const tileIn = (canvasElement: HTMLElement) => {
@@ -384,6 +386,187 @@ export const Issue3467Item18OpenDrawingDialogPassesAxe: Story = {
 		tileIn(canvasElement).click();
 		await expect(await signCanvas()).toHaveAttribute("role", "img");
 		// axe runs after the play, with the dialog open
+	},
+};
+
+export const Issue3467Item20TitleClearsCloseButtonOnPhone: Story = {
+	globals: MOBILE,
+	args: { signerName: "Alice Müller" },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'ISSUE-3467-ITEM-20: at 320px "Sign here (Alice Müller)" runs under the close button (the title has no room reserved for it). Expected: no line of the title overlaps the button.',
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement }) => {
+		tileIn(canvasElement).click();
+		const dialog = await page().findByRole("dialog");
+		const heading = within(dialog).getByRole("heading", { level: 2 });
+		const close = within(dialog)
+			.getByRole("button", { name: "Close" })
+			.getBoundingClientRect();
+		const range = document.createRange();
+		range.selectNodeContents(heading);
+		const overlap = Math.max(
+			0,
+			...Array.from(range.getClientRects())
+				.filter((r) => r.bottom > close.top && r.top < close.bottom)
+				.map((r) => r.right - close.left),
+		);
+		await expect(overlap, "px of title text under the close button").toBe(0);
+		await closeDialog();
+	},
+};
+
+/** a name whose first line breaks late beside the close button at 1200px */
+const LONG_SIGNER_NAME =
+	"Anna Maria Lisa Sophie Charlotte Emilia Johanna Theresa Ida Mueller-Schmidt";
+
+/** how far (px) the title's text runs under the close button, on the lines beside it */
+const titleUnderClose = (dialog: HTMLElement) => {
+	const heading = within(dialog).getByRole("heading", { level: 2 });
+	const close = within(dialog)
+		.getByRole("button", { name: "Close" })
+		.getBoundingClientRect();
+	const range = document.createRange();
+	range.selectNodeContents(heading);
+	return Math.max(
+		0,
+		...Array.from(range.getClientRects())
+			.filter((r) => r.bottom > close.top && r.top < close.bottom)
+			.map((r) => r.right - close.left),
+	);
+};
+
+export const Issue3467Item20LongNameClearsCloseButton: Story = {
+	args: { signerName: LONG_SIGNER_NAME },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-20: at 1200x900 a name of about 70 characters whose first line breaks late runs about 16px under the close button. Expected: the title wraps before the button.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement }) => {
+		tileIn(canvasElement).click();
+		const dialog = await page().findByRole("dialog");
+		await expect(
+			titleUnderClose(dialog),
+			"px of title text under the close button",
+		).toBe(0);
+		await closeDialog();
+	},
+};
+
+export const Issue3467Item20LongWordBreaksBeforeCloseButton: Story = {
+	globals: MOBILE,
+	args: { signerName: "Wolfeschlegelsteinhausenbergerdorff" },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-20: at 320px a name that is one word longer than the title's line runs under the close button and out of the dialog, which then scrolls sideways. Expected: the word breaks before the button.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement }) => {
+		tileIn(canvasElement).click();
+		const dialog = await page().findByRole("dialog");
+		await expect(
+			titleUnderClose(dialog),
+			"px of title text under the close button",
+		).toBe(0);
+		await expect(
+			dialog.scrollWidth,
+			"the width of the dialog's content",
+		).toBeLessThanOrEqual(dialog.clientWidth);
+		await closeDialog();
+	},
+};
+
+export const Issue3467Item20SignAreaGivesWayToLongTitleOnPhone: Story = {
+	globals: MOBILE,
+	args: { signerName: LONG_SIGNER_NAME },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-20: at 320x568 a long name takes several lines of the title, and the dialog scrolls, while touch moves on the canvas draw instead of scrolling. Expected: the sign area takes the height the title and the buttons leave (less than 300px, at least 100px), so the dialog does not scroll, and the canvas bitmap follows the sign area.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement }) => {
+		tileIn(canvasElement).click();
+		const c = await signCanvas();
+		const dialog = await page().findByRole("dialog");
+		await expect(
+			titleUnderClose(dialog),
+			"px of title text under the close button",
+		).toBe(0);
+		await expect(
+			dialog.scrollHeight,
+			"the height of the dialog's content",
+		).toBeLessThanOrEqual(dialog.clientHeight);
+		const area = signDivEl().getBoundingClientRect().height;
+		await expect(area, "the sign area's height").toBeLessThan(300);
+		await expect(area, "the sign area's height").toBeGreaterThanOrEqual(100);
+		const [bitmap, box] = bitmapMatchesBox(c);
+		await expect(bitmap, "the canvas bitmap").toEqual(box);
+		await closeDialog();
+	},
+};
+
+/** a host whose signer name gets longer while the dialog is open, as when it loads late */
+const LateLongNameHost = (props: PadHostProps) => {
+	const [signerName, setSignerName] = useState(props.signerName);
+	const lengthen = useCallback(() => setSignerName(LONG_SIGNER_NAME), []);
+	return (
+		<>
+			<PadHost {...props} signerName={signerName} />
+			<button type="button" onClick={lengthen}>
+				Load the long name
+			</button>
+		</>
+	);
+};
+
+export const Issue3467Item20CanvasFollowsTitleChangedWhileOpen: Story = {
+	globals: MOBILE,
+	render: (args) => <LateLongNameHost {...args} />,
+	args: { signerName: "Bob" },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-20: at 320x568 the signer name gets longer while the dialog is open: the title takes more lines and the sign area less height, without a window resize. Expected: the canvas bitmap follows the sign area, so ink lands under the pen.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement }) => {
+		tileIn(canvasElement).click();
+		const c = await signCanvas();
+		await expect(signDivEl().getBoundingClientRect().height).toBe(300);
+		// behind the modal dialog: hidden from the accessibility tree, clicked
+		// from code
+		within(canvasElement)
+			.getByRole("button", { name: "Load the long name", hidden: true })
+			.click();
+		await waitFor(() =>
+			expect(signDivEl().getBoundingClientRect().height).toBeLessThan(300),
+		);
+		await waitFor(async () => {
+			const [bitmap, box] = bitmapMatchesBox(c);
+			await expect(bitmap, "the canvas bitmap").toEqual(box);
+		});
+		await closeDialog();
 	},
 };
 
@@ -642,7 +825,18 @@ export const Issue3467Item2ResizeAfterClearDrawsUnderPen: Story = {
 		await expectNear(first.right, 60, "right edge of the first stroke");
 		await expectNear(first.bottom, 60, "bottom edge of the first stroke");
 
-		drawStroke(c, [200, 120], [260, 180], [280, 200]);
+		// a moment later, as a hand draws it: signature_pad throttles moves to one
+		// per 16ms by Date.now(), also across strokes, and the canvas can follow
+		// the resize within a frame of the first stroke. A clock of its own
+		// (storybook's spyOn on Date.now recurses in its instrumenter)
+		const now = Date.now;
+		const later = now() + 1000;
+		Date.now = () => later;
+		try {
+			drawStroke(c, [200, 120], [260, 180], [280, 200]);
+		} finally {
+			Date.now = now;
+		}
 		const both = inkBounds(c);
 		await expectNear(both.right, 260, "right edge of the second stroke");
 		await expectNear(both.bottom, 180, "bottom edge of the second stroke");
