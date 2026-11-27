@@ -120,6 +120,17 @@ const HeaderButtonCellRenderer = (props: CellComponentProps) => {
 	);
 };
 
+/** pinned cells hold a button, as DataGrid's row selection checkboxes do */
+const RowButtonCellRenderer = (props: CellComponentProps) => {
+	const { columnIndex, rowIndex, style, ariaAttributes } = props;
+	if (rowIndex === 0 || columnIndex !== 0) return CellRenderer(props);
+	return (
+		<div {...ariaAttributes} style={{ ...style, ...HEADER_STYLE }}>
+			<button type={"button"}>{`Select row ${rowIndex}`}</button>
+		</div>
+	);
+};
+
 /** MultiGrid's root is absolutely positioned: give it a positioned, sized parent */
 const GridBox = (props: MultiGridProps) => (
 	<Box
@@ -707,5 +718,117 @@ export const Issue3472Item7DataGridLoadsTheFirstVisibleRow: StoryObj<
 		// page 3 starts with the second visible row
 		await canvas.findByText("Person 21");
 		await expect(canvas.getByText("Person 20")).toBeVisible();
+	},
+};
+
+const ROW_BUTTONS_PROPS: MultiGridProps = {
+	...GRID_PROPS,
+	children: RowButtonCellRenderer,
+};
+
+/**
+ * A row's button in the pinned column, as DataGrid's selection checkbox, has
+ * keyboard focus when the grid scrolls (PageDown, the wheel). The row is
+ * unrendered, and focus moves to the scrolling pane, the grid's tab stop,
+ * instead of falling to the page. The pane stays where it was scrolled to.
+ */
+export const Issue3472Item15FocusStaysInGridWhenScrolledAway: StoryObj<
+	typeof MultiGrid
+> = {
+	render: () => <GridBox {...ROW_BUTTONS_PROPS} />,
+	parameters: { a11y: GRID_A11Y },
+	play: async ({ canvas, canvasElement }) => {
+		const { root, bottomRight } = getPanes(canvasElement);
+		const rowButton = canvas.getByRole("button", { name: "Select row 2" });
+		rowButton.focus();
+		await expect(rowButton).toHaveFocus();
+		bottomRight.scrollTop = 2000;
+		// precondition: the focused row is no longer rendered
+		await waitFor(() => expect(rowButton.isConnected).toBe(false));
+		await expect(root).toContainElement(
+			document.activeElement as HTMLElement | null,
+		);
+		await expect(canvas.getByRole("grid", { name: GRID_LABEL })).toHaveFocus();
+		await expect(bottomRight.scrollTop).toBe(2000);
+	},
+};
+
+/**
+ * The header cells hold buttons, as DataGrid's do. One of them has keyboard
+ * focus when the grid scrolls sideways and its column is unrendered: focus
+ * moves to the scrolling pane.
+ */
+export const Issue3472Item15FocusStaysInGridWhenHeaderScrolledAway: StoryObj<
+	typeof MultiGrid
+> = {
+	render: () => <GridBox {...HEADER_BUTTONS_PROPS} />,
+	parameters: { a11y: GRID_A11Y },
+	play: async ({ canvas, canvasElement }) => {
+		const { bottomRight } = getPanes(canvasElement);
+		const headerButton = canvas.getByRole("button", { name: "Col 1" });
+		headerButton.focus();
+		await expect(headerButton).toHaveFocus();
+		bottomRight.scrollLeft = 100000;
+		// precondition: the focused column is no longer rendered
+		await waitFor(() => expect(headerButton.isConnected).toBe(false));
+		await expect(canvas.getByRole("grid", { name: GRID_LABEL })).toHaveFocus();
+	},
+};
+
+/**
+ * With `globalScrollListener`, PageDown pages the grid while a row's button in
+ * the pinned column has focus. The row is unrendered and focus moves to the
+ * scrolling pane without scrolling the page, here with the grid reaching below
+ * the bottom of the window.
+ */
+export const Issue3472Item15FocusStaysInGridOnGlobalPageDown: StoryObj<
+	typeof MultiGrid
+> = {
+	render: () => (
+		<Box>
+			<Box sx={{ height: 700 }} />
+			<GridBox {...ROW_BUTTONS_PROPS} globalScrollListener />
+		</Box>
+	),
+	parameters: { a11y: GRID_A11Y },
+	play: async ({ canvas }) => {
+		const pane = canvas.getByRole("grid", { name: GRID_LABEL });
+		// precondition: the page can scroll to the rest of the grid
+		await expect(pane.getBoundingClientRect().bottom).toBeGreaterThan(
+			window.innerHeight,
+		);
+		const rowButton = canvas.getByRole("button", { name: "Select row 2" });
+		rowButton.focus();
+		await expect(rowButton).toHaveFocus();
+		const page = document.scrollingElement as HTMLElement;
+		const pageTop = page.scrollTop;
+		await userEvent.keyboard("{PageDown}");
+		// precondition: the focused row is no longer rendered
+		await waitFor(() => expect(rowButton.isConnected).toBe(false));
+		await expect(pane).toHaveFocus();
+		await expect(page.scrollTop).toBe(pageTop);
+	},
+};
+
+/**
+ * Focus left the grid for the page (a click outside anything focusable) before
+ * the row that had it is unrendered: the grid does not take focus back.
+ */
+export const Issue3472Item15GridTakesNoFocusOnceLeft: StoryObj<
+	typeof MultiGrid
+> = {
+	render: () => <GridBox {...ROW_BUTTONS_PROPS} />,
+	parameters: { a11y: GRID_A11Y },
+	play: async ({ canvas, canvasElement }) => {
+		const { bottomRight } = getPanes(canvasElement);
+		const rowButton = canvas.getByRole("button", { name: "Select row 2" });
+		rowButton.focus();
+		await expect(rowButton).toHaveFocus();
+		rowButton.blur();
+		await expect(document.body).toHaveFocus();
+		bottomRight.scrollTop = 2000;
+		// precondition: the row that had focus is no longer rendered
+		await waitFor(() => expect(rowButton.isConnected).toBe(false));
+		await expect(document.body).toHaveFocus();
 	},
 };

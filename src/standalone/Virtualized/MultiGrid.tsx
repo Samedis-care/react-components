@@ -14,6 +14,7 @@ import {
 	GridImperativeAPI,
 } from "react-window";
 import { CSSObject, styled, useThemeProps } from "@mui/material";
+import useKeepFocusInside from "../../utils/internal/useKeepFocusInside";
 
 /**
  * Most props do the same as in react-virtualized MultiGrid component
@@ -67,6 +68,12 @@ export interface MultiGridProps {
 	 *
 	 * All four panes call it as a function, so its hooks belong to the pane's
 	 * own cell component, which react-window memoizes.
+	 *
+	 * Cells are rendered only while they are in or near the visible part of
+	 * the grid. When scrolling (or any other change) unrenders the element that
+	 * has the keyboard focus, e.g. a row's checkbox, the focus moves to the
+	 * grid's tab stop (the scrolling pane, or the header pane while there are no
+	 * data rows) without scrolling, instead of falling to the page.
 	 */
 	children: (props: CellComponentProps) => React.ReactElement;
 	noContentRenderer: React.ComponentType;
@@ -88,6 +95,10 @@ const Root = styled("div", { name: "CcMultiGrid", slot: "root" })({
 
 // the class of the pane that is the tab stop
 const TAB_STOP_CLASS = "CcMultiGrid-tabStop";
+
+/** the pane of the grid `root` that is the tab stop */
+const findTabStop = (root: HTMLElement) =>
+	root.querySelector<HTMLElement>(`:scope > .${TAB_STOP_CLASS}`);
 
 // The tab stop draws no outline of its own: the browser paints the outline of
 // a scroll container under its cells, which are positioned, so opaque cells
@@ -302,6 +313,11 @@ const MultiGrid = (inProps: MultiGridProps) => {
 		[fixedColumnCount, fixedRowCount, onCellsRendered],
 	);
 
+	// the focus that scrolling takes from an element of a cell it unrenders
+	// goes to the tab stop, not to the page
+	const rootRef = useRef<HTMLDivElement>(null);
+	useKeepFocusInside(rootRef, findTabStop);
+
 	const topLeftGrid = useRef<GridImperativeAPI>(null);
 	const topRightGrid = useRef<GridImperativeAPI>(null);
 	const bottomLeftGrid = useRef<GridImperativeAPI>(null);
@@ -458,7 +474,7 @@ const MultiGrid = (inProps: MultiGridProps) => {
 	};
 
 	return (
-		<Root style={{ width, height }}>
+		<Root ref={rootRef} style={{ width, height }}>
 			{/* top left */}
 			<VGrid
 				gridRef={topLeftGrid}
