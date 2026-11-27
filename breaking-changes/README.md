@@ -47,6 +47,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [TextFieldWithHelp's info button keeps its click to itself, so ColorInput's picker stays closed](2026-11-27-text-field-with-help-info-click-stays-at-the-button.md) | behavior |
 | 2026-11-27 | [The localized string renderer's params leave out dirty](2026-11-27-localized-string-renderer-params-without-dirty.md) | type |
 | 2026-11-27 | [The number inputs forward refs on React 18](2026-11-27-number-inputs-forward-refs.md) | behavior |
+| 2026-11-27 | [The default Back button follows a CSS-variables theme's color scheme](2026-11-27-default-back-button-follows-color-scheme.md) | behavior |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |

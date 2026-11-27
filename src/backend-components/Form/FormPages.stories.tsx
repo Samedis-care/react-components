@@ -12,6 +12,9 @@ import {
 	Grid,
 	hexToRgb,
 	IconButton,
+	recomposeColor,
+	Theme,
+	ThemeOptions,
 	ThemeProvider,
 	Typography,
 } from "@mui/material";
@@ -459,10 +462,11 @@ export const Issue3503Item28BackButtonHoverDark: StoryObj<PageArgs> = {
 
 /**
  * An app theme that paints the default Back button primary, with its own hover fill when
- * `hover` is set
+ * `hover` is set, made with the theme options `options`
  */
-const primaryBackTheme = (hover: boolean) =>
+const primaryBackTheme = (hover: boolean, options?: ThemeOptions) =>
 	createTheme({
+		...options,
 		components: {
 			CcDefaultFormPageButtons: {
 				styleOverrides: {
@@ -531,6 +535,141 @@ export const Issue3503Item28ThemedBackButtonHover: StoryObj<BackButtonArgs> = {
 		});
 	},
 };
+
+/**
+ * Theme options for both color schemes as CSS theme variables, the default one first; an
+ * element with the class `scheme-light` or `scheme-dark` gives its subtree that scheme
+ */
+const schemesOptions = (
+	defaultColorScheme: "light" | "dark",
+): ThemeOptions => ({
+	cssVariables: { colorSchemeSelector: ".scheme-%s" },
+	colorSchemes: { light: true, dark: true },
+	defaultColorScheme,
+});
+const LIGHT_FIRST_SCHEMES = createTheme(schemesOptions("light"));
+const DARK_FIRST_SCHEMES = createTheme(schemesOptions("dark"));
+// keep the provider's color scheme off the page and out of the storage; MUI types
+// colorSchemeNode only for apps that declare their CSS variables in its types
+const SCHEME_IN_STORY_ONLY = { colorSchemeNode: null, storageManager: null };
+const SCHEME_SX = {
+	bgcolor: "background.default",
+	color: "text.primary",
+	p: 2,
+};
+
+/**
+ * A PersonPage in the color scheme `scheme` of `theme`, a theme of CSS variables, on that
+ * scheme's background
+ */
+const SchemeStory = (props: {
+	theme: Theme;
+	scheme: "light" | "dark";
+	goBack: () => void;
+}) => (
+	<ThemeProvider theme={props.theme} {...SCHEME_IN_STORY_ONLY}>
+		<Box className={`scheme-${props.scheme}`} sx={SCHEME_SX}>
+			<PageStory page={PersonPage} goBack={props.goBack} />
+		</Box>
+	</ThemeProvider>
+);
+
+/**
+ * Checks that `back` has MUI's greys for a contained button without a palette color in the
+ * `mode` palette, with the contrast text of each: `grey[300]` (light) or `grey[800]` (dark) at
+ * rest, `grey.A100` or `grey[700]` under the pointer
+ */
+const expectBackGreys = async (back: HTMLElement, mode: "light" | "dark") => {
+	const { palette } = createTheme({ palette: { mode } });
+	const rest = mode === "light" ? palette.grey[300] : palette.grey[800];
+	await expect(buttonLook(back), `Back at rest in the ${mode} scheme`).toEqual({
+		background: hexToRgb(rest),
+		text: recomposeColor(decomposeColor(palette.getContrastText(rest))),
+	});
+	await expectBackHover(
+		back,
+		mode === "light" ? palette.grey.A100 : palette.grey[700],
+	);
+};
+
+/**
+ * ISSUE-3503-ITEM-33: with CSS theme variables, the default Back button in the dark color
+ * scheme of a theme whose default scheme is light has the dark palette's greys at rest and
+ * under the pointer, not the light ones with dark text.
+ */
+export const Issue3503Item33BackButtonFollowsDarkScheme: StoryObj<PageArgs> = {
+	args: { goBack: fn() },
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<SchemeStory
+			theme={LIGHT_FIRST_SCHEMES}
+			scheme={"dark"}
+			goBack={args.goBack}
+		/>
+	),
+	play: async ({ canvas }) => {
+		await canvas.findByDisplayValue("Alice", undefined, LOAD);
+		await expectBackGreys(canvas.getByRole("button", { name: "Back" }), "dark");
+	},
+};
+
+/**
+ * ISSUE-3503-ITEM-33: with CSS theme variables, the default Back button in the light color
+ * scheme of a theme whose default scheme is dark has the light palette's greys at rest and
+ * under the pointer, not the dark ones with white text.
+ */
+export const Issue3503Item33BackButtonFollowsLightScheme: StoryObj<PageArgs> = {
+	args: { goBack: fn() },
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<SchemeStory
+			theme={DARK_FIRST_SCHEMES}
+			scheme={"light"}
+			goBack={args.goBack}
+		/>
+	),
+	play: async ({ canvas }) => {
+		await canvas.findByDisplayValue("Alice", undefined, LOAD);
+		await expectBackGreys(
+			canvas.getByRole("button", { name: "Back" }),
+			"light",
+		);
+	},
+};
+
+const PRIMARY_BACK_SCHEMES = primaryBackTheme(false, schemesOptions("light"));
+
+/**
+ * ISSUE-3503-ITEM-33: with CSS theme variables, a theme that restyles the default Back button
+ * with `&.${BackButtonDefaultColorClass}:not(.Mui-disabled)` keeps its fill and text in the
+ * dark color scheme too, at rest and under the pointer.
+ */
+export const Issue3503Item33ThemedBackButtonInDarkScheme: StoryObj<BackButtonArgs> =
+	{
+		args: { onClick: fn() },
+		parameters: { a11y: { test: "error" } },
+		render: (args) => (
+			<ThemeProvider theme={PRIMARY_BACK_SCHEMES} {...SCHEME_IN_STORY_ONLY}>
+				<Box className={"scheme-dark"} sx={SCHEME_SX}>
+					<BackActionButton fullWidth={false} onClick={args.onClick}>
+						Back
+					</BackActionButton>
+				</Box>
+			</ThemeProvider>
+		),
+		play: async ({ canvas }) => {
+			const { primary } = PRIMARY_BACK_SCHEMES.palette;
+			const back = canvas.getByRole("button", { name: "Back" });
+			await expect(buttonLook(back), "the themed Back at rest").toEqual({
+				background: hexToRgb(primary.main),
+				text: hexToRgb(primary.contrastText),
+			});
+			await expect(
+				hoverLook(back),
+				"the themed Back under the pointer",
+			).toEqual(buttonLook(back));
+		},
+	};
 
 /**
  * Tooltips appear at once and, when they close, stay fully opaque for a minute before they
