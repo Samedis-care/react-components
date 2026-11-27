@@ -551,3 +551,35 @@ describe("CrudMultiSelect bugs", () => {
 		expect(status).not.toContainElement(alert);
 	});
 });
+
+describe("CrudMultiSelect: renders after the load", () => {
+	it("[TOOLING-CRUD-LOADSTATE-TIMER] a select whose selection loaded within 100ms commits nothing more once it has been in the page for 100ms", async () => {
+		vi.useFakeTimers();
+		try {
+			const be = makeBackend([{ id: "j1", source_id: "1" }]);
+			const onRender = vi.fn();
+			render(
+				<Framework>
+					<React.Profiler id={"select"} onRender={onRender}>
+						{selector(be)}
+					</React.Profiler>
+				</Framework>,
+			);
+			// the connector answers at once: the load, and the reload of the options it
+			// starts (searchDebounceTime 0), are done within 100ms of the mount
+			await act(() => vi.advanceTimersByTimeAsync(50));
+			await act(() => vi.advanceTimersByTimeAsync(40));
+			await settle();
+			expect(
+				screen.getByRole("button", { name: "Remove L1" }),
+			).toBeInTheDocument();
+			onRender.mockClear();
+
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(onRender).not.toHaveBeenCalled();
+			expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
