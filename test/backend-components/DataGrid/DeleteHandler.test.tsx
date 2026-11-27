@@ -202,6 +202,89 @@ describe("useBackendDataGridDeleteHandler onDeleteSettled", () => {
 });
 
 describe("useBackendDataGridDeleteHandler", () => {
+	it("[ISSUE-3506-ITEM-6] a delete rejected with undefined is reported as a failure", async () => {
+		const onDeleteSettled = vi.fn();
+		const customDeleteErrorHandler = vi.fn();
+		const { handleDelete, connector } = renderDeleteHandler({
+			onDeleteSettled,
+			customDeleteErrorHandler,
+		});
+		vi.spyOn(connector, "deleteMultiple").mockRejectedValue(undefined);
+
+		await act(() => handleDelete(false, ["1"], FILTER));
+
+		expect(onDeleteSettled).toHaveBeenCalledTimes(1);
+		expect(
+			onDeleteSettled.mock.calls[0][3],
+			"the error onDeleteSettled gets",
+		).toBeDefined();
+		expect(customDeleteErrorHandler).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3506-ITEM-6] the error dialog shows a reason the connector rejected with as a string", async () => {
+		const { handleDelete, connector } = renderDeleteHandler({});
+		vi.spyOn(connector, "deleteMultiple").mockRejectedValue("HTTP 500");
+
+		await act(() => handleDelete(false, ["1"], FILTER));
+
+		const dialog = await screen.findByRole("dialog", { name: "Error" });
+		expect(dialog).toHaveTextContent("HTTP 500");
+	});
+
+	it("[ISSUE-3506-ITEM-6] a reason that is not an Error reaches onDeleteSettled and customDeleteErrorHandler wrapped in one, with the reason as its cause", async () => {
+		const onDeleteSettled = vi.fn();
+		const customDeleteErrorHandler = vi.fn();
+		const { handleDelete, connector } = renderDeleteHandler({
+			onDeleteSettled,
+			customDeleteErrorHandler,
+		});
+		vi.spyOn(connector, "deleteMultiple").mockRejectedValue("HTTP 500");
+
+		await act(() => handleDelete(false, ["1"], FILTER));
+
+		const error: unknown = onDeleteSettled.mock.calls[0][3];
+		expect(error).toBeInstanceOf(Error);
+		expect(error).toMatchObject({ message: "HTTP 500", cause: "HTTP 500" });
+		expect(customDeleteErrorHandler).toHaveBeenCalledExactlyOnceWith(error);
+	});
+
+	it("[ISSUE-3506-ITEM-6] a delete rejected without a reason announces no success, and its error dialog says that no details are available", async () => {
+		const { handleDelete, connector } = renderDeleteHandler({});
+		vi.spyOn(connector, "deleteMultiple").mockRejectedValue(undefined);
+
+		await act(() => handleDelete(false, ["1"], FILTER));
+
+		const dialog = await screen.findByRole("dialog", { name: "Error" });
+		expect(dialog).toHaveTextContent(
+			ccI18n.t(ERROR_DIALOG + "message", {
+				ERROR: ccI18n.t("common.dialogs.error-no-details"),
+			}),
+		);
+		expect(screen.queryByRole("status"), "a success toast").toBeNull();
+	});
+
+	it("[ISSUE-3506-ITEM-6] the error dialog says that no details are available for an Error without a message", async () => {
+		const onDeleteSettled = vi.fn();
+		const { handleDelete, connector } = renderDeleteHandler({
+			onDeleteSettled,
+		});
+		const error = new Error();
+		vi.spyOn(connector, "deleteMultiple").mockRejectedValue(error);
+
+		await act(() => handleDelete(false, ["1"], FILTER));
+
+		const dialog = await screen.findByRole("dialog", { name: "Error" });
+		expect(dialog).toHaveTextContent(
+			ccI18n.t(ERROR_DIALOG + "message", {
+				ERROR: ccI18n.t("common.dialogs.error-no-details"),
+			}),
+		);
+		expect(
+			onDeleteSettled.mock.calls[0][3],
+			"an Error reaches onDeleteSettled as it is",
+		).toBe(error);
+	});
+
 	it("[ISSUE-3506-ITEM-5] the confirmation uses the singular for one entry", async () => {
 		silenceConsoleError();
 		const { handleDelete } = renderDeleteHandler({
