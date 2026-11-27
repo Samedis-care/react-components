@@ -199,6 +199,42 @@ describe("useBackendDataGridDeleteHandler onDeleteSettled", () => {
 		);
 		expect(customDeleteErrorHandler).not.toHaveBeenCalled();
 	});
+
+	it("[ISSUE-3506-ITEM-8] a failed delete is still reported when onDeleteSettled throws", async () => {
+		const customDeleteErrorHandler = vi.fn();
+		const { handleDelete, connector } = renderDeleteHandler({
+			onDeleteSettled: () => {
+				throw new Error("callback bug");
+			},
+			customDeleteErrorHandler,
+		});
+		const error = new BackendError("locked", "locked");
+		vi.spyOn(connector, "deleteMultiple").mockRejectedValue(error);
+
+		await act(() => handleDelete(false, ["1"], FILTER).catch(() => undefined));
+
+		expect(
+			customDeleteErrorHandler,
+			"the failed delete reached the error handler",
+		).toHaveBeenCalledExactlyOnceWith(error);
+	});
+
+	it("[ISSUE-3506-ITEM-8] the built-in error dialog shows a failed delete when onDeleteSettled throws, and the handler then rejects with what it threw", async () => {
+		const { handleDelete, connector } = renderDeleteHandler({
+			onDeleteSettled: () => {
+				throw new Error("callback bug");
+			},
+		});
+		vi.spyOn(connector, "deleteMultiple").mockRejectedValue(
+			new BackendError("The record is locked", "locked"),
+		);
+
+		await expect(act(() => handleDelete(false, ["1"], FILTER))).rejects.toThrow(
+			"callback bug",
+		);
+		const dialog = await screen.findByRole("dialog", { name: "Error" });
+		expect(dialog).toHaveTextContent("The record is locked");
+	});
 });
 
 describe("useBackendDataGridDeleteHandler", () => {

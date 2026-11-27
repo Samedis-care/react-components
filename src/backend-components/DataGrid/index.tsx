@@ -149,7 +149,10 @@ export interface BackendDataGridProps<M extends ModelUnknown> extends Omit<
 	 *              undefined or a string arrives here as an Error too
 	 * @remarks A failed delete may still have deleted some records. Called after
 	 *          the grid refreshes and before the error is shown, not when the
-	 *          user cancels the confirmation.
+	 *          user cancels the confirmation. If it throws, the delete handler
+	 *          rejects with what it threw, so the grid keeps the selection; a
+	 *          failed delete is still reported first (customDeleteErrorHandler or
+	 *          the built-in error dialog).
 	 */
 	onDeleteSettled?: (
 		inverted: boolean,
@@ -323,30 +326,38 @@ const useBackendDataGridDelete = <M extends ModelUnknown>(
 					});
 				}
 			}
-			onDeleteSettled?.(invert, ids, filter, error);
-			if (!error) return true;
-
-			if (customDeleteErrorHandler) {
-				await customDeleteErrorHandler(error);
-			} else {
-				pushDialog(
-					<ErrorDialog
-						title={t("backend-components.data-grid.delete.error-dialog.title")}
-						message={t(
-							"backend-components.data-grid.delete.error-dialog.message",
-							{
-								ERROR: error.message || t("common.dialogs.error-no-details"),
-							},
-						)}
-						buttons={[
-							{
-								text: t(
-									"backend-components.data-grid.delete.error-dialog.buttons.okay",
-								),
-							},
-						]}
-					/>,
-				);
+			try {
+				onDeleteSettled?.(invert, ids, filter, error);
+			} finally {
+				// a failure is reported also when onDeleteSettled throws, whose throw
+				// then rejects the handler
+				if (error) {
+					if (customDeleteErrorHandler) {
+						await customDeleteErrorHandler(error);
+					} else {
+						pushDialog(
+							<ErrorDialog
+								title={t(
+									"backend-components.data-grid.delete.error-dialog.title",
+								)}
+								message={t(
+									"backend-components.data-grid.delete.error-dialog.message",
+									{
+										ERROR:
+											error.message || t("common.dialogs.error-no-details"),
+									},
+								)}
+								buttons={[
+									{
+										text: t(
+											"backend-components.data-grid.delete.error-dialog.buttons.okay",
+										),
+									},
+								]}
+							/>,
+						);
+					}
+				}
 			}
 			return true;
 		},
@@ -383,7 +394,9 @@ const useBackendDataGridDelete = <M extends ModelUnknown>(
  * @returns The handler, or undefined without enableDelete. The handler resolves false
  *          when the user cancels the confirmation: nothing was deleted, so the grid
  *          keeps the selection. It resolves true once the delete ran, also when it
- *          failed (a failed delete may have deleted some of the records).
+ *          failed (a failed delete may have deleted some of the records). It
+ *          rejects with what onDeleteSettled throws (after a failed delete, once
+ *          the failure is reported).
  * @throws Error during render when enableDelete and enableDeleteAll are set and the
  *         model's connector has no deleteAdvanced
  */
