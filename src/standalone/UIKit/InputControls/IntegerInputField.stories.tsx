@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn } from "storybook/test";
-import { Stack } from "@mui/material";
+import { InputAdornment, Stack } from "@mui/material";
 import IntegerInputField from "./IntegerInputField";
 
 type Props = React.ComponentProps<typeof IntegerInputField>;
@@ -79,6 +79,41 @@ export const Issue3484Item18FullWidthInARow: Story = {
 		const field = input.closest(".MuiFormControl-root")!;
 		await expect(field.getBoundingClientRect().width).toBe(
 			canvas.getByTestId("row").getBoundingClientRect().width,
+		);
+	},
+};
+
+/**
+ * A unit in the end adornment, with an `id` on an element inside it, and that id in
+ * `slotProps.htmlInput["aria-describedby"]`: the field keeps its helper text and adds the unit
+ * to the input's description
+ */
+const unitSlotProps: Props["slotProps"] = {
+	input: {
+		endAdornment: (
+			<InputAdornment position="end">
+				<span id="timeout-unit">s</span>
+			</InputAdornment>
+		),
+	},
+	htmlInput: { "aria-describedby": "timeout-unit" },
+};
+
+/** ISSUE-3484-ITEM-24: a unit beside the field, which a screen reader names with the number */
+export const Issue3484Item24UnitInTheDescription: Story = {
+	args: {
+		label: "Timeout",
+		value: 30,
+		helperText: "At least 1",
+		slotProps: unitSlotProps,
+	},
+	play: async ({ canvas }) => {
+		const input = canvas.getByRole("textbox", { name: "Timeout" });
+		await expect(input).toHaveAccessibleDescription("At least 1 s");
+		const unit = canvas.getByText("s");
+		await expect(unit).toBeVisible();
+		await expect(unit.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+			input.getBoundingClientRect().right,
 		);
 	},
 };

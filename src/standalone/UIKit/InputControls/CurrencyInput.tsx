@@ -2,10 +2,17 @@ import React, {
 	type ForwardedRef,
 	useCallback,
 	useEffect,
+	useId,
 	useMemo,
 	useState,
 } from "react";
-import { TextFieldProps } from "@mui/material";
+import {
+	InputAdornment,
+	InputBaseComponentProps,
+	InputProps,
+	TextFieldProps,
+	Typography,
+} from "@mui/material";
 import TextFieldWithHelp, {
 	TextFieldWithHelpProps,
 } from "../TextFieldWithHelp";
@@ -14,9 +21,12 @@ import useCurrentLocale from "../../../utils/useCurrentLocale";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import useCommitOnEnter from "../../../utils/internal/useCommitOnEnter";
 import addSlotAttributes from "../../../utils/internal/addSlotAttributes";
+import accessSlotProps from "../../../utils/internal/accessSlotProps";
 import formatLocalizedNumber, {
 	type CurrencyFallback,
+	type CurrencyPlacement,
 	getCurrencyFallback,
+	getCurrencyPlacement,
 	isWellFormedCurrency,
 	removeCurrencyText,
 } from "../../../utils/internal/formatLocalizedNumber";
@@ -45,10 +55,21 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	 *   the currency out: the plain amount ("1,234.50").
 	 *
 	 * Both round to two decimals, and the field reads back the text it shows.
+	 *
+	 * While the field holds no amount (`value` is `null`), it shows the
+	 * currency beside the input, on the side where the language puts it
+	 * (before the number in en, after it in de): the symbol ("€"), the code of
+	 * a currency `Intl` doesn't know, or the text of a malformed currency;
+	 * nothing while the currency is missing. The currency is also part of the input's
+	 * description, after the helper text and before the ids given in
+	 * `slotProps.htmlInput["aria-describedby"]` (in a form, its message). An
+	 * amount names the currency in its own text ("€1,234.50"), so the field
+	 * shows it there only.
 	 */
 	currency: string;
 	/**
-	 * The current value or null if not set
+	 * The amount, or `null` for an empty field, which shows the currency beside
+	 * the input (see `currency`)
 	 */
 	value: number | null;
 	/**
@@ -84,6 +105,80 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	disableErrorReporting?: boolean;
 }
 
+/**
+ * Shows the currency beside the input, next to its text: after the start
+ * adornment of `slotProps.input` if the language puts the currency before the
+ * number, else before the content of its end adornment. The currency describes
+ * the input before the ids in `slotProps.htmlInput["aria-describedby"]` (in a
+ * form, its message), as it is shown above them; TextFieldWithHelp puts the
+ * helper text first.
+ * @param slotProps The caller's `slotProps`
+ * @param currency The currency and its side
+ * @param id The id of the element that shows the currency, for the input's
+ * description
+ * @returns A copy of `slotProps` whose `input` and `htmlInput` slots, both
+ * functions, add the currency to what the caller's give (objects or functions)
+ */
+const addCurrency = (
+	slotProps: TextFieldProps["slotProps"],
+	currency: CurrencyPlacement,
+	id: string,
+): TextFieldProps["slotProps"] => ({
+	...slotProps,
+	htmlInput: (ownerState: unknown) => {
+		const own = accessSlotProps(
+			ownerState,
+			slotProps?.htmlInput as
+				| InputBaseComponentProps
+				| ((ownerState: unknown) => InputBaseComponentProps)
+				| undefined,
+		);
+		return {
+			...own,
+			"aria-describedby": [id, own?.["aria-describedby"]]
+				.filter(Boolean)
+				.join(" "),
+		};
+	},
+	input: (ownerState: unknown) => {
+		const own = accessSlotProps(
+			ownerState,
+			slotProps?.input as
+				InputProps | ((ownerState: unknown) => InputProps) | undefined,
+		);
+		if (currency.before) {
+			return {
+				...own,
+				startAdornment: (
+					<>
+						{own?.startAdornment}
+						<InputAdornment position="start" id={id}>
+							{currency.text}
+						</InputAdornment>
+					</>
+				),
+			};
+		}
+		// TextFieldWithHelp shows the content of the end adornment (a text, or
+		// the children of an element) in an InputAdornment of its own
+		const end = own?.endAdornment;
+		return {
+			...own,
+			endAdornment: (
+				<>
+					<Typography id={id} color="textSecondary">
+						{currency.text}
+					</Typography>
+					{typeof end === "string"
+						? end
+						: (end as React.ReactElement<{ children?: React.ReactNode }>)?.props
+								?.children}
+				</>
+			),
+		};
+	},
+});
+
 const CurrencyInput = (
 	props: CurrencyInputProps &
 		Omit<
@@ -118,6 +213,20 @@ const CurrencyInput = (
 				? { options: numberFormatOptions, currencyText: null }
 				: getCurrencyFallback(numberFormatOptions),
 		[currency, numberFormatOptions],
+	);
+	// the currency beside a field without an amount, and its side; an amount
+	// shows it in its text
+	const currencyPlacement = useMemo(
+		() => (value == null ? getCurrencyPlacement(locale, readFormat) : null),
+		[locale, readFormat, value],
+	);
+	const currencyId = useId();
+	const slotProps = useMemo(
+		() =>
+			currencyPlacement
+				? addCurrency(muiProps.slotProps, currencyPlacement, currencyId)
+				: muiProps.slotProps,
+		[currencyId, currencyPlacement, muiProps.slotProps],
 	);
 	const formatNumber = useCallback(
 		(value: number | null) =>
@@ -215,7 +324,7 @@ const CurrencyInput = (
 						})
 					: muiProps.helperText
 			}
-			slotProps={addSlotAttributes(muiProps.slotProps, "htmlInput", {
+			slotProps={addSlotAttributes(slotProps, "htmlInput", {
 				inputMode: "decimal",
 				// on the input, where it wins over a type passed as a prop or in
 				// slotProps.htmlInput: the formatted text is no value of a number input
@@ -233,5 +342,8 @@ const CurrencyInput = (
  * A text field for an amount of money in a currency, formatted in the
  * components-care language. A `ref` gets the field's root `<div>` (MUI's
  * `FormControl`), as on MUI's `TextField`; `inputRef` gets the `<input>`.
+ *
+ * Without an amount, the field shows the currency beside the input, as an
+ * `InputAdornment`, and the input's description names it (see `currency`).
  */
 export default React.memo(React.forwardRef(CurrencyInput));

@@ -180,5 +180,31 @@ const DecimalInputField = (
  * A text field for a decimal number, formatted in the components-care
  * language. A `ref` gets the field's root `<div>` (MUI's `FormControl`), as on
  * MUI's `TextField`; `inputRef` gets the `<input>`.
+ *
+ * A unit ("s", "kg") goes into `slotProps.input.endAdornment`, as on MUI's
+ * `TextField`. To make it part of the input's description, so that a screen
+ * reader names it with the number, give an element inside the adornment an
+ * `id` that is unique on the page, and pass that id in
+ * `slotProps.htmlInput["aria-describedby"]`: the description is then the
+ * helper text followed by the unit. The `id` goes on an element inside the
+ * `InputAdornment`, not on the `InputAdornment`, as the field shows the
+ * adornment's content in an `InputAdornment` of its own:
+ * ```tsx
+ * <DecimalInputField
+ *   label="Timeout"
+ *   value={timeout}
+ *   onChange={handleTimeout}
+ *   slotProps={{
+ *     input: {
+ *       endAdornment: (
+ *         <InputAdornment position="end">
+ *           <span id="timeout-unit">s</span>
+ *         </InputAdornment>
+ *       ),
+ *     },
+ *     htmlInput: { "aria-describedby": "timeout-unit" },
+ *   }}
+ * />
+ * ```
  */
 export default React.memo(React.forwardRef(DecimalInputField));

@@ -22,6 +22,11 @@ import DecimalInputField, {
 } from "../../src/standalone/UIKit/InputControls/DecimalInputField";
 import ccI18n from "../../src/i18n";
 import userEvent from "@testing-library/user-event";
+import { IconButton, InputAdornment } from "@mui/material";
+import {
+	computeAccessibleDescription,
+	computeAccessibleName,
+} from "dom-accessibility-api";
 import IntegerInputField from "../../src/standalone/UIKit/InputControls/IntegerInputField";
 import type { ModelDataTypeDecimalCurrencyRendererCCParams } from "../../src/backend-integration/Model/Types/Renderers/UIKit/RendererDecimalCurrency";
 import type { ModelDataTypeDecimalRendererCCParams } from "../../src/backend-integration/Model/Types/Renderers/UIKit/RendererDecimal";
@@ -941,6 +946,199 @@ describe("CurrencyInput", () => {
 			fireEvent.blur(field("Amount"));
 			expect(Object.is(reported(onValue).at(-1), 0)).toBe(true);
 			expect(field("Amount")).toHaveValue("€0.00");
+		});
+
+		it("[ISSUE-3484-ITEM-24] tells which currency an empty field takes", () => {
+			render(
+				<CurrencyInput
+					label="Price"
+					currency="EUR"
+					value={null}
+					onChange={noop}
+				/>,
+			);
+			const input = field("Price");
+			expect(
+				`${computeAccessibleName(input)} ${computeAccessibleDescription(input)}`,
+			).toMatch(/€|EUR/);
+		});
+
+		it("[ISSUE-3484-ITEM-24] shows the currency of an empty field beside the input, where the language puts it", async () => {
+			render(
+				<CurrencyInput
+					label="Price"
+					currency="EUR"
+					value={null}
+					onChange={noop}
+				/>,
+			);
+			expect(field("Price")).toHaveAccessibleDescription("€");
+			// en: before the number
+			expect(
+				screen.getByText("€").compareDocumentPosition(field("Price")) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			await setLanguage("de");
+			expect(field("Price")).toHaveAccessibleDescription("€");
+			// de: after it
+			expect(
+				screen.getByText("€").compareDocumentPosition(field("Price")) &
+					Node.DOCUMENT_POSITION_PRECEDING,
+			).toBeTruthy();
+		});
+
+		it("[ISSUE-3484-ITEM-24] keeps the currency beside the typed text until the amount is committed, which then names it", () => {
+			const onValue: ValueSpy = vi.fn();
+			const { rerender } = render(
+				<Controlled initial={null} onValue={onValue}>
+					{(value, onChange) => (
+						<CurrencyInput
+							label="Price"
+							currency="EUR"
+							value={value}
+							onChange={onChange}
+						/>
+					)}
+				</Controlled>,
+			);
+			fireEvent.change(field("Price"), { target: { value: "5" } });
+			expect(screen.getByText("€")).toBeInTheDocument();
+			expect(field("Price")).toHaveAccessibleDescription("€");
+			fireEvent.blur(field("Price"));
+			expect(reported(onValue)).toEqual([5]);
+			expect(field("Price")).toHaveValue("€5.00");
+			expect(screen.queryByText("€")).toBeNull();
+			expect(field("Price")).not.toHaveAttribute("aria-describedby");
+			// an amount from the parent too, and null brings the currency back
+			rerender(
+				<CurrencyInput
+					label="Price"
+					currency="EUR"
+					value={7}
+					onChange={noop}
+				/>,
+			);
+			expect(screen.queryByText("€")).toBeNull();
+			rerender(
+				<CurrencyInput
+					label="Price"
+					currency="EUR"
+					value={null}
+					onChange={noop}
+				/>,
+			);
+			expect(field("Price")).toHaveAccessibleDescription("€");
+		});
+
+		it.each([
+			["an object", { "aria-describedby": "form-message" }],
+			["a function", () => ({ "aria-describedby": "form-message" })],
+		])(
+			"[ISSUE-3484-ITEM-24] names the currency after the helper text and before the caller's description, given in slotProps.htmlInput as %s",
+			(_, htmlInput) => {
+				render(
+					<>
+						<CurrencyInput
+							label="Price"
+							currency="JPY"
+							value={null}
+							onChange={noop}
+							helperText="Net of tax"
+							slotProps={{ htmlInput }}
+						/>
+						<span id="form-message">Too high</span>
+					</>,
+				);
+				expect(field("Price")).toHaveAccessibleDescription(
+					"Net of tax ¥ Too high",
+				);
+			},
+		);
+
+		it.each([
+			["XYZ", "XYZ"],
+			["EURO", "EURO"],
+		])(
+			"[ISSUE-3484-ITEM-24] shows the currency %j of an empty field as %j",
+			(currency, shown) => {
+				render(
+					<CurrencyInput
+						label="Price"
+						currency={currency}
+						value={null}
+						onChange={noop}
+					/>,
+				);
+				expect(field("Price")).toHaveAccessibleDescription(shown);
+				expect(screen.getByText(shown)).toBeInTheDocument();
+			},
+		);
+
+		it("[ISSUE-3484-ITEM-24] shows nothing beside an empty field while the currency is missing", () => {
+			render(
+				<CurrencyInput
+					label="Price"
+					currency=""
+					value={null}
+					onChange={noop}
+				/>,
+			);
+			expect(field("Price")).not.toHaveAttribute("aria-describedby");
+			expect(document.querySelector(".MuiInputAdornment-root")).toBeNull();
+		});
+
+		it("[ISSUE-3484-ITEM-24] puts the currency next to the text, inside the caller's start adornment and before the content of its end adornment", async () => {
+			render(
+				<CurrencyInput
+					label="Price"
+					currency="EUR"
+					value={null}
+					onChange={noop}
+					slotProps={{
+						input: {
+							startAdornment: (
+								<InputAdornment position="start">Net</InputAdornment>
+							),
+						},
+					}}
+				/>,
+			);
+			// en: the caller's start adornment, the currency, the input
+			expect(
+				screen.getByText("Net").compareDocumentPosition(screen.getByText("€")) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(field("Price")).toHaveAccessibleDescription("€");
+			cleanup();
+			await setLanguage("de");
+			render(
+				<CurrencyInput
+					label="Price"
+					currency="EUR"
+					value={null}
+					onChange={noop}
+					// a function, as a slot may be given
+					slotProps={{
+						input: () => ({
+							endAdornment: (
+								<InputAdornment position="end">
+									<IconButton aria-label="Edit">x</IconButton>
+								</InputAdornment>
+							),
+						}),
+					}}
+				/>,
+			);
+			// de: the input, the currency, the caller's button, in one adornment
+			const edit = screen.getByRole("button", { name: "Edit" });
+			expect(
+				screen.getByText("€").compareDocumentPosition(edit) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(document.querySelectorAll(".MuiInputAdornment-root")).toHaveLength(
+				1,
+			);
+			expect(field("Price")).toHaveAccessibleDescription("€");
 		});
 	});
 	describe("text that does not parse", () => {
@@ -2190,4 +2388,54 @@ describe("all three number inputs", () => {
 		expect(field("Total")).toBeDisabled();
 		expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
 	});
+});
+
+describe("a unit beside a number input", () => {
+	it.each([
+		[
+			"DecimalInputField",
+			(
+				slotProps: React.ComponentProps<typeof DecimalInputField>["slotProps"],
+			) => (
+				<DecimalInputField
+					label="Timeout"
+					value={null}
+					onChange={noop}
+					helperText="At least 1"
+					slotProps={slotProps}
+				/>
+			),
+		],
+		[
+			"IntegerInputField",
+			(
+				slotProps: React.ComponentProps<typeof IntegerInputField>["slotProps"],
+			) => (
+				<IntegerInputField
+					label="Timeout"
+					value={null}
+					onChange={noop}
+					helperText="At least 1"
+					slotProps={slotProps}
+				/>
+			),
+		],
+	])(
+		"[ISSUE-3484-ITEM-24] %s: a unit tied as documented follows the helper text in the input's description",
+		(_name, renderField) => {
+			render(
+				renderField({
+					input: {
+						endAdornment: (
+							<InputAdornment position="end">
+								<span id="timeout-unit">s</span>
+							</InputAdornment>
+						),
+					},
+					htmlInput: { "aria-describedby": "timeout-unit" },
+				}),
+			);
+			expect(field("Timeout")).toHaveAccessibleDescription("At least 1 s");
+		},
+	);
 });

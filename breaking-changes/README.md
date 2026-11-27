@@ -103,6 +103,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [Notifications: ages advance and expired notifications leave while it is mounted](2026-11-27-notifications-ages-and-expiry-advance.md) | behavior |
 | 2026-11-27 | [TextFieldWithHelp's info button keeps its click to itself, so ColorInput's picker stays closed](2026-11-27-text-field-with-help-info-click-stays-at-the-button.md) | behavior |
 | 2026-11-27 | [The localized string renderer's params leave out dirty](2026-11-27-localized-string-renderer-params-without-dirty.md) | type |
+| 2026-11-27 | [An empty CurrencyInput shows its currency beside the input](2026-11-27-currency-input-shows-currency-when-empty.md) | behavior |
 | 2026-11-27 | [The number inputs take no `type`, `multiline` or `select`, and their input stays a single-line text box](2026-11-27-number-inputs-text-box-only.md) | type, behavior |
 | 2026-11-27 | [The number inputs forward refs on React 18](2026-11-27-number-inputs-forward-refs.md) | behavior |
 | 2026-11-27 | [The default Back button follows a CSS-variables theme's color scheme](2026-11-27-default-back-button-follows-color-scheme.md) | behavior |

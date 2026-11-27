@@ -146,6 +146,8 @@ describe("Form accessibility: bugs", () => {
 			"a currency field",
 			new ModelDataTypeDecimalCurrencyRendererCC({ currency: "EUR" }),
 			self,
+			// an empty currency field names its currency first (ISSUE-3484-ITEM-24)
+			"€ Probe is wrong",
 		],
 		["a color field", new ModelDataTypeColorRendererCC(), self],
 		["a checkbox", new ModelDataTypeBooleanCheckboxRendererMUI(), self],
@@ -160,9 +162,9 @@ describe("Form accessibility: bugs", () => {
 		["a select", new ModelDataTypeEnumSelectRendererMUI(options, ""), self],
 	] as const)(
 		"[ISSUE-3501-ITEM-13] %s: after a failed submit its message is its description and it is marked invalid",
-		async (_, type, invalid) => {
+		async (_, type, invalid, description: string = "Probe is wrong") => {
 			const control = await submitProbe(type);
-			expect(control).toHaveAccessibleDescription("Probe is wrong");
+			expect(control).toHaveAccessibleDescription(description);
 			const marked = invalid(control);
 			expect(marked.length).toBeGreaterThan(0);
 			marked.forEach((element) =>
@@ -354,6 +356,9 @@ describe("Form accessibility: bugs", () => {
 			new ModelDataTypeDecimalCurrencyRendererCC({ currency: "EUR" }),
 			".",
 			"Enter a number, such as €1,234.56",
+			// an empty currency field names its currency after its own message, before the
+			// form's (ISSUE-3484-ITEM-24)
+			"€ ",
 		],
 		[
 			"an integer field",
@@ -363,16 +368,16 @@ describe("Form accessibility: bugs", () => {
 		],
 	] as const)(
 		"[ISSUE-3484-ITEM-33] %s: its own message about the typed text and the form's message both describe it",
-		async (_, type, text, ownMessage) => {
+		async (_, type, text, ownMessage, currency: string = "") => {
 			const control = await submitProbe(type);
-			expect(control).toHaveAccessibleDescription("Probe is wrong");
+			expect(control).toHaveAccessibleDescription(`${currency}Probe is wrong`);
 			fireEvent.focus(control);
 			fireEvent.change(control, { target: { value: text } });
 			fireEvent.blur(control);
 			await settle();
 			expect(control).toHaveAttribute("aria-invalid", "true");
 			expect(control).toHaveAccessibleDescription(
-				`${ownMessage} Probe is wrong`,
+				`${ownMessage} ${currency}Probe is wrong`,
 			);
 		},
 	);
