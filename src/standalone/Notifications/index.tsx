@@ -124,6 +124,13 @@ export interface NotificationsProps {
 	>;
 	/**
 	 * Callback which is fired by the infinite scroll to load old notifications
+	 *
+	 * Called while the popover is open and the list is near its bottom (see
+	 * InfiniteScroll's `loadMoreBottom`): when it is scrolled there, and when
+	 * the popover opens or a new `notifications` array arrives while the
+	 * notifications do not fill the list. Not called while the popover is
+	 * closed or closes: a call that still waits then is dropped. Return
+	 * early once there is nothing more to load.
 	 */
 	loadRead: NonNullable<InfiniteScrollProps["loadMoreBottom"]>;
 	/**
@@ -134,7 +141,8 @@ export interface NotificationsProps {
 	 * opens and the notifications fill the list (see InfiniteScroll's
 	 * `loadMoreTop`). Add what it loads to the start of `notifications`: the
 	 * new notifications stay out of view above the ones shown until the user
-	 * scrolls up. Pass `undefined` while there is nothing more to load.
+	 * scrolls up. Pass `undefined` while there is nothing more to load. Like
+	 * `loadRead`, it is only called while the popover is open.
 	 */
 	loadUnread: InfiniteScrollProps["loadMoreTop"] | undefined;
 	/**
@@ -182,6 +190,13 @@ export interface NotificationsProps {
 	notificationRenderer?: React.ComponentType<Notification>;
 	/**
 	 * The notifications to display (should be updated by loadMore)
+	 *
+	 * The rows render again when this array, `notificationRenderer` or the
+	 * list's `classes` change, or a notification expires; other renders of
+	 * Notifications leave them as they are. Pass a new array, with a new
+	 * object for a notification that changed, rather than changing one in
+	 * place. Keep the array while nothing changed: a new one lets the list
+	 * check again whether it needs more (see `loadRead`).
 	 */
 	notifications: Notification[];
 	/**
@@ -586,6 +601,37 @@ const Notifications = (inProps: NotificationsProps) => {
 		return () => window.clearTimeout(timeout);
 	}, [announcement]);
 
+	// the rows, InfiniteScroll's children, are created again only when what
+	// they show changes: new children run its fill check, which calls loadRead
+	// while the list is short. They show the notifications that expire no
+	// earlier than the next expiry, the same as `notifications`, but found
+	// from the props and nextExpiry: those change with the array or at an
+	// expiry, not on the renders in between (an expiry check, an
+	// announcement, the one that closes the popover, a parent's render).
+	const listClassName = classes?.list;
+	const listItemClassName = classes?.listItem;
+	const rows = useMemo(() => {
+		const shown = props.notifications.filter(
+			(not) => getExpiry(not) >= nextExpiry,
+		);
+		if (shown.length === 0) return null;
+		return (
+			<StyledList role={"list"} className={listClassName}>
+				{shown.map((notification) => (
+					<StyledListItem key={notification.id} className={listItemClassName}>
+						<Renderer {...notification} />
+					</StyledListItem>
+				))}
+			</StyledList>
+		);
+	}, [
+		props.notifications,
+		nextExpiry,
+		Renderer,
+		listClassName,
+		listItemClassName,
+	]);
+
 	return (
 		<div className={className}>
 			<IconButton
@@ -649,24 +695,16 @@ const Notifications = (inProps: NotificationsProps) => {
 						</Grid>
 						<Grid size={12}>
 							<StyledInfiniteScroll
-								loadMoreBottom={loadRead}
-								loadMoreTop={loadUnread}
+								// loads only while the popover is open: not for a list
+								// that closes (a call that still waits is dropped) or
+								// stays mounted while closed
+								loadMoreBottom={open ? loadRead : undefined}
+								loadMoreTop={open ? loadUnread : undefined}
 								className={classes?.notificationArea}
 								role={"region"}
 								aria-labelledby={headerId}
 							>
-								{notifications.length > 0 && (
-									<StyledList role={"list"} className={classes?.list}>
-										{notifications.map((notification) => (
-											<StyledListItem
-												key={notification.id}
-												className={classes?.listItem}
-											>
-												<Renderer {...notification} />
-											</StyledListItem>
-										))}
-									</StyledList>
-								)}
+								{rows}
 							</StyledInfiniteScroll>
 						</Grid>
 					</Grid>

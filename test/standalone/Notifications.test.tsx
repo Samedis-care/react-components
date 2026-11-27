@@ -306,6 +306,10 @@ const advance = (ms: number) =>
 	act(() => {
 		vi.advanceTimersByTime(ms);
 	});
+const pressEscape = () =>
+	fireEvent.keyDown(document.activeElement ?? document.body, {
+		key: "Escape",
+	});
 
 /**
  * Browsers convert a timer delay to a 32-bit integer (NaN and ±Infinity become
@@ -454,6 +458,126 @@ describe("Notifications: polling with loadLatest", () => {
 		});
 		expect(second).toHaveBeenCalledTimes(2);
 		expect(first, "only the mount call").toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("Notifications: loadRead and loadUnread", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		cleanup();
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	it("[ISSUE-3468-ITEM-6] does not call loadRead when the popover closes", () => {
+		const loadRead = vi.fn();
+		const { bell } = renderN(
+			base({ loadRead, notifications: [mk({ id: "1" })] }),
+		);
+		const callsAfterEachStep: number[] = [];
+		for (let i = 0; i < 3; i++) {
+			fireEvent.click(bell);
+			advance(400);
+			callsAfterEachStep.push(loadRead.mock.calls.length);
+			pressEscape();
+			advance(800);
+			callsAfterEachStep.push(loadRead.mock.calls.length);
+		}
+		expect(
+			callsAfterEachStep,
+			"loadRead calls after open, close, open, close, open, close",
+		).toEqual([1, 1, 2, 2, 3, 3]);
+	});
+
+	it("[ISSUE-3468-ITEM-6] does not call loadRead when the popover closes before the list was filled", () => {
+		const loadRead = vi.fn();
+		const { bell } = renderN(
+			base({ loadRead, notifications: [mk({ id: "1" })] }),
+		);
+		fireEvent.click(bell);
+		advance(50);
+		pressEscape();
+		advance(800);
+		expect(loadRead, "closed 50 ms after opening").not.toHaveBeenCalled();
+		fireEvent.click(bell);
+		advance(400);
+		expect(loadRead, "the fill of the next open").toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3468-ITEM-6] does not call loadRead when new notifications arrive while the popover closes", () => {
+		const loadRead = vi.fn();
+		const props = base({ loadRead, notifications: [mk({ id: "1" })] });
+		const { bell, rerenderN } = renderN(props);
+		fireEvent.click(bell);
+		advance(400);
+		expect(loadRead).toHaveBeenCalledTimes(1);
+		pressEscape();
+		rerenderN({
+			...props,
+			notifications: [mk({ id: "2" }), ...props.notifications],
+		});
+		advance(800);
+		expect(loadRead, "only the fill of the open").toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3468-ITEM-6] does not call loadRead while a popover that stays mounted is closed", () => {
+		const loadRead = vi.fn();
+		const props = base({
+			loadRead,
+			notifications: [mk({ id: "1" })],
+			PopoverProps: { keepMounted: true },
+		});
+		const { bell, rerenderN } = renderN(props);
+		advance(400);
+		rerenderN({
+			...props,
+			notifications: [mk({ id: "2" }), ...props.notifications],
+		});
+		advance(400);
+		expect(loadRead, "while closed").not.toHaveBeenCalled();
+		fireEvent.click(bell);
+		advance(400);
+		expect(loadRead, "the fill once it opens").toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3468-ITEM-6] does not call loadRead again while open on renders that leave the notifications shown as they are", () => {
+		const loadRead = vi.fn();
+		const props = base({
+			loadRead,
+			classes: { notificationArea: AREA },
+			notifications: [
+				mk({ id: "1" }),
+				// checked for its expiry once a minute
+				mk({ id: "2", expires: new Date(Date.now() + 120 * MINUTE) }),
+			],
+		});
+		const { bell, rerenderN } = renderN(props);
+		fireEvent.click(bell);
+		advance(400);
+		expect(loadRead, "the fill of the open").toHaveBeenCalledTimes(1);
+		// a parent's render with other props (the rise of the count is
+		// announced, another render) and the same notifications
+		rerenderN({
+			...props,
+			unreadCount: 5,
+			classes: { notificationArea: AREA },
+		});
+		advance(400);
+		expect(loadRead, "after a parent's render").toHaveBeenCalledTimes(1);
+		// one act per check: each renders, and the next gives a fill time to run
+		for (let i = 0; i < 3; i++) advance(MINUTE);
+		advance(400);
+		expect(loadRead, "after three expiry checks").toHaveBeenCalledTimes(1);
+		rerenderN({
+			...props,
+			notifications: [mk({ id: "3" }), ...props.notifications],
+		});
+		expect(
+			within(areaEl()).getByText("Message 3"),
+			"a new array is shown",
+		).toBeInTheDocument();
 	});
 });
 
