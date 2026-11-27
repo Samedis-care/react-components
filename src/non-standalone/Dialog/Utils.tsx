@@ -11,7 +11,11 @@ import { InfoDialog } from "./InfoDialog";
 import i18n from "../../i18n";
 import { ErrorDialog } from "./ErrorDialog";
 import type { ValidationResult } from "../../backend-components/Form/Form";
-import { isValidationError } from "../../backend-components";
+// From the defining file, not the backend-components index: the standalone MultiSelect
+// imports this file, and that index loads the DataGrid, whose backend filter styles
+// BackendMultipleSelect (built on MultiSelect), so importing that selector first would hand
+// the filter an undefined component.
+import { isValidationError } from "../../backend-components/Form/ValidationError";
 import { pushDialogPromise } from "./pushDialogPromise";
 
 /**

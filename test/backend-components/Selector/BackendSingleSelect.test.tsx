@@ -2,8 +2,6 @@
  * BackendSingleSelect over a model of people (backendSelectorFixture): which record the
  * field shows for `selected`, and the search request.
  */
-// first: BackendSingleSelect cannot be the first components-care module imported (import cycle)
-import "../../../src/standalone";
 import React, { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {

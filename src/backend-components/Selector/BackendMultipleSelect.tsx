@@ -1,17 +1,19 @@
 import React, { useCallback, useMemo } from "react";
 import { useThemeProps } from "@mui/material";
-import {
+// From the defining files, not the standalone index: that index loads the DataGrid, whose
+// backend filter styles this component, so importing this module first would hand the
+// filter an undefined component.
+import BaseSelector, {
 	BaseSelectorLoadResult,
 	BaseSelectorProps,
-	MultiSelectorData,
 	SelectorLruOptions,
-} from "../../standalone";
+} from "../../standalone/Selector/BaseSelector";
+import { MultiSelectorData } from "../../standalone/Selector/MultiSelect";
 import { ModelUnknown } from "../../backend-integration/Model/Model";
 import {
 	BackendMultiSelectProps,
 	useSelectedCache,
 } from "./BackendMultiSelect";
-import BaseSelector from "../../standalone/Selector/BaseSelector";
 import useDebouncedLoad from "./useDebouncedLoad";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 

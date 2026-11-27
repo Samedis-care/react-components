@@ -6,13 +6,16 @@ import React, {
 	useState,
 } from "react";
 import { useThemeProps } from "@mui/material";
+// From the defining files, not the standalone index: that index loads the DataGrid, whose
+// backend filter styles this component, so importing this module first would hand the
+// filter an undefined component.
 import {
 	BaseSelectorData,
 	BaseSelectorLoadResult,
 	BaseSelectorProps,
 	SelectorLruOptions,
-	SingleSelect,
-} from "../../standalone";
+} from "../../standalone/Selector/BaseSelector";
+import SingleSelect from "../../standalone/Selector/SingleSelect";
 import {
 	ModelRecord,
 	ModelUnknown,

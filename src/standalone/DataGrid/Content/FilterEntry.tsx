@@ -40,7 +40,9 @@ import {
 } from "../../../utils/dateOnlyUtils";
 import { SelectChangeEvent } from "@mui/material/Select";
 import moment, { Moment } from "moment";
-import { BackendMultiSelect } from "../../../backend-components";
+// From the defining file, not the backend-components index: that index loads the Form, CRUD
+// and the backend DataGrid, which import this DataGrid, an import cycle
+import BackendMultiSelect from "../../../backend-components/Selector/BackendMultiSelect";
 
 /**
  * A custom filter's value1 is what its setFilter stored, as JSON. A value1 that

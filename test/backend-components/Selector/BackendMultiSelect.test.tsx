@@ -3,8 +3,6 @@
  * and its display cache useSelectedCache (shared with BackendMultipleSelect and
  * BackendMultiSelectWithTags): how the selected ids are resolved and listed.
  */
-// first: BackendMultipleSelect cannot be the first components-care module imported (import cycle)
-import "../../../src/standalone";
 import React, { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
