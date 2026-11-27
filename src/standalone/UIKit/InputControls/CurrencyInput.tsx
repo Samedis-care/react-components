@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+	type ForwardedRef,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import { TextFieldProps } from "@mui/material";
 import TextFieldWithHelp, {
 	TextFieldWithHelpProps,
@@ -73,6 +79,7 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 
 const CurrencyInput = (
 	props: CurrencyInputProps & Omit<TextFieldProps, "onChange" | "value">,
+	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const {
 		value,
@@ -184,6 +191,7 @@ const CurrencyInput = (
 	return (
 		<TextFieldWithHelp
 			{...muiProps}
+			ref={ref}
 			value={lastChangeEvent ? valueInternal : valueFormatted}
 			onChange={handleChange}
 			onBlur={handleBlur}
@@ -204,4 +212,9 @@ const CurrencyInput = (
 	);
 };
 
-export default React.memo(CurrencyInput);
+/**
+ * A text field for an amount of money in a currency, formatted in the
+ * components-care language. A `ref` gets the field's root `<div>` (MUI's
+ * `FormControl`), as on MUI's `TextField`; `inputRef` gets the `<input>`.
+ */
+export default React.memo(React.forwardRef(CurrencyInput));

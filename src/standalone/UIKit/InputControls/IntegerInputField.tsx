@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { type ForwardedRef, useCallback, useState } from "react";
 import { TextFieldProps } from "@mui/material";
 import { useForkRef } from "@mui/material/utils";
 import TextFieldWithHelp, {
@@ -105,6 +105,7 @@ interface TypedText {
  */
 const IntegerInputField = (
 	props: IntegerInputFieldProps & Omit<TextFieldProps, "onChange" | "value">,
+	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const { value, onChange, onBlur, noFormat, ...muiProps } = props;
 	const { t } = useCCTranslations();
@@ -171,6 +172,7 @@ const IntegerInputField = (
 	return (
 		<TextFieldWithHelp
 			{...muiProps}
+			ref={ref}
 			inputRef={inputRef}
 			value={shownText}
 			onChange={handleChange}
@@ -192,4 +194,9 @@ const IntegerInputField = (
 	);
 };
 
-export default React.memo(IntegerInputField);
+/**
+ * A text field for a whole number, grouped in the components-care language
+ * unless `noFormat`. A `ref` gets the field's root `<div>` (MUI's
+ * `FormControl`), as on MUI's `TextField`; `inputRef` gets the `<input>`.
+ */
+export default React.memo(React.forwardRef(IntegerInputField));

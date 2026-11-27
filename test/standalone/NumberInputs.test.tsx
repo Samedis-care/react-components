@@ -1966,6 +1966,33 @@ describe("all three number inputs", () => {
 				expect.objectContaining({ disabled: true }),
 			);
 		});
+
+		it("[ISSUE-3484-ITEM-16] gives a ref the field's root, as MUI's TextField does, and inputRef the input", () => {
+			const ref = React.createRef<HTMLDivElement>();
+			const inputRef = React.createRef<HTMLInputElement>();
+			const { container } = render(
+				make({ label: "Qty", value: 2, onChange: noop, ref, inputRef }),
+			);
+			const root = container.firstElementChild;
+			expect(root).toHaveClass("MuiFormControl-root");
+			expect(ref.current).toBe(root);
+			expect(inputRef.current).toBe(field("Qty"));
+		});
+	});
+
+	it("[ISSUE-3484-ITEM-16] forward refs on React 18 too: the inputs are memo(forwardRef(...))", () => {
+		// React 18 passes no ref to a plain function component;
+		// the tests run React 19, where ref is a prop
+		type MemoShape = { type: { $$typeof?: symbol } };
+		const inputs = { CurrencyInput, DecimalInputField, IntegerInputField };
+		const dropRefOnReact18 = Object.entries(inputs)
+			.filter(
+				([, component]) =>
+					(component as unknown as MemoShape).type.$$typeof !==
+					Symbol.for("react.forward_ref"),
+			)
+			.map(([name]) => name);
+		expect(dropRefOnReact18).toEqual([]);
 	});
 
 	describe("Enter in a form", () => {

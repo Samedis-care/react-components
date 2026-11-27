@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { type ForwardedRef, useCallback, useState } from "react";
 import { TextFieldProps } from "@mui/material";
 import TextFieldWithHelp, {
 	TextFieldWithHelpProps,
@@ -58,6 +58,7 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 
 const DecimalInputField = (
 	props: DecimalInputFieldProps & Omit<TextFieldProps, "onChange" | "value">,
+	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const {
 		value: valueProp,
@@ -137,6 +138,7 @@ const DecimalInputField = (
 	return (
 		<TextFieldWithHelp
 			{...muiProps}
+			ref={ref}
 			value={text}
 			onChange={handleChange}
 			onBlur={handleBlur}
@@ -157,4 +159,9 @@ const DecimalInputField = (
 	);
 };
 
-export default React.memo(DecimalInputField);
+/**
+ * A text field for a decimal number, formatted in the components-care
+ * language. A `ref` gets the field's root `<div>` (MUI's `FormControl`), as on
+ * MUI's `TextField`; `inputRef` gets the `<input>`.
+ */
+export default React.memo(React.forwardRef(DecimalInputField));
