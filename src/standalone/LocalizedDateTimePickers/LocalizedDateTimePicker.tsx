@@ -18,7 +18,7 @@ import type {
 } from "@mui/x-date-pickers";
 import { MuiFieldStateProps, withMuiFieldState } from "../UIKit/MuiFieldState";
 import { TextFieldProps } from "@mui/material";
-import useMuiLocaleData from "./useMuiLocaleData";
+import usePickerLocaleText from "./usePickerLocaleText";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
 import usePickerDraft from "./usePickerDraft";
 import usePickerValidationError from "./usePickerValidationError";
@@ -52,6 +52,18 @@ const DESKTOP_MODE_MEDIA_QUERY =
  * the date and time as MUI's does, in the format for its `views` and `ampm`
  * in the adapter's locale (`L hh:mm A` or `L HH:mm` with moment for the
  * default views), or in `format`.
+ *
+ * Its texts (the names of the field's sections and of the calendar's and the
+ * clock's controls, the mobile dialog's title and buttons) are MUI's for the
+ * components-care language, English for a language MUI ships none for. A
+ * text the app sets for MUI's pickers, in the theme
+ * (`components.MuiLocalizationProvider.defaultProps.localeText`) or on a
+ * `LocalizationProvider` above the picker, takes the place of the
+ * language's, as it takes the place of MUI's English one for MUI's own
+ * pickers, and the picker's `localeText` goes over both. The texts the app
+ * does not set follow the language when it changes (see
+ * `usePickerLocaleText`). The button that opens the calendar has a name of
+ * its own, see below.
  *
  * While the picker's own validation rejects the date and time the field shows
  * (`minDate`, `maxDate`, `minDateTime`, `maxDateTime`, `minTime`, `maxTime`,
@@ -253,7 +265,8 @@ const LocalizedDateTimePicker = (
 		"aria-label": ariaLabel,
 		...otherProps
 	} = props;
-	const localeText = useMuiLocaleData();
+	// the language's texts, under the app's, see usePickerLocaleText
+	const localeText = usePickerLocaleText();
 	const draft = usePickerDraft(
 		otherProps.value,
 		otherProps.onChange,

@@ -10,7 +10,7 @@ import {
 	LocalizationProvider,
 } from "@mui/x-date-pickers";
 import { MuiFieldStateProps, withMuiFieldState } from "../UIKit/MuiFieldState";
-import useMuiLocaleData from "./useMuiLocaleData";
+import usePickerLocaleText from "./usePickerLocaleText";
 import usePickerDraft from "./usePickerDraft";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
 import usePickerValidationError from "./usePickerValidationError";
@@ -31,6 +31,17 @@ import usePickerOpen from "./usePickerOpen";
  * Props of a date picker: MUI's `DatePicker`, whose field writes the date as
  * MUI's does, in the format for its `views` in the adapter's locale (`L` with
  * moment for the default views), or in `format`.
+ *
+ * Its texts (the names of the field's sections, of the button that opens the
+ * calendar and of the calendar's controls, the mobile dialog's title and
+ * buttons) are MUI's for the components-care language, English for a
+ * language MUI ships none for. A text the app sets for MUI's pickers, in the
+ * theme (`components.MuiLocalizationProvider.defaultProps.localeText`) or on
+ * a `LocalizationProvider` above the picker, takes the place of the
+ * language's, as it takes the place of MUI's English one for MUI's own
+ * pickers, and the picker's `localeText` goes over both. The texts the app
+ * does not set follow the language when it changes (see
+ * `usePickerLocaleText`).
  *
  * While the picker's own validation rejects the date the field shows
  * (`minDate`, `maxDate`, `disablePast`, `disableFuture`, `shouldDisableDate`,
@@ -164,7 +175,8 @@ const LocalizedDatePicker = (
 		"aria-label": ariaLabel,
 		...otherProps
 	} = props;
-	const localeText = useMuiLocaleData();
+	// the language's texts, under the app's, see usePickerLocaleText
+	const localeText = usePickerLocaleText();
 	const draft = usePickerDraft(
 		otherProps.value,
 		otherProps.onChange,
