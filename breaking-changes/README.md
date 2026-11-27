@@ -109,6 +109,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [A CRUD select's addToSelection runs prepareNewEntry and reports its outcome in `error`, as a pick does](2026-11-27-crud-select-add-to-selection-like-a-pick.md) | behavior |
 | 2026-11-27 | [A group with forceExpand can be collapsed](2026-11-27-menu-force-expand-collapsible.md) | behavior |
 | 2026-11-27 | [The sign dialog's title wraps before the close button, and the sign area gives way to a long title](2026-11-27-sign-dialog-title-clears-close-button.md) | behavior |
+| 2026-11-27 | [The SignPad tile keeps its size, and its pen icon and info button sit beside the signature](2026-11-27-sign-pad-tile-keeps-its-size.md) | behavior |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |

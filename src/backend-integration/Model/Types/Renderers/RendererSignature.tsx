@@ -1,5 +1,5 @@
 import React from "react";
-import { FormControl, FormHelperText, FormLabel } from "@mui/material";
+import { FormControl, FormHelperText, FormLabel, styled } from "@mui/material";
 import ModelRenderParams from "../../RenderParams";
 import ccI18n from "../../../../i18n";
 import TypeSignature from "../TypeSignature";
@@ -19,9 +19,22 @@ import SignaturePad from "../../../../non-standalone/SignaturePad/SignaturePad";
  */
 export const SignatureNameContext = React.createContext<string | null>(null);
 
+// fills a parent of definite height. MUI's FormControl is a flex column: the
+// tile, 100% tall, shrinks to what the label and the message leave of it, down
+// to its min-height
+const SignatureFormControl = styled(FormControlCC)({
+	height: "100%",
+});
+
 /**
- * Renders a signature field (for electronic signing)
- * Wrap FormField with SignatureNameContext.Provider for name context
+ * Renders a signature field (for electronic signing): a label, a SignaturePad
+ * tile and the field's message. Wrap FormField with
+ * SignatureNameContext.Provider for name context.
+ *
+ * The editable field fills a parent of definite height, e.g. a cell of a
+ * fixed height: the tile takes what the label and the message leave, at least
+ * 100px. In a parent without a height the tile is 100px tall. Either way the
+ * stored signature is scaled into the tile and never changes its size.
  */
 class RendererSignature extends TypeSignature {
 	render(params: ModelRenderParams<string | null>): React.ReactElement {
@@ -60,7 +73,7 @@ class RendererSignature extends TypeSignature {
 			// group, rather than a legend, which names only the fieldset it opens
 			const labelId = id && `${id}-label`;
 			return (
-				<FormControlCC
+				<SignatureFormControl
 					required={visibility.required}
 					fullWidth
 					error={!!errorMsg}
@@ -89,7 +102,7 @@ class RendererSignature extends TypeSignature {
 					<FormHelperText id={messageId}>
 						{errorMsg || warningMsg}
 					</FormHelperText>
-				</FormControlCC>
+				</SignatureFormControl>
 			);
 		}
 

@@ -2,7 +2,7 @@ import React, { useCallback, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box } from "@mui/material";
 // eslint-disable-next-line import/no-unresolved
-import { fn, expect, waitFor } from "storybook/test";
+import { fn, expect, waitFor, within } from "storybook/test";
 import SignPad, { SignPadProps } from "./index";
 
 const SAMPLE_SIGNATURE =
@@ -297,5 +297,303 @@ export const Issue3467Item12TileAddsNoGapBelow: Story = {
 		const tile = tileIn(canvasElement).getBoundingClientRect();
 		await expect(tile.height).toBe(100);
 		await expect(parent.height, "height of the block parent").toBe(tile.height);
+	},
+};
+
+/** a stored signature of a given pixel size: one diagonal line */
+const makeSignature = (width: number, height: number) => {
+	const c = document.createElement("canvas");
+	c.width = width;
+	c.height = height;
+	const ctx = c.getContext("2d");
+	if (!ctx) throw new Error("no 2d context to draw the signature");
+	ctx.strokeStyle = "blue";
+	ctx.lineWidth = Math.min(6, width, height);
+	ctx.beginPath();
+	ctx.moveTo(0, height);
+	ctx.lineTo(width, 0);
+	ctx.stroke();
+	return c.toDataURL("image/png");
+};
+
+interface Rect {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
+const boxOf = (el: Element): Rect => {
+	const r = el.getBoundingClientRect();
+	return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+};
+
+/**
+ * Where an image paints its picture, in viewport px: object-fit scales the
+ * picture into the image's content box, object-position (checked to be the
+ * default, centered) places it there
+ */
+const paintedBox = async (img: HTMLImageElement): Promise<Rect> => {
+	const s = getComputedStyle(img);
+	await expect(s.objectPosition, "object-position of the preview").toBe(
+		"50% 50%",
+	);
+	const px = (v: string) => parseFloat(v) || 0;
+	const r = img.getBoundingClientRect();
+	const left = r.left + px(s.borderLeftWidth) + px(s.paddingLeft);
+	const top = r.top + px(s.borderTopWidth) + px(s.paddingTop);
+	const width = r.right - px(s.borderRightWidth) - px(s.paddingRight) - left;
+	const height = r.bottom - px(s.borderBottomWidth) - px(s.paddingBottom) - top;
+	const [nw, nh] = [img.naturalWidth, img.naturalHeight];
+	const contain = Math.min(width / nw, height / nh);
+	const cover = Math.max(width / nw, height / nh);
+	const scales: Record<string, [number, number]> = {
+		fill: [width / nw, height / nh],
+		contain: [contain, contain],
+		cover: [cover, cover],
+		none: [1, 1],
+		"scale-down": [Math.min(1, contain), Math.min(1, contain)],
+	};
+	const [sx, sy] = scales[s.objectFit] ?? [1, 1];
+	const [w, h] = [nw * sx, nh * sy];
+	return {
+		left: left + (width - w) / 2,
+		top: top + (height - h) / 2,
+		right: left + (width + w) / 2,
+		bottom: top + (height + h) / 2,
+	};
+};
+
+const overlaps = (a: Rect, b: Rect) =>
+	a.left < b.right - 0.5 &&
+	b.left < a.right - 0.5 &&
+	a.top < b.bottom - 0.5 &&
+	b.top < a.bottom - 0.5;
+
+const inside = (inner: Rect, outer: Rect) =>
+	inner.left >= outer.left - 0.5 &&
+	inner.top >= outer.top - 0.5 &&
+	inner.right <= outer.right + 0.5 &&
+	inner.bottom <= outer.bottom + 0.5;
+
+/** the previews in the story, once their images have loaded */
+const loadedPreviews = (canvasElement: HTMLElement, count: number) =>
+	waitFor(() => {
+		const imgs = Array.from(
+			canvasElement.querySelectorAll<HTMLImageElement>(
+				'[class*="CcSignPad-signPreview"]',
+			),
+		);
+		if (imgs.length !== count) throw new Error(`${imgs.length} previews`);
+		for (const img of imgs)
+			if (!img.complete || !img.naturalWidth) throw new Error("loading");
+		return imgs;
+	});
+
+/** the tile (root) of a preview or any other element inside a tile */
+const tileOf = (el: Element) => {
+	const tile = el.closest('[class*="CcSignPad-root"]');
+	if (!(tile instanceof HTMLElement)) throw new Error("not in a tile");
+	return tile;
+};
+
+const noInfo = () => {
+	/* the info button's action */
+};
+
+/** stored signatures of every shape, as the dialog saves them (cropped to the ink) */
+const SignatureShapes = () => {
+	const [signatures] = useState(() => [
+		makeSignature(300, 200),
+		makeSignature(400, 200),
+		makeSignature(450, 150),
+		makeSignature(480, 120),
+		makeSignature(450, 900),
+	]);
+	return (
+		<Box
+			sx={{ display: "grid", gridTemplateColumns: "repeat(2, 400px)", gap: 2 }}
+		>
+			{signatures.map((signature) => (
+				<Box key={signature} sx={{ width: 400, height: 200 }}>
+					<SignPad signature={signature} openInfo={noInfo} />
+				</Box>
+			))}
+			<Box sx={{ width: 240, height: 100 }}>
+				<SignPad signature={signatures[2]} openInfo={noInfo} />
+			</Box>
+		</Box>
+	);
+};
+
+export const Issue3467Item27PreviewBesideIconAndInfo: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-27: stored signatures of aspect ratio 1.5, 2, 3, 4 and 0.5 (a portrait phone signature) in 400x200 tiles with an info button, and one in a 240x100 tile. The pen icon sits in the bottom left corner and the info button at the right, both beside the preview: the signature is scaled into the space between them and never painted under either.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	render: () => <SignatureShapes />,
+	play: async ({ canvasElement }) => {
+		const previews = await loadedPreviews(canvasElement, 6);
+		for (const img of previews) {
+			const tile = tileOf(img);
+			const pen = tile.querySelector('[class*="CcSignPad-signTextDiv"] svg');
+			const info = within(tile).queryByRole("button", {
+				name: "More information",
+			});
+			if (!pen || !info) throw new Error("pen icon or info button missing");
+			const painted = await paintedBox(img);
+			const where = `${img.naturalWidth}x${img.naturalHeight} in a ${tile.offsetWidth}x${tile.offsetHeight} tile, painted at ${JSON.stringify(painted)}`;
+			await expect(
+				inside(painted, boxOf(tile)),
+				`${where}: inside the tile`,
+			).toBe(true);
+			await expect(
+				overlaps(painted, boxOf(pen)),
+				`${where}: under the pen icon at ${JSON.stringify(boxOf(pen))}`,
+			).toBe(false);
+			await expect(
+				overlaps(painted, boxOf(info)),
+				`${where}: under the info button at ${JSON.stringify(boxOf(info))}`,
+			).toBe(false);
+			await expect(
+				inside(boxOf(info), boxOf(tile)),
+				`${where}: the info button inside the tile`,
+			).toBe(true);
+		}
+	},
+};
+
+/** tiles in a parent without a height, and one in a parent of 150px */
+const TileHeights = () => {
+	const [portrait] = useState(() => makeSignature(450, 900));
+	const [landscape] = useState(() => makeSignature(480, 120));
+	return (
+		<Box
+			sx={{
+				display: "grid",
+				gridTemplateColumns: "repeat(2, 300px)",
+				gap: 2,
+				alignItems: "start",
+			}}
+		>
+			<div data-testid="auto">
+				<SignPad signature={portrait} />
+			</div>
+			<div data-testid="auto">
+				<SignPad signature={landscape} />
+			</div>
+			<div data-testid="auto">
+				<SignPad signature={""} />
+			</div>
+			<Box data-testid="sized" sx={{ height: 150 }}>
+				<SignPad signature={portrait} />
+			</Box>
+		</Box>
+	);
+};
+
+export const Issue3467Item27SignedTileKeepsItsHeight: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-27: in a parent without a height, a tile is 100px tall (its min-height) whatever it shows: a portrait signature (450x900, as a phone saves it), a landscape one, or none. The preview is scaled into the tile instead of making it taller. In a parent of 150px the tile fills it.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	render: () => <TileHeights />,
+	play: async ({ canvas, canvasElement }) => {
+		const previews = await loadedPreviews(canvasElement, 3);
+		for (const parent of canvas.getAllByTestId("auto")) {
+			const tile = tileOf(parent.firstElementChild!);
+			await expect(
+				tile.getBoundingClientRect().height,
+				`tile in a parent without a height: ${tile.textContent || "signed"}`,
+			).toBe(100);
+			await expect(parent.getBoundingClientRect().height).toBe(100);
+		}
+		const sized = canvas.getByTestId("sized");
+		await expect(
+			tileOf(sized.firstElementChild!).getBoundingClientRect().height,
+			"tile in a parent of 150px",
+		).toBe(150);
+		for (const img of previews) {
+			const painted = await paintedBox(img);
+			await expect(
+				inside(painted, boxOf(tileOf(img))),
+				`${img.naturalWidth}x${img.naturalHeight} painted at ${JSON.stringify(painted)}, inside its tile`,
+			).toBe(true);
+		}
+	},
+};
+
+/** what a stray tap saves: a dot of a few pixels, cropped to the ink */
+const makeDot = (size: number) => {
+	const c = document.createElement("canvas");
+	c.width = size;
+	c.height = size;
+	const ctx = c.getContext("2d");
+	if (!ctx) throw new Error("no 2d context to draw the dot");
+	ctx.fillStyle = "blue";
+	ctx.fillRect(0, 0, size, size);
+	return c.toDataURL("image/png");
+};
+
+const SmallAndLargeSignatures = () => {
+	const [signatures] = useState(() => [
+		// a stray tap
+		makeDot(3),
+		// a short signature drawn on a desktop (devicePixelRatio 1)
+		makeSignature(240, 80),
+		// a signature drawn on a phone (devicePixelRatio 3): larger than the tile
+		makeSignature(900, 300),
+	]);
+	return (
+		<Box
+			sx={{ display: "grid", gridTemplateColumns: "repeat(2, 400px)", gap: 2 }}
+		>
+			{signatures.map((signature) => (
+				<Box key={signature} sx={{ width: 400, height: 200 }}>
+					<SignPad signature={signature} />
+				</Box>
+			))}
+		</Box>
+	);
+};
+
+export const Issue3467Item27SmallSignatureNotEnlarged: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-27: 400x200 tiles with a stray tap saved as a 3x3 PNG, a short desktop signature of 240x80 and a phone signature of 900x300. A stored image smaller than the tile is shown at its own pixel size, so the stray tap stays a dot instead of filling the tile; a larger one is scaled down to fit.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	render: () => <SmallAndLargeSignatures />,
+	play: async ({ canvasElement }) => {
+		const previews = await loadedPreviews(canvasElement, 3);
+		const size = (r: Rect) =>
+			`${Math.round(r.right - r.left)}x${Math.round(r.bottom - r.top)}`;
+		const [dot, short, phone] = await Promise.all(previews.map(paintedBox));
+		await expect(size(dot), "the stray tap, painted").toBe("3x3");
+		await expect(size(short), "the short signature, painted").toBe("240x80");
+		const tile = boxOf(tileOf(previews[2]));
+		await expect(
+			inside(phone, tile),
+			`the phone signature painted at ${JSON.stringify(phone)}, inside its tile`,
+		).toBe(true);
+		// scaled down to fit: as wide as the space beside the pen icon allows
+		await expect(
+			(phone.right - phone.left) / (tile.right - tile.left),
+			"share of the tile's width the phone signature fills",
+		).toBeGreaterThan(0.8);
 	},
 };

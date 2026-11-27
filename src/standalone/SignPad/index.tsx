@@ -31,8 +31,11 @@ export interface SignPadProps {
 	disabled?: boolean;
 	/**
 	 * The stored signature as an image URL, normally the
-	 * `data:image/png;base64,...` URL that SignaturePad saves; the tile shows
-	 * it scaled to fit. `null` or `""` while unsigned.
+	 * `data:image/png;base64,...` URL that SignaturePad saves. The tile shows
+	 * it centered beside the pen icon, scaled down to fit when it is larger,
+	 * and never enlarged: an image smaller than the tile shows at its own
+	 * pixel size. It never changes the tile's size. `null` or `""` while
+	 * unsigned.
 	 */
 	signature: string | null;
 	/**
@@ -48,16 +51,18 @@ export interface SignPadProps {
 	className?: string;
 	/**
 	 * CSS classes for the tile's slots: `root`, `button` (the tile's
-	 * button, which fills it), `signTextDiv` (the pen icon and the text of an
-	 * unsigned tile), `imageDiv` (the box of the preview), `signPreview` (the
-	 * preview `<img>`) and `infoDiv` (the box of the info button). Default:
-	 * none.
+	 * button, which fills it beside the info button), `signTextDiv` (the pen
+	 * icon and the text of an unsigned tile), `imageDiv` (the box of the
+	 * preview, beside the pen icon), `signPreview` (the preview `<img>`) and
+	 * `infoDiv` (the box of the info button, rendered with `openInfo` only).
+	 * Default: none.
 	 */
 	classes?: Partial<Record<SignPadClassKey, string>>;
 	/**
-	 * Shows an info button ("More information") at the bottom right of the
-	 * tile and is called, without arguments, when it is clicked or activated
-	 * by keyboard; `openSignPad` is not called then. It works while
+	 * Shows an info button ("More information") at the right of the tile,
+	 * vertically centered, beside the preview (which is scaled into the space
+	 * left of it), and is called, without arguments, when it is clicked or
+	 * activated by keyboard; `openSignPad` is not called then. It works while
 	 * `disabled` too. Default: none, no info button.
 	 */
 	openInfo?: () => void;
@@ -118,7 +123,6 @@ const DISABLED_CLASS = "CcSignPad-disabled";
 
 const SignPadDiv = styled("div", { name: "CcSignPad", slot: "root" })(
 	({ theme }) => ({
-		position: "relative",
 		cursor: "pointer",
 		borderBottom: "1px dotted",
 		height: "100%",
@@ -126,10 +130,10 @@ const SignPadDiv = styled("div", { name: "CcSignPad", slot: "root" })(
 		minHeight: "100px",
 		color: theme.palette.grey[700],
 		// block-level, so the tile does not sit on a line of text whose strut
-		// adds space next to it in a block parent; a column, so the button
-		// grows to the min-height inside the bottom border
+		// adds space next to it in a block parent; a row of the button and the
+		// info button beside it, both stretched to the tile's height, its
+		// min-height included
 		display: "flex",
-		flexDirection: "column",
 		backgroundColor: theme.palette.action.hover,
 		// the button inherits it; the info button keeps its pointer
 		[`&.${DISABLED_CLASS}`]: {
@@ -138,18 +142,15 @@ const SignPadDiv = styled("div", { name: "CcSignPad", slot: "root" })(
 	}),
 );
 
-// the tile's activator: fills the tile and resets the native button look,
-// the tile itself draws the field
+// the tile's activator: fills the tile beside the info button and resets the
+// native button look, the tile itself draws the field
 const SignPadButton = styled("button", { name: "CcSignPad", slot: "button" })(
 	({ theme }) => ({
-		// flex, not block: a block button centers its content vertically
+		// a row of the pen icon, at the bottom, and the preview beside it
 		display: "flex",
-		flexDirection: "column",
-		width: "100%",
-		// a parent of definite height sets it; otherwise the button grows to
-		// fill the tile's min-height
-		height: "100%",
-		flexGrow: 1,
+		alignItems: "flex-end",
+		flex: "1 1 0%",
+		minWidth: 0,
 		margin: 0,
 		padding: 0,
 		border: 0,
@@ -170,34 +171,50 @@ const SignPadButton = styled("button", { name: "CcSignPad", slot: "button" })(
 	}),
 );
 
+// the pen icon in the bottom left corner, followed by the text of an unsigned
+// tile, which wraps in a narrow tile
 const SignTextDiv = styled("div", { name: "CcSignPad", slot: "signTextDiv" })(
 	({ theme }) => ({
-		position: "absolute",
-		left: 5,
-		bottom: 5,
-		alignItems: "center",
 		display: "flex",
+		alignItems: "center",
+		flex: "0 1 auto",
+		minWidth: 0,
+		margin: "0 0 5px 5px",
 		color: theme.palette.text.secondary,
 	}),
 );
 
-const ImageDiv = styled("div", { name: "CcSignPad", slot: "imageDiv" })(
+// the rest of the button beside the pen icon, over its whole height. The
+// preview inside is positioned, so it never makes the tile taller
+const ImageDiv = styled("div", { name: "CcSignPad", slot: "imageDiv" })({
+	position: "relative",
+	flex: "1 1 0%",
+	minWidth: 0,
+	alignSelf: "stretch",
+});
+
+// the stored PNG's pixel size depends on the signing device (CSS size times
+// devicePixelRatio, cropped to the ink): scaled down to fit and centered, but
+// never enlarged, so a stray tap saved as a few pixels stays a dot
+const SignPreview = styled("img", { name: "CcSignPad", slot: "signPreview" })(
 	({ theme }) => ({
-		height: `calc(100% - ${theme.spacing(2)})`,
-		width: `calc(100% - ${theme.spacing(2)})`,
+		position: "absolute",
+		top: 0,
+		left: 0,
+		boxSizing: "border-box",
+		width: "100%",
+		height: "100%",
+		padding: theme.spacing(1),
+		objectFit: "scale-down",
 	}),
 );
 
-const SignPreview = styled("img", { name: "CcSignPad", slot: "signPreview" })({
-	height: "100%",
-	width: "100%",
-	objectFit: "contain",
-});
-
+// beside the button, vertically centered, as an end adornment beside the text
+// of a MUI input
 const InfoDiv = styled("div", { name: "CcSignPad", slot: "infoDiv" })({
-	position: "absolute",
-	right: 5,
-	bottom: 20,
+	flex: "none",
+	alignSelf: "center",
+	marginRight: 5,
 });
 
 /**
@@ -297,8 +314,8 @@ const SignPad = (inProps: SignPadProps) => {
 					)}
 				</ImageDiv>
 			</SignPadButton>
-			<InfoDiv className={classes?.infoDiv}>
-				{openInfo && (
+			{openInfo && (
+				<InfoDiv className={classes?.infoDiv}>
 					<InputAdornment position={"end"}>
 						<IconButton
 							id={infoId}
@@ -310,8 +327,8 @@ const SignPad = (inProps: SignPadProps) => {
 							<InfoIcon color={"disabled"} />
 						</IconButton>
 					</InputAdornment>
-				)}
-			</InfoDiv>
+				</InfoDiv>
+			)}
 			{required && (
 				<span id={requiredId} hidden>
 					{t("standalone.signature-pad.required")}
@@ -328,7 +345,10 @@ const SignPad = (inProps: SignPadProps) => {
  * `openSignPad`, unless `disabled`. For a complete field with the drawing
  * dialog use SignaturePad.
  *
- * The tile fills its parent (100% x 100%, at least 100px tall). Theme name
- * `CcSignPad`.
+ * The tile fills its parent: as wide as it, and as tall as it when the
+ * parent has a definite height, at least 100px; in a parent without a height
+ * it is 100px tall. What it shows never changes its size. The pen icon sits
+ * in the bottom left corner and the info button (`openInfo`) at the right,
+ * both beside the preview, never on it. Theme name `CcSignPad`.
  */
 export default React.memo(SignPad);
