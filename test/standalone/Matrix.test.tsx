@@ -20,7 +20,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { createTheme, ThemeProvider } from "@mui/material";
+import { createTheme, MenuItem, Select, ThemeProvider } from "@mui/material";
 import {
 	computeAccessibleDescription,
 	computeAccessibleName,
@@ -1939,6 +1939,245 @@ describe("MatrixGrid body cells", () => {
 		Array.from({ length: columns }, (_, i) => i).filter((i) =>
 			cellAt(row, i, columns).classList.contains(matrixClasses.cellSelected),
 		);
+	describe("a press", () => {
+		it("leaves a press on interactive cell contents alone: default kept, no range", () => {
+			const onSelectRange = vi.fn();
+			const contents: Record<string, Record<string, React.ReactNode>> = {
+				r1: {
+					c1: <button>{"btn"}</button>,
+					c2: <a href={"#x"}>{"link"}</a>,
+					c3: <input aria-label={"field"} />,
+					c4: (
+						<span role={"button"} tabIndex={0}>
+							{"role"}
+						</span>
+					),
+				},
+				r2: {
+					c1: (
+						<select aria-label={"pick"}>
+							<option>{"o"}</option>
+						</select>
+					),
+					c2: <textarea aria-label={"area"} />,
+					c3: (
+						<div contentEditable suppressContentEditableWarning>
+							{"edit"}
+						</div>
+					),
+					c4: <span draggable>{"drag"}</span>,
+				},
+			};
+			render(
+				grid({
+					selectable: true,
+					onSelectRange,
+					renderCell: (_cell, context) =>
+						contents[context.row.key][context.column.key],
+				}),
+			);
+			const targets = [
+				screen.getByText("btn"),
+				screen.getByText("link"),
+				screen.getByLabelText("field"),
+				screen.getByText("role"),
+				screen.getByLabelText("pick"),
+				screen.getByLabelText("area"),
+				screen.getByText("edit"),
+				screen.getByText("drag"),
+			];
+			for (const target of targets) {
+				// focus-on-click and a native drag need the default
+				expect(
+					fireEvent.mouseDown(target, { button: 0 }),
+					target.outerHTML,
+				).toBe(true);
+				expect(painted(0).concat(painted(1)), target.outerHTML).toEqual([]);
+				fireEvent.mouseUp(window, { button: 0 });
+			}
+			expect(onSelectRange).not.toHaveBeenCalled();
+		});
+
+		it("[ISSUE-3481-ITEM-4] lets only interactive contents inside the cell keep the press, ARIA widgets included", () => {
+			const onSelectRange = vi.fn<(selection: MatrixRangeSelection) => void>();
+			// the grid inside a draggable card: the card is no content of a cell
+			render(
+				<ThemeProvider theme={theme}>
+					<div draggable>
+						<MatrixGrid<TestCell>
+							columns={COLUMNS}
+							rows={FREE}
+							classes={CELL_CLASSES}
+							renderRowHeader={renderRowHeaderByKey}
+							renderCell={renderText}
+							selectable
+							onSelectRange={onSelectRange}
+						/>
+					</div>
+				</ThemeProvider>,
+			);
+			fireEvent.mouseDown(cellAt(0, 0), { button: 0 });
+			fireEvent.mouseUp(window, { button: 0 });
+			expect(onSelectRange).toHaveBeenCalledTimes(1);
+			cleanup();
+			// an ARIA link inside a free cell keeps its press like an <a> does
+			const onLink = vi.fn();
+			render(
+				grid({
+					selectable: true,
+					onSelectRange,
+					renderCell: () => (
+						<span role={"link"} tabIndex={0} onClick={onLink}>
+							{"open"}
+						</span>
+					),
+				}),
+			);
+			const link = screen.getAllByRole("link")[0];
+			expect(fireEvent.mouseDown(link, { button: 0 })).toBe(true);
+			fireEvent.mouseUp(link, { button: 0 });
+			expect(onSelectRange).toHaveBeenCalledTimes(1);
+		});
+
+		it("[ISSUE-3481-ITEM-4] leaves a press on any ARIA widget, focusable element, label or editable text in the cell to it, and starts a range on the rest of the cell", () => {
+			const onSelectRange = vi.fn<(selection: MatrixRangeSelection) => void>();
+			const roles = [
+				"checkbox",
+				"combobox",
+				"menuitem",
+				"menuitemcheckbox",
+				"menuitemradio",
+				"option",
+				"radio",
+				"scrollbar",
+				"searchbox",
+				"slider",
+				"spinbutton",
+				"switch",
+				"tab",
+				"textbox",
+				"treeitem",
+			];
+			// none of them has a tabindex: the role alone makes them a widget
+			const contents = (
+				<span>
+					{roles.map((role) => (
+						<span key={role} role={role}>
+							<b>{role}</b>
+						</span>
+					))}
+					<span tabIndex={-1}>
+						<b>{"focusable"}</b>
+					</span>
+					<label>
+						<b>{"label"}</b>
+						<input type={"checkbox"} />
+					</label>
+					<details>
+						<summary>
+							<b>{"summary"}</b>
+						</summary>
+					</details>
+					<span
+						contentEditable={"plaintext-only"}
+						suppressContentEditableWarning
+					>
+						<b>{"plain text"}</b>
+					</span>
+					<b>{"plain"}</b>
+				</span>
+			);
+			render(
+				grid({
+					selectable: true,
+					onSelectRange,
+					renderCell: (cell, context) =>
+						context.row.key === "r1" && context.column.key === "c1"
+							? contents
+							: renderText(cell),
+				}),
+			);
+			for (const name of [
+				...roles,
+				"focusable",
+				"label",
+				"summary",
+				"plain text",
+			]) {
+				const target = screen.getByText(name);
+				expect(fireEvent.mouseDown(target, { button: 0 }), name).toBe(true);
+				expect(painted(0), name).toEqual([]);
+				fireEvent.mouseUp(target, { button: 0 });
+			}
+			expect(onSelectRange).not.toHaveBeenCalled();
+			// the same cell outside its widgets is the cell's
+			expect(
+				fireEvent.mouseDown(screen.getByText("plain"), { button: 0 }),
+			).toBe(false);
+			expect(painted(0)).toEqual([0]);
+			fireEvent.mouseUp(window, { button: 0 });
+			expect(onSelectRange).toHaveBeenCalledTimes(1);
+		});
+
+		it("[ISSUE-3481-ITEM-4] lets a MUI Select in a cell open and pick an option without starting a range", () => {
+			const onSelectRange = vi.fn<(selection: MatrixRangeSelection) => void>();
+			const onChange = vi.fn();
+			render(
+				grid({
+					selectable: true,
+					onSelectRange,
+					renderCell: (_cell, context) =>
+						context.row.key === "r1" && context.column.key === "c1" ? (
+							<Select
+								value={"early"}
+								onChange={onChange}
+								inputProps={{ "aria-label": "shift" }}
+							>
+								<MenuItem value={"early"}>{"Early"}</MenuItem>
+								<MenuItem value={"late"}>{"Late"}</MenuItem>
+							</Select>
+						) : null,
+				}),
+			);
+			const display = screen.getByRole("combobox");
+			fireEvent.mouseDown(display, { button: 0 });
+			expect(painted(0)).toEqual([]);
+			fireEvent.mouseUp(display, { button: 0 });
+			expect(onSelectRange).not.toHaveBeenCalled();
+			// the menu is in a portal, outside the cell, and still the Select's
+			const late = within(screen.getByRole("listbox")).getByRole("option", {
+				name: "Late",
+			});
+			expect(fireEvent.mouseDown(late, { button: 0 })).toBe(true);
+			expect(painted(0)).toEqual([]);
+			fireEvent.mouseUp(late, { button: 0 });
+			fireEvent.click(late);
+			expect(onChange).toHaveBeenCalledTimes(1);
+			expect(onSelectRange).not.toHaveBeenCalled();
+		});
+
+		it("[ISSUE-3481-ITEM-4] starts a range in a grid that sits in a button, an editing host or a focusable container", () => {
+			const onSelectRange = vi.fn<(selection: MatrixRangeSelection) => void>();
+			const containers: React.HTMLAttributes<HTMLDivElement>[] = [
+				{ role: "button", tabIndex: 0 },
+				{ contentEditable: true, suppressContentEditableWarning: true },
+				{ tabIndex: -1 }, // as the container of a MUI Dialog
+			];
+			for (const [index, attributes] of containers.entries()) {
+				render(
+					<div {...attributes}>
+						{grid({ selectable: true, onSelectRange })}
+					</div>,
+				);
+				fireEvent.mouseDown(cellAt(0, 0), { button: 0 });
+				fireEvent.mouseUp(window, { button: 0 });
+				expect(onSelectRange, JSON.stringify(attributes)).toHaveBeenCalledTimes(
+					index + 1,
+				);
+				cleanup();
+			}
+		});
+	});
 	describe("a range", () => {
 		it("[ISSUE-3481-ITEM-2] paints what it will report when a cell fills up under a held button", () => {
 			const onSelectRange = vi.fn<(selection: MatrixRangeSelection) => void>();

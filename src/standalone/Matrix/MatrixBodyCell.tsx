@@ -238,6 +238,45 @@ export interface MatrixBodyCellProps<TCell> {
 }
 
 /**
+ * What the contents of a cell can render that takes a press itself: links,
+ * buttons, form fields and their labels, anything focusable, native drag
+ * sources, editable text, and the elements whose ARIA role makes them a widget
+ * one clicks (a MUI Select's combobox, a tab, a menu item, a switch, …). A
+ * press on one of these, or on anything inside one, starts no range.
+ */
+const INTERACTIVE_CONTENTS = [
+	"a",
+	"button",
+	"input",
+	"select",
+	"textarea",
+	"label",
+	"summary",
+	"[tabindex]",
+	"[draggable=true]",
+	"[contenteditable]:not([contenteditable=false])",
+	...[
+		"button",
+		"checkbox",
+		"combobox",
+		"link",
+		"menuitem",
+		"menuitemcheckbox",
+		"menuitemradio",
+		"option",
+		"radio",
+		"scrollbar",
+		"searchbox",
+		"slider",
+		"spinbutton",
+		"switch",
+		"tab",
+		"textbox",
+		"treeitem",
+	].map((role) => `[role=${role}]`),
+].join(",");
+
+/**
  * One body cell. Everything but its own row and column comes from the grid's
  * contexts, and its pointer state comes as a bit mask from the interaction
  * store — so a sweep re-renders the handful of cells whose state changed and
@@ -276,15 +315,19 @@ const MatrixBodyCell = <TCell,>(props: MatrixBodyCellProps<TCell>) => {
 		(event: React.MouseEvent) => {
 			if (event.button !== 0) return; // right/middle click is not a range
 			// Anything interactive the contents render wins: swallowing the
-			// default here would kill a native drag, and take focus-on-click
-			// away from a button, a link or an input inside the cell.
-			if (
-				event.target instanceof Element &&
-				event.target.closest(
-					"[draggable=true],button,a,input,select,textarea,[role=button],[contenteditable=true]",
-				)
-			)
-				return;
+			// default here would kill a native drag, take focus-on-click away
+			// from a button, a link or a field inside the cell, and have the
+			// widget and onSelectRange both act on one click.
+			const interactive =
+				event.target instanceof Element
+					? event.target.closest(INTERACTIVE_CONTENTS)
+					: null;
+			// Only what lies between the target and the cell counts. The cell
+			// itself and what the grid sits in do not: the grid's scroller (a
+			// tab stop), a dialog (tabindex -1) or a draggable card. A widget
+			// in a popup the contents opened (a Select's menu) is in a portal,
+			// outside the cell and its ancestors, and still theirs.
+			if (interactive && !interactive.contains(event.currentTarget)) return;
 			event.preventDefault(); // no text selection while sweeping
 			store.begin(row.key, column.key);
 		},

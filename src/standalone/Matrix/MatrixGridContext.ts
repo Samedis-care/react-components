@@ -68,6 +68,9 @@ export interface MatrixGridProps<TCell> {
 	 * Wraps the contents of every cell. Use it to make a cell a drop target
 	 * without this component depending on a drag & drop library — the wrapper
 	 * should fill the cell (width and height 100%) so it covers the same area.
+	 * @remarks Give the wrapper no tabindex and no widget role (such as a drag
+	 * library's role="button"): a press on it would be its own and start no
+	 * range anywhere in the cell (see selectable).
 	 */
 	renderCellWrapper?: (
 		node: React.ReactNode,
@@ -135,6 +138,14 @@ export interface MatrixGridProps<TCell> {
 	 * the release even where the cell's content stops its propagation; a
 	 * press whose release never reaches the page is dropped, unreported, once
 	 * the pointer moves onto the grid or one of its cells with no button down.
+	 *
+	 * A press on something interactive in a cell's contents is left to it and
+	 * starts no range: a link, a button, a form field or its label, a summary,
+	 * an element with a tabindex, a native drag source (draggable), editable
+	 * text, an element with a widget role (button, checkbox, combobox, link,
+	 * menuitem, option, radio, slider, switch, tab, textbox and the like), and
+	 * anything inside one of these. Only the contents count: the grid also
+	 * selects inside a draggable card, a dialog or an editing host.
 	 */
 	selectable?: boolean;
 	/**
