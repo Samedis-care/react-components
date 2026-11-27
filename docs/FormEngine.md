@@ -635,7 +635,8 @@ never inherits the marks of the form around it.
   field, regardless of what is displayed. Custom fields are not in there: a custom field is
   the thing calling `setCustomFieldDirty`, so it already holds its own dirty state; what
   the form does with it is fold it into the form-wide `dirty` flag. In a flow form, changes
-  set `"staged"` (a nested form whose stage was left) go into `stagedDirty` instead.
+  set `"staged"` (a nested form or a lazy control whose stage was left) go into `stagedDirty`
+  instead.
 - `showDirtyState` on both the full and the lite form context — was the form asked to mark
   its modified fields? This is the form-wide switch, for a control which holds dirty state
   of its own and wants to display it on the same terms as the model fields. Whether a given
@@ -765,7 +766,8 @@ custom fields, not fields of the model.
 Each builds a `LazyConnector` with `useLazyCrudConnector`, from `field`, `initialId`,
 `getEndpoint` and the hook's other params. Reads go to the endpoint, writes are queued, and the
 queue is sent after the form saved the record, so a new record gets its files too. While
-anything is queued the form is dirty. The connector is kept as the form's custom state of
+anything is queued the form is dirty (in a flow form `stagedDirty` once the control's stage was
+left, see below). The connector is kept as the form's custom state of
 `field` (`useFormContextLite<M>().getCustomState<LazyConnector>(field)`). `field` names the
 control in the form and has to be unique there: two controls with one `field` mix up their
 collections, and the save sends the queue of only one of them.
@@ -847,9 +849,13 @@ Things to know about the queue:
   stage).
 - In a flow form, a submit (`goToStage` makes one before it changes the stage) stages the queue
   of every mounted control, like the values of the mounted fields, until the queue is empty
-  again. A control that unmounts with a staged queue, as it does when its stage is left, keeps
-  the form dirty, and the next submit to the server sends the queue with the record. A control
-  hidden within its stage, with nothing staged since it mounted, follows `onlySubmitMounted`.
+  again. A control that unmounts with a staged queue, as it does when its stage is left, counts
+  toward the form's `stagedDirty`, not `dirty`, like the staged values of its stage's fields:
+  a Next button that follows `dirty` stays disabled for it, Save and the leave guard follow
+  `dirty || stagedDirty`. The next submit to the server sends the queue with the record; what
+  the backend refuses stays queued and staged. When its stage is shown again, the control
+  counts toward `dirty` again. A control hidden within its stage, with nothing staged since it
+  mounted, follows `onlySubmitMounted`.
 
 The `Backend-Components/FileUpload` stories `InForm` and `InReadOnlyForm` show both file
 controls in a form.

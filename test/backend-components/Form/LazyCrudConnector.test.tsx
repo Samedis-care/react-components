@@ -575,7 +575,8 @@ describe("useLazyCrudConnector: unmount and remount", () => {
 		await add(ref);
 
 		await goTo("b", false);
-		expect(sink.ctx!.dirty).toBe(true);
+		// staged with its stage: the form holds unsaved changes
+		expect(sink.ctx!.dirty || sink.ctx!.stagedDirty).toBe(true);
 		expect(env.calls).not.toContain("create:joins/1:s2");
 
 		await act(async () => {
@@ -586,7 +587,7 @@ describe("useLazyCrudConnector: unmount and remount", () => {
 		expect(env.calls.filter((call) => call.startsWith("create:"))).toEqual([
 			"create:joins/1:s2",
 		]);
-		expect(sink.ctx!.dirty).toBe(false);
+		expect(sink.ctx!.dirty || sink.ctx!.stagedDirty).toBe(false);
 	});
 
 	it("[ISSUE-3505-ITEM-1] in a flow form, a stage left with nothing queued sends nothing for it", async () => {
@@ -657,6 +658,88 @@ describe("useLazyCrudConnector: unmount and remount", () => {
 		});
 		await settle();
 		expect(env.calls).not.toContain("create:joins/1:s3");
+	});
+
+	it("[ISSUE-3505-ITEM-26] in a flow form, a pick queued in a stage that was left counts toward stagedDirty, not dirty, until the save sends it", async () => {
+		const { env, sink, ref, goTo } = await mountFlow();
+		await add(ref);
+		expect(sink.ctx!.dirty, "in its stage").toBe(true);
+		expect(sink.ctx!.stagedDirty, "in its stage").toBe(false);
+
+		// staged with stage a, like the values of its fields: stage b's own values are unchanged
+		await goTo("b", false);
+		expect(sink.ctx!.dirty, "the values of stage b").toBe(false);
+		expect(sink.ctx!.stagedDirty, "the pick of stage a").toBe(true);
+
+		await act(async () => {
+			await sink.ctx!.submit({ submitToServer: true });
+		});
+		await settle();
+		expect(env.calls).toContain("create:joins/1:s2");
+		expect(sink.ctx!.dirty, "after the save").toBe(false);
+		expect(sink.ctx!.stagedDirty, "after the save").toBe(false);
+	});
+
+	it("[ISSUE-3505-ITEM-26] leaving the stage moves the queue from dirty to stagedDirty, and the form never looks clean in between", async () => {
+		const { sink, ref, goTo } = await mountFlow();
+		await add(ref);
+		const events: { dirty: boolean; stagedDirty: boolean }[] = [];
+		sink.ctx!.addEventListener("dirty", (event) => {
+			events.push({ dirty: event.dirty, stagedDirty: event.stagedDirty });
+		});
+		await goTo("b", false);
+		expect(events.at(-1)).toEqual({ dirty: false, stagedDirty: true });
+		expect(events, "the dirty events of the stage change").not.toContainEqual({
+			dirty: false,
+			stagedDirty: false,
+		});
+	});
+
+	it("[ISSUE-3505-ITEM-26] a staged pick the backend refuses stays in stagedDirty, and the next save sends it", async () => {
+		const { env, sink, ref, goTo } = await mountFlow();
+		await add(ref);
+		await goTo("b", false);
+
+		env.refuse.add("s2");
+		let error: unknown = null;
+		await act(async () => {
+			try {
+				await sink.ctx!.submit({ submitToServer: true });
+			} catch (e) {
+				error = e;
+			}
+		});
+		await settle();
+		expect(error, "the refused save").not.toBeNull();
+		expect(sink.ctx!.dirty, "after the refused save").toBe(false);
+		expect(sink.ctx!.stagedDirty, "after the refused save").toBe(true);
+
+		env.refuse.clear();
+		await act(async () => {
+			await sink.ctx!.submit({ submitToServer: true });
+		});
+		await settle();
+		expect(
+			env.calls.filter((call) => call.startsWith("create:")),
+			"the refused create and the one that went through",
+		).toEqual(["create:joins/1:s2", "create:joins/1:s2"]);
+		expect(sink.ctx!.dirty || sink.ctx!.stagedDirty, "after the save").toBe(
+			false,
+		);
+	});
+
+	it("[ISSUE-3505-ITEM-26] back in its stage, the control's staged pick counts toward dirty again", async () => {
+		const { sink, ref, goTo } = await mountFlow();
+		await add(ref);
+		await goTo("b", false);
+		expect(sink.ctx!.stagedDirty).toBe(true);
+
+		selSink.ctx = undefined;
+		await goTo("a", false);
+		await ready();
+		expect(labels()).toEqual(["Ls2"]);
+		expect(sink.ctx!.dirty).toBe(true);
+		expect(sink.ctx!.stagedDirty).toBe(false);
 	});
 
 	it("[ISSUE-3505-ITEM-7] turning onlySubmitMounted off while the selector stays mounted keeps the form dirty", async () => {

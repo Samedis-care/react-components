@@ -32,6 +32,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [The enum select renderer's params leave out the props it sets from the field](2026-11-27-renderer-enum-select-props-without-field-props.md) | type |
 | 2026-11-27 | [The selectors take `busy`; a backend selector is busy while its selection loads and lists each entry as soon as it has loaded](2026-11-27-selectors-busy-while-selection-loads.md) | behavior |
 | 2026-11-27 | [The Form's submit resolves whether it submitted, and a flow stage change that preSubmit cancels keeps the stage](2026-11-27-form-submit-resolves-whether-it-submitted.md) | behavior, type |
+| 2026-11-27 | [A lazy control's queue in a flow stage that was left counts toward stagedDirty, not dirty](2026-11-27-flow-form-lazy-control-staged.md) | behavior |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |
