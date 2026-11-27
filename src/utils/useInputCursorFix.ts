@@ -1,5 +1,8 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 
+/**
+ * The result of useInputCursorFix: what the input needs to keep its cursor
+ */
 export interface InputCursorFixHook {
 	/**
 	 * Call it in the input's `onChange` handler, with the change event, before the new value is

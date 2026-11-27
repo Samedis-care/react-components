@@ -5,6 +5,11 @@ import useCCTranslations from "../../../../../utils/useCCTranslations";
 import FilesGridLink from "./FilesGridLink";
 import FilesGridMenu from "./FilesGridMenu";
 
+/**
+ * The slots of the theme name `CcFilesGrid`, the files of a files field in a
+ * grid cell (ModelDataTypeFilesRenderer): `root`, the line, and `menuButton`,
+ * the button with the count of the files that opens their menu
+ */
 export type FilesGridClassKey = "root" | "menuButton";
 
 /**
@@ -21,6 +26,10 @@ const FilesGridRoot = styled(Typography, {
 	margin: -2,
 }) as typeof Typography;
 
+/**
+ * Props of FilesGrid
+ * @internal
+ */
 export interface FilesGridProps {
 	/**
 	 * The files to show
@@ -32,7 +41,10 @@ export interface FilesGridProps {
  * The files of a files field in a grid cell (RendererFiles), on the one line a
  * grid row has: "No files present", the only file's name as a link to it
  * (FilesGridLink), or for more files their count ("2 files") as a button that
- * opens a menu of the files (FilesGridMenu)
+ * opens a menu of the files (FilesGridMenu). A part of
+ * ModelDataTypeFilesRenderer, not exported from the package root; its look is
+ * themed through `CcFilesGrid` (FilesGridClassKey).
+ * @internal
  */
 const FilesGrid = (props: FilesGridProps) => {
 	const { files } = props;

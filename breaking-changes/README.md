@@ -28,6 +28,8 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [The date pickers report a blur when focus leaves a mobile dialog opened from outside the field](2026-11-27-picker-blur-on-leaving-a-mobile-dialog-opened-from-outside.md) | behavior |
 | 2026-11-27 | [A press on a widget in a Matrix cell is left to the widget, and only the cell's contents count](2026-11-27-matrix-press-on-cell-widgets.md) | behavior |
 | 2026-11-27 | [MultiLanguageInput passes on all of its slotProps](2026-11-27-multi-language-input-passes-all-slot-props.md) | behavior |
+| 2026-11-27 | [The wrapButton types of the MUI radio and checkbox enum renderers have names of their own](2026-11-27-enum-radio-and-checkbox-wrap-button-types-renamed.md) | type |
+| 2026-11-27 | [The enum select renderer's params leave out the props it sets from the field](2026-11-27-renderer-enum-select-props-without-field-props.md) | type |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |

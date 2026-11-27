@@ -41,7 +41,12 @@ export type RendererBackendSingleSelectProps<M extends ModelUnknown> =
 	};
 
 /**
- * Renders TypeEnum as drop-down selector (with search)
+ * Renders TypeId, the id of one record of the field's relation model (the
+ * field's getRelationModel), as a backend single select
+ * (FormBackendSingleSelect): a drop-down that searches the relation model's
+ * records. The grid filters the field by the same model.
+ * @remarks Renders the field in a form only: in a grid cell and when the field
+ *          is not editable it throws, as it does without a relation model.
  */
 class RendererBackendSingleSelect<M extends ModelUnknown> extends TypeId {
 	idFilter?: ModelIdFilterData;

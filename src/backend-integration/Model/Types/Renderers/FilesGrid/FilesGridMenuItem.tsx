@@ -4,6 +4,10 @@ import type { FileData } from "../../../../../standalone/FileUpload/Generic";
 import useObjectUrl from "../../../../../utils/useObjectUrl";
 import getLinkProtocol from "../../../../../utils/internal/getLinkProtocol";
 
+/**
+ * Props of FilesGridMenuItem
+ * @internal
+ */
 export interface FilesGridMenuItemProps {
 	/**
 	 * The file to show
@@ -22,6 +26,9 @@ export interface FilesGridMenuItemProps {
  *          window and no referrer, and closes the menu. A Blob link is opened
  *          through an object URL; a link with a scheme that does not count as a
  *          link (e.g. `javascript:`) is no link.
+ *
+ *          A part of FilesGridMenu, not exported from the package root.
+ * @internal
  */
 const FilesGridMenuItem = React.forwardRef(function FilesGridMenuItem(
 	props: FilesGridMenuItemProps,

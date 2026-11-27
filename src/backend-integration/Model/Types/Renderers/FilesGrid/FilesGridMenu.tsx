@@ -6,6 +6,10 @@ import useCCTranslations from "../../../../../utils/useCCTranslations";
 import useMenuButton from "../../../../../utils/internal/useMenuButton";
 import FilesGridMenuItem from "./FilesGridMenuItem";
 
+/**
+ * Props of FilesGridMenu
+ * @internal
+ */
 export interface FilesGridMenuProps {
 	/**
 	 * The files to list, two or more
@@ -37,6 +41,9 @@ const stopPropagation = (evt: React.SyntheticEvent) => evt.stopPropagation();
  *          primary color lacks contrast on the grid's hovered and selected rows),
  *          and fits the row's line. The menu is named by the button and lists
  *          each file by its name (FilesGridMenuItem).
+ *
+ *          A part of FilesGrid, not exported from the package root.
+ * @internal
  */
 const FilesGridMenu = (props: FilesGridMenuProps) => {
 	const { files } = props;

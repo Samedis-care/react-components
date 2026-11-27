@@ -10,6 +10,10 @@ import { ToDateLocaleStringOptions } from "../../../../../constants";
 import { IDataGridColumnDef } from "../../../../../standalone/DataGrid/DataGrid";
 import { RendererDateNullableProps } from "./RendererDateNullable";
 
+/**
+ * The params of ModelDataTypeDateRendererCC: the same as those of
+ * ModelDataTypeDateNullableRendererCC (RendererDateNullableProps)
+ */
 export type RendererDateProps = RendererDateNullableProps;
 
 /**

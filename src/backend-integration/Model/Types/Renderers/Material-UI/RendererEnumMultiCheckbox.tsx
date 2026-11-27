@@ -16,22 +16,33 @@ import {
 	labelWithDirtyText,
 } from "../../../../../standalone";
 
-export type WrapButtonFunc = (
-	btn: React.ReactElement,
-	value: EnumValue,
-) => React.ReactElement;
+/**
+ * The wrapButton of ModelDataTypeEnumMultiCheckboxRendererMUI: returns what the
+ * group shows for one value, the checkbox with its label (btn) or an element
+ * around it, e.g. to space or annotate it. Called on every render for each
+ * value that is not invisible. The elements form a list: give the one returned
+ * a key, e.g. `value.value`.
+ * @param btn The checkbox with its label (a FormControlLabel)
+ * @param value The enum value the checkbox is for
+ * @typeParam T The enum's values
+ */
+export type ModelDataTypeEnumMultiCheckboxRendererMUIWrapButtonFunc<
+	T extends string = string,
+> = (btn: React.ReactElement, value: EnumValue<T>) => React.ReactElement;
 
 /**
  * Renders TypeEnumMulti as checkboxes
  */
 class RendererEnumRadio<T extends string = string> extends TypeEnumMulti<T> {
 	protected horizontal: boolean;
-	protected wrapButton: WrapButtonFunc;
+	protected wrapButton: ModelDataTypeEnumMultiCheckboxRendererMUIWrapButtonFunc<T>;
 
 	constructor(
 		values: EnumValue<T>[],
 		horizontal = false,
-		wrapButton: WrapButtonFunc = (btn: React.ReactElement) => btn,
+		wrapButton: ModelDataTypeEnumMultiCheckboxRendererMUIWrapButtonFunc<T> = (
+			btn: React.ReactElement,
+		) => btn,
 	) {
 		super(values);
 

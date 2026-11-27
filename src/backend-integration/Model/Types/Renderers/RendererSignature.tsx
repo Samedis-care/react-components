@@ -9,6 +9,14 @@ import {
 } from "../../../../standalone/UIKit/MuiFieldState";
 import SignaturePad from "../../../../non-standalone/SignaturePad/SignaturePad";
 
+/**
+ * The name of the person who signs, for the signature fields
+ * (ModelDataTypeSignatureRenderer) rendered inside its provider: wrap the
+ * field's FormField in `SignatureNameContext.Provider`. It becomes
+ * SignaturePad's signerName: the field's button adds it to its accessible
+ * name, and the signing dialog shows it in its title. `null` (the default,
+ * without a provider) or a blank name means unknown.
+ */
 export const SignatureNameContext = React.createContext<string | null>(null);
 
 /**

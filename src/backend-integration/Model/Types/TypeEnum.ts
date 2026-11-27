@@ -3,16 +3,46 @@ import Type from "../Type";
 import { ModelRenderParams } from "../index";
 import FilterType from "../FilterType";
 
+/**
+ * One value of an enum type (ModelDataTypeEnum, ModelDataTypeEnumMulti and
+ * their renderers): the value a field holds, its label, and how the field and
+ * the grid's filter offer it.
+ * @typeParam T The enum's values
+ */
 export interface EnumValue<T extends string = string> {
+	/**
+	 * The value, as the field holds it. In numeric mode (ModelDataTypeEnum's
+	 * numericMode) it is sent to the server as a number
+	 */
 	value: T;
+	/**
+	 * The value's label, e.g. translated. Called whenever the label is shown
+	 */
 	getLabel: () => string;
+	/**
+	 * Leave the value out of the options to pick from, e.g. a value that is no
+	 * longer used but that records may still hold. Also leaves it out of the
+	 * grid's filter, unless invisibleInGridFilter says otherwise
+	 * @default false
+	 */
 	invisible?: boolean;
 	/**
 	 * Hide the entry in as grid filter enum selection (overwrites invisible)
 	 * @default to value of invisible
 	 */
 	invisibleInGridFilter?: boolean;
+	/**
+	 * Show the value as an option that cannot be picked: a disabled radio
+	 * button, checkbox or menu item in the MUI renderers, and a disabled entry
+	 * in the grid's filter
+	 * @default false
+	 */
 	disabled?: boolean;
+	/**
+	 * The entry is a divider between the entries of the grid's filter, not a
+	 * value to pick
+	 * @default false
+	 */
 	isDivider?: boolean;
 }
 

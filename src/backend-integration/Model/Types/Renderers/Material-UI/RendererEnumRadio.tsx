@@ -15,23 +15,34 @@ import {
 	labelWithDirtyText,
 } from "../../../../../standalone";
 
-export type WrapButtonFunc = (
-	btn: React.ReactElement,
-	value: EnumValue,
-) => React.ReactElement;
+/**
+ * The wrapButton of ModelDataTypeEnumRadioRendererMUI: returns what the radio
+ * group shows for one value, the radio button with its label (btn) or an
+ * element around it, e.g. to space or annotate it. Called on every render for
+ * each value that is not invisible. The elements form a list: give the one
+ * returned a key, e.g. `value.value`.
+ * @param btn The radio button with its label (a FormControlLabel)
+ * @param value The enum value the button is for
+ * @typeParam T The enum's values
+ */
+export type ModelDataTypeEnumRadioRendererMUIWrapButtonFunc<
+	T extends string = string,
+> = (btn: React.ReactElement, value: EnumValue<T>) => React.ReactElement;
 
 /**
  * Renders TypeEnum as radio buttons
  */
 class RendererEnumRadio<T extends string = string> extends TypeEnum<T> {
 	protected horizontal: boolean;
-	protected wrapButton: WrapButtonFunc;
+	protected wrapButton: ModelDataTypeEnumRadioRendererMUIWrapButtonFunc<T>;
 
 	constructor(
 		values: EnumValue<T>[],
 		defaultValue: NoInfer<T>,
 		horizontal = false,
-		wrapButton: WrapButtonFunc = (btn: React.ReactElement) => btn,
+		wrapButton: ModelDataTypeEnumRadioRendererMUIWrapButtonFunc<T> = (
+			btn: React.ReactElement,
+		) => btn,
 		numericMode = false,
 	) {
 		super(values, defaultValue, numericMode);

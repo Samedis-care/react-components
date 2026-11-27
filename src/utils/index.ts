@@ -38,6 +38,7 @@ export { default as getNumberSeparator } from "./getNumberSeparator";
 export { default as delocalizeNumber } from "./delocalizeNumber";
 export { default as parseLocalizedNumber } from "./parseLocalizedNumber";
 export { default as useInputCursorFix } from "./useInputCursorFix";
+export type { InputCursorFixHook } from "./useInputCursorFix";
 export { default as filterSortPaginate } from "./filterSortPaginate";
 export * from "./filterSortPaginate";
 export { default as isObjectEmpty } from "./isObjectEmpty";

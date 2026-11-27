@@ -5,6 +5,13 @@ import FilterType from "../FilterType";
 import { EnumValue } from "./TypeEnum";
 import { MultiSelectorData } from "../../../standalone";
 
+/**
+ * One value of ModelDataTypeEnumMultiSelectRenderer: the enum value's value,
+ * getLabel and invisible, plus the fields of a multi select entry other than
+ * label and value (icon, group, isDisabled, canUnselect and the like). An
+ * invisible value is left out of the options unless the field holds it.
+ * @typeParam T The enum's values
+ */
 export type AdvancedMultiEnumValue<T extends string = string> = Omit<
 	MultiSelectorData,
 	"label" | "value"
