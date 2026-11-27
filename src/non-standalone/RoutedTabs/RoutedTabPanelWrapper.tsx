@@ -45,8 +45,9 @@ export interface RoutedTabPanelWrapperProps {
 	 * named "Loading…" in the library's language. It is `aria-busy="false"`,
 	 * so that a screen reader that holds back the changes of the busy panel
 	 * still announces it. `null` shows nothing (the panel is still
-	 * `aria-busy`). A Suspense boundary inside the panel element catches its
-	 * content first.
+	 * `aria-busy`). A theme sets another default under
+	 * `CcRoutedTabPanelWrapper.defaultProps`. A Suspense boundary inside the
+	 * panel element catches its content first.
 	 */
 	fallback?: React.ReactNode;
 }
@@ -163,7 +164,9 @@ const tabValue = (path: string): string =>
  * - The panel is a `CcRoutedTabPanelWrapper` root: style it with
  *   `theme.components.CcRoutedTabPanelWrapper.styleOverrides.root` or the
  *   `className` prop. It has no padding or paper of its own: add it to the
- *   panel content or to the root.
+ *   panel content or to the root. The theme sets default props under
+ *   `CcRoutedTabPanelWrapper.defaultProps` (one `fallback` or `className`
+ *   for every panel); a prop replaces the theme's value.
  * - The id comes from the enclosing Route's url and the entry's value. Two tab
  *   bars under one Route (not nested ones, whose Route url differs) would
  *   therefore give their panels the same ids, and a panel whose value has no Tab

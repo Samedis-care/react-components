@@ -272,7 +272,10 @@ import {
 	RoutedTabsClassKey,
 	RoutedTabsProps,
 } from "./non-standalone/RoutedTabs/RoutedTabs";
-import { RoutedTabPanelWrapperClassKey } from "./non-standalone/RoutedTabs/RoutedTabPanelWrapper";
+import {
+	RoutedTabPanelWrapperClassKey,
+	RoutedTabPanelWrapperProps,
+} from "./non-standalone/RoutedTabs/RoutedTabPanelWrapper";
 import {
 	CrudLoadStatusClassKey,
 	CrudLoadStatusProps,
@@ -586,6 +589,7 @@ declare module "@mui/material/styles" {
 		CcFormAutoSave: Partial<FormAutoSaveProps>;
 		CcFlowEngine: Partial<FlowEngineThemeProps>;
 		CcRoutedTabs: Partial<RoutedTabsProps>;
+		CcRoutedTabPanelWrapper: Partial<RoutedTabPanelWrapperProps>;
 	}
 
 	interface Components {
@@ -1195,6 +1199,7 @@ declare module "@mui/material/styles" {
 			styleOverrides?: StyleOverridesWithoutOwnerState<RoutedTabsClassKey>;
 		};
 		CcRoutedTabPanelWrapper?: {
+			defaultProps?: ComponentsPropsList["CcRoutedTabPanelWrapper"];
 			styleOverrides?: StyleOverridesWithoutOwnerState<RoutedTabPanelWrapperClassKey>;
 		};
 	}

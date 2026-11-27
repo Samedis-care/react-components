@@ -851,6 +851,62 @@ describe("RoutedTabs: bugs", () => {
 		).toBeInTheDocument();
 	});
 
+	it("[ISSUE-3500-ITEM-27] the theme sets the panel's fallback and className under CcRoutedTabPanelWrapper.defaultProps (typed, checked by tsc -p tsconfig-test.json), and props replace them", async () => {
+		const theme = createTheme({
+			components: {
+				CcRoutedTabPanelWrapper: {
+					defaultProps: {
+						fallback: <p>THEME LOADING</p>,
+						className: "theme-panel",
+					},
+				},
+			},
+		});
+		const themed = lazyTabsPage();
+		const { unmount } = render(
+			<ThemeProvider theme={theme}>
+				{routed(mem("/settings/lazy"), themed.page)}
+			</ThemeProvider>,
+		);
+		await act(async () => {});
+		try {
+			const panel = screen.getByRole("tabpanel", { name: "Lazy" });
+			expect(panel).toHaveTextContent("THEME LOADING");
+			expect(within(panel).queryByRole("status")).toBeNull();
+			expect(panel).toHaveAttribute("aria-busy", "true");
+			expect(panel).toHaveClass("theme-panel");
+		} finally {
+			await themed.release();
+		}
+		expect(
+			await screen.findByRole("button", { name: "LAZY BUTTON" }),
+		).toBeInTheDocument();
+		unmount();
+
+		const own = lazyTabsPage({
+			fallback: <p>OWN LOADING</p>,
+			className: "own-panel",
+		});
+		render(
+			<ThemeProvider theme={theme}>
+				{routed(mem("/settings/lazy"), own.page)}
+			</ThemeProvider>,
+		);
+		await act(async () => {});
+		try {
+			const panel = screen.getByRole("tabpanel", { name: "Lazy" });
+			expect(panel).toHaveTextContent("OWN LOADING");
+			expect(screen.queryByText("THEME LOADING")).toBeNull();
+			expect(panel).toHaveClass("own-panel");
+			expect(panel).not.toHaveClass("theme-panel");
+		} finally {
+			await own.release();
+		}
+		expect(
+			await screen.findByRole("button", { name: "LAZY BUTTON" }),
+		).toBeInTheDocument();
+	});
+
 	it("[ISSUE-3500-ITEM-14] the panel wrapper takes conditional entries as separate JSX children, and tab takes any element", () => {
 		const Sync = (props: { interval: number }) => (
 			<div>SYNC PANEL {props.interval}</div>
