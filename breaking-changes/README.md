@@ -34,6 +34,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [The wrapButton types of the MUI radio and checkbox enum renderers have names of their own](2026-11-27-enum-radio-and-checkbox-wrap-button-types-renamed.md) | type |
 | 2026-11-27 | [The enum select renderer's params leave out the props it sets from the field](2026-11-27-renderer-enum-select-props-without-field-props.md) | type |
 | 2026-11-27 | [The selectors take `busy`; a backend selector is busy while its selection loads and lists each entry as soon as it has loaded](2026-11-27-selectors-busy-while-selection-loads.md) | behavior |
+| 2026-11-27 | [A flow stage change while another one runs is refused](2026-11-27-flow-stage-change-one-at-a-time.md) | behavior |
 | 2026-11-27 | [The Form's submit resolves whether it submitted, and a flow stage change that preSubmit cancels keeps the stage](2026-11-27-form-submit-resolves-whether-it-submitted.md) | behavior, type |
 | 2026-11-27 | [A lazy control's queue in a flow stage that was left counts toward stagedDirty, not dirty](2026-11-27-flow-form-lazy-control-staged.md) | behavior |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |

@@ -833,6 +833,87 @@ describe("FlowEngine: bugs", () => {
 		expect(await goTo("b", true), "a save that stays").toBe(true);
 		expect(update).toHaveBeenCalledTimes(1);
 	});
+
+	it("[ISSUE-3504-ITEM-5] a second stage change while one saves is refused, and the form stays busy until the save finished", async () => {
+		const { sink, flow, update, connector } = setup({ a: TITLE, b: NOTE });
+		await loaded(sink);
+		const release = hold(update, connector);
+		await set(sink, "title", "x");
+		let first!: Promise<boolean>;
+		act(() => {
+			first = flow.props!.goToStage("c", true);
+		});
+		await waitFor(() => expect(sink.ctx!.submitting).toBe(true));
+
+		let second: boolean | undefined;
+		await act(async () => {
+			second = await flow.props!.safeGoToStage("b", false);
+		});
+		await settle();
+		expect(sink.ctx!.submitting, "busy while the first save runs").toBe(true);
+		expect(flow.props!.stage, "the stage while the first save runs").toBe("a");
+		expect(second).toBe(false);
+
+		await release();
+		await act(async () => {
+			await first;
+		});
+		await settle();
+		expect(flow.props!.stage).toBe("c");
+	});
+
+	it("[ISSUE-3504-ITEM-5] goToStage rejects while a stage change runs, submits nothing, shows and reports nothing, and the next one after it goes through", async () => {
+		const before = { ...getErrorReportingConfig() };
+		const report = vi.fn();
+		configureErrorReporting({ report, shouldReport: () => true });
+		onTestFinished(() => configureErrorReporting(before));
+		const preSubmit = vi.fn(() => false);
+		const { sink, flow, update, connector } = setup(
+			{ a: TITLE, b: NOTE },
+			{ formProps: { preSubmit } },
+		);
+		await loaded(sink);
+		const release = hold(update, connector);
+		await set(sink, "title", "x");
+		let first!: Promise<boolean>;
+		act(() => {
+			first = flow.props!.goToStage("c", true);
+		});
+		await waitFor(() => expect(sink.ctx!.submitting).toBe(true));
+
+		const error = await go(flow, "b", false);
+		expect(String(error), "what the second goToStage rejected with").toContain(
+			'"b"',
+		);
+		expect(preSubmit, "submits run").toHaveBeenCalledTimes(1);
+		expect(report, "errors reported").not.toHaveBeenCalled();
+		expect(screen.queryByRole("dialog"), "an error dialog").toBeNull();
+		expect(sink.ctx!.submitting, "busy while the first save runs").toBe(true);
+
+		await release();
+		let firstResult: boolean | undefined;
+		await act(async () => {
+			firstResult = await first;
+		});
+		await settle();
+		expect(firstResult).toBe(true);
+		expect(flow.props!.stage).toBe("c");
+		expect(await go(flow, "b", false), "a stage change after it").toBeNull();
+		expect(flow.props!.stage).toBe("b");
+	});
+
+	it("[ISSUE-3504-ITEM-5] after a stage change whose save failed, the next stage change goes through", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const { sink, flow, update } = setup({ a: TITLE, b: NOTE });
+		await loaded(sink);
+		await set(sink, "title", "x");
+		update.mockRejectedValueOnce(new Error("server down"));
+		expect(String(await go(flow, "c", true))).toContain("server down");
+		expect(flow.props!.stage, "the stage after the failed save").toBe("a");
+		expect(await go(flow, "b", false), "the next stage change").toBeNull();
+		expect(flow.props!.stage).toBe("b");
+	});
+
 	it("[ISSUE-3504-ITEM-9] a read-only FlowEngineSaveButton says why it is disabled", async () => {
 		const { sink } = setup(
 			{

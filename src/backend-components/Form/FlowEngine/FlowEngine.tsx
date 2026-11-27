@@ -48,6 +48,11 @@ export interface FlowStageContextType<StageT extends string> {
 	 * @throws Error that names nextStage when FlowEngineProps.children has no component for
 	 *         it. Nothing is submitted then, the stage stays, and the error is reported via
 	 *         the global error reporting config and logged to the console.
+	 * @throws Error that names nextStage when another stage change of this FlowEngine still
+	 *         runs (a goToStage or safeGoToStage call that has not settled, e.g. one that
+	 *         saves): the call is refused. Nothing is submitted, the form stays busy until the
+	 *         running stage change finished, and that one's stage is shown. The error is
+	 *         neither shown by the form's errorComponent nor reported.
 	 * @remarks this calls FormEngine submitForm and if it submitted sets the stage
 	 */
 	goToStage: (
@@ -66,6 +71,8 @@ export interface FlowStageContextType<StageT extends string> {
 	 *          shown by the form's errorComponent and reported via the global error reporting
 	 *          config regardless. A nextStage without a component is reported and logged, see
 	 *          goToStage.
+	 *          A call while another stage change runs resolves false too: it is refused, and
+	 *          nothing is shown or reported, see goToStage.
 	 * @see goToStage
 	 * @see FormContextData.safeSubmit
 	 */
@@ -210,10 +217,22 @@ const unknownStageError = (stage: string): Error =>
 	new Error(`FlowEngine: children has no component for stage "${stage}"`);
 
 /**
+ * The error for a stage change that goToStage refuses because another one still runs
+ * @param stage The stage the refused call asked for
+ */
+const stageChangeRunningError = (stage: string): Error =>
+	new Error(
+		`FlowEngine: the change to stage "${stage}" was refused, another stage change is still running`,
+	);
+
+/**
  * Multi-step form: renders the component of the current stage from `children` and gives it
  * the stage API (goToStage, safeGoToStage, stage) and the page props; useFlowStageContext
  * gives the components below it the same API. Render it in the page component of a Form
  * with `flowEngine`.
+ *
+ * It runs one stage change at a time: a goToStage call while another one runs (e.g. saves)
+ * is refused, so the form stays busy until the running one finished and shows its stage.
  *
  * The stage is component state, like the active step of MUI's Stepper: it is not in the
  * URL, and a stage change adds no entry to the browser history. The browser's Back and
@@ -235,12 +254,28 @@ const FlowEngine = <
 	const { defaultStage, formProps, children, stageLabels, disableAutoFocus } =
 		props;
 	const [stage, setStage] = useState(defaultStage);
-	const { flowEngine, submit } = useFormContextLite<ModelUnknown>();
+	const { flowEngine, submit: formSubmit } = useFormContextLite<ModelUnknown>();
 	if (!flowEngine) throw new Error("Form not configured for flowEngine");
 	// the stages of the latest render, so goToStage checks a name against them and keeps
 	// its identity when the app passes a new object
 	const childrenRef = useRef(children);
 	childrenRef.current = children;
+	// whether a stage change is running: set while the submit of a goToStage runs
+	const changingRef = useRef(false);
+	// the Form's submit for goToStage, which marks the stage change as running until the
+	// submit settled. It is released before goToStage sets the stage, so the new stage can
+	// change the stage once it mounted.
+	const submit = useCallback(
+		async (params: FormSubmitOptions): Promise<boolean> => {
+			changingRef.current = true;
+			try {
+				return await formSubmit(params);
+			} finally {
+				changingRef.current = false;
+			}
+		},
+		[formSubmit],
+	);
 
 	const goToStage = useCallback(
 		async (
@@ -258,6 +293,9 @@ const FlowEngine = <
 				console.error("[Components-Care] [FlowEngine]", error);
 				throw error;
 			}
+			// one stage change at a time: a second submit would end the form's busy state while
+			// the first one still saves, and the first one's stage would replace this one's
+			if (changingRef.current) throw stageChangeRunningError(nextStage);
 			// false: the Form's preSubmit cancelled the submit, nothing was staged or saved, so
 			// the stage stays
 			if (!(await submit({ ...options, submitToServer }))) return false;
