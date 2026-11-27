@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { createTheme, ThemeProvider } from "@mui/material";
+import { createTheme, Switch, ThemeProvider } from "@mui/material";
 // eslint-disable-next-line import/no-unresolved
 import { fn, expect, waitFor } from "storybook/test";
 import InlineSwitch from "./index";
@@ -747,6 +747,115 @@ export const Issue3465Item22DisabledSwitchFadesWithFocusVisibleTheme: Story = {
 		}
 	},
 };
+
+// themes of this story only, in a primary color of their own: emotion inserts a style
+// once per page, so with a theme an earlier story used, that story would have decided
+// whose styles come first
+const muiFirstTheme = createTheme({
+	palette: { primary: { main: "#00796b" } },
+});
+const muiFirstDarkTheme = createTheme({
+	palette: { mode: "dark", primary: { main: "#80cbc4" } },
+});
+
+/**
+ * A disabled MUI Switch, off and on, and the InlineSwitch in every state, in the
+ * order `muiFirst` gives, on a page of the given colors
+ */
+const MuiSwitchAndStates = (props: {
+	id: string;
+	background: string;
+	color: string;
+	muiFirst: boolean;
+}) => {
+	const mui = (
+		<div
+			data-testid={`${props.id}-mui`}
+			style={{ background: props.background, padding: "0 16px" }}
+		>
+			{SWITCH_STATES.filter(([, , disabled]) => disabled).map(
+				([state, value]) => (
+					<span key={state} data-state={state}>
+						<Switch
+							disabled
+							defaultChecked={value}
+							slotProps={{
+								input: { "aria-label": `${props.id} MUI ${state}` },
+							}}
+						/>
+					</span>
+				),
+			)}
+		</div>
+	);
+	return (
+		<div>
+			{props.muiFirst && mui}
+			<SwitchStates
+				id={props.id}
+				background={props.background}
+				color={props.color}
+			/>
+			{!props.muiFirst && mui}
+		</div>
+	);
+};
+
+export const Issue3465Item25DisabledThumbDoesNotDependOnWhatRenderedFirst: Story =
+	{
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"ISSUE-3465-ITEM-25: MUI's Switch colors its disabled thumb with rules exactly as specific as InlineSwitch's thumb colors, so the style emotion inserted last wins. A plain MUI `Switch` rendered earlier on the page puts MUI's styles first, and a disabled InlineSwitch then shows its full-strength thumb. Expected: whatever rendered first, a disabled InlineSwitch's thumb has the color of a disabled MUI Switch's thumb (the pair of MUI switches in each group). Left, the InlineSwitch renders first; middle (light) and right (dark), the MUI Switch, in themes of this story only, so their styles enter the page here.",
+				},
+			},
+		},
+		render: () => (
+			<div style={{ display: "flex" }}>
+				<MuiSwitchAndStates
+					id="inline-first"
+					background="#fff"
+					color="rgba(0, 0, 0, 0.87)"
+					muiFirst={false}
+				/>
+				<ThemeProvider theme={muiFirstTheme}>
+					<MuiSwitchAndStates
+						id="mui-first"
+						background="#fff"
+						color="rgba(0, 0, 0, 0.87)"
+						muiFirst
+					/>
+				</ThemeProvider>
+				<ThemeProvider theme={muiFirstDarkTheme}>
+					<MuiSwitchAndStates
+						id="mui-first-dark"
+						background={muiFirstDarkTheme.palette.background.default}
+						color={muiFirstDarkTheme.palette.text.primary}
+						muiFirst
+					/>
+				</ThemeProvider>
+			</div>
+		),
+		play: async ({ canvasElement }) => {
+			for (const id of ["inline-first", "mui-first", "mui-first-dark"]) {
+				for (const state of ["off-disabled", "on-disabled"]) {
+					const muiThumb = getComputedStyle(
+						elementOf(
+							canvasElement.querySelector(
+								`[data-testid="${id}-mui"] [data-state="${state}"] .MuiSwitch-thumb`,
+							),
+						),
+					);
+					await expect(
+						switchParts(canvasElement, id, state).thumb.backgroundColor,
+						`${id}, ${state}: thumb`,
+					).toBe(muiThumb.backgroundColor);
+				}
+			}
+		},
+	};
 
 const LONG_COMPOUND =
 	"Medizinproduktebetreiberverordnungskonformitätsbescheinigungen anzeigen";
