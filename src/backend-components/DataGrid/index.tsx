@@ -249,7 +249,8 @@ const useBackendDataGridDelete = <M extends ModelUnknown>(
 
 	const [pushDialog] = useDialogContext();
 	const [showToast] = useToastContext();
-	if (enableDeleteAll && !model.doesSupportAdvancedDeletion()) {
+	// without enableDelete (e.g. no delete permission) nothing is deleted
+	if (enableDelete && enableDeleteAll && !model.doesSupportAdvancedDeletion()) {
 		throw new Error(
 			"Delete All functionality requested, but not provided by model backend connector",
 		);
@@ -383,6 +384,8 @@ const useBackendDataGridDelete = <M extends ModelUnknown>(
  *          when the user cancels the confirmation: nothing was deleted, so the grid
  *          keeps the selection. It resolves true once the delete ran, also when it
  *          failed (a failed delete may have deleted some of the records).
+ * @throws Error during render when enableDelete and enableDeleteAll are set and the
+ *         model's connector has no deleteAdvanced
  */
 export const useBackendDataGridDeleteHandler = <M extends ModelUnknown>(
 	props: BackendDataGridDeleteProps<M>,

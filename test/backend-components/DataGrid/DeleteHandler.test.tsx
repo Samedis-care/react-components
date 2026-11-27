@@ -285,6 +285,27 @@ describe("useBackendDataGridDeleteHandler", () => {
 		).toBe(error);
 	});
 
+	it("[ISSUE-3506-ITEM-7] renders for a user who cannot delete when enableDeleteAll is set without deleteAdvanced", () => {
+		silenceConsoleError();
+		let handleDelete: unknown = "not rendered";
+		expect(() => {
+			handleDelete = renderDeleteHandler({
+				enableDelete: false,
+				enableDeleteAll: true,
+			}).handleDelete;
+		}).not.toThrow();
+		expect(handleDelete).toBe(undefined);
+	});
+
+	it("[ISSUE-3506-ITEM-7] still throws during render while delete is enabled, when enableDeleteAll is set without deleteAdvanced", () => {
+		silenceConsoleError();
+		expect(() =>
+			renderDeleteHandler({ enableDelete: true, enableDeleteAll: true }),
+		).toThrow(
+			"Delete All functionality requested, but not provided by model backend connector",
+		);
+	});
+
 	it("[ISSUE-3506-ITEM-5] the confirmation uses the singular for one entry", async () => {
 		silenceConsoleError();
 		const { handleDelete } = renderDeleteHandler({
