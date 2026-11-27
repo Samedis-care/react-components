@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import {
 	describe,
 	it,
@@ -17,11 +17,12 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { createTheme, Tab, ThemeProvider } from "@mui/material";
+import { createTheme, Tab, TabProps, ThemeProvider } from "@mui/material";
 import { createMemoryHistory, History, InitialEntry } from "history";
 import HistoryRouter from "../../src/standalone/Routes/HistoryRouter";
 import Routes from "../../src/standalone/Routes/Routes";
 import Route from "../../src/standalone/Routes/Route";
+import useLocation from "../../src/standalone/Routes/useLocation";
 import {
 	getTabId,
 	getTabPanelId,
@@ -378,6 +379,130 @@ describe("RoutedTabs: bugs", () => {
 		);
 		expect(warn).not.toHaveBeenCalled();
 	});
+
+	it("[ISSUE-3500-ITEM-13] useRoutedTabPanel returns the same function on every render", () => {
+		const seen = new Set<unknown>();
+		const Probe = () => {
+			seen.add(useRoutedTabPanel());
+			useLocation();
+			return null;
+		};
+		const h = mem("/settings");
+		renderAt(h, <Probe />);
+		act(() => h.push("/settings/a"));
+		act(() => h.push("/settings/b"));
+		expect(seen.size).toBe(1);
+	});
+
+	it.each([
+		["its whole tab bar and panels", "layout"],
+		["only the tabs and the panel entries", "children"],
+	] as const)(
+		"[ISSUE-3500-ITEM-13] a page that memoizes %s, tab among the dependencies, renders neither a tab, the panel nor the panel content again when it renders again",
+		(_what, memoized) => {
+			const renders = { tab: 0, panel: 0, content: 0 };
+			const CountedTab = (props: TabProps) => {
+				renders.tab++;
+				return <Tab {...props} />;
+			};
+			const MainContent = () => {
+				renders.content++;
+				return <div>MAIN PANEL</div>;
+			};
+			// the theme's style function runs on every render of the panel element
+			const theme = createTheme({
+				components: {
+					CcRoutedTabPanelWrapper: {
+						styleOverrides: {
+							root: () => {
+								renders.panel++;
+								return {};
+							},
+						},
+					},
+				},
+			});
+			// renders again on every click, as a form page does on every keystroke
+			const LayoutPage = () => {
+				const [edits, setEdits] = useState(0);
+				const tab = useRoutedTabPanel();
+				const layout = useMemo(
+					() => (
+						<>
+							<RoutedTabs aria-label="Settings">
+								<CountedTab label="Main" value="" />
+								<CountedTab label="Security" value="security" />
+							</RoutedTabs>
+							<RoutedTabPanelWrapper>
+								{tab("security", <div>SECURITY PANEL</div>)}
+								{tab("", <MainContent />)}
+							</RoutedTabPanelWrapper>
+						</>
+					),
+					[tab],
+				);
+				return (
+					<>
+						<button type="button" onClick={() => setEdits((n) => n + 1)}>
+							{`Edit ${edits}`}
+						</button>
+						{layout}
+					</>
+				);
+			};
+			const ChildrenPage = () => {
+				const [edits, setEdits] = useState(0);
+				const tab = useRoutedTabPanel();
+				const tabs = useMemo(
+					() => [
+						<CountedTab key="main" label="Main" value="" />,
+						<CountedTab key="security" label="Security" value="security" />,
+					],
+					[],
+				);
+				const panels = useMemo(
+					() => [
+						tab("security", <div>SECURITY PANEL</div>),
+						tab("", <MainContent />),
+					],
+					[tab],
+				);
+				return (
+					<>
+						<button type="button" onClick={() => setEdits((n) => n + 1)}>
+							{`Edit ${edits}`}
+						</button>
+						<RoutedTabs aria-label="Settings">{tabs}</RoutedTabs>
+						<RoutedTabPanelWrapper>{panels}</RoutedTabPanelWrapper>
+					</>
+				);
+			};
+			render(
+				<ThemeProvider theme={theme}>
+					{routed(
+						mem("/settings"),
+						memoized === "layout" ? <LayoutPage /> : <ChildrenPage />,
+					)}
+				</ThemeProvider>,
+			);
+			expect(screen.getByText("MAIN PANEL")).toBeInTheDocument();
+			expect(renders.tab).toBeGreaterThan(0);
+			expect(renders.panel).toBeGreaterThan(0);
+			Object.assign(renders, { tab: 0, panel: 0, content: 0 });
+
+			fireEvent.click(screen.getByRole("button", { name: "Edit 0" }));
+			fireEvent.click(screen.getByRole("button", { name: "Edit 1" }));
+			expect(
+				screen.getByRole("button", { name: "Edit 2" }),
+			).toBeInTheDocument();
+			expect(renders).toEqual({ tab: 0, panel: 0, content: 0 });
+
+			// the bar still follows the URL
+			fireEvent.click(tabEl("Security"));
+			expect(selected()).toEqual(["Security"]);
+			expect(screen.getByText("SECURITY PANEL")).toBeInTheDocument();
+		},
+	);
 
 	it("[ISSUE-3500-ITEM-14] the panel wrapper renders a single tab entry", () => {
 		const Single = () => {

@@ -26,6 +26,10 @@ export interface RoutedTabPanelWrapperProps {
 	 * array. `false`, `null` and `undefined` are skipped, so a conditional
 	 * panel is `{isAdmin && tab("sync", <Sync />)}`, and the entries of a
 	 * fragment take its place, as in `Routes`.
+	 *
+	 * `tab` is the same function on every render, so a `useMemo` with `tab`
+	 * among its dependencies keeps the entries: the wrapper and the open panel
+	 * then do not render again when the page around them does.
 	 */
 	children: React.ReactNode;
 	/**
