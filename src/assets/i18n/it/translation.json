@@ -294,7 +294,13 @@
 			"required": "Obbligatorio"
 		},
 		"toast": {
-			"close": "Chiudi"
+			"close": "Chiudi",
+			"severity": {
+				"success": "Successo:",
+				"info": "Info:",
+				"warning": "Avviso:",
+				"error": "Errore:"
+			}
 		},
 		"info-box": {
 			"status": {

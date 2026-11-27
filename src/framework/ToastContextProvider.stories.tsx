@@ -414,7 +414,8 @@ export const Issue3470Item26LoadingContent: StoryObj = {
 		const lines = Array.from(
 			toast.querySelectorAll<HTMLElement>(".MuiSkeleton-root"),
 		);
-		await expect(toast.textContent).toBe("");
+		// nothing for a screen reader to read yet but the toast's severity
+		await expect(toast.textContent).toBe("Success: ");
 
 		// MUI's skeleton tint (11% of the text color), of the toast's text color
 		const text = parseColor(getComputedStyle(toast).color);

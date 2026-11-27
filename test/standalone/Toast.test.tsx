@@ -137,8 +137,8 @@ const renderToasts = (strict = false): ToastContextType => {
 
 describe("Toast: toasts shown in one update", () => {
 	/**
-	 * The text of every toast in the page: errors and warnings are alerts, the
-	 * others statuses
+	 * The text of every toast in the page, the severity's name in front of it:
+	 * errors and warnings are alerts, the others statuses
 	 */
 	const toastTexts = () =>
 		[...screen.queryAllByRole("alert"), ...screen.queryAllByRole("status")].map(
@@ -167,13 +167,13 @@ describe("Toast: toasts shown in one update", () => {
 			});
 			nextFrames();
 			// the warning is dropped without ever being in the page
-			expect(toastTexts()).toEqual(["Device saved."]);
+			expect(toastTexts()).toEqual(["Success: Device saved."]);
 
 			act(() => {
 				showToast({ message: "Label printed.", autoHideDuration: null });
 			});
 			advance(EXIT_MS + 300);
-			expect(toastTexts()).toEqual(["Label printed."]);
+			expect(toastTexts()).toEqual(["Info: Label printed."]);
 		},
 	);
 
@@ -191,7 +191,7 @@ describe("Toast: toasts shown in one update", () => {
 			showToast({ message: "Device saved.", autoHideDuration: null });
 		});
 		nextFrames();
-		expect(toastTexts()).toEqual(["Device saved."]);
+		expect(toastTexts()).toEqual(["Info: Device saved."]);
 	});
 
 	it.each([
@@ -483,7 +483,7 @@ describe("Toast: bugs", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Save device" }));
 		await textWritten();
 		expect(screen.getAllByRole("status").map((el) => el.textContent)).toEqual([
-			"Device 1042 saved.",
+			"Info: Device 1042 saved.",
 		]);
 	});
 
@@ -538,6 +538,20 @@ describe("Toast: bugs", () => {
 			"the status element was inserted with its text already in it",
 		).toBe(true);
 	});
+
+	it.each([
+		["success", "status", /\bsuccess/i],
+		["info", "status", /\binfo/i],
+		["warning", "alert", /\bwarning\b/i],
+		["error", "alert", /\berror\b/i],
+	] as const)(
+		"[ISSUE-3470-ITEM-16] puts the severity %s into the announced text",
+		async (severity, role, word) => {
+			renderToast({ severity, message: "Device 1042: done." });
+			// the text is written into the toast a frame after it is shown
+			expect((await textWritten(role)).textContent).toMatch(word);
+		},
+	);
 
 	it("[ISSUE-3470-ITEM-26] a toast whose message suspends leaves the app's content visible, and its message shows once loaded", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -726,8 +740,8 @@ describe("Toast: bugs", () => {
 			expect(line).toHaveClass(skeletonClasses.text);
 			expect(line.closest("[aria-hidden='true']")).not.toBeNull();
 		}
-		// nothing for a screen reader to read yet
-		expect(toast.textContent).toBe("");
+		// nothing for a screen reader to read yet but the toast's severity
+		expect(toast.textContent).toBe("Info: ");
 
 		await deviceName.load(() => <>Device 1042</>);
 		expect(title()).toHaveTextContent("Device 1042");
@@ -778,7 +792,7 @@ describe("Toast: bugs", () => {
 		// A has closed: B is the toast now, its message loading
 		advance(EXIT_MS + 300);
 		expect(screen.getByRole("status")).toBe(toast);
-		expect(toast.textContent).toBe("");
+		expect(toast.textContent).toBe("Info: ");
 		expect(skeletonLines(toast)).toHaveLength(2);
 
 		await details.load(() => <>B saved.</>);
@@ -918,6 +932,81 @@ describe("Toast: live region", () => {
 		expect(screen.getByRole("alert")).toBe(region);
 		expect(region).toHaveTextContent("Device not saved.");
 		expect(close).toHaveFocus();
+	});
+});
+
+describe("Toast: severity", () => {
+	it("[ISSUE-3470-ITEM-16] reads the severity first, then the title and the message, in the library's language", async () => {
+		renderToast({
+			severity: "error",
+			title: "Not saved",
+			message: "The server refused the change.",
+		});
+		const alert = await textWritten("alert");
+		expect(alert.textContent).toBe(
+			"Error: Not savedThe server refused the change.",
+		);
+		// the message is still found by its own text
+		expect(
+			screen.getByText("The server refused the change."),
+		).toBeInTheDocument();
+
+		await act(async () => {
+			await ccI18n.changeLanguage("de");
+		});
+		expect(alert.textContent).toBe(
+			"Fehler: Not savedThe server refused the change.",
+		);
+	});
+
+	it("[ISSUE-3470-ITEM-16] names the new severity when it changes while the toast is shown", () => {
+		vi.useFakeTimers();
+		const { rerenderToast } = renderToast({
+			severity: "warning",
+			message: "Device 1042 is still open.",
+			autoHideDuration: null,
+		});
+		nextFrames();
+		const alert = screen.getByRole("alert");
+		expect(alert.textContent).toBe("Warning: Device 1042 is still open.");
+
+		rerenderToast({ severity: "error", message: "Device 1042 not saved." });
+		nextFrames();
+		expect(screen.getByRole("alert")).toBe(alert);
+		expect(alert.textContent).toBe("Error: Device 1042 not saved.");
+
+		rerenderToast({ severity: "success", message: "Device 1042 saved." });
+		nextFrames();
+		expect(screen.getByRole("status").textContent).toBe(
+			"Success: Device 1042 saved.",
+		);
+	});
+
+	it("[ISSUE-3470-ITEM-16] puts the severity into the severityName slot, which the classes prop and the theme style", async () => {
+		const t = createTheme({
+			components: {
+				CcToast: {
+					styleOverrides: {
+						severityName: { outlineStyle: "dotted" },
+					},
+				},
+			},
+		});
+		renderToast(
+			{
+				severity: "success",
+				message: "Device saved.",
+				classes: { severityName: "severity-name" },
+			},
+			t,
+		);
+		const status = await textWritten("status");
+		const name = status.querySelector(".severity-name");
+		expect(name).toHaveTextContent("Success:");
+		expect(getComputedStyle(name as Element).outlineStyle).toBe("dotted");
+		// visually hidden, read out only
+		expect(getComputedStyle(name as Element).position).toBe("absolute");
+		expect(getComputedStyle(name as Element).clipPath).toBe("inset(50%)");
 	});
 });
 

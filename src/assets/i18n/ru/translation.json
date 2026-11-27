@@ -296,7 +296,13 @@
 			"refresh": "Обновить"
 		},
 		"toast": {
-			"close": "Закрыть"
+			"close": "Закрыть",
+			"severity": {
+				"success": "Успех:",
+				"info": "Информация:",
+				"warning": "Предупреждение:",
+				"error": "Ошибка:"
+			}
 		},
 		"info-box": {
 			"status": {

@@ -315,7 +315,12 @@ const CORNERS = [
 ] as const;
 
 /** One toast per severity, one in each corner */
-const AllSeverities = (props: Pick<ToastProps, "onClose" | "variant">) => (
+const AllSeverities = (
+	props: Pick<ToastProps, "onClose" | "variant"> & {
+		/** Leave out the title: each toast shows its message only */
+		untitled?: boolean;
+	},
+) => (
 	<>
 		{CORNERS.map(([severity, anchorOrigin]) => (
 			<Toast
@@ -324,7 +329,7 @@ const AllSeverities = (props: Pick<ToastProps, "onClose" | "variant">) => (
 				severity={severity}
 				variant={props.variant}
 				anchorOrigin={anchorOrigin}
-				title={`Title ${severity}`}
+				title={props.untitled ? undefined : `Title ${severity}`}
 				message={`Message ${severity}`}
 				autoHideDuration={null}
 				onClose={props.onClose}
@@ -378,10 +383,10 @@ const expectReadableText = async () => {
 			ratio >= 4.5 ? "ok" : `${ratio.toFixed(2)}:1`;
 	}
 	await expect(ratios, "text contrast of each toast").toEqual({
-		"Title successMessage success": "ok",
-		"Title infoMessage info": "ok",
-		"Title warningMessage warning": "ok",
-		"Title errorMessage error": "ok",
+		"Success: Title successMessage success": "ok",
+		"Info: Title infoMessage info": "ok",
+		"Warning: Title warningMessage warning": "ok",
+		"Error: Title errorMessage error": "ok",
 	});
 };
 
@@ -465,6 +470,10 @@ export const Issue3470Item11CloseButtonShowsFocusRing: Story = {
 	),
 	play: async ({ canvas, userEvent }) => {
 		await waitFor(() => expect(allToasts()).toHaveLength(4));
+		// keyed by their text, which is written into them a frame after they show
+		await waitFor(() =>
+			expect(allToasts().filter((toast) => !toast.textContent)).toEqual([]),
+		);
 		canvas.getByRole("button", { name: "Before" }).focus();
 		const rings: Record<string, string> = {};
 		for (const alert of allToasts()) {
@@ -475,10 +484,10 @@ export const Issue3470Item11CloseButtonShowsFocusRing: Story = {
 			rings[alert.textContent ?? ""] = focusRingOf(close, alert);
 		}
 		await expect(rings, "focus ring of each close button").toEqual({
-			"Title successMessage success": "ok",
-			"Title infoMessage info": "ok",
-			"Title warningMessage warning": "ok",
-			"Title errorMessage error": "ok",
+			"Success: Title successMessage success": "ok",
+			"Info: Title infoMessage info": "ok",
+			"Warning: Title warningMessage warning": "ok",
+			"Error: Title errorMessage error": "ok",
 		});
 	},
 };
@@ -530,6 +539,10 @@ export const Issue3470Item11CloseButtonKeepsThemeFocusRing: Story = {
 	render: Issue3470Item11CloseButtonShowsFocusRing.render,
 	play: async ({ canvas, userEvent }) => {
 		await waitFor(() => expect(allToasts()).toHaveLength(4));
+		// keyed by their text, which is written into them a frame after they show
+		await waitFor(() =>
+			expect(allToasts().filter((toast) => !toast.textContent)).toEqual([]),
+		);
 		canvas.getByRole("button", { name: "Before" }).focus();
 		const rings: Record<string, string> = {};
 		for (const alert of allToasts()) {
@@ -544,10 +557,10 @@ export const Issue3470Item11CloseButtonKeepsThemeFocusRing: Story = {
 		const muiRing =
 			"2px solid rgb(25, 118, 210) on rgb(255, 255, 255) 0px 0px 0px 4px";
 		await expect(rings, "focus ring of each close button").toEqual({
-			"Title successMessage success": muiRing,
-			"Title infoMessage info": muiRing,
-			"Title warningMessage warning": muiRing,
-			"Title errorMessage error": muiRing,
+			"Success: Title successMessage success": muiRing,
+			"Info: Title infoMessage info": muiRing,
+			"Warning: Title warningMessage warning": muiRing,
+			"Error: Title errorMessage error": muiRing,
 		});
 	},
 	decorators: [
@@ -789,4 +802,122 @@ export const Issue3470Item14ThemeKeepsPhonesAtTheBottom: Story = {
 			"px between the toast and the bottom edge",
 		).toBe(8);
 	},
+};
+
+/**
+ * Where a toast's title and message lie in its text slot, leaving out the
+ * hidden severity in front of them
+ * @param slot The Alert's message slot, which holds the title and message
+ * @param severityName The hidden severity in it
+ * @returns The left edge of the first of them, and their height, margins and
+ * lines included
+ */
+const textLayout = (slot: Element, severityName: Element) => {
+	let left: number | undefined;
+	let height = 0;
+	for (const node of Array.from(slot.childNodes)) {
+		if (node === severityName) continue;
+		if (node instanceof Element) {
+			const style = getComputedStyle(node);
+			left ??= node.getBoundingClientRect().left;
+			height +=
+				node.getBoundingClientRect().height +
+				parseFloat(style.marginTop) +
+				parseFloat(style.marginBottom);
+		} else if (node.textContent?.trim()) {
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			const lines = range.getClientRects();
+			left ??= lines[0].left;
+			height += lines.length * parseFloat(getComputedStyle(slot).lineHeight);
+		}
+	}
+	if (left === undefined) throw new TypeError("no title or message");
+	return { left, height };
+};
+
+/** The English severity names, by which the results are keyed */
+const SEVERITY_NAMES = ["Success:", "Info:", "Warning:", "Error:"];
+
+/**
+ * Each toast's severity is in front of its text, visually hidden: a 1px box
+ * inside the toast that moves nothing, and the title or message starts where it
+ * would without it
+ */
+const expectSeverityOnlyReadOut = async () => {
+	await waitFor(() => expect(allToasts()).toHaveLength(4));
+	const results: Record<string, string> = {};
+	for (const toast of allToasts()) {
+		await entered(toast);
+		const slot = elementOf(toast.querySelector(".MuiAlert-message"));
+		await waitFor(() => expect(slot).not.toBeEmptyDOMElement());
+		const name = elementOf(slot.firstElementChild);
+		const nameBox = name.getBoundingClientRect();
+		const toastBox = toast.getBoundingClientRect();
+		const slotBox = slot.getBoundingClientRect();
+		const slotStyle = getComputedStyle(slot);
+		const text = textLayout(slot, name);
+		results[name.textContent ?? ""] = JSON.stringify({
+			hiddenBox:
+				nameBox.width <= 1 &&
+				nameBox.height <= 1 &&
+				getComputedStyle(name).clipPath === "inset(50%)",
+			insideToast:
+				nameBox.left >= toastBox.left &&
+				nameBox.right <= toastBox.right &&
+				nameBox.top >= toastBox.top &&
+				nameBox.bottom <= toastBox.bottom,
+			// not indented by the name or the space after it
+			textAtLeftEdge:
+				Math.abs(text.left - slotBox.left - parseFloat(slotStyle.paddingLeft)) <
+				0.5,
+			// no line of its own: the slot is as high as the title and message
+			noExtraLine:
+				Math.abs(
+					slotBox.height -
+						parseFloat(slotStyle.paddingTop) -
+						parseFloat(slotStyle.paddingBottom) -
+						text.height,
+				) < 0.5,
+			slotScrolls:
+				slot.scrollWidth > slot.clientWidth ||
+				slot.scrollHeight > slot.clientHeight,
+		});
+	}
+	const expected = JSON.stringify({
+		hiddenBox: true,
+		insideToast: true,
+		textAtLeftEdge: true,
+		noExtraLine: true,
+		slotScrolls: false,
+	});
+	await expect(results, "the severity in front of each toast's text").toEqual(
+		Object.fromEntries(SEVERITY_NAMES.map((name) => [name, expected])),
+	);
+};
+
+export const Issue3470Item16SeverityIsReadOut: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'Screen readers read each toast\'s severity before its text ("Error: Message error"): a translated word in front of the message, visually hidden, so the toasts look as they did without it. It takes no room and does not indent the message.',
+			},
+		},
+	},
+	render: (args) => <AllSeverities onClose={args.onClose} untitled />,
+	play: expectSeverityOnlyReadOut,
+};
+
+export const Issue3470Item16SeverityIsReadOutWithTitle: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'With a title the severity is read before it ("Error: Title error, Message error"); the title starts where it would without it.',
+			},
+		},
+	},
+	render: (args) => <AllSeverities onClose={args.onClose} />,
+	play: expectSeverityOnlyReadOut,
 };

@@ -292,7 +292,13 @@
 			"refresh": "Vernieuwen"
 		},
 		"toast": {
-			"close": "Sluiten"
+			"close": "Sluiten",
+			"severity": {
+				"success": "Succes:",
+				"info": "Info:",
+				"warning": "Waarschuwing:",
+				"error": "Fout:"
+			}
 		},
 		"info-box": {
 			"status": {

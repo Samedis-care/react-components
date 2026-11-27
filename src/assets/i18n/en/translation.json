@@ -292,7 +292,13 @@
 			"required": "Required"
 		},
 		"toast": {
-			"close": "Close"
+			"close": "Close",
+			"severity": {
+				"success": "Success:",
+				"info": "Info:",
+				"warning": "Warning:",
+				"error": "Error:"
+			}
 		},
 		"info-box": {
 			"status": {

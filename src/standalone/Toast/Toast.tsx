@@ -22,6 +22,7 @@ import combineClassNames from "../../utils/combineClassNames";
 import focusRing from "../../utils/internal/focusRing";
 import readableFill from "../../utils/internal/readableFill";
 import useLiveRegionText from "../../utils/internal/useLiveRegionText";
+import visuallyHidden from "../../utils/internal/visuallyHidden";
 import useCCTranslations from "../../utils/useCCTranslations";
 
 export interface ToastProps {
@@ -31,7 +32,11 @@ export interface ToastProps {
 	open: boolean;
 	/**
 	 * The severity, sets the color, the icon and how urgently screen readers
-	 * announce the toast (error and warning interrupt, success and info wait)
+	 * announce the toast (error and warning interrupt, success and info wait).
+	 * Screen readers also read it, before the title and message ("Error: Not
+	 * saved."): the translated severity is visually hidden text in the toast
+	 * (`severityName` slot). A title or message that names it too is read
+	 * with it twice
 	 * @default "info"
 	 */
 	severity?: AlertColor;
@@ -119,7 +124,15 @@ export interface ToastProps {
 	classes?: Partial<Record<ToastClassKey, string>>;
 }
 
-export type ToastClassKey = "root" | "alert";
+/**
+ * Theme style slots of Toast (`components.CcToast.styleOverrides.<slot>`), and
+ * the keys of its `classes` prop:
+ * - `root`: the Snackbar
+ * - `alert`: the Alert in it, the toast's live region
+ * - `severityName`: the visually hidden severity read before the title and
+ * message
+ */
+export type ToastClassKey = "root" | "alert" | "severityName";
 
 const DEFAULT_AUTO_HIDE_DURATIONS: Record<AlertColor, number> = {
 	success: 4000,
@@ -131,6 +144,18 @@ const DEFAULT_AUTO_HIDE_DURATIONS: Record<AlertColor, number> = {
 const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = {
 	vertical: "bottom",
 	horizontal: "right",
+};
+
+/**
+ * The translation key of each severity's name, which screen readers read before
+ * the toast's text. The translation carries the separator ("Error:"), so a
+ * locale can set it
+ */
+const SEVERITY_NAME_KEYS: Record<AlertColor, string> = {
+	success: "standalone.toast.severity.success",
+	info: "standalone.toast.severity.info",
+	warning: "standalone.toast.severity.warning",
+	error: "standalone.toast.severity.error",
 };
 
 const COLOR_CLASSES: Record<AlertColor, string> = {
@@ -200,6 +225,17 @@ const ToastAlert = styled(Alert, { name: "CcToast", slot: "alert" })(
 	}),
 );
 
+/**
+ * The severity in front of the title and message. It is only read out and
+ * visually hidden (`severityName` slot): screen readers announce "Error: Not
+ * saved.", where the icon and the color would be the only sign of the
+ * severity.
+ */
+const SeverityName = styled("span", {
+	name: "CcToast",
+	slot: "severityName",
+})(visuallyHidden);
+
 const ToastRaw = (inProps: ToastProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcToast" });
 	const {
@@ -222,9 +258,9 @@ const ToastRaw = (inProps: ToastProps) => {
 
 	const role =
 		severity === "error" || severity === "warning" ? "alert" : "status";
-	// the alert element is the live region: the title and message go into it a
-	// frame after it is in the page (and after each opening and role change),
-	// so screen readers announce them
+	// the alert element is the live region: the severity's name, the title and
+	// the message go into it a frame after it is in the page (and after each
+	// opening and role change), so screen readers announce them
 	const [regionRef, textShown] = useLiveRegionText(open, role);
 
 	// below sm MUI's Snackbar spans the screen's width: there only the
@@ -320,6 +356,13 @@ const ToastRaw = (inProps: ToastProps) => {
 					onKeyDown={handleKeyDown}
 					className={classes?.alert}
 				>
+					{textShown && (
+						<>
+							<SeverityName className={classes?.severityName}>
+								{t(SEVERITY_NAME_KEYS[severity])}
+							</SeverityName>{" "}
+						</>
+					)}
 					{textShown && title && <AlertTitle>{title}</AlertTitle>}
 					{textShown && message}
 				</ToastAlert>
@@ -341,5 +384,11 @@ const ToastRaw = (inProps: ToastProps) => {
  * severity switches it between the two roles. A test that finds the toast by
  * its role waits for its text, e.g.
  * `await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))`.
+ *
+ * The translated severity is written in front of the title and message,
+ * visually hidden, so screen readers announce "Error: Not saved." where
+ * sighted users tell the severity by the icon and the color. The toast's
+ * `textContent` therefore starts with it ("Error: Not saved."); `getByText`
+ * still finds the message by its own text.
  */
 export const Toast = React.memo(ToastRaw);

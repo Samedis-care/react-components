@@ -292,7 +292,13 @@
 			"refresh": "Yangilash"
 		},
 		"toast": {
-			"close": "Yoping"
+			"close": "Yoping",
+			"severity": {
+				"success": "Muvaffaqiyat:",
+				"info": "Ma'lumot:",
+				"warning": "Ogohlantirish:",
+				"error": "Xato:"
+			}
 		},
 		"info-box": {
 			"status": {

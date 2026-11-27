@@ -292,7 +292,13 @@
 			"refresh": "Aktualisieren"
 		},
 		"toast": {
-			"close": "Schließen"
+			"close": "Schließen",
+			"severity": {
+				"success": "Erfolg:",
+				"info": "Info:",
+				"warning": "Warnung:",
+				"error": "Fehler:"
+			}
 		},
 		"info-box": {
 			"status": {
