@@ -759,6 +759,79 @@ describe("InfoBox", () => {
 				"H5",
 			);
 		});
+
+		it("[ISSUE-3464-ITEM-12] the open message is a region named by the heading, which the header controls", async () => {
+			const user = userEvent.setup();
+			renderInfoBox(
+				<InfoBox
+					heading="Notice"
+					message="The message"
+					status="warning"
+					defaultExpanded
+				/>,
+			);
+			const region = screen.getByRole("region", { name: "Warning: Notice" });
+			expect(region).toHaveTextContent("The message");
+			const toggle = header("Notice");
+			expect(region).toHaveAttribute("aria-labelledby", toggle.id);
+			expect(toggle).toHaveAttribute("aria-controls", region.id);
+			// a closed box keeps the region in the document, so the header's
+			// reference stays valid
+			await user.click(toggle);
+			expect(toggle).toHaveAttribute("aria-expanded", "false");
+			expect(document.getElementById(region.id)).toBe(region);
+			expect(toggle).toHaveAttribute("aria-controls", region.id);
+		});
+
+		it("[ISSUE-3464-ITEM-12] two open boxes have distinct regions, each named by its own heading", () => {
+			renderInfoBox(
+				<>
+					<InfoBox heading="First notice" message="First message" expanded />
+					<InfoBox
+						heading="Second notice"
+						message="Second message"
+						expanded
+						status="success"
+					/>
+				</>,
+			);
+			const first = screen.getByRole("region", { name: "First notice" });
+			const second = screen.getByRole("region", {
+				name: "Success: Second notice",
+			});
+			expect(first).toHaveTextContent("First message");
+			expect(second).toHaveTextContent("Second message");
+			expect(first.id).not.toBe(second.id);
+			expect(header("First notice")).toHaveAttribute("aria-controls", first.id);
+			expect(header("Second notice")).toHaveAttribute(
+				"aria-controls",
+				second.id,
+			);
+		});
+
+		it("[ISSUE-3464-ITEM-12] a forced box's region is named by its static header, which controls nothing, and alwaysExpanded changing after mount keeps the relation", () => {
+			const box = (locked: boolean) =>
+				themed(
+					<InfoBox
+						heading="Notice"
+						message="The message"
+						defaultExpanded
+						alwaysExpanded={locked}
+					/>,
+				);
+			const { rerender } = render(box(true));
+			const region = screen.getByRole("region", { name: "Notice" });
+			expect(region).toHaveTextContent("The message");
+			const forced = staticHeader("Notice");
+			expect(region).toHaveAttribute("aria-labelledby", forced.id);
+			expect(forced).not.toHaveAttribute("aria-controls");
+
+			rerender(box(false));
+			const toggle = header("Notice");
+			expect(screen.getByRole("region", { name: "Notice" })).toBe(region);
+			expect(toggle).toHaveAttribute("aria-controls", region.id);
+			expect(region).toHaveAttribute("aria-labelledby", toggle.id);
+		});
 	});
 });
 

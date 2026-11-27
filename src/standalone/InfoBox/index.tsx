@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from "react";
+import React, { useCallback, useId, useMemo, useRef } from "react";
 import {
 	ErrorOutlined,
 	InfoOutlined,
@@ -288,8 +288,9 @@ export interface InfoBoxProps {
 	 * stand inside a button, such as a `<Trans>` element or text with
 	 * emphasis. The whole header is a button, which must not hold a link or
 	 * another control (assistive technology reads its content as plain
-	 * text): put those into `message`. It names the header button, so it
-	 * must not be empty (`""`, `null`, `undefined`).
+	 * text): put those into `message`. It names the header button, and the
+	 * message's region while the box is open, so it must not be empty (`""`,
+	 * `null`, `undefined`).
 	 * For a `warning`, `success` or `error` status the translated status is
 	 * read before it (e.g. "Warning: Please review"), so don't repeat the
 	 * status here.
@@ -353,6 +354,12 @@ export interface InfoBoxProps {
 	 * phone, also where the box sits in a flex row or a grid cell. A `"\n"` in
 	 * text starts a new line (the panel has `white-space: pre-line`). Both
 	 * rules are inherited by nested elements.
+	 *
+	 * While the box is open, the message is a region (`role="region"`) named
+	 * by the header, e.g. "Warning: Please review", which the toggle
+	 * references with `aria-controls`: a landmark that screen readers list and
+	 * can jump to. Give boxes that are open on the same page different
+	 * headings, so their landmarks can be told apart.
 	 */
 	message: React.ReactNode;
 	/**
@@ -528,6 +535,14 @@ const InfoBox = (inProps: InfoBoxProps) => {
 		headerElement.current = null;
 	}, []);
 
+	// The open message is a region named by the header, MUI's pattern: the
+	// Accordion gives its region the header's `id` as `aria-labelledby`, and
+	// the toggle's `aria-controls` as `id`. Unique per box, so two open boxes
+	// are two distinct landmarks.
+	const id = useId();
+	const headerId = `${id}-header`;
+	const regionId = `${id}-region`;
+
 	// the element of MUI's heading slot, which holds the header
 	const accordionSlotProps = useMemo(
 		() => ({ heading: { component: headingComponent } }),
@@ -572,6 +587,8 @@ const InfoBox = (inProps: InfoBoxProps) => {
 				// a forced box has nothing to toggle: its header is no button
 				<StaticHeader
 					ref={headerRef}
+					// names the region; no aria-controls, as it controls nothing
+					id={headerId}
 					tabIndex={-1}
 					// MUI's state class of an open header, as the toggle has it
 					className={combineClassNames([
@@ -582,7 +599,12 @@ const InfoBox = (inProps: InfoBoxProps) => {
 					{headerContent}
 				</StaticHeader>
 			) : (
-				<AccordionSummaryStyled ref={headerRef} className={headerClassName}>
+				<AccordionSummaryStyled
+					ref={headerRef}
+					id={headerId}
+					aria-controls={regionId}
+					className={headerClassName}
+				>
 					{headerContent}
 				</AccordionSummaryStyled>
 			)}

@@ -576,9 +576,6 @@ export const Issue3464Item6FocusRingInEveryStatusAndTheme: Story = {
 					// is below 4.5:1 whether focused or not; the focused header's
 					// contrast is checked by Issue3464Item6FocusKeepsStatusColorAndShowsRing
 					{ id: "color-contrast", enabled: false },
-					// each open message is an unnamed region, so several open boxes
-					// repeat it; this story is about the headers
-					{ id: "landmark-unique", enabled: false },
 				],
 			},
 		},
@@ -835,16 +832,7 @@ const FORCED_HEADING = "The import failed";
 
 export const Issue3464Item9ForcedHeaderIsStatic: Story = {
 	parameters: {
-		a11y: {
-			test: "error",
-			config: {
-				rules: [
-					// each open message is an unnamed region, so the two forced
-					// boxes repeat it; this story is about the headers
-					{ id: "landmark-unique", enabled: false },
-				],
-			},
-		},
+		a11y: { test: "error" },
 		docs: {
 			description: {
 				story:
@@ -1041,4 +1029,30 @@ export const Issue3464Item11HeadingLevelFitsThePage: Story = {
 			canvas.getByRole("heading", { level: 2, name: "File format" }),
 		).toBeVisible();
 	},
+};
+
+export const Issue3464Item12TwoExpandedBoxesHaveDistinctRegions: Story = {
+	parameters: {
+		a11y: {
+			test: "error",
+			options: { runOnly: { type: "rule", values: ["landmark-unique"] } },
+		},
+		docs: {
+			description: {
+				story:
+					"ISSUE-3464-ITEM-12: each open message is an unnamed `region`, not linked to its header; with two open boxes there are two indistinguishable regions (axe `landmark-unique`).",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 600 }}>
+			<InfoBox heading={"First notice"} message={"First message"} expanded />
+			<InfoBox
+				heading={"Second notice"}
+				message={"Second message"}
+				expanded
+				status={"success"}
+			/>
+		</div>
+	),
 };
