@@ -237,7 +237,7 @@ const LocalizedKeyboardDatePicker = (
 		maxDate: otherProps.maxDate,
 		format: otherProps.format,
 	});
-	const withFieldBlur = useFieldBlur();
+	const { withFieldBlur, withMobileDialogMark } = useFieldBlur();
 
 	const { settle } = draft;
 	const consumerOnOpen = otherProps.onOpen;
@@ -283,6 +283,8 @@ const LocalizedKeyboardDatePicker = (
 							localeText?.datePickerToolbarTitle,
 					}),
 					...calendarFocusRingSlotProps(otherProps.slotProps),
+					// focus in the mobile dialog is the field's, see useFieldBlur
+					dialog: withMobileDialogMark(otherProps.slotProps?.dialog),
 					textField: (ownerState) => {
 						const textFieldProps = accessSlotProps(
 							ownerState,

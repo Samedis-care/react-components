@@ -273,7 +273,7 @@ const LocalizedDateTimePicker = (
 					? adapter.getTimezone(otherProps.referenceDate)
 					: "default"),
 	});
-	const withFieldBlur = useFieldBlur();
+	const { withFieldBlur, withMobileDialogMark } = useFieldBlur();
 
 	// the date an uncontrolled picker shows, which MUI keeps: its defaultValue,
 	// then each change it reports
@@ -350,6 +350,8 @@ const LocalizedDateTimePicker = (
 							localeText?.dateTimePickerToolbarTitle,
 					}),
 					...calendarFocusRingSlotProps(otherProps.slotProps),
+					// focus in the mobile dialog is the field's, see useFieldBlur
+					dialog: withMobileDialogMark(otherProps.slotProps?.dialog),
 					// MUI names the button after the date alone; an aria-label the
 					// caller gives comes after this one and wins
 					openPickerButton: (ownerState) => ({

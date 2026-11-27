@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
-import { expect, fn, type Mock, screen, waitFor } from "storybook/test";
+import { expect, fn, type Mock, screen, waitFor, within } from "storybook/test";
 import i18next from "i18next";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
@@ -317,7 +317,12 @@ export const Issue3474Item31ClickAnotherControlWhileOpen: StoryObj<LeaveArgs> =
 	};
 
 /** A picker whose calendar a button outside the field opens, by `open` */
-const OpenedFromOutside = (props: LeaveArgs) => {
+const OpenedFromOutside = (
+	props: LeaveArgs & {
+		/** Where it does not match, the picker opens its mobile dialog */
+		desktopModeMediaQuery?: string;
+	},
+) => {
 	const [value, setValue] = useState<Moment | null>(() =>
 		props.initialValue ? moment(props.initialValue) : null,
 	);
@@ -338,6 +343,7 @@ const OpenedFromOutside = (props: LeaveArgs) => {
 				open={open}
 				onOpen={handleOpen}
 				onClose={handleClose}
+				desktopModeMediaQuery={props.desktopModeMediaQuery}
 			/>
 		</LocalizationProvider>
 	);
@@ -372,6 +378,43 @@ export const Issue3474Item33LeaveCalendarOpenedFromOutside: StoryObj<LeaveArgs> 
 
 			await expect(other).toHaveFocus();
 			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			await expect(args.onBlur).toHaveBeenCalledTimes(1);
+		},
+	};
+
+export const Issue3474Item35LeaveMobileDialogOpenedFromOutside: StoryObj<LeaveArgs> =
+	{
+		name: "Closing a mobile dialog a button outside the field opened leaves the field",
+		args: { onChange: fn(), onBlur: fn(), initialValue: "2026-08-01" },
+		globals: { viewport: { value: "mobile1", isRotated: false } },
+		parameters: { a11y: { test: "error" } },
+		render: (args) => (
+			// the mobile dialog on a phone-sized screen
+			<OpenedFromOutside
+				{...args}
+				desktopModeMediaQuery="@media (min-width: 600px)"
+			/>
+		),
+		play: async ({ args, canvas, userEvent }) => {
+			const pick = canvas.getByRole("button", { name: "Pick a date" });
+			await userEvent.click(pick);
+			const dialog = await screen.findByRole("dialog");
+			await expect(dialog.closest(".MuiDialog-root")).not.toBeNull();
+			await waitFor(() =>
+				expect(dialog).toContainElement(document.activeElement as HTMLElement),
+			);
+			await userEvent.click(
+				within(dialog).getByRole("gridcell", { name: "15" }),
+			);
+			// the dialog is part of the field
+			await expect(args.onBlur).not.toHaveBeenCalled();
+
+			await userEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+
+			// it hands focus back to the button that opened it
+			await waitFor(() => expect(pick).toHaveFocus());
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			await expect(args.onChange).toHaveBeenCalledTimes(1);
 			await expect(args.onBlur).toHaveBeenCalledTimes(1);
 		},
 	};
