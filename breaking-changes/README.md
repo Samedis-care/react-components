@@ -37,6 +37,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [A flow stage change while another one runs is refused](2026-11-27-flow-stage-change-one-at-a-time.md) | behavior |
 | 2026-11-27 | [The Form's submit resolves whether it submitted, and a flow stage change that preSubmit cancels keeps the stage](2026-11-27-form-submit-resolves-whether-it-submitted.md) | behavior, type |
 | 2026-11-27 | [A lazy control's queue in a flow stage that was left counts toward stagedDirty, not dirty](2026-11-27-flow-form-lazy-control-staged.md) | behavior |
+| 2026-11-27 | [Notifications: ages advance and expired notifications leave while it is mounted](2026-11-27-notifications-ages-and-expiry-advance.md) | behavior |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |

@@ -299,6 +299,9 @@ const renderN = (props: NotificationsProps, t: Theme = theme) => {
 const badgeOf = (container: HTMLElement) =>
 	container.querySelector(".MuiBadge-badge") as HTMLElement;
 const paperEl = () => document.querySelector(".MuiPopover-paper");
+/** The scroll container: found through the class passed as classes.notificationArea */
+const AREA = "probe-area";
+const areaEl = () => document.querySelector(`.${AREA}`) as HTMLElement;
 const advance = (ms: number) =>
 	act(() => {
 		vi.advanceTimersByTime(ms);
@@ -451,6 +454,89 @@ describe("Notifications: polling with loadLatest", () => {
 		});
 		expect(second).toHaveBeenCalledTimes(2);
 		expect(first, "only the mount call").toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("Notifications: rows", () => {
+	afterEach(() => {
+		cleanup();
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	it("[ISSUE-3468-ITEM-5] refreshes the ages and drops expired notifications while mounted, without new props", () => {
+		vi.useFakeTimers();
+		const rows = [
+			mk({ id: "a", created: new Date(Date.now() - 2 * MINUTE) }),
+			mk({
+				id: "b",
+				created: new Date(Date.now() - 1 * MINUTE),
+				expires: new Date(Date.now() + 1 * MINUTE),
+			}),
+		];
+		const { bell, container } = renderN(
+			base({ notifications: rows, classes: { notificationArea: AREA } }),
+		);
+		fireEvent.click(bell);
+		expect(areaEl().children[0]).toHaveTextContent("2 minutes ago");
+		advance(10 * MINUTE);
+		expect(areaEl().children[0]).toHaveTextContent("12 minutes ago");
+		expect(screen.queryByText("Message b")).toBeNull();
+		expect(badgeOf(container)).toHaveTextContent("1");
+	});
+
+	it("[ISSUE-3468-ITEM-5] advances the default row's age while nothing renders Notifications again", () => {
+		vi.useFakeTimers();
+		const { bell } = renderN(
+			base({
+				notifications: [
+					mk({ id: "a", created: new Date(Date.now() - 2 * MINUTE) }),
+				],
+				classes: { notificationArea: AREA },
+			}),
+		);
+		fireEvent.click(bell);
+		expect(areaEl()).toHaveTextContent("2 minutes ago");
+		advance(MINUTE);
+		expect(areaEl()).toHaveTextContent("3 minutes ago");
+		advance(60 * MINUTE);
+		expect(areaEl()).toHaveTextContent("1 hour ago");
+	});
+
+	it("[ISSUE-3468-ITEM-5] drops a notification from the inferred unread count when it expires, while the popover is closed", () => {
+		vi.useFakeTimers();
+		const { bell, unmount } = renderN(
+			base({
+				notifications: [
+					mk({ id: "a" }),
+					mk({ id: "b", expires: new Date(Date.now() + 90 * MINUTE) }),
+					mk({ id: "c", expires: new Date(Date.now() + 180 * MINUTE) }),
+				],
+			}),
+		);
+		expect(bell).toHaveAccessibleName("Notifications, 3 unread");
+		advance(90 * MINUTE - 1);
+		expect(bell).toHaveAccessibleName("Notifications, 3 unread");
+		advance(1);
+		expect(bell).toHaveAccessibleName("Notifications, 2 unread");
+		unmount();
+		expect(vi.getTimerCount(), "timers left after unmount").toBe(0);
+	});
+
+	it("[ISSUE-3468-ITEM-5] drops an expired notification within a minute when the clock jumped past its expiry, as after the computer slept", () => {
+		vi.useFakeTimers();
+		const { bell } = renderN(
+			base({
+				notifications: [
+					mk({ id: "a", expires: new Date(Date.now() + 60 * MINUTE) }),
+				],
+			}),
+		);
+		// the clock moves on two hours, the timers keep their own time
+		vi.setSystemTime(Date.now() + 120 * MINUTE);
+		expect(bell).toHaveAccessibleName("Notifications, 1 unread");
+		advance(MINUTE);
+		expect(bell).toHaveAccessibleName("Notifications");
 	});
 });
 

@@ -28,6 +28,7 @@ import {
 } from "@mui/material";
 import InfiniteScroll, { InfiniteScrollProps } from "../InfiniteScroll";
 import timestampToAge from "../../utils/timestampToAge";
+import useAgeTick from "../../utils/useAgeTick";
 import useCCTranslations from "../../utils/useCCTranslations";
 import useCurrentLocale from "../../utils/useCurrentLocale";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
@@ -50,11 +51,16 @@ export interface Notification {
 	 */
 	origin?: React.ReactNode;
 	/**
-	 * The timestamp of creation of this notification
+	 * When the notification was created. The default row shows its age, e.g.
+	 * "5 minutes ago", which advances while the row is shown.
 	 */
 	created: Date;
 	/**
-	 * When the notification expires (hides)
+	 * When the notification expires. From then on it is left out of the list
+	 * and of the unread count the badge infers (an `unreadCount` you pass is
+	 * not reduced): Notifications renders again at that time, so it leaves
+	 * also while nothing else changes. An invalid date counts as expired; a
+	 * notification without `expires` does not expire.
 	 */
 	expires?: Date;
 	/**
@@ -166,6 +172,11 @@ export interface NotificationsProps {
 	 * A renderer that shows whether a notification is read (dimmed, bold, a
 	 * dot) has to say it in text too, as the default row does: e.g. a visually
 	 * hidden "Unread" at the start of an unread row.
+	 *
+	 * A renderer that shows the notification's age, computed during render
+	 * (e.g. with `timestampToAge`), calls `useAgeTick(created)` as the default
+	 * row does, so the age advances while the row is shown: Notifications
+	 * itself does not keep the ages current.
 	 * @param notification The notification to render
 	 */
 	notificationRenderer?: React.ComponentType<Notification>;
@@ -227,6 +238,16 @@ const DEFAULT_REFRESH_INTERVAL = 60000;
  * announcement is a new text, also when it reads the same.
  */
 const ANNOUNCEMENT_DURATION = 7000;
+/** The longest wait between two checks for an expired notification */
+const MAX_EXPIRY_CHECK_DELAY = 60000;
+
+/**
+ * When a notification expires, in milliseconds since the epoch: `Infinity`
+ * without an `expires`, `NaN` for an invalid date, which counts as expired
+ * @param notification The notification
+ */
+const getExpiry = ({ expires }: Notification): number =>
+	expires ? Number(expires) : Infinity;
 
 /**
  * The delay of the polling interval for a `refreshInterval`, or `null` for no
@@ -294,6 +315,9 @@ const UnreadLabel = styled("span")(visuallyHidden);
 const DefaultRenderer = (notification: Notification): React.ReactElement => {
 	const locale = useCurrentLocale();
 	const { t } = useCCTranslations();
+	// renders the row again whenever its age can have changed, so the age
+	// advances while the row is shown
+	useAgeTick(notification.created);
 	return (
 		<Box
 			sx={{ p: 2 }}
@@ -513,9 +537,28 @@ const Notifications = (inProps: NotificationsProps) => {
 	}, []);
 
 	const Renderer = props.notificationRenderer || DefaultRenderer;
+	const renderTime = Date.now();
 	const notifications = props.notifications.filter(
-		(not) => !not.expires || not.expires > new Date(),
+		(not) => getExpiry(not) > renderTime,
 	);
+	// renders again when the next of them expires, so it leaves the list and
+	// the inferred unread count also while nothing else renders Notifications.
+	// Until then it checks at least once a minute: a timer the browser delayed
+	// (a background tab, a computer that slept) catches up within a minute,
+	// and an expiry further ahead than a timer can wait is still reached.
+	const nextExpiry = notifications.reduce(
+		(next, not) => Math.min(next, getExpiry(not)),
+		Infinity,
+	);
+	const [expiryChecks, setExpiryChecks] = useState(0);
+	useEffect(() => {
+		if (nextExpiry === Infinity) return;
+		const timeout = window.setTimeout(
+			() => setExpiryChecks((prev) => prev + 1),
+			Math.min(nextExpiry - Date.now(), MAX_EXPIRY_CHECK_DELAY),
+		);
+		return () => window.clearTimeout(timeout);
+	}, [nextExpiry, expiryChecks]);
 	const unread = unreadCount ?? notifications.filter((not) => !not.read).length;
 
 	// the unread count as the announcement counts it: null until the first
