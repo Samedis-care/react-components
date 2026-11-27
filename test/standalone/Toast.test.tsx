@@ -28,7 +28,6 @@ import {
 	getErrorReportingConfig,
 } from "../../src/framework/ErrorReporting";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 import ToastContextProvider, {
 	ToastContextType,
 	useToastContext,
@@ -100,7 +99,6 @@ const textWritten = async (role: "status" | "alert" = "status") => {
 };
 
 beforeAll(async () => {
-	await waitForCcI18n();
 	await ccI18n.changeLanguage("en");
 });
 

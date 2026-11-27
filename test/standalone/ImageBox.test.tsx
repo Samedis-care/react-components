@@ -15,10 +15,8 @@ import ImageBox, {
 import ImageDots, {
 	ImageDotsProps,
 } from "../../src/standalone/FileUpload/MultiImage/ImageDots";
-import { waitForCcI18n } from "../waitForCcI18n";
 
-beforeAll(async () => {
-	await waitForCcI18n();
+beforeAll(() => {
 	// jsdom has no layout and no Element.scrollTo; ImageBox centres its swipe pane with it
 	(Element.prototype as unknown as { scrollTo: unknown }).scrollTo ??= () =>
 		undefined;

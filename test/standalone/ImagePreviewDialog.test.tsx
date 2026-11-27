@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createTheme, Theme, ThemeProvider } from "@mui/material";
@@ -6,11 +6,6 @@ import ImagePreviewDialog, {
 	ImagePreviewDialogProps,
 } from "../../src/standalone/FileUpload/Image/ImagePreviewDialog";
 import ccI18n, { langs } from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 afterEach(() => {
 	cleanup();

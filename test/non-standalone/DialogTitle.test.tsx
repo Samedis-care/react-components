@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
 	render,
 	screen,
@@ -10,12 +10,8 @@ import {
 } from "@testing-library/react";
 import { Dialog, ThemeProvider, createTheme } from "@mui/material";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 import { DialogTitle } from "../../src/non-standalone/Dialog/DialogTitle";
 
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();

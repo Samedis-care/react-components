@@ -14,7 +14,6 @@ import ImageSelector, {
 	ImageSelectorProps,
 } from "../../src/standalone/FileUpload/Image/ImageSelector";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 // jsdom has no canvas, so the image pipeline itself is replaced; what is tested here is
 // when the control processes, what it does with the result and how it reports failures
@@ -32,8 +31,7 @@ vi.mock("../../src/framework/ErrorReporting", async (importOriginal) => ({
 	captureError: captureErrorMock,
 }));
 
-beforeAll(async () => {
-	await waitForCcI18n();
+beforeAll(() => {
 	// jsdom does not implement matchMedia, which the Framework's ThemeProvider needs.
 	if (!window.matchMedia) {
 		window.matchMedia = (query: string) => ({

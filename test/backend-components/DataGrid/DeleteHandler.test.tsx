@@ -21,10 +21,9 @@ import {
 import BackendError from "../../../src/backend-integration/Connector/BackendError";
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import ccI18n from "../../../src/i18n";
-import { waitForCcI18n } from "../../waitForCcI18n";
 
 // jsdom does not implement matchMedia, which the Framework's ThemeProvider needs.
-beforeAll(async () => {
+beforeAll(() => {
 	if (!window.matchMedia) {
 		window.matchMedia = (query: string) => ({
 			matches: false,
@@ -37,7 +36,6 @@ beforeAll(async () => {
 			dispatchEvent: () => false,
 		});
 	}
-	await waitForCcI18n();
 });
 
 afterEach(() => {

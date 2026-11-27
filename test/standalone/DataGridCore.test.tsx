@@ -10,7 +10,6 @@ import {
 } from "@testing-library/react";
 import { createTheme, ThemeProvider } from "@mui/material";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 import DataGrid, {
 	DataGridData,
 	DataGridDispatch,
@@ -38,7 +37,6 @@ vi.mock("../../src/standalone/Virtualized/MultiGrid", () => ({
 }));
 
 beforeAll(async () => {
-	await waitForCcI18n();
 	await ccI18n.changeLanguage("en");
 	// jsdom has neither; MUI's useMediaQuery and the filter bar need them
 	if (!("matchMedia" in window)) {

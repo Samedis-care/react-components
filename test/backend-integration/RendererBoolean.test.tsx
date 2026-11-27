@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import RendererBooleanCheckboxMUI from "../../src/backend-integration/Model/Types/Renderers/Material-UI/RendererBooleanCheckbox";
 import RendererBooleanSwitch from "../../src/backend-integration/Model/Types/Renderers/Material-UI/RendererBooleanSwitch";
@@ -6,16 +6,11 @@ import RendererBooleanCheckboxUIKit from "../../src/backend-integration/Model/Ty
 import type ModelRenderParams from "../../src/backend-integration/Model/RenderParams";
 import type TypeBoolean from "../../src/backend-integration/Model/Types/TypeBoolean";
 import ccI18n, { langs } from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 /**
  * The boolean renderers (MUI checkbox, MUI switch, UIKit checkbox) on a field that isn't
  * editable: they show the value as text, Yes or No in the current language.
  */
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 afterEach(async () => {
 	cleanup();

@@ -15,7 +15,6 @@ import SignPad, {
 } from "../../src/standalone/SignPad";
 import type * as PackageRoot from "../../src";
 import ccI18n, { langs } from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider, createTheme } from "@mui/material";
 
@@ -24,9 +23,9 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-// SignPad suspends until the components-care "translation" namespace is loaded
-beforeAll(async () => {
-	await waitForCcI18n();
+// SignPad suspends until the components-care "translation" namespace is loaded, which
+// test/setup.ts waits for
+beforeAll(() => {
 	expect(ccI18n.hasLoadedNamespace("translation")).toBe(true);
 });
 

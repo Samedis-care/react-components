@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import React, { useCallback, useState } from "react";
 import {
 	act,
@@ -12,17 +12,12 @@ import RendererStringArray, {
 } from "../../src/backend-integration/Model/Types/Renderers/UIKit/RendererStringArray";
 import type ModelRenderParams from "../../src/backend-integration/Model/RenderParams";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 /**
  * The UIKit string list renderer (ModelDataTypeStringArrayRendererCC): one text field per
  * entry plus an empty one at the end for a new entry, inside a group box named by the
  * field's label.
  */
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 afterEach(async () => {
 	cleanup();

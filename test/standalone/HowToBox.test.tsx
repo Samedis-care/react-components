@@ -8,7 +8,6 @@ import HowToBox from "../../src/standalone/HowToBox";
 import translatedStrings from "../../src/utils/translatedStrings";
 import GroupBox from "../../src/standalone/GroupBox";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 afterEach(() => {
 	cleanup();
@@ -17,9 +16,9 @@ afterEach(() => {
 
 // HowToBox suspends until the components-care "translation" namespace is
 // loaded, and a suspended first render leaves the container empty whatever the
-// props are, so every "renders nothing" assertion would pass vacuously.
-beforeAll(async () => {
-	await waitForCcI18n();
+// props are, so every "renders nothing" assertion would pass vacuously: test/setup.ts
+// has waited for it, and this checks that it has.
+beforeAll(() => {
 	expect(ccI18n.hasLoadedNamespace("translation")).toBe(true);
 });
 

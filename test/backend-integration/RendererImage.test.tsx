@@ -1,18 +1,13 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import RendererImage from "../../src/backend-integration/Model/Types/Renderers/RendererImage";
 import type ModelRenderParams from "../../src/backend-integration/Model/RenderParams";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 /**
  * The image renderer where it only shows the picture: a read-only form field and a
  * grid cell. Grid cells built by BackendDataGrid are tested in
  * test/backend-components/DataGrid/Grid.test.tsx.
  */
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 afterEach(cleanup);
 

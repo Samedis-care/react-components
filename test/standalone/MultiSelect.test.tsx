@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	act,
 	cleanup,
@@ -18,7 +18,6 @@ import MultiSelect, {
 	MultiSelectProps,
 } from "../../src/standalone/Selector/MultiSelect";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 import MultiSelectEntry, {
 	MultiSelectEntryProps,
 } from "../../src/standalone/Selector/MultiSelectEntry";
@@ -30,10 +29,6 @@ import {
 // jsdom has "ontouchstart" on window, so TextFieldWithHelp would add its touch
 // Clear button next to Autocomplete's own one
 vi.mock("../../src/utils/isTouchDevice", () => ({ default: () => false }));
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 afterEach(async () => {
 	cleanup();

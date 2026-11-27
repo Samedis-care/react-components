@@ -1,14 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import {
-	describe,
-	it,
-	expect,
-	vi,
-	afterEach,
-	beforeAll,
-	beforeEach,
-} from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
 	render,
 	screen,
@@ -23,11 +15,7 @@ import DialogContextProvider, {
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
 import { useCloseThisDialog } from "../../src/framework/PushedDialogCloseContext";
-import { waitForCcI18n } from "../waitForCcI18n";
 
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 beforeEach(() => {
 	setFrameworkHistory(createMemoryHistory());
 });

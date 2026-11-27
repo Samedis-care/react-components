@@ -25,7 +25,6 @@ import { setFrameworkHistory } from "../../src/framework/History";
 import DialogContextProvider, {
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
-import { waitForCcI18n } from "../waitForCcI18n";
 import { createTheme, Theme, ThemeProvider } from "@mui/material";
 
 import SignaturePad, {
@@ -78,9 +77,8 @@ vi.mock("../../src/utils/isTouchDevice", () => ({ default: () => pad.touch }));
 const SIG =
 	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-beforeAll(async () => {
+beforeAll(() => {
 	setFrameworkHistory(createMemoryHistory());
-	await waitForCcI18n();
 });
 
 beforeEach(() => {

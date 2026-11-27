@@ -2,6 +2,13 @@ import React, { useEffect, useState } from "react";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { unstable_NormalPriority, unstable_scheduleCallback } from "scheduler";
+import useCCTranslations from "../src/utils/useCCTranslations";
+
+/** Translated by the library's instance: suspends (renders nothing) until it has loaded */
+const CancelLabel = () => {
+	const { t } = useCCTranslations();
+	return <span>{t("common.buttons.cancel")}</span>;
+};
 
 // whether React has unmounted what the first test rendered
 const firstRender = { unmounted: false };
@@ -46,6 +53,14 @@ const keepBusy = (ms: number) => {
 
 // whether the task the previous test queued in React's scheduler has run
 const queuedTask = { ran: false };
+
+// The file's first test: what test/setup.ts did before the file's tests started
+describe("unit test setup, before a file's tests", () => {
+	it("has waited for the library's translations, so the first render shows them", () => {
+		render(<CancelLabel />);
+		expect(screen.getByText("Cancel")).toBeInTheDocument();
+	});
+});
 
 // The tests run in order: the second checks what test/setup.ts did after the first, and the
 // last one what it did after the one before.

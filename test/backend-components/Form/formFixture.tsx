@@ -32,15 +32,13 @@ import {
 	ModelVisibilityEditRequired,
 	ModelVisibilityHidden,
 } from "../../../src/backend-integration";
-import { waitForCcI18n } from "../../waitForCcI18n";
 
 /**
  * Registers what every Form test file needs: jsdom's missing matchMedia (the Framework's
- * ThemeProvider asks for it) and scrollIntoView, the library's translations (dialog buttons and validator
- * messages are looked up by name), and a cleanup after each test
+ * ThemeProvider asks for it) and scrollIntoView, and a cleanup after each test
  */
 export const setupFormTests = () => {
-	beforeAll(async () => {
+	beforeAll(() => {
 		if (!window.matchMedia) {
 			window.matchMedia = (query: string) => ({
 				matches: false,
@@ -57,7 +55,6 @@ export const setupFormTests = () => {
 		if (!Element.prototype.scrollIntoView) {
 			Element.prototype.scrollIntoView = () => {};
 		}
-		await waitForCcI18n();
 	});
 	afterEach(() => {
 		cleanup();

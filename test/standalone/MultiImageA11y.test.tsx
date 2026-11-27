@@ -16,7 +16,6 @@ import MultiImage, {
 	MultiImageProps,
 } from "../../src/standalone/FileUpload/MultiImage/MultiImage";
 import ccI18n, { langs } from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 // jsdom has no canvas: the image pipeline is replaced
 const processImageMock = vi.hoisted(() => vi.fn());
@@ -35,8 +34,7 @@ afterEach(() => {
 	canCapture.value = false;
 });
 
-beforeAll(async () => {
-	await waitForCcI18n();
+beforeAll(() => {
 	// jsdom has no layout and no Element.scrollTo; ImageBox centres its swipe pane with it
 	(Element.prototype as unknown as { scrollTo: unknown }).scrollTo ??= () =>
 		undefined;

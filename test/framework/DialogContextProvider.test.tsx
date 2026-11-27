@@ -1,14 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import React, { useMemo } from "react";
-import {
-	describe,
-	it,
-	expect,
-	vi,
-	afterEach,
-	beforeAll,
-	beforeEach,
-} from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
 	render,
 	screen,
@@ -32,16 +24,12 @@ import {
 } from "../../src/framework/PushedDialogCloseContext";
 import type { PushedDialogClose } from "../../src";
 import FormDialog from "../../src/backend-components/Form/FormDialog";
-import { waitForCcI18n } from "../waitForCcI18n";
 import HistoryRouter from "../../src/standalone/Routes/HistoryRouter";
 import Routes from "../../src/standalone/Routes/Routes";
 import Route from "../../src/standalone/Routes/Route";
 import Link from "../../src/standalone/Routes/Link";
 
 let history: MemoryHistory;
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 beforeEach(() => {
 	history = createMemoryHistory();
 	setFrameworkHistory(history);

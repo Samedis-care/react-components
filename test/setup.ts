@@ -1,7 +1,15 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach } from "vitest";
+import { afterEach, beforeAll } from "vitest";
 import { cleanup, configure, getConfig } from "@testing-library/react";
 import { unstable_NormalPriority, unstable_scheduleCallback } from "scheduler";
+import { waitForCcI18n } from "./waitForCcI18n";
+
+// The library's i18next instance loads its translations when src/i18n.ts is first imported,
+// and a component translated by it renders nothing until they have arrived. On a busy
+// machine they arrive after a file's first test has rendered. Every file therefore waits for
+// them before its own hooks and tests run; a file that also shows another namespace (country
+// or language names) waits for that one itself, with waitForCcI18n.
+beforeAll(() => waitForCcI18n());
 
 /**
  * Resolves once React's scheduler has run every task it had queued when this was called,

@@ -1,11 +1,10 @@
 import React from "react";
-import { describe, it, expect, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { ThemeProvider, createTheme, Theme } from "@mui/material";
 import GroupBox from "../../src/standalone/GroupBox";
 import { labelWithDirtyMarker } from "../../src/standalone/UIKit/MuiFieldState";
 import ccI18n, { langs } from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 afterEach(cleanup);
 
@@ -486,11 +485,6 @@ describe("GroupBox", () => {
 		});
 
 		describe("[ISSUE-3462-ITEM-11] required", () => {
-			// the "Required" text suspends until the library's translations load
-			beforeAll(async () => {
-				await waitForCcI18n();
-			});
-
 			const asteriskOf = (group: HTMLElement) =>
 				group.querySelector("legend > .CcGroupBox-asterisk");
 

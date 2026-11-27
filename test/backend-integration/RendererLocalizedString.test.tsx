@@ -1,6 +1,5 @@
 import {
 	afterEach,
-	beforeAll,
 	beforeEach,
 	describe,
 	expect,
@@ -25,7 +24,6 @@ import type ModelRenderParams from "../../src/backend-integration/Model/RenderPa
 import type Visibility from "../../src/backend-integration/Model/Visibility";
 import type { MultiLanguageInputSupportedLanguages } from "../../src/standalone/UIKit/InputControls/MultiLanguageInput";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 /**
  * The localized string type (ModelDataTypeLocalizedStringRenderer): its text as
@@ -35,10 +33,6 @@ import { waitForCcI18n } from "../waitForCcI18n";
 type LocalizedValue = Partial<
 	Record<MultiLanguageInputSupportedLanguages, string>
 >;
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 beforeEach(async () => {
 	await act(async () => {

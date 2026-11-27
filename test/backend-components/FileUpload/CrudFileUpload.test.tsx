@@ -11,7 +11,6 @@ import {
 import { Framework } from "../../../src/framework";
 import type { GetDefaultThemeCallback } from "../../../src/framework/ThemeProvider";
 import ccI18n from "../../../src/i18n";
-import { waitForCcI18n } from "../../waitForCcI18n";
 import CrudFileUpload, {
 	BackendFileMeta,
 	CrudFileUploadProps,
@@ -36,9 +35,7 @@ import FilePreview from "../../../src/standalone/FileUpload/Generic/File";
 import { useFileActionButtonFocus } from "../../../src/standalone/FileUpload";
 
 // jsdom does not implement matchMedia, which the Framework's ThemeProvider needs.
-beforeAll(async () => {
-	// the messages a test compares against are the library's translations
-	await waitForCcI18n();
+beforeAll(() => {
 	if (!window.matchMedia) {
 		window.matchMedia = (query: string) => ({
 			matches: false,

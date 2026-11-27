@@ -1,13 +1,5 @@
 import React, { useState } from "react";
-import {
-	describe,
-	it,
-	expect,
-	vi,
-	afterEach,
-	beforeAll,
-	beforeEach,
-} from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
 	render,
 	screen,
@@ -24,7 +16,6 @@ import DialogContextProvider, {
 	DialogContextType,
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
-import { waitForCcI18n } from "../waitForCcI18n";
 // Dialog/Utils must come before the component modules: importing the Dialog
 // index first runs into an import cycle
 import {
@@ -41,9 +32,6 @@ import { FormDialog } from "../../src/non-standalone/Dialog/FormDialog";
 import type { IDialogButtonConfig } from "../../src/non-standalone/Dialog/Types";
 
 let history: MemoryHistory;
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 beforeEach(() => {
 	history = createMemoryHistory();
 	setFrameworkHistory(history);

@@ -42,15 +42,14 @@ import createTestModel, {
 } from "../../../src/stories/test-utils/TestModel";
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import { Model } from "../../../src/backend-integration";
-import { waitForCcI18n } from "../../waitForCcI18n";
 
 /**
  * Registers what every test file of this unit needs: jsdom's missing matchMedia and
- * scrollIntoView, a stub for window.scrollTo (navigate scrolls to the top), the library's
- * translations, and a cleanup after each test
+ * scrollIntoView, a stub for window.scrollTo (navigate scrolls to the top), and a cleanup
+ * after each test
  */
 export const setupPageTests = () => {
-	beforeAll(async () => {
+	beforeAll(() => {
 		if (!window.matchMedia) {
 			window.matchMedia = (query: string) => ({
 				matches: false,
@@ -66,7 +65,6 @@ export const setupPageTests = () => {
 		if (!Element.prototype.scrollIntoView) {
 			Element.prototype.scrollIntoView = () => {};
 		}
-		await waitForCcI18n();
 	});
 	beforeEach(() => {
 		vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);

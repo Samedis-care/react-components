@@ -1,13 +1,5 @@
 import React, { useState } from "react";
-import {
-	afterEach,
-	beforeAll,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	act,
 	cleanup,
@@ -24,7 +16,6 @@ import DialogContextProvider, {
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 // Dialog/Utils must come before the component modules: importing the Dialog
 // index first runs into an import cycle
 import {
@@ -48,10 +39,6 @@ import {
 } from "../../src/framework/ErrorReporting";
 
 let history: MemoryHistory;
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 beforeEach(() => {
 	history = createMemoryHistory();

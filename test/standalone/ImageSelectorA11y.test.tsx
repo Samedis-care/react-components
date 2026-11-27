@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import React from "react";
 import {
 	act,
@@ -12,7 +12,6 @@ import ImageSelector, {
 	ImageSelectorProps,
 } from "../../src/standalone/FileUpload/Image/ImageSelector";
 import ccI18n from "../../src/i18n";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 // jsdom has no canvas: the pipeline is replaced, and a pending promise models a large photo
 const processImageMock = vi.hoisted(() => vi.fn());
@@ -21,10 +20,6 @@ const canCapture = vi.hoisted(() => ({ value: false }));
 vi.mock("../../src/utils/getCanImageCapture", () => ({
 	default: () => canCapture.value,
 }));
-
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 afterEach(() => {
 	cleanup();

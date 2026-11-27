@@ -1,7 +1,7 @@
 import React from "react";
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	act,
 	cleanup,
@@ -14,15 +14,8 @@ import { ThemeProvider, createTheme } from "@mui/material";
 import FilePreview, {
 	FileProps,
 } from "../../src/standalone/FileUpload/Generic/File";
-import { waitForCcI18n } from "../waitForCcI18n";
 
 const theme = createTheme();
-
-// FilePreview names its remove and restore buttons in the library's language and
-// suspends (renders nothing) until it has loaded
-beforeAll(async () => {
-	await waitForCcI18n();
-});
 
 afterEach(() => {
 	cleanup();

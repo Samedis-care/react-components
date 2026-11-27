@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	Model,
 	ModelDataTypeStringRendererMUI,
@@ -8,12 +8,6 @@ import {
 } from "../../src/backend-integration";
 import { validatePresence } from "../../src/utils/validations";
 import MockConnector from "../../src/stories/test-utils/MockConnector";
-import { waitForCcI18n } from "../waitForCcI18n";
-
-beforeAll(async () => {
-	// validatePresence looks its message up by name
-	await waitForCcI18n();
-});
 
 let modelCounter = 0;
 
