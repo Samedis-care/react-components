@@ -81,6 +81,12 @@ const parseInteger = (
 /** `noFormat`: the locale's digits, minus sign and decimal separator, without grouping */
 const NO_GROUPING: Intl.NumberFormatOptions = { useGrouping: false };
 
+/**
+ * The caret keeps the digits before it: group separators, a minus sign and letters are
+ * formatting or get dropped
+ */
+const isDigit = (char: string) => char >= "0" && char <= "9";
+
 /** The text and the value the parent held when it was typed */
 interface TypedText {
 	text: string;
@@ -92,6 +98,10 @@ interface TypedText {
  * unless `noFormat`. Its root is the root of the TextFieldWithHelp it renders
  * (MUI's `FormControl`), as in DecimalInputField and CurrencyInput:
  * `className`, `sx` and `fullWidth` (also in a flex row) apply to it.
+ *
+ * While the text regroups, the caret stays next to the digits it was between. A key that
+ * changes no digit (a letter) leaves it in place, and Backspace or Delete on a group separator
+ * steps over the separator, so the next Backspace or Delete deletes the digit beyond it.
  */
 const IntegerInputField = (
 	props: IntegerInputFieldProps & Omit<TextFieldProps, "onChange" | "value">,
@@ -125,7 +135,10 @@ const IntegerInputField = (
 			setTyped(null);
 		}
 	}
-	const { handleCursorChange, cursorInputRef } = useInputCursorFix(shownText);
+	const { handleCursorChange, cursorInputRef } = useInputCursorFix(
+		shownText,
+		isDigit,
+	);
 	// the caret fix's ref joins the caller's inputRef; a ref in slotProps.htmlInput
 	// reaches the input through TextFieldWithHelp, which sets it next to its own
 	const inputRef = useForkRef(cursorInputRef, muiProps.inputRef);

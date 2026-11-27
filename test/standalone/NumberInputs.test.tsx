@@ -509,6 +509,132 @@ describe("IntegerInputField", () => {
 		expect(input).toHaveValue("12,534");
 		expect(input.selectionStart).toBe(4);
 	});
+
+	describe("caret", () => {
+		const renderCount = (initial: number) =>
+			render(
+				<Controlled initial={initial} onValue={vi.fn()}>
+					{(value, onChange) => (
+						<IntegerInputField
+							label="Count"
+							value={value}
+							onChange={onChange}
+						/>
+					)}
+				</Controlled>,
+			);
+
+		it("stays after a digit typed into a grouped number", async () => {
+			const user = userEvent.setup();
+			renderCount(1234);
+			const input = field("Count");
+			input.focus();
+			input.setSelectionRange(3, 3);
+			await user.keyboard("5");
+			expect(input).toHaveValue("12,534");
+			expect(input.selectionStart).toBe(4);
+		});
+
+		it("stays where a digit was removed with Backspace", async () => {
+			const user = userEvent.setup();
+			renderCount(12345);
+			const input = field("Count");
+			input.focus();
+			input.setSelectionRange(4, 4);
+			await user.keyboard("{Backspace}");
+			expect(input).toHaveValue("1,245");
+			expect(input.selectionStart).toBe(3);
+		});
+
+		it("[ISSUE-3484-ITEM-22] stays in place when Backspace hits a group separator", async () => {
+			const user = userEvent.setup();
+			renderCount(1234567);
+			const input = field("Count");
+			input.focus();
+			// right after the first ","
+			input.setSelectionRange(2, 2);
+			await user.keyboard("{Backspace}");
+			expect(input.selectionStart).toBeLessThanOrEqual(2);
+		});
+
+		it("[ISSUE-3484-ITEM-22] stays in place when a letter is typed, so the next digit lands there", async () => {
+			const user = userEvent.setup();
+			renderCount(1234567);
+			const input = field("Count");
+			input.focus();
+			// between the 2 and the 3
+			input.setSelectionRange(3, 3);
+			await user.keyboard("a");
+			expect(input).toHaveValue("1,234,567");
+			expect(input.selectionStart).toBe(3);
+			expect(input.selectionEnd).toBe(3);
+			await user.keyboard("8");
+			expect(input).toHaveValue("12,834,567");
+			expect(input.selectionStart).toBe(4);
+		});
+
+		it("[ISSUE-3484-ITEM-22] stays after a digit that the grouping puts before a new separator", async () => {
+			const user = userEvent.setup();
+			renderCount(123);
+			const input = field("Count");
+			input.focus();
+			input.setSelectionRange(0, 0);
+			await user.keyboard("4");
+			expect(input).toHaveValue("4,123");
+			expect(input.selectionStart).toBe(1);
+		});
+
+		it("[ISSUE-3484-ITEM-22] Backspace on a group separator steps over it, so the next Backspace deletes the digit before it", async () => {
+			const user = userEvent.setup();
+			renderCount(1234567);
+			const input = field("Count");
+			input.focus();
+			input.setSelectionRange(2, 2);
+			await user.keyboard("{Backspace}");
+			expect(input).toHaveValue("1,234,567");
+			expect(input.selectionStart).toBe(1);
+			await user.keyboard("{Backspace}");
+			expect(input).toHaveValue("234,567");
+			expect(input.selectionStart).toBe(0);
+		});
+
+		it("[ISSUE-3484-ITEM-22] Delete on a group separator steps over it, so the next Delete deletes the digit after it", async () => {
+			const user = userEvent.setup();
+			renderCount(1234567);
+			const input = field("Count");
+			input.focus();
+			// right before the first ","
+			input.setSelectionRange(1, 1);
+			await user.keyboard("{Delete}");
+			expect(input).toHaveValue("1,234,567");
+			expect(input.selectionStart).toBe(2);
+			await user.keyboard("{Delete}");
+			expect(input).toHaveValue("134,567");
+			expect(input.selectionStart).toBe(1);
+		});
+
+		it("[ISSUE-3484-ITEM-22] stays in place when a digit typed in front of the number leaves it unchanged", async () => {
+			const user = userEvent.setup();
+			renderCount(1234);
+			const input = field("Count");
+			input.focus();
+			input.setSelectionRange(0, 0);
+			await user.keyboard("0");
+			expect(input).toHaveValue("1,234");
+			expect(input.selectionStart).toBe(0);
+		});
+
+		it("[ISSUE-3484-ITEM-22] stays in place in a field without onChange, which ignores typing", async () => {
+			const user = userEvent.setup();
+			render(<IntegerInputField label="Count" value={1234} />);
+			const input = field("Count");
+			input.focus();
+			input.setSelectionRange(3, 3);
+			await user.keyboard("5");
+			expect(input).toHaveValue("1,234");
+			expect(input.selectionStart).toBe(3);
+		});
+	});
 });
 
 describe("CurrencyInput", () => {
