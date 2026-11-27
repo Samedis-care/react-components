@@ -1048,6 +1048,127 @@ describe("useCrudSelect bugs", () => {
 		expect(be.calls).toEqual(["create:s1"]);
 	});
 
+	it("[ISSUE-3509-ITEM-7] addToSelection runs prepareNewEntry like a pick", async () => {
+		const be = makeBackend();
+		const prepareNewEntry = vi.fn((entry: SourceJoinData) =>
+			Promise.resolve({ ...entry, note: "prepared" }),
+		);
+		const { ref, result } = mountJoins(be, { prepareNewEntry });
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await startAdd(ref, pick("s1"));
+		expect(prepareNewEntry).toHaveBeenCalledTimes(1);
+		expect(be.create).toHaveBeenCalledWith(
+			expect.objectContaining({ source_id: "s1", note: "prepared" }),
+		);
+	});
+
+	it("[ISSUE-3509-ITEM-7] addToSelection settles its promise when the control unmounts before working it", async () => {
+		const be = makeBackend();
+		let releaseIndex!: () => void;
+		const indexImpl = be.index.getMockImplementation()!;
+		be.index.mockImplementationOnce(async () => {
+			await new Promise<void>((resolve) => (releaseIndex = resolve));
+			return indexImpl();
+		});
+		const { ref, unmount } = mountJoins(be);
+		const pending = startAdd(ref, pick("s1"));
+		let settled = false;
+		pending.then(
+			() => (settled = true),
+			() => (settled = true),
+		);
+		unmount();
+		releaseIndex();
+		await flush();
+		expect(be.create).not.toHaveBeenCalled();
+		expect(settled).toBe(true);
+	});
+
+	it("[ISSUE-3509-ITEM-7] addToSelection creates nothing when prepareNewEntry resolves null, and reports one that throws in error", async () => {
+		const be = makeBackend();
+		let fail = false;
+		const prepareNewEntry = vi.fn(() =>
+			fail ? Promise.reject(new Error("no date")) : Promise.resolve(null),
+		);
+		const { ref, result } = mountJoins(be, { prepareNewEntry });
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await startAdd(ref, pick("s1"));
+		await flush();
+		expect(prepareNewEntry).toHaveBeenCalledTimes(1);
+		expect(result.current.selected).toEqual([]);
+		expect(result.current.error).toBeNull();
+
+		fail = true;
+		const outcome = await startAdd(ref, pick("s1")).then(
+			() => null,
+			(e: unknown) => e,
+		);
+		await flush();
+		expect(be.create).not.toHaveBeenCalled();
+		expect(result.current.selected).toEqual([]);
+		const error = result.current.error as PartialApplyError<SourceJoinData>;
+		expect(error).toBeInstanceOf(PartialApplyError);
+		expect(error.message).toBe("Ls1: no date");
+		expect(error.failures.map((failure) => failure.action)).toEqual(["create"]);
+		expect(outcome).toBe(error);
+	});
+
+	it("[ISSUE-3509-ITEM-7] addToSelection reports a refused create in error and rejects with it, an entry already selected leaves error as it is, and a create that goes through clears it", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s0" }]);
+		be.create.mockImplementationOnce(() =>
+			Promise.reject(new Error("refused")),
+		);
+		const { ref, result } = mountJoins(be);
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		const outcome = await startAdd(ref, pick("s1")).then(
+			() => null,
+			(e: unknown) => e,
+		);
+		await flush();
+		const error = result.current.error as PartialApplyError<SourceJoinData>;
+		expect(error).toBeInstanceOf(PartialApplyError);
+		expect(error.message).toBe("Ls1: refused");
+		expect(
+			error.failures.map(
+				(failure) => failure.action + ":" + failure.entry.value,
+			),
+		).toEqual(["create:to-create-s1"]);
+		expect(outcome).toBe(error);
+		expect(values(result.current.selected)).toEqual(["j1"]);
+
+		// nothing to write
+		await startAdd(ref, pick("s0"));
+		await flush();
+		expect(result.current.error).toBe(error);
+
+		await startAdd(ref, pick("s1"));
+		await flush();
+		expect(be.calls).toEqual(["create:s1"]);
+		expect(values(result.current.selected)).toEqual(["j1", "100"]);
+		expect(result.current.error).toBeNull();
+	});
+
+	it("[ISSUE-3509-ITEM-7] addToSelection rejects with an AbortError when the control unmounts before working it", async () => {
+		const be = makeBackend();
+		let releaseIndex!: () => void;
+		const indexImpl = be.index.getMockImplementation()!;
+		be.index.mockImplementationOnce(async () => {
+			await new Promise<void>((resolve) => (releaseIndex = resolve));
+			return indexImpl();
+		});
+		const { ref, unmount } = mountJoins(be);
+		const outcome = startAdd(ref, pick("s1")).then(
+			() => null,
+			(e: unknown) => e,
+		);
+		unmount();
+		releaseIndex();
+		const error = await outcome;
+		expect(error).toBeInstanceOf(Error);
+		expect((error as Error).name).toBe("AbortError");
+		expect(be.create).not.toHaveBeenCalled();
+	});
+
 	it("[ISSUE-3505-ITEM-10] a mount lists the connector's rows and writes nothing, also under StrictMode and with an initialSelected passed from untyped code", async () => {
 		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
 		const { result } = renderHook(

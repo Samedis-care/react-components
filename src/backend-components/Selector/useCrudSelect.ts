@@ -78,7 +78,8 @@ export interface UseCrudSelectParams<
 		data: ModelRecord<M>,
 	) => Promise<Omit<DataT, "value">> | Omit<DataT, "value">;
 	/**
-	 * Called once per newly-added entry, before it is serialized/created.
+	 * Called once per newly-added entry (a pick, a new entry handed to `handleSelect`, an
+	 * entry handed to `addToSelection`), before it is serialized/created.
 	 * Use it to collect extra join-record data (e.g. via a dialog) or to
 	 * augment the entry. Resolve `null` to cancel the addition cleanly
 	 * (the entry is NOT added and NO error is raised). Thrown errors still
@@ -137,7 +138,10 @@ export interface UseCrudSelectResult<
 	 */
 	loading: boolean;
 	/**
-	 * Error while updating data
+	 * Error while updating data: the PartialApplyError of the last change (`handleSelect`,
+	 * `addToSelection`) that wrote or tried to, naming the writes that failed and a
+	 * `prepareNewEntry` that threw. Null again once a change goes through; a change that
+	 * writes nothing leaves it as it is.
 	 */
 	error: Error | null;
 	/**
@@ -237,17 +241,20 @@ export interface UseCrudSelectResult<
 
 export interface CrudSelectDispatch<DataT extends BaseSelectorData> {
 	/**
-	 * Adds the entry to the list of selected records
+	 * Adds the entry to the list of selected records, as a pick in the field does: it runs
+	 * `prepareNewEntry` for the entry, creates it, and reports the outcome in `error`
 	 * @param entry The entry to insert
-	 * @returns Resolves once the entry is selected. Rejects with the error of the create
-	 *   if it failed. Rejects with a PartialApplyError whose failure has the action
-	 *   `read` if `deserialize` failed after the create went through: the entry is
-	 *   selected then, as it was passed in, with the row's `id` as `value`. Rejects without
-	 *   a write if the control is disabled when the entry's turn comes, or has unmounted.
+	 * @returns Resolves once the entry is selected, or without a write if `prepareNewEntry`
+	 *   resolved `null`. Rejects with the PartialApplyError it sets as `error` if
+	 *   `prepareNewEntry` threw or the create failed (a failure with the action `create`),
+	 *   or if `deserialize` failed after the create went through (the action `read`): the
+	 *   entry is selected then, as it was passed in, with the row's `id` as `value`. Rejects
+	 *   without a write if the control is disabled when the entry's turn comes or its load
+	 *   failed, and with an Error named `AbortError` if it has unmounted by then.
 	 * @remarks The entry's turn comes once the selection has loaded and the changes made
 	 *          before the call (handleSelect, addToSelection) are applied; nothing is created
-	 *          if a selected entry has its `getIdOfData` then. Does not update existing
-	 *          record
+	 *          if a selected entry has its `getIdOfData` then, and `error` stays as it is. A
+	 *          create that goes through clears `error`. Does not update existing record
 	 */
 	addToSelection: (entry: DataT) => Promise<void>;
 }
@@ -319,6 +326,36 @@ const queueChange = <T>(
 	queue.current = run.then(noop, noop);
 	return run;
 };
+
+/**
+ * A change of the selection: the difference between the selection of the render it was
+ * made in and the one asked for
+ */
+interface SelectionChange<DataT extends BaseSelectorData> {
+	/**
+	 * The selection of the render the change was made in. Empty for addToSelection, which
+	 * is made against no listed selection: a selected entry with the `getIdOfData` of a
+	 * new entry then counts as linked meanwhile, and that entry is not created.
+	 */
+	listed: DataT[];
+	/**
+	 * The entries of `listed` that stay selected, as the change hands them over: each is
+	 * updated if `serialize` returns something else for it
+	 */
+	keptEntries: DataT[];
+	/**
+	 * The entries to create, each after `prepareNewEntry`
+	 */
+	newEntries: DataT[];
+	/**
+	 * The entries of `listed` to delete
+	 */
+	deletedEntries: DataT[];
+	/**
+	 * The entries whose delete the LazyConnector queued, to select again by cancelling it
+	 */
+	restoredEntries: DataT[];
+}
 
 const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 	params: UseCrudSelectParams<M, DataT>,
@@ -454,49 +491,253 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 	const removing = useRef(new Set<string>());
 	const picking = useRef(new Set<string>());
 
+	// is the entry's removal queued by the LazyConnector and not sent yet?
+	const isQueuedRemoval = useCallback(
+		(entry: DataT) =>
+			latest.current.lazyConnector?.getQueuedOperation(entry.value) ===
+			"delete",
+		[],
+	);
+
+	// Applies a change once its turn has come, to the selection as the changes before it
+	// left it, and reports its outcome in `error`. Resolves with the PartialApplyError it set
+	// as `error`, or null if nothing failed.
+	const applyChange = useCallback(
+		async (
+			change: SelectionChange<DataT>,
+		): Promise<PartialApplyError<DataT> | null> => {
+			const {
+				connector,
+				lazyConnector,
+				serialize,
+				deserialize,
+				prepareNewEntry,
+				getIdOfData,
+			} = latest.current;
+			const {
+				listed,
+				keptEntries,
+				newEntries,
+				deletedEntries,
+				restoredEntries,
+			} = change;
+			const listedEntry = (entry: DataT) =>
+				listed.find((selEntry) => selEntry.value === entry.value);
+			const current = currentSelected.current;
+			const currentEntry = (entry: DataT) =>
+				current.find((selEntry) => selEntry.value === entry.value);
+			// What the changes before did meanwhile: an entry they deleted is gone, and a
+			// record they linked is a pick reported from a render before they settled.
+			const toDelete = deletedEntries.filter(currentEntry);
+			const linkedMeanwhile = new Set(
+				current
+					.filter((entry) => !listedEntry(entry))
+					.map((entry) => getIdOfData(entry)),
+			);
+			const toCreate = newEntries.filter(
+				(entry) => !linkedMeanwhile.has(getIdOfData(entry)),
+			);
+			const toRestore = restoredEntries.filter((entry) => !currentEntry(entry));
+
+			// An entry is updated only when what it would send differs from what the listed
+			// entry sends. The field hands back copies of the listed entries (BackendMultiSelect
+			// deserializes the rows itself), so neither a deserialize that builds a new object,
+			// array or Date per call nor a field serialize leaves out (label, titleTooltip,
+			// freeSolo, onClick, …) may turn an untouched entry into a write. A serialize that
+			// fails counts as a change, so the update reports it. What a change before wrote
+			// meanwhile is not written again.
+			const differs = async (oldEntry: DataT, entry: DataT) => {
+				if (oldEntry === entry) return false;
+				try {
+					const [oldData, newData] = await Promise.all([
+						serialize(oldEntry),
+						serialize(entry),
+					]);
+					return toComparisonJson(oldData) !== toComparisonJson(newData);
+				} catch {
+					return true;
+				}
+			};
+			const updateCandidates = keptEntries.filter(currentEntry);
+			const changed = await Promise.all(
+				updateCandidates.map(async (entry) => {
+					const before = listedEntry(entry);
+					const now = currentEntry(entry);
+					if (!before || !now) return false;
+					return (
+						(await differs(before, entry)) &&
+						(now === before || (await differs(now, entry)))
+					);
+				}),
+			);
+			const changedEntries = updateCandidates.filter(
+				(_entry, index) => changed[index],
+			);
+
+			// Every write settles on its own, rather than the first failure taking the
+			// rest with it: the backend keeps what went through either way, so the
+			// selection has to as well. Otherwise a record which was created is not
+			// shown, and picking it again creates it a second time.
+			const failures: PartialApplyFailure<DataT>[] = [];
+			const settle = async <T>(
+				action: PartialApplyFailure<DataT>["action"],
+				entries: DataT[],
+				write: (entry: DataT) => Promise<T>,
+			): Promise<PromiseSettledResult<T>[]> => {
+				const counted = entries.length > 0;
+				if (counted) setWrites((count) => count + 1);
+				const results = await Promise.allSettled(entries.map(write));
+				if (counted) setWrites((count) => count - 1);
+				results.forEach((result, index) => {
+					if (result.status === "rejected")
+						failures.push({
+							entry: entries[index],
+							action,
+							error: result.reason as Error,
+						});
+				});
+				return results;
+			};
+
+			// call backend (updates/removals are independent of prepareNewEntry, fire eagerly)
+			const updatePromise = settle("update", changedEntries, async (entry) =>
+				connector.update(await serialize(entry)),
+			);
+			const deletePromise = settle("delete", toDelete, async (entry) =>
+				connector.delete(((await serialize(entry)) as Record<"id", string>).id),
+			);
+
+			// prepare new entries (collect extra join-record data / allow cancel).
+			// run sequentially so simultaneous adds don't stack dialogs.
+			const entriesToCreate: DataT[] = [];
+			for (const entry of toCreate) {
+				if (!prepareNewEntry) {
+					entriesToCreate.push(entry);
+					continue;
+				}
+				try {
+					const prepared = await prepareNewEntry(entry);
+					// null/undefined => cancel this addition cleanly (no create, no error)
+					if (prepared == null) continue;
+					entriesToCreate.push(prepared);
+				} catch (e) {
+					failures.push({ entry, action: "create", error: e as Error });
+				}
+			}
+
+			// wait for response
+			const created = (
+				await settle("create", entriesToCreate, (entry) =>
+					createEntry(connector, serialize, deserialize, entry),
+				)
+			)
+				.filter((result) => result.status === "fulfilled")
+				.map((result) => result.value);
+			created.forEach(({ record, entry, readError }) => {
+				if (!readError) return;
+				readFallbacks.current.set(record, entry);
+				failures.push({ entry, action: "read", error: readError });
+			});
+			const updated = await updatePromise;
+			const deleted = await deletePromise;
+			// a removal the LazyConnector queued is listed until it is sent or restored
+			const queuedRemovals = toDelete.filter(
+				(entry, index) =>
+					deleted[index].status === "fulfilled" && isQueuedRemoval(entry),
+			);
+			// Cancelled here, next to the state updates below, so that the entry leaves
+			// `removed` (the queue listener) in the render it is selected again. A delete the
+			// Form sent meanwhile cannot be cancelled: that entry stays removed.
+			const restored = toRestore.filter(
+				(entry) => lazyConnector?.cancelQueuedOperation(entry.value) ?? false,
+			);
+
+			// Apply the difference: a deleted entry leaves the selection, an updated one is
+			// replaced in its place, and the restored and created ones are added at the end.
+			// A refused removal or update leaves the entry as and where it is. A kept entry
+			// that was not written takes what the field reported for it, unless a change
+			// before replaced it meanwhile.
+			const deletedValues = new Set(
+				toDelete
+					.filter((_entry, index) => deleted[index].status === "fulfilled")
+					.map((entry) => entry.value),
+			);
+			const replacementOf = (entry: DataT): DataT => {
+				const reportedEntry = keptEntries.find(
+					(other) => other.value === entry.value,
+				);
+				if (!reportedEntry) return entry;
+				const index = changedEntries.indexOf(reportedEntry);
+				if (index !== -1)
+					return updated[index].status === "fulfilled" ? reportedEntry : entry;
+				return entry === listedEntry(entry) ? reportedEntry : entry;
+			};
+			const merged = currentSelected.current
+				.filter((entry) => !deletedValues.has(entry.value))
+				.map(replacementOf);
+			const finalSelected = [
+				...merged,
+				...restored,
+				...created.map(({ entry }) => entry),
+			];
+
+			// reflect changes
+			if (created.length > 0)
+				setInitialRawData((oldRawData) => [
+					...oldRawData,
+					...created.map(({ record }) => record),
+				]);
+			if (
+				finalSelected.length !== currentSelected.current.length ||
+				finalSelected.some(
+					(entry, index) => entry !== currentSelected.current[index],
+				)
+			) {
+				currentSelected.current = finalSelected;
+				setSelected(currentSelected.current);
+			}
+			if (queuedRemovals.length > 0)
+				setRemoved((prev) => [...prev, ...queuedRemovals]);
+			// the outcome of a change that wrote or tried to: one that went through clears
+			// the error of a change before, one with nothing to write leaves it
+			const wrote =
+				toDelete.length +
+					changedEntries.length +
+					entriesToCreate.length +
+					toRestore.length >
+				0;
+			const error = failures.length > 0 ? toPartialApplyError(failures) : null;
+			if (wrote || error) setError(error);
+			return error;
+		},
+		[isQueuedRemoval],
+	);
+
 	useImperativeHandle<CrudSelectDispatch<DataT>, CrudSelectDispatch<DataT>>(
 		ref,
 		() => ({
 			addToSelection: (entry) =>
 				queueChange(changeQueue, async () => {
-					if (!mounted.current) throw new Error("CrudSelect was unmounted");
+					// named like an aborted request, so a catch that skips those skips it too
+					if (!mounted.current)
+						throw Object.assign(new Error("CrudSelect was unmounted"), {
+							name: "AbortError",
+						});
 					if (loadFailed.current) throw new Error("CrudSelect loading failed");
 					if (disabledRef.current) throw new Error("CrudSelect is disabled");
-					const { connector, serialize, deserialize, getIdOfData } =
-						latest.current;
-					const id = getIdOfData(entry);
-					if (
-						currentSelected.current.some(
-							(selEntry) => getIdOfData(selEntry) === id,
-						)
-					)
-						return;
-
-					setWrites((count) => count + 1);
-					const created = await createEntry(
-						connector,
-						serialize,
-						deserialize,
-						entry,
-					).finally(() => setWrites((count) => count - 1));
-					if (created.readError)
-						readFallbacks.current.set(created.record, created.entry);
-					// store record in cache
-					setInitialRawData((oldRawData) => [...oldRawData, created.record]);
-
-					currentSelected.current = [...currentSelected.current, created.entry];
-					setSelected(currentSelected.current);
-					if (created.readError)
-						throw toPartialApplyError([
-							{
-								entry: created.entry,
-								action: "read",
-								error: created.readError,
-							},
-						]);
+					// a pick, made against no listed selection: the entry is created unless a
+					// selected entry has its getIdOfData
+					const error = await applyChange({
+						listed: [],
+						keptEntries: [],
+						newEntries: [entry],
+						deletedEntries: [],
+						restoredEntries: [],
+					});
+					if (error) throw error;
 				}),
 		}),
-		[],
+		[applyChange],
 	);
 
 	const handleSelect = useCallback(
@@ -518,9 +759,6 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 			);
 			const newSelected = [...reported, ...kept];
 			// find new entries: one whose removal is still queued is restored, not created
-			const isQueuedRemoval = (entry: DataT) =>
-				latest.current.lazyConnector?.getQueuedOperation(entry.value) ===
-				"delete";
 			const addedEntries = newSelected.filter((entry) => !listedEntry(entry));
 			const restoredEntries = addedEntries.filter(isQueuedRemoval);
 			// a pick of a record that a change before is creating is that pick reported again
@@ -539,214 +777,18 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 			pickedIds.forEach((id) => picking.current.add(id));
 			deletedEntries.forEach((entry) => removing.current.add(entry.value));
 
-			const applyChange = async () => {
-				const {
-					connector,
-					lazyConnector,
-					serialize,
-					deserialize,
-					prepareNewEntry,
-					getIdOfData,
-				} = latest.current;
-				const current = currentSelected.current;
-				const currentEntry = (entry: DataT) =>
-					current.find((selEntry) => selEntry.value === entry.value);
-				// What the changes before did meanwhile: an entry they deleted is gone, and a
-				// record they linked is a pick reported from a render before they settled.
-				const toDelete = deletedEntries.filter(currentEntry);
-				const linkedMeanwhile = new Set(
-					current
-						.filter((entry) => !listedEntry(entry))
-						.map((entry) => getIdOfData(entry)),
-				);
-				const toCreate = newEntries.filter(
-					(entry) => !linkedMeanwhile.has(getIdOfData(entry)),
-				);
-				const toRestore = restoredEntries.filter(
-					(entry) => !currentEntry(entry),
-				);
-
-				// An entry is updated only when what it would send differs from what the listed
-				// entry sends. The field hands back copies of the listed entries (BackendMultiSelect
-				// deserializes the rows itself), so neither a deserialize that builds a new object,
-				// array or Date per call nor a field serialize leaves out (label, titleTooltip,
-				// freeSolo, onClick, …) may turn an untouched entry into a write. A serialize that
-				// fails counts as a change, so the update reports it. What a change before wrote
-				// meanwhile is not written again.
-				const differs = async (oldEntry: DataT, entry: DataT) => {
-					if (oldEntry === entry) return false;
-					try {
-						const [oldData, newData] = await Promise.all([
-							serialize(oldEntry),
-							serialize(entry),
-						]);
-						return toComparisonJson(oldData) !== toComparisonJson(newData);
-					} catch {
-						return true;
-					}
-				};
-				const updateCandidates = keptEntries.filter(currentEntry);
-				const changed = await Promise.all(
-					updateCandidates.map(async (entry) => {
-						const before = listedEntry(entry);
-						const now = currentEntry(entry);
-						if (!before || !now) return false;
-						return (
-							(await differs(before, entry)) &&
-							(now === before || (await differs(now, entry)))
-						);
-					}),
-				);
-				const changedEntries = updateCandidates.filter(
-					(_entry, index) => changed[index],
-				);
-
-				// Every write settles on its own, rather than the first failure taking the
-				// rest with it: the backend keeps what went through either way, so the
-				// selection has to as well. Otherwise a record which was created is not
-				// shown, and picking it again creates it a second time.
-				const failures: PartialApplyFailure<DataT>[] = [];
-				const settle = async <T>(
-					action: PartialApplyFailure<DataT>["action"],
-					entries: DataT[],
-					write: (entry: DataT) => Promise<T>,
-				): Promise<PromiseSettledResult<T>[]> => {
-					const counted = entries.length > 0;
-					if (counted) setWrites((count) => count + 1);
-					const results = await Promise.allSettled(entries.map(write));
-					if (counted) setWrites((count) => count - 1);
-					results.forEach((result, index) => {
-						if (result.status === "rejected")
-							failures.push({
-								entry: entries[index],
-								action,
-								error: result.reason as Error,
-							});
-					});
-					return results;
-				};
-
-				// call backend (updates/removals are independent of prepareNewEntry, fire eagerly)
-				const updatePromise = settle("update", changedEntries, async (entry) =>
-					connector.update(await serialize(entry)),
-				);
-				const deletePromise = settle("delete", toDelete, async (entry) =>
-					connector.delete(
-						((await serialize(entry)) as Record<"id", string>).id,
-					),
-				);
-
-				// prepare new entries (collect extra join-record data / allow cancel).
-				// run sequentially so simultaneous adds don't stack dialogs.
-				const entriesToCreate: DataT[] = [];
-				for (const entry of toCreate) {
-					if (!prepareNewEntry) {
-						entriesToCreate.push(entry);
-						continue;
-					}
-					try {
-						const prepared = await prepareNewEntry(entry);
-						// null/undefined => cancel this addition cleanly (no create, no error)
-						if (prepared == null) continue;
-						entriesToCreate.push(prepared);
-					} catch (e) {
-						failures.push({ entry, action: "create", error: e as Error });
-					}
-				}
-
-				// wait for response
-				const created = (
-					await settle("create", entriesToCreate, (entry) =>
-						createEntry(connector, serialize, deserialize, entry),
-					)
-				)
-					.filter((result) => result.status === "fulfilled")
-					.map((result) => result.value);
-				created.forEach(({ record, entry, readError }) => {
-					if (!readError) return;
-					readFallbacks.current.set(record, entry);
-					failures.push({ entry, action: "read", error: readError });
-				});
-				const updated = await updatePromise;
-				const deleted = await deletePromise;
-				// a removal the LazyConnector queued is listed until it is sent or restored
-				const queuedRemovals = toDelete.filter(
-					(entry, index) =>
-						deleted[index].status === "fulfilled" && isQueuedRemoval(entry),
-				);
-				// Cancelled here, next to the state updates below, so that the entry leaves
-				// `removed` (the queue listener) in the render it is selected again. A delete the
-				// Form sent meanwhile cannot be cancelled: that entry stays removed.
-				const restored = toRestore.filter(
-					(entry) => lazyConnector?.cancelQueuedOperation(entry.value) ?? false,
-				);
-
-				// Apply the difference: a deleted entry leaves the selection, an updated one is
-				// replaced in its place, and the restored and created ones are added at the end.
-				// A refused removal or update leaves the entry as and where it is. A kept entry
-				// that was not written takes what the field reported for it, unless a change
-				// before replaced it meanwhile.
-				const deletedValues = new Set(
-					toDelete
-						.filter((_entry, index) => deleted[index].status === "fulfilled")
-						.map((entry) => entry.value),
-				);
-				const replacementOf = (entry: DataT): DataT => {
-					const reportedEntry = keptEntries.find(
-						(other) => other.value === entry.value,
-					);
-					if (!reportedEntry) return entry;
-					const index = changedEntries.indexOf(reportedEntry);
-					if (index !== -1)
-						return updated[index].status === "fulfilled"
-							? reportedEntry
-							: entry;
-					return entry === listedEntry(entry) ? reportedEntry : entry;
-				};
-				const merged = currentSelected.current
-					.filter((entry) => !deletedValues.has(entry.value))
-					.map(replacementOf);
-				const finalSelected = [
-					...merged,
-					...restored,
-					...created.map(({ entry }) => entry),
-				];
-
-				// reflect changes
-				if (created.length > 0)
-					setInitialRawData((oldRawData) => [
-						...oldRawData,
-						...created.map(({ record }) => record),
-					]);
-				if (
-					finalSelected.length !== currentSelected.current.length ||
-					finalSelected.some(
-						(entry, index) => entry !== currentSelected.current[index],
-					)
-				) {
-					currentSelected.current = finalSelected;
-					setSelected(currentSelected.current);
-				}
-				if (queuedRemovals.length > 0)
-					setRemoved((prev) => [...prev, ...queuedRemovals]);
-				// the outcome of a change that wrote or tried to: one that went through clears
-				// the error of a change before, one with nothing to write leaves it
-				const wrote =
-					toDelete.length +
-						changedEntries.length +
-						entriesToCreate.length +
-						toRestore.length >
-					0;
-				if (wrote || failures.length > 0)
-					setError(failures.length > 0 ? toPartialApplyError(failures) : null);
-			};
-
 			await queueChange(changeQueue, async () => {
 				try {
 					// a change whose turn comes while the control is disabled, or once it has
 					// unmounted, writes nothing
 					if (!mounted.current || disabledRef.current) return;
-					await applyChange();
+					await applyChange({
+						listed,
+						keptEntries,
+						newEntries,
+						deletedEntries,
+						restoredEntries,
+					});
 				} finally {
 					pickedIds.forEach((id) => picking.current.delete(id));
 					deletedEntries.forEach((entry) =>
@@ -755,7 +797,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 				}
 			});
 		},
-		[selected],
+		[selected, isQueuedRemoval, applyChange],
 	);
 
 	const modelToSelectorData = useCallback(
