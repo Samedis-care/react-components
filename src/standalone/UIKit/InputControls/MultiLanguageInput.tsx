@@ -20,6 +20,7 @@ import { TextFieldCC } from "../MuiFieldState";
 import focusRing from "../../../utils/internal/focusRing";
 import visuallyHidden from "../../../utils/internal/visuallyHidden";
 import uniqueArray from "../../../utils/uniqueArray";
+import accessSlotProps from "../../../utils/internal/accessSlotProps";
 
 // src/assets/data/languages.json
 export type MultiLanguageInputSupportedLanguages =
@@ -208,6 +209,18 @@ export type MultiLanguageInputSupportedLanguages =
 	| "zh"
 	| "zu";
 
+/**
+ * Props of {@link MultiLanguageInput}.
+ *
+ * Every entry of `slotProps` (`root`, `input`, `inputLabel`, `htmlInput`,
+ * `formHelperText`, `select`), as an object or a function, reaches every
+ * language field's `TextField`. Three of them are extended: `input` gets the
+ * language code before the caller's start adornment and, on the default
+ * language's field, the translate button after the caller's end adornment;
+ * `htmlInput` gets the `aria-label` that names a field without a visible label
+ * after its language (see `label`), in place of one given there; `inputLabel`
+ * gets `shrink: true` in multiline mode.
+ */
 export type MultiLanguageInputProps = Omit<
 	TextFieldProps,
 	| "value"
@@ -529,6 +542,18 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 	// languages' fields show only their code, so their name is an aria-label
 	const showsLabel = (lang: MultiLanguageInputSupportedLanguages | null) =>
 		!!label && (!!textFieldProps.multiline || lang === defaultLanguage);
+	// the aria-label of a field without a visible label
+	const getFieldAriaLabel = (
+		lang: MultiLanguageInputSupportedLanguages | null,
+	) =>
+		showsLabel(lang)
+			? undefined
+			: label
+				? `${label} (${getFieldLanguageName(lang)})`
+				: getFieldLanguageName(lang) || undefined;
+
+	// the caller's slotProps, which every language field gets
+	const ownSlotProps = textFieldProps.slotProps;
 
 	// lang null: no language is enabled, so the field is shown disabled, with
 	// nothing to name it after, save to or switch to
@@ -565,54 +590,73 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 			onChange={lang ? handleChange : undefined}
 			name={lang ? `${name ?? "mli"}-${lang}` : undefined}
 			slotProps={{
-				inputLabel: {
-					...textFieldProps.slotProps?.inputLabel,
-					shrink: textFieldProps.multiline
-						? true
-						: ((textFieldProps.slotProps?.inputLabel as Record<string, unknown>)
-								?.shrink as boolean | undefined),
+				...ownSlotProps,
+				inputLabel: (state) => ({
+					...accessSlotProps(state, ownSlotProps?.inputLabel),
+					// a multiline field keeps its label shrunk, whatever the caller says
+					...(textFieldProps.multiline && { shrink: true }),
+				}),
+				htmlInput: (state) => {
+					const ariaLabel = getFieldAriaLabel(lang);
+					return {
+						...accessSlotProps(state, ownSlotProps?.htmlInput),
+						...(ariaLabel && { "aria-label": ariaLabel }),
+					};
 				},
-				htmlInput: showsLabel(lang)
-					? undefined
-					: {
-							"aria-label": label
-								? `${label} (${getFieldLanguageName(lang)})`
-								: getFieldLanguageName(lang) || undefined,
-						},
-				input: {
-					startAdornment:
-						lang && !textFieldProps.multiline ? (
-							<InputAdornment position={"start"}>
-								<Tooltip title={getLanguageName(lang)}>
-									<LanguageLabelInputAdornment
-										variant={"caption"}
-										color={"textSecondary"}
-									>
-										{lang}
-									</LanguageLabelInputAdornment>
-								</Tooltip>
-							</InputAdornment>
-						) : undefined,
-					endAdornment:
-						lang && lang === defaultLanguage && !textFieldProps.multiline ? (
-							<InputAdornment position={"end"}>
-								<Tooltip title={toggleLabel}>
-									<TranslateButton
-										onClick={toggleExpanded}
-										size="large"
-										aria-label={toggleLabel}
-										aria-expanded={expanded}
-										aria-controls={otherLanguagesId}
-									>
-										<Translate
-											color={
-												expanded ? "primary" : incomplete ? "error" : undefined
-											}
-										/>
-									</TranslateButton>
-								</Tooltip>
-							</InputAdornment>
-						) : undefined,
+				// the language code first and the translate button last, the
+				// caller's adornments between them and the text
+				input: (state) => {
+					const own = accessSlotProps(state, ownSlotProps?.input);
+					return {
+						...own,
+						startAdornment:
+							lang && !textFieldProps.multiline ? (
+								<>
+									<InputAdornment position={"start"}>
+										<Tooltip title={getLanguageName(lang)}>
+											<LanguageLabelInputAdornment
+												variant={"caption"}
+												color={"textSecondary"}
+											>
+												{lang}
+											</LanguageLabelInputAdornment>
+										</Tooltip>
+									</InputAdornment>
+									{own?.startAdornment}
+								</>
+							) : (
+								own?.startAdornment
+							),
+						endAdornment:
+							lang && lang === defaultLanguage && !textFieldProps.multiline ? (
+								<>
+									{own?.endAdornment}
+									<InputAdornment position={"end"}>
+										<Tooltip title={toggleLabel}>
+											<TranslateButton
+												onClick={toggleExpanded}
+												size="large"
+												aria-label={toggleLabel}
+												aria-expanded={expanded}
+												aria-controls={otherLanguagesId}
+											>
+												<Translate
+													color={
+														expanded
+															? "primary"
+															: incomplete
+																? "error"
+																: undefined
+													}
+												/>
+											</TranslateButton>
+										</Tooltip>
+									</InputAdornment>
+								</>
+							) : (
+								own?.endAdornment
+							),
+					};
 				},
 			}}
 		/>

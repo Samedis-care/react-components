@@ -27,6 +27,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [DialogTitle takes no `id`: the Dialog's `aria-labelledby` sets the heading's id](2026-11-27-dialog-title-no-id.md) | type |
 | 2026-11-27 | [The date pickers report a blur when focus leaves a mobile dialog opened from outside the field](2026-11-27-picker-blur-on-leaving-a-mobile-dialog-opened-from-outside.md) | behavior |
 | 2026-11-27 | [A press on a widget in a Matrix cell is left to the widget, and only the cell's contents count](2026-11-27-matrix-press-on-cell-widgets.md) | behavior |
+| 2026-11-27 | [MultiLanguageInput passes on all of its slotProps](2026-11-27-multi-language-input-passes-all-slot-props.md) | behavior |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |

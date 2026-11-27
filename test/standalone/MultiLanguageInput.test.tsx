@@ -421,6 +421,138 @@ describe("bugs", () => {
 		).toEqual(["en", "de"]);
 	});
 
+	it("[ISSUE-3486-ITEM-5] passes slotProps.htmlInput, slotProps.input and slotProps.formHelperText on to the fields", () => {
+		render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de"]}
+				label="Title"
+				name="title"
+				helperText="Hint"
+				values={{}}
+				onChange={noop}
+				slotProps={{
+					htmlInput: { maxLength: 5, "data-x": "1" },
+					input: { readOnly: true },
+					formHelperText: { "data-h": "1" } as object,
+				}}
+			/>,
+		);
+		const input = field("title-en")!;
+		expect(input.maxLength).toBe(5);
+		expect(input).toHaveAttribute("data-x", "1");
+		expect(input).toHaveAttribute("readonly");
+		expect(screen.getByText("Hint")).toHaveAttribute("data-h", "1");
+		// the built-in adornments stay
+		expect(toggle()).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3486-ITEM-5] passes slotProps to the other languages' fields too, which keep their names", () => {
+		render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de"]}
+				label="Title"
+				name="title"
+				values={{}}
+				onChange={noop}
+				slotProps={{
+					htmlInput: { maxLength: 5, "aria-label": "Caption" },
+					input: { readOnly: true },
+				}}
+			/>,
+		);
+		fireEvent.click(toggle());
+		const german = field("title-de")!;
+		expect(german.maxLength).toBe(5);
+		expect(german).toHaveAttribute("readonly");
+		// a field named after its language keeps that name; the labelled field
+		// takes the aria-label, as MUI's TextField does
+		expect(german).toHaveAccessibleName(labelledName("Title", "German"));
+		expect(field("title-en")).toHaveAccessibleName("Caption");
+		// the language code stays in front of the field
+		const code = within(
+			german.closest<HTMLElement>(".MuiInputBase-root")!,
+		).getByText("de");
+		expect(
+			code.compareDocumentPosition(german) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	it("[ISSUE-3486-ITEM-5] calls slotProps given as functions", () => {
+		const { container } = render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de"]}
+				label="Title"
+				name="title"
+				helperText="Hint"
+				values={{}}
+				onChange={noop}
+				slotProps={{
+					root: () => ({ "data-r": "1" }) as object,
+					inputLabel: () => ({ "data-l": "1" }) as object,
+					htmlInput: () => ({ "data-x": "1" }),
+					input: () => ({ readOnly: true }),
+					formHelperText: () => ({ "data-h": "1" }) as object,
+				}}
+			/>,
+		);
+		const input = field("title-en")!;
+		expect(input).toHaveAttribute("data-x", "1");
+		expect(input).toHaveAttribute("readonly");
+		expect(container.querySelector("label")).toHaveAttribute("data-l", "1");
+		expect(screen.getByText("Hint")).toHaveAttribute("data-h", "1");
+		expect(input.closest(".MuiFormControl-root")).toHaveAttribute(
+			"data-r",
+			"1",
+		);
+		expect(toggle()).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3486-ITEM-5] shows the caller's adornments next to the language code and the translate button", () => {
+		render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de"]}
+				label="Title"
+				name="title"
+				values={{}}
+				onChange={noop}
+				slotProps={{
+					input: {
+						startAdornment: <span data-testid="start">S</span>,
+						endAdornment: <span data-testid="end">E</span>,
+					},
+				}}
+			/>,
+		);
+		const root = field("title-en")!.closest<HTMLElement>(".MuiInputBase-root")!;
+		const start = within(root).getByTestId("start");
+		const end = within(root).getByTestId("end");
+		const code = within(root).getByText("en");
+		// the language code, the caller's start, the input, the caller's end, the toggle
+		const order = [code, start, field("title-en")!, end, toggle()];
+		order.slice(1).forEach((el, i) => {
+			expect(
+				order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		});
+	});
+
+	it("[ISSUE-3486-ITEM-5] keeps a multiline field's label shrunk with slotProps.inputLabel set", () => {
+		const { container } = render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de"]}
+				label="Desc"
+				name="desc"
+				multiline
+				values={{}}
+				onChange={noop}
+				slotProps={{ inputLabel: () => ({ "data-l": "1" }) as object }}
+			/>,
+		);
+		const labelEl = container.querySelector("label")!;
+		expect(labelEl).toHaveAttribute("data-l", "1");
+		expect(labelEl).toHaveAttribute("data-shrink", "true");
+	});
+
 	it("[ISSUE-3486-ITEM-9] exposes the multiline language codes as focusable controls with the active one marked", () => {
 		render(
 			<MultiLanguageInput

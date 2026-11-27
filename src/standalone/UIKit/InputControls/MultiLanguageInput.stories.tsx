@@ -1,8 +1,15 @@
 import React, { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
-import { expect, fn, waitFor } from "storybook/test";
-import { Box, Button, decomposeColor, getContrastRatio } from "@mui/material";
+import { expect, fn, waitFor, within } from "storybook/test";
+import {
+	Box,
+	Button,
+	decomposeColor,
+	getContrastRatio,
+	InputAdornment,
+} from "@mui/material";
+import { Title as TitleIcon } from "@mui/icons-material";
 import ccI18n from "../../../i18n";
 import MultiLanguageInput from "./MultiLanguageInput";
 import {
@@ -213,6 +220,72 @@ export const Issue3486Item3NoLanguagesYet: Story = {
 			await canvas.findByRole("textbox", { name: "Title" }),
 		).toBeDisabled();
 		await expect(canvas.queryByRole("button")).toBeNull();
+	},
+};
+
+export const Issue3486Item5SlotProps: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3486-ITEM-5: `slotProps` reach every language field. Here `htmlInput` sets `maxLength`, `input` adds a start and an end adornment, which sit between the language code and the translate button, and `formHelperText` sets the helper text in italics.",
+			},
+		},
+	},
+	args: {
+		values: { en: "Infusion pump", de: "Infusionspumpe" },
+		helperText: "Up to 40 characters",
+		slotProps: {
+			htmlInput: { maxLength: 40 },
+			input: {
+				startAdornment: (
+					<InputAdornment position="start">
+						<TitleIcon />
+					</InputAdornment>
+				),
+				endAdornment: <InputAdornment position="end">max. 40</InputAdornment>,
+			},
+			formHelperText: { sx: { fontStyle: "italic" } },
+		},
+	},
+	play: async ({ canvas, userEvent }) => {
+		const english = await canvas.findByRole("textbox", {
+			name: "Title (English)",
+		});
+		await expect(english).toHaveAttribute("maxlength", "40");
+		await expect(
+			getComputedStyle(canvas.getByText("Up to 40 characters")).fontStyle,
+		).toBe("italic");
+		// one line, left to right: the language code, the caller's start
+		// adornment, the text, the caller's end adornment, the translate button
+		const root = english.closest<HTMLElement>(".MuiInputBase-root")!;
+		const toggle = canvas.getByRole("button", { name: TOGGLE });
+		const row = [
+			within(root).getByText("en"),
+			root.querySelector('[data-testid="TitleIcon"]')!,
+			english,
+			within(root).getByText("max. 40"),
+			toggle,
+		].map((el) => el.getBoundingClientRect());
+		const line = root.getBoundingClientRect();
+		for (const [i, rect] of row.entries()) {
+			// adornments are centred on the line and may overflow it a little
+			const middle = (rect.top + rect.bottom) / 2;
+			await expect(middle).toBeGreaterThan(line.top);
+			await expect(middle).toBeLessThan(line.bottom);
+			if (i > 0)
+				await expect(rect.left).toBeGreaterThanOrEqual(row[i - 1].right);
+		}
+		await userEvent.click(toggle);
+		const german = await canvas.findByRole("textbox", {
+			name: "Title (German)",
+		});
+		await expect(german).toHaveAttribute("maxlength", "40");
+		await expect(
+			german
+				.closest(".MuiInputBase-root")!
+				.querySelector('[data-testid="TitleIcon"]'),
+		).not.toBeNull();
 	},
 };
 
