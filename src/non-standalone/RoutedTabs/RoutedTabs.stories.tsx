@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useCallback, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -1062,5 +1062,153 @@ export const Issue3500Item11BarStaysWhilePanelLoads: Story = {
 		await expect(panel).not.toHaveAttribute("aria-busy");
 		await expect(within(panel).queryByRole("status")).toBeNull();
 		await expect(report).toHaveFocus();
+	},
+};
+
+/**
+ * The figures of the Report panel, one lazy component per month, and the
+ * function that delivers the figures that are loading: a suspending query
+ * whose key is the month. Made once per story mount.
+ */
+const createMonthlyFigures = () => {
+	const pending: (() => void)[] = [];
+	const figures = new Map<number, React.ReactElement>();
+	const figuresOf = (month: number) => {
+		let element = figures.get(month);
+		if (element === undefined) {
+			const Figures = React.lazy(
+				() =>
+					new Promise<{ default: React.ComponentType }>((resolve) => {
+						pending.push(() =>
+							resolve({
+								default: () => (
+									<Typography>
+										Monthly figures of month {month} of 3.
+									</Typography>
+								),
+							}),
+						);
+					}),
+			);
+			element = <Figures />;
+			figures.set(month, element);
+		}
+		return element;
+	};
+	const deliver = () => {
+		for (const resolve of pending.splice(0)) resolve();
+	};
+	return { figuresOf, deliver };
+};
+
+/**
+ * The Report panel: the figures of one month, and buttons to the previous
+ * and the next month, disabled on the first and on the last month
+ */
+const MonthlyReport = (props: {
+	figuresOf: (month: number) => React.ReactElement;
+}) => {
+	const [month, setMonth] = useState(1);
+	const showPreviousMonth = useCallback(() => setMonth((prev) => prev - 1), []);
+	const showNextMonth = useCallback(() => setMonth((prev) => prev + 1), []);
+	return (
+		<Box sx={{ p: 2 }}>
+			<Typography variant="h6" component="h2">
+				Report
+			</Typography>
+			{props.figuresOf(month)}
+			<Button
+				variant="outlined"
+				sx={{ mt: 1, mr: 1 }}
+				disabled={month === 1}
+				onClick={showPreviousMonth}
+			>
+				Previous month
+			</Button>
+			<Button
+				variant="outlined"
+				sx={{ mt: 1 }}
+				disabled={month === 3}
+				onClick={showNextMonth}
+			>
+				Next month
+			</Button>
+		</Box>
+	);
+};
+
+/** The Report tab of a bar, whose panel loads the figures of every month */
+const MonthlyReportTabs = () => {
+	const [{ figuresOf, deliver }] = useState(createMonthlyFigures);
+	return (
+		<>
+			<Button sx={{ m: 2 }} variant="outlined" onClick={deliver}>
+				Deliver the figures
+			</Button>
+			<Host at="/settings/report">
+				<ReportTabs report={<MonthlyReport figuresOf={figuresOf} />} />
+			</Host>
+		</>
+	);
+};
+
+export const Issue3500Item28FocusStaysInPanelThatSuspendsAgain: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3500-ITEM-28: the Report panel loads the figures of each month when it shows it, as a suspending query whose key is the month. Press "Deliver the figures" to deliver them. "Next month" makes the panel suspend again after it has shown: its content hides while the button has the focus. The focus moves to the panel, a tab stop while the loader shows, and back to the button when the figures arrive. On the last month the button comes back disabled, so the focus stays on the panel, which stays a tab stop until the focus leaves it.',
+			},
+		},
+	},
+	render: () => <MonthlyReportTabs />,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		// a DOM click, which leaves the focus where it is
+		const deliver = () =>
+			canvas.getByRole("button", { name: "Deliver the figures" }).click();
+		const panel = canvas.getByRole("tabpanel", { name: "Report" });
+		deliver();
+		const next = await within(panel).findByRole("button", {
+			name: "Next month",
+		});
+
+		// the figures of month 2 load: the content hides, the panel takes the focus
+		await userEvent.click(next);
+		await expect(panel).toHaveAttribute("aria-busy", "true");
+		await expect(within(panel).getByRole("status")).toBeVisible();
+		await expect(next).not.toBeVisible();
+		await expect(panel).toHaveAttribute("tabindex", "0");
+		await expect(panel).toHaveFocus();
+
+		// they arrive: the focus goes back to the button
+		deliver();
+		await expect(
+			await within(panel).findByText("Monthly figures of month 2 of 3."),
+		).toBeVisible();
+		await expect(next).toHaveFocus();
+		await expect(panel).not.toHaveAttribute("aria-busy");
+		await waitFor(() => expect(panel).not.toHaveAttribute("tabindex"));
+
+		// month 3, the last: the button comes back disabled, and the focus stays
+		// on the panel, a tab stop until the focus leaves it
+		await userEvent.keyboard("{Enter}");
+		await expect(panel).toHaveAttribute("aria-busy", "true");
+		await expect(panel).toHaveFocus();
+		deliver();
+		await expect(
+			await within(panel).findByText("Monthly figures of month 3 of 3."),
+		).toBeVisible();
+		await expect(next).toBeDisabled();
+		await expect(panel).toHaveFocus();
+		await expect(panel).toHaveAttribute("tabindex", "0");
+		await userEvent.tab();
+		await expect(
+			within(panel).getByRole("button", { name: "Previous month" }),
+		).toHaveFocus();
+		await expect(panel).not.toHaveAttribute("tabindex");
+		await userEvent.tab({ shift: true });
+		await expect(tabsOf(canvasElement)[1]).toHaveFocus();
 	},
 };

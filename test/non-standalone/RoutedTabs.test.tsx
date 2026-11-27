@@ -1032,6 +1032,196 @@ describe("RoutedTabs: bugs", () => {
 		).toBeInTheDocument();
 	});
 
+	/**
+	 * A bar with a Main and a Report tab, at the Report panel. The panel shows
+	 * the figures of a month, a PREVIOUS MONTH button, disabled on the first
+	 * month, and a NEXT MONTH button, disabled on the last month (3). The
+	 * figures of each month suspend until `release` delivers
+	 * them, as a suspending query whose key is the month does, so NEXT MONTH
+	 * makes the panel suspend again after it has shown.
+	 * @returns The Report panel at month 1, shown; its NEXT MONTH button; and
+	 * `release`, which delivers the figures that are loading
+	 */
+	const renderMonthlyReport = async () => {
+		const pending: (() => void)[] = [];
+		const figures = new Map<number, React.ReactElement>();
+		const figuresOf = (month: number) => {
+			let element = figures.get(month);
+			if (element === undefined) {
+				const Figures = React.lazy(
+					() =>
+						new Promise<{ default: React.ComponentType }>((resolve) => {
+							pending.push(() =>
+								resolve({ default: () => <p>FIGURES OF MONTH {month}</p> }),
+							);
+						}),
+				);
+				element = <Figures />;
+				figures.set(month, element);
+			}
+			return element;
+		};
+		const MonthlyReport = () => {
+			const [month, setMonth] = useState(1);
+			return (
+				<>
+					{figuresOf(month)}
+					<button
+						disabled={month === 1}
+						onClick={() => setMonth((prev) => prev - 1)}
+					>
+						PREVIOUS MONTH
+					</button>
+					<button
+						disabled={month === 3}
+						onClick={() => setMonth((prev) => prev + 1)}
+					>
+						NEXT MONTH
+					</button>
+				</>
+			);
+		};
+		const WithReport = () => {
+			const tab = useRoutedTabPanel();
+			return (
+				<>
+					<RoutedTabs aria-label="Settings">
+						<Tab label="Main" value="" />
+						<Tab label="Report" value="report" />
+					</RoutedTabs>
+					<RoutedTabPanelWrapper>
+						{[tab("report", <MonthlyReport />), tab("", <div>MAIN PANEL</div>)]}
+					</RoutedTabPanelWrapper>
+				</>
+			);
+		};
+		const release = () =>
+			act(async () => {
+				for (const resolve of pending.splice(0)) resolve();
+				await Promise.resolve();
+			});
+		renderAt(mem("/settings/report"), <WithReport />);
+		await release();
+		const panel = screen.getByRole("tabpanel", { name: "Report" });
+		const next = await within(panel).findByRole("button", {
+			name: "NEXT MONTH",
+		});
+		return { panel, next, release };
+	};
+
+	it("[ISSUE-3500-ITEM-28] a panel that suspends again while a control in it has the focus moves the focus to the panel, a busy tab stop, and back to the control when it shows again", async () => {
+		const { panel, next, release } = await renderMonthlyReport();
+		act(() => next.focus());
+		fireEvent.click(next);
+		await act(async () => {});
+		try {
+			expect(panel).toHaveAttribute("aria-busy", "true");
+			expect(next).not.toBeVisible();
+			expect(panel).toHaveAttribute("tabindex", "0");
+			expect(panel).toHaveFocus();
+		} finally {
+			await release();
+		}
+		expect(await within(panel).findByText("FIGURES OF MONTH 2")).toBeVisible();
+		expect(next).toHaveFocus();
+		expect(panel).not.toHaveAttribute("aria-busy");
+		await waitFor(() => expect(panel).not.toHaveAttribute("tabindex"));
+	});
+
+	it("[ISSUE-3500-ITEM-28] the focus stays on the panel when its control comes back disabled, and the panel stays a tab stop until it loses the focus", async () => {
+		const { panel, next, release } = await renderMonthlyReport();
+		act(() => next.focus());
+		fireEvent.click(next);
+		await release();
+		await within(panel).findByText("FIGURES OF MONTH 2");
+		// month 3, the last
+		fireEvent.click(next);
+		await act(async () => {});
+		try {
+			expect(panel).toHaveFocus();
+		} finally {
+			await release();
+		}
+		await within(panel).findByText("FIGURES OF MONTH 3");
+		expect(next).toBeDisabled();
+		expect(panel).toHaveFocus();
+		expect(panel).toHaveAttribute("tabindex", "0");
+		act(() =>
+			within(panel).getByRole("button", { name: "PREVIOUS MONTH" }).focus(),
+		);
+		expect(panel).not.toHaveAttribute("tabindex");
+	});
+
+	it("[ISSUE-3500-ITEM-28] focus that leaves the panel while it loads is not pulled back into its content", async () => {
+		const { panel, next, release } = await renderMonthlyReport();
+		act(() => next.focus());
+		fireEvent.click(next);
+		await act(async () => {});
+		try {
+			expect(panel).toHaveFocus();
+			act(() => tabEl("Report").focus());
+		} finally {
+			await release();
+		}
+		await within(panel).findByText("FIGURES OF MONTH 2");
+		expect(tabEl("Report")).toHaveFocus();
+	});
+
+	it("[ISSUE-3500-ITEM-28] a button in a panel that opens a tab whose panel loads leaves the focus on the panel, also after the button has gone", async () => {
+		let resolveCode: (() => void) | null = null;
+		const LazyPanel = React.lazy(
+			() =>
+				new Promise<{ default: React.ComponentType }>((resolve) => {
+					resolveCode = () =>
+						resolve({ default: () => <button>LAZY BUTTON</button> });
+				}),
+		);
+		const history = mem("/settings");
+		const WithOpenButton = () => {
+			const tab = useRoutedTabPanel();
+			return (
+				<>
+					<RoutedTabs aria-label="Settings">
+						<Tab label="Main" value="" />
+						<Tab label="Lazy" value="lazy" />
+					</RoutedTabs>
+					<RoutedTabPanelWrapper>
+						{[
+							tab("lazy", <LazyPanel />),
+							tab(
+								"",
+								<button onClick={() => history.push("/settings/lazy")}>
+									OPEN LAZY
+								</button>,
+							),
+						]}
+					</RoutedTabPanelWrapper>
+				</>
+			);
+		};
+		renderAt(history, <WithOpenButton />);
+		const open = screen.getByRole("button", { name: "OPEN LAZY" });
+		act(() => open.focus());
+		fireEvent.click(open);
+		await act(async () => {});
+		const panel = screen.getByRole("tabpanel", { name: "Lazy" });
+		try {
+			expect(panel).toHaveAttribute("aria-busy", "true");
+			expect(panel).toHaveFocus();
+		} finally {
+			await act(async () => {
+				resolveCode?.();
+				await Promise.resolve();
+			});
+		}
+		expect(
+			await within(panel).findByRole("button", { name: "LAZY BUTTON" }),
+		).toBeInTheDocument();
+		expect(open).not.toBeInTheDocument();
+		expect(panel).toHaveFocus();
+		expect(panel).toHaveAttribute("tabindex", "0");
+	});
+
 	it("[ISSUE-3500-ITEM-14] the panel wrapper takes conditional entries as separate JSX children, and tab takes any element", () => {
 		const Sync = (props: { interval: number }) => (
 			<div>SYNC PANEL {props.interval}</div>

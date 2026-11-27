@@ -43,7 +43,9 @@ export interface RoutedTabPanelWrapperProps {
 	 * wrapper renders inside the tabpanel. The tab bar, the tab that opened
 	 * the panel and its focus stay meanwhile, and the tabpanel is
 	 * `aria-busy="true"`. A panel that suspends again after it has shown
-	 * (a later suspending render) is hidden and shows the fallback too.
+	 * (a later suspending render) is hidden and shows the fallback too; a
+	 * control in it that had the focus hands it to the tabpanel meanwhile,
+	 * which takes it back when the content shows again.
 	 *
 	 * Default: a `Loader`, a polite status (`role="status"`) whose spinner is
 	 * named "Loading…" in the library's language. It is `aria-busy="false"`,
@@ -165,6 +167,13 @@ const tabValue = (path: string): string =>
  *   above stays, and so does the focus on the tab that opened the panel;
  *   without this boundary, the nearest one above (a page's, a CRUD form's)
  *   would hide the bar behind its own fallback.
+ * - The panel is a tab stop while the fallback shows. When a panel that has
+ *   shown suspends again (a suspending query whose key changes), React hides
+ *   its content with `display: none`; a control in it that has the focus
+ *   would lose it to the page. The tabpanel takes the focus instead, and
+ *   gives it back to that control when the content shows again, if the
+ *   focus is still on the panel and the control can take it. Otherwise it
+ *   stays on the panel, which stays a tab stop until it loses the focus.
  * - The panel is a `CcRoutedTabPanelWrapper` root: style it with
  *   `theme.components.CcRoutedTabPanelWrapper.styleOverrides.root` or the
  *   `className` prop. It has no padding or paper of its own: add it to the
@@ -192,6 +201,9 @@ const RoutedTabPanelWrapper = (inProps: RoutedTabPanelWrapperProps) => {
 	const [hasFocusableContent, setHasFocusableContent] = useState(false);
 	// the Suspense fallback shows: the panel's content is loading
 	const [busy, setBusy] = useState(false);
+	// the control that had the focus when the content hid, while the fallback
+	// shows
+	const focusToRestoreRef = useRef<HTMLElement | SVGElement | null>(null);
 	const suspenseFallback = useMemo(
 		() => (
 			<RoutedTabPanelFallback onShownChange={setBusy}>
@@ -236,6 +248,34 @@ const RoutedTabPanelWrapper = (inProps: RoutedTabPanelWrapperProps) => {
 			panel.removeEventListener("blur", updateTabStop);
 		};
 	}, [children, pathname, updateTabStop]);
+	// The content that had shown hides while the fallback shows. The focused
+	// element keeps the focus until the browser notices that it is hidden (a
+	// task later in Chromium), so it is still there in this layout effect.
+	useLayoutEffect(() => {
+		const panel = panelRef.current;
+		if (panel === null) return;
+		const focused = document.activeElement;
+		if (busy) {
+			if (
+				!(focused instanceof HTMLElement || focused instanceof SVGElement) ||
+				focused === panel ||
+				!panel.contains(focused)
+			)
+				return;
+			// The panel is a tab stop while busy. It keeps the tab stop while it
+			// has the focus, also after the content shows again, until it loses
+			// the focus and the blur listener recomputes.
+			setHasFocusableContent(false);
+			focusToRestoreRef.current = focused;
+			panel.focus();
+			return;
+		}
+		const target = focusToRestoreRef.current;
+		focusToRestoreRef.current = null;
+		// a no-op if it cannot take the focus: removed with the content that
+		// showed, or a button that is disabled now
+		if (focused === panel) target?.focus();
+	}, [busy]);
 	if (!matched) return null;
 	const value = tabValue(matched.props.path);
 	return (
@@ -244,7 +284,7 @@ const RoutedTabPanelWrapper = (inProps: RoutedTabPanelWrapperProps) => {
 			role="tabpanel"
 			id={getTabPanelId(url, value)}
 			aria-labelledby={getTabId(url, value)}
-			tabIndex={hasFocusableContent ? undefined : 0}
+			tabIndex={hasFocusableContent && !busy ? undefined : 0}
 			aria-busy={busy || undefined}
 			className={className}
 		>
