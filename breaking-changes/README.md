@@ -32,6 +32,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [The date pickers report a blur when focus leaves a mobile dialog opened from outside the field](2026-11-27-picker-blur-on-leaving-a-mobile-dialog-opened-from-outside.md) | behavior |
 | 2026-11-27 | [A range swept in the Matrix is framed over its contents, and its tint is lighter](2026-11-27-matrix-range-is-framed.md) | behavior |
 | 2026-11-27 | [A press on a widget in a Matrix cell is left to the widget, and only the cell's contents count](2026-11-27-matrix-press-on-cell-widgets.md) | behavior |
+| 2026-11-27 | [MultiLanguageInput's language buttons get no ownerState](2026-11-27-multi-language-input-no-owner-state.md) | type, theme |
 | 2026-11-27 | [MultiLanguageInput gives each language field its own id and shows the helper text once](2026-11-27-multi-language-input-ids-and-helper-text-once.md) | behavior |
 | 2026-11-27 | [MultiLanguageInput passes on all of its slotProps](2026-11-27-multi-language-input-passes-all-slot-props.md) | behavior |
 | 2026-11-27 | [The wrapButton types of the MUI radio and checkbox enum renderers have names of their own](2026-11-27-enum-radio-and-checkbox-wrap-button-types-renamed.md) | type |

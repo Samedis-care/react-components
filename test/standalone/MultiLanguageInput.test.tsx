@@ -8,6 +8,7 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
+import { ThemeProvider, createTheme } from "@mui/material";
 import { computeAccessibleName } from "dom-accessibility-api";
 import ccI18n from "../../src/i18n";
 import { waitForCcI18n } from "../waitForCcI18n";
@@ -110,6 +111,24 @@ const labelCode = (lang: Lang) =>
 
 const type = (el: Element | null, value: string) =>
 	fireEvent.change(el!, { target: { value } });
+
+/** Records the first error a render throws, so a crash fails an assertion */
+class Boundary extends React.Component<
+	{ children: React.ReactNode },
+	{ error: string | null }
+> {
+	state = { error: null as string | null };
+	static getDerivedStateFromError(error: Error) {
+		return { error: String(error?.message ?? error) };
+	}
+	render() {
+		return this.state.error ? (
+			<div data-testid="crash">{this.state.error}</div>
+		) : (
+			this.props.children
+		);
+	}
+}
 
 /** Collects errors that escape event handlers (jsdom reports them on window) */
 const collectWindowErrors = () => {
@@ -800,6 +819,117 @@ describe("bugs", () => {
 		expect(ref.current).toBe(textarea);
 		expect(screen.getAllByText("Hint")).toHaveLength(1);
 		expect(textarea).toHaveAccessibleDescription("Hint");
+	});
+
+	it("[ISSUE-3486-ITEM-7] renders single-line and multiline fields with function styleOverrides for every slot, and passes none of them an ownerState", () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		// MUI calls every function of styleOverrides while it styles each slot:
+		// what a function reads has to be there for all of them
+		const ownerStates: unknown[] = [];
+		const record = (props: object) => {
+			ownerStates.push((props as { ownerState?: unknown }).ownerState);
+			return {};
+		};
+		const theme = createTheme({
+			components: {
+				CcMultiLanguageInput: {
+					styleOverrides: {
+						languageSwitcher: record,
+						languageLabel: record,
+						languageLabelInputAdornment: record,
+					},
+				},
+			},
+		});
+		render(
+			<ThemeProvider theme={theme}>
+				<Boundary>
+					<MultiLanguageInput
+						enabledLanguages={["en", "de"]}
+						label="Title"
+						name="title"
+						values={{}}
+						onChange={noop}
+					/>
+					<MultiLanguageInput
+						enabledLanguages={["en", "de"]}
+						label="Description"
+						name="desc"
+						multiline
+						values={{}}
+						onChange={noop}
+					/>
+				</Boundary>
+			</ThemeProvider>,
+		);
+		expect(screen.queryByTestId("crash")).toBeNull();
+		expect(field("title-en")).toBeInTheDocument();
+		expect(labelCode("de")).toBeInTheDocument();
+		expect(ownerStates).not.toHaveLength(0);
+		expect(ownerStates).toEqual(ownerStates.map(() => undefined));
+	});
+
+	it("[ISSUE-3486-ITEM-7] styles the pressed language button from a languageLabel override through its Mui-selected class", () => {
+		const theme = createTheme({
+			components: {
+				CcMultiLanguageInput: {
+					styleOverrides: {
+						languageLabel: ({ theme: t }) => ({
+							color: "rgb(0, 0, 255)",
+							paddingInline: t.spacing(2),
+							"&.Mui-selected": { color: "rgb(255, 0, 0)" },
+						}),
+					},
+				},
+			},
+		});
+		render(
+			<ThemeProvider theme={theme}>
+				<Boundary>
+					<MultiLanguageInput
+						enabledLanguages={["en", "de"]}
+						label="Title"
+						name="title"
+						values={{}}
+						onChange={noop}
+					/>
+					<MultiLanguageInput
+						enabledLanguages={["en", "de"]}
+						label="Description"
+						name="desc"
+						multiline
+						values={{}}
+						onChange={noop}
+					/>
+				</Boundary>
+			</ThemeProvider>,
+		);
+		expect(screen.queryByTestId("crash")).toBeNull();
+		expect(field("title-en")).toBeInTheDocument();
+		expect(getComputedStyle(labelCode("en")).color).toBe("rgb(255, 0, 0)");
+		expect(getComputedStyle(labelCode("de")).color).toBe("rgb(0, 0, 255)");
+		expect(getComputedStyle(labelCode("de")).paddingInline).toBe("16px");
+		fireEvent.click(labelCode("de"));
+		expect(getComputedStyle(labelCode("en")).color).toBe("rgb(0, 0, 255)");
+		expect(getComputedStyle(labelCode("de")).color).toBe("rgb(255, 0, 0)");
+	});
+
+	it("[ISSUE-3486-ITEM-7] types function styleOverrides without an ownerState, which no slot receives", () => {
+		const theme = createTheme({
+			components: {
+				CcMultiLanguageInput: {
+					styleOverrides: {
+						// @ts-expect-error no slot of MultiLanguageInput receives an ownerState; the pressed language button has the class Mui-selected
+						languageLabel: ({ ownerState }) => ({
+							color: ownerState ? "red" : "blue",
+						}),
+					},
+				},
+			},
+		});
+		expect(
+			theme.components?.CcMultiLanguageInput?.styleOverrides?.languageLabel,
+		).toEqual(expect.any(Function));
 	});
 
 	it("[ISSUE-3486-ITEM-9] exposes the multiline language codes as focusable controls with the active one marked", () => {

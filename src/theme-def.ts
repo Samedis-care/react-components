@@ -110,7 +110,6 @@ import {
 } from "./standalone/CountryFlag";
 import {
 	MultiLanguageInputClassKey,
-	MultiLanguageInputLanguageLabelOwnerState,
 	MultiLanguageInputProps,
 } from "./standalone/UIKit/InputControls/MultiLanguageInput";
 import {
@@ -712,11 +711,9 @@ declare module "@mui/material/styles" {
 		// has none.
 		CcMultiLanguageInput?: {
 			defaultProps?: ComponentsPropsList["CcMultiLanguageInput"];
-			// only languageLabel gets an ownerState
-			styleOverrides?: StyleOverridesWithOptionalOwnerState<
-				MultiLanguageInputClassKey,
-				MultiLanguageInputLanguageLabelOwnerState
-			>;
+			// no slot gets an ownerState; the pressed language button has the
+			// class Mui-selected
+			styleOverrides?: StyleOverridesWithoutOwnerState<MultiLanguageInputClassKey>;
 		};
 		// No variants: MUI matches them against the root's own props, which
 		// hold none of FormButtons' props.

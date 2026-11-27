@@ -371,15 +371,6 @@ export type MultiLanguageInputProps = Omit<
 	dirty?: boolean;
 };
 
-/**
- * The `ownerState` of the `languageLabel` theme slot (a language button below
- * a multiline field).
- */
-export interface MultiLanguageInputLanguageLabelOwnerState {
-	/** The button's language is the one the textarea edits (pressed) */
-	active: boolean;
-}
-
 /** The language buttons below a multiline field */
 const LanguageSwitcher = styled(ToggleButtonGroup, {
 	name: "CcMultiLanguageInput",
@@ -389,11 +380,14 @@ const LanguageSwitcher = styled(ToggleButtonGroup, {
 	marginTop: theme.spacing(0.5),
 }));
 
-/** One language button of the multiline switcher, showing the language code */
+/**
+ * One language button of the multiline switcher, showing the language code.
+ * The pressed one has MUI's `Mui-selected` class.
+ */
 const LanguageLabel = styled(ToggleButton, {
 	name: "CcMultiLanguageInput",
 	slot: "languageLabel",
-})<{ ownerState: MultiLanguageInputLanguageLabelOwnerState }>(({ theme }) => ({
+})(({ theme }) => ({
 	// compact (about 29px high), the codes in the case they are written in
 	padding: theme.spacing(0.25, 1),
 	minWidth: 32,
@@ -461,12 +455,19 @@ const OtherLanguages = styled("div")({
 });
 
 /**
- * Theme slots of `CcMultiLanguageInput`:
+ * Theme slots of `CcMultiLanguageInput`, the keys of
+ * `components.CcMultiLanguageInput.styleOverrides`:
  * - `languageSwitcher`: the group of language buttons below a multiline field
  *   (a `ToggleButtonGroup`);
- * - `languageLabel`: one language button of that group (a `ToggleButton`,
- *   gets {@link MultiLanguageInputLanguageLabelOwnerState});
+ * - `languageLabel`: one language button of that group (a `ToggleButton`).
+ *   The pressed one, whose language the textarea edits, has MUI's
+ *   `Mui-selected` class and `aria-pressed="true"`, so
+ *   `languageLabel: { "&.Mui-selected": { … } }` styles it;
  * - `languageLabelInputAdornment`: the code adornment of a single-line field.
+ *
+ * No slot receives an `ownerState`: MUI calls a function override while it
+ * styles each of the slots, with the theme. There is no root slot, so the
+ * theme takes no `variants`.
  */
 export type MultiLanguageInputClassKey =
 	"languageSwitcher" | "languageLabel" | "languageLabelInputAdornment";
@@ -803,11 +804,7 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 							...languages.filter((lang) => lang !== defaultLanguage),
 						].map((lang) => (
 							<Tooltip key={lang} title={getLanguageName(lang)}>
-								<LanguageLabel
-									value={lang}
-									data-lang={lang}
-									ownerState={{ active: activeLanguage === lang }}
-								>
+								<LanguageLabel value={lang} data-lang={lang}>
 									{lang}
 								</LanguageLabel>
 							</Tooltip>

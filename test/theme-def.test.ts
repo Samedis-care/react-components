@@ -1393,14 +1393,6 @@ describe("theme-def", () => {
 		// undefined while a slot without one is styled
 		const flags = createTheme({
 			components: {
-				CcMultiLanguageInput: {
-					styleOverrides: {
-						languageLabel: ({ ownerState }) => {
-							const active: boolean | undefined = ownerState?.active;
-							return { fontWeight: active ? 700 : 400 };
-						},
-					},
-				},
 				CcBaseSelector: {
 					styleOverrides: {
 						icon: ({ ownerState }) => {
@@ -1454,14 +1446,6 @@ describe("theme-def", () => {
 		});
 		const required = createTheme({
 			components: {
-				CcMultiLanguageInput: {
-					styleOverrides: {
-						languageLabel: ({ ownerState }) => ({
-							// @ts-expect-error the language switcher and the adornment get no ownerState
-							fontWeight: ownerState.active ? 700 : 400,
-						}),
-					},
-				},
 				CcBaseSelector: {
 					styleOverrides: {
 						icon: ({ ownerState }) => ({
@@ -1498,14 +1482,6 @@ describe("theme-def", () => {
 		});
 		const props = createTheme({
 			components: {
-				CcMultiLanguageInput: {
-					styleOverrides: {
-						languageLabel: ({ ownerState }) => ({
-							// @ts-expect-error the language button gets its flags, not the props
-							color: ownerState?.enabledLanguages ? "red" : "blue",
-						}),
-					},
-				},
 				CcBaseSelector: {
 					styleOverrides: {
 						icon: ({ ownerState }) => ({
@@ -1544,7 +1520,7 @@ describe("theme-def", () => {
 			...overrideFunctions(flags),
 			...overrideFunctions(required),
 			...overrideFunctions(props),
-		]).toEqual(Array(17).fill(expect.any(Function)));
+		]).toEqual(Array(14).fill(expect.any(Function)));
 	});
 	it("[ISSUE-3462-ITEM-19] types the variants of Toast and ImageBox as what their root gets, and offers none to the components whose root gets none of their props", () => {
 		const variants = (theme: Theme) =>
