@@ -288,7 +288,6 @@ const MatrixBodyCell = <TCell,>(props: MatrixBodyCellProps<TCell>) => {
 	const {
 		renderCell,
 		renderCellWrapper,
-		selectable,
 		addLabel,
 		occupiedAddAffordance,
 		touch,
@@ -397,9 +396,12 @@ const MatrixBodyCell = <TCell,>(props: MatrixBodyCellProps<TCell>) => {
 			// A range can only START on a selectable cell, but it has to hear
 			// about every cell the pointer reaches: a fast drag skips cells
 			// (pointer events are sampled), and the store resolves the range
-			// from the anchor to wherever the pointer is now.
-			onMouseEnter={selectable ? handleMouseEnter : undefined}
-			onMouseLeave={selectable ? handleMouseLeave : undefined}
+			// from the anchor to wherever the pointer is now. It hears them
+			// while selection is off too: the hint follows the hovered cell the
+			// store keeps, which has to be where the pointer is once selection
+			// is back, not where it was when selection went off.
+			onMouseEnter={handleMouseEnter}
+			onMouseLeave={handleMouseLeave}
 		>
 			{content}
 			{chip && (

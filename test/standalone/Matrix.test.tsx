@@ -1843,6 +1843,7 @@ describe("MatrixGrid body cells", () => {
 		});
 	});
 	describe("the add hint", () => {
+		const hints = () => document.querySelectorAll(`.${CELL_CLASSES.addHint}`);
 		const hintIn = (cell: HTMLElement) =>
 			cell.querySelector<HTMLElement>(`.${CELL_CLASSES.addHint}`);
 		const busy = {
@@ -1933,6 +1934,44 @@ describe("MatrixGrid body cells", () => {
 				);
 			}
 			expect(onSelectRange).toHaveBeenCalledTimes(2);
+		});
+
+		it("[ISSUE-3481-ITEM-5] does not come back on a cell the pointer left while selection was off", () => {
+			const props = { addLabel: "Add", onSelectRange: vi.fn() };
+			const { rerender } = render(grid({ ...props, selectable: true }));
+			fireEvent.mouseOver(cellAt(0, 0));
+			rerender(grid({ ...props, selectable: false })); // e.g. a dialog opened
+			fireEvent.mouseOut(cellAt(0, 0), { relatedTarget: outside() });
+			rerender(grid({ ...props, selectable: true })); // the dialog closed
+			// a refetch re-renders the row; the pointer is still elsewhere
+			rerender(
+				grid({
+					...props,
+					selectable: true,
+					rows: [{ key: "r1", cells: {} }, FREE[1]],
+				}),
+			);
+			expect(hints()).toHaveLength(0);
+		});
+
+		it("[ISSUE-3481-ITEM-5] shows the hint on the cell the pointer moved to while selection was off, once it is back", () => {
+			const props = { addLabel: "Add", onSelectRange: vi.fn() };
+			const { rerender } = render(grid({ ...props, selectable: true }));
+			fireEvent.mouseOver(cellAt(0, 0));
+			rerender(grid({ ...props, selectable: false }));
+			fireEvent.mouseOut(cellAt(0, 0), { relatedTarget: cellAt(0, 2) });
+			// no hint while selection is off
+			expect(hints()).toHaveLength(0);
+			rerender(grid({ ...props, selectable: true }));
+			rerender(
+				grid({
+					...props,
+					selectable: true,
+					rows: [{ key: "r1", cells: {} }, FREE[1]],
+				}),
+			);
+			expect(hints()).toHaveLength(1);
+			expect(hintIn(cellAt(0, 2))).not.toBeNull();
 		});
 	});
 	const painted = (row: number, columns = 4) =>
