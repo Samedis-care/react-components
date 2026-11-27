@@ -11,6 +11,13 @@ import getNumberSeparator from "../../../utils/getNumberSeparator";
 import isNegativeNumberText from "../../../utils/internal/isNegativeNumberText";
 import addSlotAttributes from "../../../utils/internal/addSlotAttributes";
 
+/**
+ * The props of IntegerInputField, which also takes MUI's `TextFieldProps` except
+ * `type`, `multiline` and `select`: its input is a single-line text box with
+ * `type="text"`, whatever a spread of props or `slotProps.htmlInput` passes,
+ * as a number input shows no formatted text such as "1,234" and would
+ * leave the field empty.
+ */
 export interface IntegerInputFieldProps extends TextFieldWithHelpProps {
 	/**
 	 * The current value or null if not set. Shown in the components-care
@@ -104,7 +111,11 @@ interface TypedText {
  * steps over the separator, so the next Backspace or Delete deletes the digit beyond it.
  */
 const IntegerInputField = (
-	props: IntegerInputFieldProps & Omit<TextFieldProps, "onChange" | "value">,
+	props: IntegerInputFieldProps &
+		Omit<
+			TextFieldProps,
+			"onChange" | "value" | "type" | "multiline" | "select"
+		>,
 	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const { value, onChange, onBlur, noFormat, ...muiProps } = props;
@@ -188,8 +199,14 @@ const IntegerInputField = (
 			}
 			slotProps={addSlotAttributes(muiProps.slotProps, "htmlInput", {
 				inputMode: "numeric",
+				// on the input, where it wins over a type passed as a prop or in
+				// slotProps.htmlInput: the formatted text is no value of a number input
+				type: "text",
 			})}
 			inputMode={"numeric"}
+			// a single-line text box, also for props spread from a wider type
+			multiline={false}
+			select={false}
 		/>
 	);
 };

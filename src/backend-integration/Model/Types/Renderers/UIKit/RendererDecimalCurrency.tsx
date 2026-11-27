@@ -24,6 +24,8 @@ export interface ModelDataTypeDecimalCurrencyRendererCCParams
 			| "error"
 			| "autoFocus"
 			| "multiline"
+			| "type"
+			| "select"
 		> {
 	/**
 	 * The currency or callback to derive currency from other record values

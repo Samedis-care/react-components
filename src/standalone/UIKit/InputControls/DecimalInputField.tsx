@@ -9,6 +9,13 @@ import useCCTranslations from "../../../utils/useCCTranslations";
 import useCommitOnEnter from "../../../utils/internal/useCommitOnEnter";
 import addSlotAttributes from "../../../utils/internal/addSlotAttributes";
 
+/**
+ * The props of DecimalInputField, which also takes MUI's `TextFieldProps` except
+ * `type`, `multiline` and `select`: its input is a single-line text box with
+ * `type="text"`, whatever a spread of props or `slotProps.htmlInput` passes,
+ * as a number input shows no formatted text such as "1,234.5" and would
+ * leave the field empty.
+ */
 export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	/**
 	 * The number, or `null` for an empty field (`undefined`, which untyped data
@@ -57,7 +64,11 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 }
 
 const DecimalInputField = (
-	props: DecimalInputFieldProps & Omit<TextFieldProps, "onChange" | "value">,
+	props: DecimalInputFieldProps &
+		Omit<
+			TextFieldProps,
+			"onChange" | "value" | "type" | "multiline" | "select"
+		>,
 	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const {
@@ -153,8 +164,14 @@ const DecimalInputField = (
 			}
 			slotProps={addSlotAttributes(muiProps.slotProps, "htmlInput", {
 				inputMode: "decimal",
+				// on the input, where it wins over a type passed as a prop or in
+				// slotProps.htmlInput: the formatted text is no value of a number input
+				type: "text",
 			})}
 			inputMode={"decimal"}
+			// a single-line text box, also for props spread from a wider type
+			multiline={false}
+			select={false}
 		/>
 	);
 };

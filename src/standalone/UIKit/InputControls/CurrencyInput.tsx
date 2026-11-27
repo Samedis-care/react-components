@@ -22,6 +22,13 @@ import formatLocalizedNumber, {
 } from "../../../utils/internal/formatLocalizedNumber";
 import useCurrencyErrorReport from "../useCurrencyErrorReport";
 
+/**
+ * The props of CurrencyInput, which also takes MUI's `TextFieldProps` except
+ * `type`, `multiline` and `select`: its input is a single-line text box with
+ * `type="text"`, whatever a spread of props or `slotProps.htmlInput` passes,
+ * as a number input shows no formatted text such as "€1,234.50" and would
+ * leave the field empty.
+ */
 export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	/**
 	 * The currency of the amount, an ISO 4217 code (`"EUR"`, `"JPY"`). It sets
@@ -78,7 +85,11 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 }
 
 const CurrencyInput = (
-	props: CurrencyInputProps & Omit<TextFieldProps, "onChange" | "value">,
+	props: CurrencyInputProps &
+		Omit<
+			TextFieldProps,
+			"onChange" | "value" | "type" | "multiline" | "select"
+		>,
 	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const {
@@ -206,8 +217,14 @@ const CurrencyInput = (
 			}
 			slotProps={addSlotAttributes(muiProps.slotProps, "htmlInput", {
 				inputMode: "decimal",
+				// on the input, where it wins over a type passed as a prop or in
+				// slotProps.htmlInput: the formatted text is no value of a number input
+				type: "text",
 			})}
 			inputMode={"decimal"}
+			// a single-line text box, also for props spread from a wider type
+			multiline={false}
+			select={false}
 		/>
 	);
 };

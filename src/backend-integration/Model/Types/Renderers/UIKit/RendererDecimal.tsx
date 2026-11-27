@@ -22,6 +22,8 @@ export type ModelDataTypeDecimalRendererCCParams = Omit<
 	| "error"
 	| "autoFocus"
 	| "multiline"
+	| "type"
+	| "select"
 > &
 	Omit<DecimalInputFieldProps, "warning" | "value" | "onChange">;
 

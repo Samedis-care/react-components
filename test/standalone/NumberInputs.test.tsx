@@ -23,6 +23,9 @@ import DecimalInputField, {
 import ccI18n from "../../src/i18n";
 import userEvent from "@testing-library/user-event";
 import IntegerInputField from "../../src/standalone/UIKit/InputControls/IntegerInputField";
+import type { ModelDataTypeDecimalCurrencyRendererCCParams } from "../../src/backend-integration/Model/Types/Renderers/UIKit/RendererDecimalCurrency";
+import type { ModelDataTypeDecimalRendererCCParams } from "../../src/backend-integration/Model/Types/Renderers/UIKit/RendererDecimal";
+import type { ModelDataTypeIntegerRendererCCParams } from "../../src/backend-integration/Model/Types/Renderers/UIKit/RendererInteger";
 
 // jsdom has "ontouchstart" on window, so isTouchDevice() would be true and
 // every field with a value would get a Clear button; the tests that need one
@@ -1648,6 +1651,27 @@ describe("DecimalInputField", () => {
 				expect(Object.is(reported(onValue)[0], expected)).toBe(true);
 			},
 		);
+
+		it("[ISSUE-3484-ITEM-17] still shows its value, and keeps it on a blur, when given type=number", () => {
+			const onValue: ValueSpy = vi.fn();
+			render(
+				<Controlled initial={1234.5} onValue={onValue}>
+					{(value, onChange) => (
+						<DecimalInputField
+							label="Hours"
+							// @ts-expect-error -- the props type leaves type out; a spread or untyped props can still pass it
+							type="number"
+							value={value}
+							onChange={onChange}
+						/>
+					)}
+				</Controlled>,
+			);
+			const input = screen.getByLabelText("Hours");
+			expect(input).not.toHaveValue(null);
+			tabThrough(input);
+			expect(reported(onValue).filter((value) => value !== 1234.5)).toEqual([]);
+		});
 	});
 	describe("text that does not parse", () => {
 		it("[ISSUE-3484-ITEM-7] neither reports NaN nor shows it for a lone separator", () => {
@@ -1978,6 +2002,36 @@ describe("all three number inputs", () => {
 			expect(ref.current).toBe(root);
 			expect(inputRef.current).toBe(field("Qty"));
 		});
+
+		// props a spread of TextFieldProps or untyped props can still pass
+		it.each<[string, object]>([
+			["type=number", { type: "number" }],
+			[
+				"slotProps.htmlInput.type=number",
+				{ slotProps: { htmlInput: { type: "number" } } },
+			],
+			["multiline", { multiline: true }],
+			["select", { select: true }],
+		])(
+			"[ISSUE-3484-ITEM-17] stays a single-line text box that shows its value when given %s",
+			(_prop, notForNumbers) => {
+				render(
+					<>
+						{make({ label: "Plain", value: 1234, onChange: noop })}
+						{make({
+							label: "Qty",
+							value: 1234,
+							onChange: noop,
+							...notForNumbers,
+						})}
+					</>,
+				);
+				const input = screen.getByLabelText("Qty");
+				expect(input.tagName).toBe("INPUT");
+				expect(input).toHaveAttribute("type", "text");
+				expect(input).toHaveValue(field("Plain").value);
+			},
+		);
 	});
 
 	it("[ISSUE-3484-ITEM-16] forward refs on React 18 too: the inputs are memo(forwardRef(...))", () => {
@@ -1993,6 +2047,22 @@ describe("all three number inputs", () => {
 			)
 			.map(([name]) => name);
 		expect(dropRefOnReact18).toEqual([]);
+	});
+
+	it("[ISSUE-3484-ITEM-17] take no type, multiline or select, nor do their model renderers", () => {
+		// the formatted text ("1,234.5", "€19.99") is no value of a number input
+		type NotForNumbers<Props> = Props extends unknown
+			? Extract<keyof Props, "type" | "multiline" | "select">
+			: never;
+		type Inputs = [
+			React.ComponentProps<typeof CurrencyInput>,
+			React.ComponentProps<typeof DecimalInputField>,
+			React.ComponentProps<typeof IntegerInputField>,
+			ModelDataTypeDecimalCurrencyRendererCCParams,
+			ModelDataTypeDecimalRendererCCParams,
+			ModelDataTypeIntegerRendererCCParams,
+		];
+		expectTypeOf<NotForNumbers<Inputs[number]>>().toEqualTypeOf<never>();
 	});
 
 	describe("Enter in a form", () => {

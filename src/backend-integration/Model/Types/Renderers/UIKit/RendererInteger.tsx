@@ -22,6 +22,8 @@ export type ModelDataTypeIntegerRendererCCParams = Omit<
 	| "error"
 	| "autoFocus"
 	| "multiline"
+	| "type"
+	| "select"
 > &
 	Omit<IntegerInputFieldProps, "warning" | "onChange" | "value">;
 
