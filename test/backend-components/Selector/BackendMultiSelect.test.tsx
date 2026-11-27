@@ -454,6 +454,118 @@ describe("BackendMultiSelect bugs", () => {
 		expect(combobox().value.trim()).toBe("Bob");
 	});
 
+	it("[ISSUE-3510-ITEM-14] an entry is listed as soon as its own lookup finished, not when the slowest one did", async () => {
+		const { model, connector } = peopleModel();
+		const release = connector.hold("1");
+		render(ui({ model, selected: ["1", "2"], disableRequestBatching: true }));
+		await flush();
+		expect(connector.log).toContain("read:2");
+		expect(removeButtons()).toContain("Remove Bob");
+		await release();
+		expect(removeButtons()).toEqual(["Remove Alice", "Remove Bob"]);
+	});
+
+	it("[ISSUE-3510-ITEM-14] the search field and the list of entries are busy while an entry loads", async () => {
+		const { model, connector } = peopleModel();
+		const release = connector.hold("1");
+		render(ui({ model, selected: ["1", "2"], disableRequestBatching: true }));
+		await flush();
+		expect(combobox()).toHaveAttribute("aria-busy", "true");
+		expect(screen.getByRole("list")).toHaveAttribute("aria-busy", "true");
+		await release();
+		expect(removeButtons()).toEqual(["Remove Alice", "Remove Bob"]);
+		expect(combobox()).not.toHaveAttribute("aria-busy");
+		expect(screen.getByRole("list")).not.toHaveAttribute("aria-busy");
+	});
+
+	it("[ISSUE-3510-ITEM-14] an id onLoadError drops leaves the list as soon as its lookup failed, and is reported with the entries once every lookup finished", async () => {
+		const { model, connector } = peopleModel();
+		const release = connector.hold("1");
+		const onSelect = vi.fn();
+		render(
+			ui({
+				model,
+				selected: ["1", "2", "9"],
+				onSelect,
+				onLoadError: () => null,
+				disableRequestBatching: true,
+			}),
+		);
+		await flush();
+		expect(connector.log).toContain("read:9");
+		expect(removeButtons()).toEqual(["Remove Loading…", "Remove Bob"]);
+		expect(onSelect).not.toHaveBeenCalled();
+		await release();
+		expect(onSelect.mock.calls).toEqual([
+			[
+				["1", "2"],
+				[
+					{ value: "1", label: "Alice" },
+					{ value: "2", label: "Bob" },
+				],
+			],
+		]);
+		expect(removeButtons()).toEqual(["Remove Alice", "Remove Bob"]);
+	});
+
+	it("[ISSUE-3510-ITEM-14] BackendMultipleSelect: an entry is shown as soon as its own lookup finished, and the field is busy until all are", async () => {
+		const { model, connector } = peopleModel();
+		const release = connector.hold("1");
+		render(
+			<Framework>
+				<BackendMultipleSelect<ModelUnknown, MultiSelectorData>
+					model={model}
+					modelToSelectorData={conv}
+					label={"Departments"}
+					searchDebounceTime={0}
+					selected={["1", "2"]}
+					disableRequestBatching
+				/>
+			</Framework>,
+		);
+		await flush();
+		expect(combobox().value.trim()).toBe("Loading…, Bob");
+		expect(combobox()).toHaveAttribute("aria-busy", "true");
+		await release();
+		expect(combobox().value.trim()).toBe("Alice, Bob");
+		expect(combobox()).not.toHaveAttribute("aria-busy");
+	});
+
+	it("[ISSUE-3510-ITEM-14] BackendMultiSelectWithTags: the control is busy while a selected entry loads", async () => {
+		const group = peopleModel([{ id: "A", name: "Team A" }]);
+		const data = peopleModel();
+		const release = data.connector.hold("1");
+		render(
+			<Framework>
+				<BackendMultiSelectWithTags<
+					ModelUnknown,
+					ModelUnknown,
+					MultiSelectorData,
+					MultiSelectorData
+				>
+					title={"Members"}
+					searchInputLabel={"Add a person"}
+					groupModel={group.model}
+					dataModel={data.model}
+					convGroup={conv}
+					convData={conv}
+					getGroupDataEntries={() => []}
+					groupSearchDebounceTime={0}
+					dataSearchDebounceTime={0}
+					selected={["1", "2"]}
+				/>
+			</Framework>,
+		);
+		await flush();
+		const control = screen.getByRole("group", { name: "Members" });
+		expect(control).toHaveAttribute("aria-busy", "true");
+		await release();
+		await waitFor(() =>
+			expect(removeButtons()).toEqual(["Remove Alice", "Remove Bob"]),
+		);
+		expect(control).toHaveAttribute("aria-busy", "false");
+	});
+
 	it("[ISSUE-3510-ITEM-20] onSelect's raw does not pass a 'Loading…' placeholder off as an entry", async () => {
 		const { model, connector } = peopleModel();
 		const release = connector.hold("1");

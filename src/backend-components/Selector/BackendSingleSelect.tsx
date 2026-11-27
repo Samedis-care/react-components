@@ -122,8 +122,9 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		 * request from the entry just picked in the field (from the list, or the one
 		 * `onAddNew` created), a matching `additionalOptions` entry or an `initialData`
 		 * record, otherwise loaded through `modelFetch`. Until the record of this id is there,
-		 * the field shows the translated "Loading…" (`backend-components.selector.loading`), never
-		 * the record of an earlier id, and a lookup of an earlier id that finishes later is
+		 * the field shows the translated "Loading…" (`backend-components.selector.loading`) and
+		 * is busy (`aria-busy`, see `busy`), never shows the record of an earlier id, and a
+		 * lookup of an earlier id that finishes later is
 		 * discarded (also its error: no `onLoadError`, no `onSelect(null)`). An id
 		 * `onLoadError` dropped is not shown, also while `selected` keeps it: the field is
 		 * empty instead. Not shown while `selectedFreeSolo` is a non-empty string.
@@ -244,6 +245,7 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 		selectedFreeSolo,
 		onSelectFreeSolo,
 		error,
+		busy,
 		refreshToken,
 		...otherProps
 	} = props;
@@ -488,12 +490,23 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 		selectedEntry != null &&
 		isSelectedLoadErrorEntry(selectedEntry);
 
+	// "Loading…" while the record of selected loads (not for an id onLoadError dropped):
+	// the field is busy meanwhile
+	const loadingEntry: BaseSelectorData | null =
+		!selectedFreeSolo &&
+		selected != null &&
+		!droppedIds.has(selected) &&
+		selectedEntry == null
+			? { value: selected, label: t("backend-components.selector.loading") }
+			: null;
+
 	const debouncedLoad = useDebouncedLoad(handleLoad, searchDebounceTime ?? 500);
 
 	return (
 		<SingleSelect
 			{...otherProps}
 			error={error || loadError}
+			busy={busy || loadingEntry !== null}
 			freeSolo={freeSolo}
 			onLoad={debouncedLoad}
 			{...(switchFilterName
@@ -505,12 +518,7 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 			selected={
 				selectedFreeSolo
 					? { value: selectedFreeSolo, label: selectedFreeSolo, freeSolo: true }
-					: selected != null && !droppedIds.has(selected)
-						? (selectedEntry ?? {
-								value: selected,
-								label: t("backend-components.selector.loading"),
-							})
-						: selectedEntry
+					: (loadingEntry ?? selectedEntry)
 			}
 			lru={lruConfig}
 		/>

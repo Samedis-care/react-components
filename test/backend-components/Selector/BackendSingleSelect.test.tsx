@@ -440,6 +440,24 @@ describe("BackendSingleSelect bugs", () => {
 		await flush();
 		expect(combobox().value).toBe("BOB");
 	});
+
+	it("[ISSUE-3510-ITEM-14] the field is marked busy while the selected record loads", async () => {
+		const { model, connector } = peopleModel();
+		const release = connector.hold("3");
+		render(ui({ model, selected: "3", disableRequestBatching: true }));
+		await flush();
+		expect(combobox().closest("[aria-busy='true']")).not.toBeNull();
+		await release();
+		expect(combobox().value).toBe("Carol");
+		expect(combobox().closest("[aria-busy='true']")).toBeNull();
+	});
+
+	it("[ISSUE-3510-ITEM-14] the field is no longer busy once the selected record failed to load", async () => {
+		const { model } = peopleModel();
+		render(ui({ model, selected: "9" }));
+		await waitFor(() => expect(combobox().value).toBe("Unknown entry"));
+		expect(combobox()).not.toHaveAttribute("aria-busy");
+	});
 });
 
 describe("BackendSingleSelect bugs (debounced search)", () => {

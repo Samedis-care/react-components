@@ -234,16 +234,18 @@ const BackendMultiSelectWithTags = <
 		lruGroup,
 		lruData,
 		error,
+		busy,
 		...selectorProps
 	} = props;
 
-	const { handleSelect, selected, loadError, convert } = useSelectedCache({
-		model: dataModel,
-		modelToSelectorData: convData,
-		initialData,
-		onSelect: onChange,
-		selected: selectedIds,
-	});
+	const { handleSelect, selected, loadError, loading, convert } =
+		useSelectedCache({
+			model: dataModel,
+			modelToSelectorData: convData,
+			initialData,
+			onSelect: onChange,
+			selected: selectedIds,
+		});
 
 	const loadGroupEntries = useCallback(
 		async (data: BaseSelectorData) => {
@@ -345,6 +347,7 @@ const BackendMultiSelectWithTags = <
 		<MultiSelectWithTags
 			{...selectorProps}
 			error={error || loadError}
+			busy={busy || loading}
 			onChange={handleSelect}
 			selected={selected}
 			loadGroupEntries={loadGroupEntries}

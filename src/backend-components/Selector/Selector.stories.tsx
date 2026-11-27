@@ -1111,6 +1111,112 @@ export const Issue3510Item5UnloadableRecordMarksField: StoryObj = {
 };
 
 // ---------------------------------------------------------------------------
+// A selected record that takes long to load
+// ---------------------------------------------------------------------------
+
+/** a promise and the function that resolves it */
+const makeGate = () => {
+	let open!: () => void;
+	const promise = new Promise<void>((resolve) => (open = resolve));
+	return { promise, open };
+};
+
+/**
+ * Alice Mueller's entry is made only once "Finish loading Alice" is clicked (her
+ * modelToSelectorData waits for it), as with a slow backend
+ */
+const SlowEntryStory = () => {
+	const singleModel = useMemo(createTestModel, []);
+	const multiModel = useMemo(createTestModel, []);
+	const [gate] = useState(makeGate);
+	const [head, setHead] = useState<string | null>("1");
+	const [team, setTeam] = useState<string[]>(["1", "2"]);
+	const slowSingle = useCallback(
+		(data: Record<string, unknown>) =>
+			data.id === "1"
+				? gate.promise.then(() => modelToSelectorData(data))
+				: modelToSelectorData(data),
+		[gate],
+	);
+	const slowMulti = useCallback(
+		(data: Record<string, unknown>) =>
+			data.id === "1"
+				? gate.promise.then(() => modelToMultiSelectorData(data))
+				: modelToMultiSelectorData(data),
+		[gate],
+	);
+	return (
+		<>
+			<BackendSingleSelect
+				model={singleModel}
+				modelToSelectorData={slowSingle}
+				selected={head}
+				onSelect={setHead}
+				label={"Department head"}
+			/>
+			<BackendMultiSelect
+				model={multiModel}
+				modelToSelectorData={slowMulti}
+				selected={team}
+				onSelect={setTeam}
+				label={"Team"}
+			/>
+			<Button type={"button"} variant={"outlined"} onClick={gate.open}>
+				Finish loading Alice
+			</Button>
+		</>
+	);
+};
+
+/**
+ * ISSUE-3510-ITEM-14: while a selected record loads, its field is busy (`aria-busy` on
+ * the combobox, and on the list of BackendMultiSelect's entries), and every other entry
+ * is listed as soon as its own record has loaded
+ */
+export const Issue3510Item14LoadingSelectionIsBusy: StoryObj = {
+	parameters: { a11y: { test: "error" } },
+	render: () => <SlowEntryStory />,
+	play: async ({ canvas, userEvent }) => {
+		const head = await canvas.findByRole(
+			"combobox",
+			{ name: "Department head" },
+			{ timeout: 3000 },
+		);
+		await expect(head).toHaveValue("Loading…");
+		await expect(head).toHaveAttribute("aria-busy", "true");
+		await canvas.findByRole(
+			"button",
+			{ name: "Remove Bob Smith" },
+			{ timeout: 5000 },
+		);
+		await expect(
+			canvas.getByRole("button", { name: "Remove Loading…" }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("combobox", { name: "Team" }),
+		).toHaveAttribute("aria-busy", "true");
+		await expect(canvas.getByRole("list")).toHaveAttribute("aria-busy", "true");
+
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Finish loading Alice" }),
+		);
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("combobox", { name: "Department head" }),
+			).toHaveValue("Alice Mueller"),
+		);
+		await expect(
+			canvas.getByRole("combobox", { name: "Department head" }),
+		).not.toHaveAttribute("aria-busy");
+		await canvas.findByRole("button", { name: "Remove Alice Mueller" });
+		await expect(
+			canvas.getByRole("combobox", { name: "Team" }),
+		).not.toHaveAttribute("aria-busy");
+		await expect(canvas.getByRole("list")).not.toHaveAttribute("aria-busy");
+	},
+};
+
+// ---------------------------------------------------------------------------
 // CrudMultiSelect on a backend that answers its writes late
 // ---------------------------------------------------------------------------
 

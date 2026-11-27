@@ -70,11 +70,12 @@ const BackendMultipleSelect = <
 		switchFilterName,
 		lru,
 		error,
+		busy,
 		...otherProps
 	} = props;
 	const modelFetch = props.modelFetch ?? model;
 
-	const { selected, handleSelect, loadError, convert } =
+	const { selected, handleSelect, loadError, loading, convert } =
 		useSelectedCache(props);
 
 	const handleLoad = useCallback(
@@ -127,6 +128,7 @@ const BackendMultipleSelect = <
 			multiple={true}
 			{...otherProps}
 			error={error || loadError}
+			busy={busy || loading}
 			onLoad={debouncedLoad}
 			onSelect={handleSelect}
 			selected={selected}

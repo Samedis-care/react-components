@@ -214,6 +214,7 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 		label,
 		error,
 		dirty,
+		busy,
 		getIdOfData,
 		selectedSort,
 		confirmDelete,
@@ -366,6 +367,8 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 		<List
 			disablePadding
 			aria-labelledby={readOnly && label ? labelId : undefined}
+			// the combobox is marked by BaseSelector, which gets busy with the other props
+			aria-busy={busy || undefined}
 		>
 			{listed.map(({ data, changeState }, index: number) => (
 				<EntryRender

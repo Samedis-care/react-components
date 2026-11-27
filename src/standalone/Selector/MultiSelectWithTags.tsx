@@ -176,6 +176,7 @@ const MultiSelectWithTags = <
 		added,
 		removed,
 		disabled,
+		busy,
 		autocompleteId,
 		enableIcons,
 		noOptionsText,
@@ -335,7 +336,7 @@ const MultiSelectWithTags = <
 			className={combineClassNames([className, classes?.root])}
 			role={"group"}
 			aria-labelledby={titleId}
-			aria-busy={loadingGroupRecords}
+			aria-busy={loadingGroupRecords || !!busy}
 			onKeyDownCapture={handleKeyDownCapture}
 			onPointerDownCapture={handlePointerDownCapture}
 		>

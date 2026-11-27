@@ -387,6 +387,17 @@ export type BaseSelectorProps<
 		 */
 		dirty?: boolean;
 		/**
+		 * Is the field busy, e.g. loading the entries of its selection? Marks the field
+		 * `aria-busy`, which tells assistive technology that what it shows is about to
+		 * change. Nothing changes visually.
+		 * @remarks BaseSelector, SingleSelect and MultiSelectWithoutGroup mark the combobox,
+		 *          MultiSelect the combobox and the list of its entries, MultiSelectWithTags
+		 *          the group of its fields. The backend selectors are busy on their own
+		 *          while an entry of their selection loads (shown as "Loading…").
+		 * @default false
+		 */
+		busy?: boolean;
+		/**
 		 * Focus the search input when the selector mounts
 		 */
 		autoFocus?: boolean;
@@ -758,6 +769,7 @@ const BaseSelector = <
 		error,
 		warning,
 		dirty,
+		busy,
 		autoFocus,
 		disableSearch,
 		placeholder,
@@ -1479,6 +1491,7 @@ const BaseSelector = <
 									slotProps={{
 										htmlInput: {
 											...paramSlotProps.htmlInput,
+											"aria-busy": busy || undefined,
 											readOnly: disableSearch,
 											title:
 												selected && !multiple
