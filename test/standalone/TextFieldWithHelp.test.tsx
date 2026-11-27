@@ -386,6 +386,30 @@ describe("TextFieldWithHelp", () => {
 			expect(child.props.value).toBe("retired");
 		});
 	});
+
+	describe("the info button", () => {
+		it("[ISSUE-3485-ITEM-8] calls openInfo, and its click does not reach the field's onClick", async () => {
+			const openInfo = vi.fn();
+			const onClick = vi.fn();
+			wrap(
+				<TextFieldWithHelp
+					label="Name"
+					value=""
+					onChange={noop}
+					openInfo={openInfo}
+					onClick={onClick}
+				/>,
+			);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "More information" }),
+			);
+			expect(openInfo).toHaveBeenCalledTimes(1);
+			expect(onClick).not.toHaveBeenCalled();
+			// a click elsewhere in the field still reaches it
+			fireEvent.click(screen.getByRole("textbox", { name: "Name" }));
+			expect(onClick).toHaveBeenCalledTimes(1);
+		});
+	});
 });
 
 describe("TextFieldWithHelp: the input's description", () => {

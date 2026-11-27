@@ -295,7 +295,8 @@ const ColorInput = (props: ColorInputProps) => {
  * A text field for a color, with react-color's `ChromePicker` in a popover
  * below it. The palette button at the end of the field ("Choose color", in
  * the library's language) opens the picker, from the pointer or the keyboard,
- * and so does a click anywhere in the field; neither while `disabled`. The
+ * and so does a click anywhere else in the field, except on its info button
+ * (`openInfo`) and the touch Clear button; neither while `disabled`. The
  * open picker is a modal dialog named after the field's label. It takes focus,
  * and shows a focus ring when the keyboard opened it. Escape or a
  * click outside closes it, and focus returns to where it was. `onBlur` is

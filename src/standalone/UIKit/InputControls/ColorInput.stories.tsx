@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useCallback, useId, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Dialog, DialogContent, DialogTitle } from "@mui/material";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, screen, waitFor } from "storybook/test";
 import ColorInput from "./ColorInput";
@@ -23,9 +24,36 @@ const StatefulColorInput = function StatefulColorInput(props: Props) {
 };
 
 /**
+ * A ColorInput whose info button opens a help dialog, as an app's `openInfo`
+ * would; the `openInfo` of the args records the calls
+ */
+const ColorInputWithHelp = function ColorInputWithHelp(props: Props) {
+	const { openInfo, ...other } = props;
+	const [helpOpen, setHelpOpen] = useState(false);
+	const titleId = useId();
+	const showHelp = useCallback(() => {
+		openInfo?.();
+		setHelpOpen(true);
+	}, [openInfo]);
+	const closeHelp = useCallback(() => setHelpOpen(false), []);
+	return (
+		<>
+			<StatefulColorInput {...other} openInfo={showHelp} />
+			<Dialog open={helpOpen} onClose={closeHelp} aria-labelledby={titleId}>
+				<DialogTitle id={titleId}>About the color</DialogTitle>
+				<DialogContent>
+					A hex code such as #336699, or a color name.
+				</DialogContent>
+			</Dialog>
+		</>
+	);
+};
+
+/**
  * A color as a text field, with react-color's ChromePicker in a popover that
  * the "Choose color" button at the end of the field opens, from the keyboard
- * too, and so does a click anywhere in the field (not while `disabled`). The
+ * too, and so does a click anywhere else in the field except on its info and
+ * Clear buttons (not while `disabled`). The
  * open picker is a dialog named after the field; it takes focus, and shows a
  * focus ring when the keyboard opened it. Typed text is
  * reported as typed, on every keystroke; the picker reports lowercase
@@ -72,7 +100,7 @@ const meta: Meta<typeof ColorInput> = {
 		},
 		openInfo: {
 			description:
-				'Renders a "More information" button and calls this on click; the click also opens the picker',
+				'Renders a "More information" button and calls this without arguments when it is clicked; the picker stays closed',
 		},
 	},
 	render: (args) => <StatefulColorInput key={args.value} {...args} />,
@@ -155,5 +183,50 @@ export const Issue3485Item12BlurAfterThePick: Story = {
 		await userEvent.click(canvasElement);
 		await expect(opener).not.toHaveFocus();
 		await expect(args.onBlur).toHaveBeenCalledTimes(1);
+	},
+};
+
+export const Issue3485Item8InfoButtonOnlyOpensInfo: Story = {
+	args: { openInfo: fn() },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3485-ITEM-8: a click on the info button, or Enter on it, also opened the color picker, so a help dialog opened over a second modal layer, and when it closed focus landed on the picker instead of the button. Expected: the info button only calls openInfo, and focus returns to it when the help closes.",
+			},
+		},
+	},
+	render: (args) => <ColorInputWithHelp key={args.value} {...args} />,
+	play: async ({ args, canvas, userEvent }) => {
+		const input = canvas.getByRole("textbox", { name: "Color" });
+		const opener = canvas.getByRole("button", { name: "Choose color" });
+		const info = canvas.getByRole("button", { name: "More information" });
+		// the picker, also while an open help dialog hides it from the a11y tree
+		const picker = () =>
+			screen.queryByRole("dialog", { name: "Color", hidden: true });
+
+		// from the keyboard: Tab from the input past "Choose color", then Enter
+		input.focus();
+		await userEvent.tab();
+		await userEvent.tab();
+		await expect(info).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await screen.findByRole("dialog", { name: "About the color" });
+		await expect(args.openInfo).toHaveBeenCalledTimes(1);
+		await expect(picker(), "no picker beside the help").toBeNull();
+		await expect(opener).toHaveAttribute("aria-expanded", "false");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(info).toHaveFocus());
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+		// a click does the same
+		await userEvent.click(info);
+		await screen.findByRole("dialog", { name: "About the color" });
+		await expect(args.openInfo).toHaveBeenCalledTimes(2);
+		await expect(picker(), "no picker beside the help").toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(info).toHaveFocus());
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await expect(picker()).toBeNull();
 	},
 };

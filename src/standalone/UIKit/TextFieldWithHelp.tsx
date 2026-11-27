@@ -24,7 +24,15 @@ import accessSlotProps from "../../utils/internal/accessSlotProps";
 
 export interface TextFieldWithHelpProps extends UIInputProps {
 	/**
-	 * Optional callback which opens a dialog with information about the field
+	 * Renders an info button ("More information", in the library's language)
+	 * at the end of the field, and calls this without arguments when the
+	 * button is clicked or pressed with Enter or Space. Showing the information,
+	 * e.g. in a dialog, is up to the caller.
+	 *
+	 * The click stops at the button, as the touch Clear button's does: an
+	 * `onClick` of the field or of its ancestors does not run for it (ColorInput
+	 * does not open its picker). Focus stays on the button, so a dialog that
+	 * gives focus back when it closes, as MUI's Dialog does, returns it there.
 	 */
 	openInfo?: () => void;
 	/**
@@ -146,6 +154,17 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 		[muiProps.multiline, customHandleClear],
 	);
 
+	// the info button only shows the information: its click does not go on to a
+	// click handler of the field (ColorInput's opens its picker), as the Clear
+	// button's does not
+	const handleInfo = useCallback(
+		(evt: React.MouseEvent) => {
+			evt.stopPropagation();
+			openInfo?.();
+		},
+		[openInfo],
+	);
+
 	// keep "uncontrolledValue" up to date
 
 	const handleChange = useCallback(
@@ -228,7 +247,7 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 											)?.props?.children}
 									{openInfo && (
 										<IconButton
-											onClick={openInfo}
+											onClick={handleInfo}
 											size="small"
 											aria-label={t("standalone.uikit.info")}
 										>

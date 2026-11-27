@@ -136,6 +136,14 @@ describe("ColorInput", () => {
 			}
 		});
 
+		it("[ISSUE-3485-ITEM-8] does only openInfo when the info button is clicked", () => {
+			const openInfo = vi.fn();
+			wrap(<Host openInfo={openInfo} />);
+			fireEvent.click(screen.getByRole("button", { name: "More information" }));
+			expect(openInfo).toHaveBeenCalledTimes(1);
+			expect(picker()).toBeNull();
+		});
+
 		it("[ISSUE-3485-ITEM-11] opens the picker from a named button that says it opens a dialog", async () => {
 			wrap(<Host />);
 			const opener = screen.getByRole("button", { name: "Choose color" });
