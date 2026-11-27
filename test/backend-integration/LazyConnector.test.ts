@@ -63,6 +63,19 @@ const makeLazyOver = (rows: Record<string, unknown>[]) => {
 	};
 };
 
+/**
+ * The ways a create is dropped before the save, which leaves nothing queued under the
+ * fake id it handed out
+ */
+const dropCreate: [string, (lazy: LazyConnector, id: string) => void][] = [
+	["removed", (lazy, id) => lazy.delete(id, undefined)],
+	[
+		"removed with another record",
+		(lazy, id) => lazy.deleteMultiple([id, "b"], undefined),
+	],
+	["undone", (lazy, id) => void lazy.cancelQueuedOperation(id)],
+];
+
 describe("LazyConnector index enhancement", () => {
 	it("hides a queued delete, and takes the row counts with it", async () => {
 		const { lazy } = makeLazyOver([{ id: "a" }, { id: "b" }, { id: "c" }]);
@@ -720,6 +733,50 @@ describe("LazyConnector update", () => {
 			(connector as unknown as Record<"read", Mock>).read,
 		).not.toHaveBeenCalled();
 	});
+
+	it.each(dropCreate)(
+		"[ISSUE-3505-ITEM-34] in an existing record's connector, an update of a fake id whose create was %s before the save rejects as not found and queues nothing",
+		async (_, drop) => {
+			const { connector, calls } = makeUpdatingConnector([
+				{ id: "c", note: "kept" },
+			]);
+			// fakeReads false: index lists the records the backend has
+			const lazy = new LazyConnector(connector, false);
+			const [dropped] = lazy.create({ name: "a" }, undefined);
+			const droppedId = (dropped as Record<"id", string>).id;
+			drop(lazy, droppedId);
+			const onQueueChange = vi.fn();
+			lazy.addQueueChangeListener(onQueueChange);
+
+			// a rejection of the returned promise, not a synchronous throw
+			await expect(
+				Promise.resolve(
+					lazy.update({ id: droppedId, note: "edited" }, undefined),
+				),
+			).rejects.toThrow(`Record not found: ${droppedId}`);
+			expect(lazy.getQueuedOperation(droppedId)).toBeNull();
+			expect(onQueueChange).not.toHaveBeenCalled();
+			const [rows] = await lazy.index(undefined, undefined);
+			expect(rows).toStrictEqual([{ id: "c", note: "kept" }]);
+			await lazy.workQueue();
+			// the save sends neither the dropped create nor an update of its fake id
+			expect(
+				calls.filter(
+					(call) => call.startsWith("create:") || call.startsWith("update:"),
+				),
+			).toStrictEqual([]);
+		},
+	);
+
+	it("[ISSUE-3505-ITEM-34] an update of a record whose id is not a string is still queued and sent", async () => {
+		const { connector, calls } = makeUpdatingConnector();
+		const lazy = new LazyConnector(connector, false);
+
+		void lazy.update({ id: 7, note: "n" }, undefined);
+		await lazy.workQueue();
+
+		expect(calls).toStrictEqual(["update:7:n"]);
+	});
 });
 
 describe("LazyConnector after a first save", () => {
@@ -971,19 +1028,6 @@ describe("LazyConnector read", () => {
 		expect(read).toStrictEqual({ id: "b" });
 		expect(backendRead).toHaveBeenCalledWith("b", undefined);
 	});
-
-	/**
-	 * The ways a create is dropped before the save, which leaves nothing queued under the
-	 * fake id it handed out
-	 */
-	const dropCreate: [string, (lazy: LazyConnector, id: string) => void][] = [
-		["removed", (lazy, id) => lazy.delete(id, undefined)],
-		[
-			"removed with another record",
-			(lazy, id) => lazy.deleteMultiple([id, "b"], undefined),
-		],
-		["undone", (lazy, id) => void lazy.cancelQueuedOperation(id)],
-	];
 
 	it.each(dropCreate)(
 		"[ISSUE-3505-ITEM-31] in an existing record's connector, a fake id whose create was %s before the save rejects as not found, without asking the backend",

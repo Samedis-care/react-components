@@ -339,10 +339,15 @@ class LazyConnector extends Connector {
 	 *          queued create, otherwise the fields given so far. Until the queue is worked,
 	 *          index and read lay it over the record the backend has, so the fields it does
 	 *          not carry keep the backend's values.
+	 *          A fake id whose create was dropped before the queue was worked (the record
+	 *          was removed again, or its create undone) rejects as not found, as read does,
+	 *          and nothing is queued: the backend cannot have that record, so an update of
+	 *          it could only be refused when the queue is worked.
 	 * @remarks A record which already has a create or an update queued keeps that one
 	 *          request, which then carries this data over the data queued before: what the
 	 *          two requests would have written one after the other. An update of a queued
 	 *          create is still sent as the create, under the fake id the create handed out.
+	 *          A failure is a rejection of the returned promise, never a synchronous throw.
 	 */
 	update(
 		data: Record<ModelFieldName, unknown>,
@@ -354,6 +359,17 @@ class LazyConnector extends Connector {
 				(entry.type === "create" || entry.type === "update") &&
 				entry.id === queueId,
 		);
+		if (
+			!previousQueueEntry &&
+			// a backend may hand out ids that are not strings
+			typeof queueId === "string" &&
+			queueId.startsWith(this.FAKE_ID_PREFIX)
+		)
+			return Promise.reject(
+				new Error(
+					`[Components-Care] [LazyConnector] Record not found: ${queueId}`,
+				),
+			);
 		const record = { ...previousQueueEntry?.result?.[0], ...data };
 		const { id, ...fields } = record;
 		const result: ModelGetResponse<ModelUnknown> = [record, {}];
