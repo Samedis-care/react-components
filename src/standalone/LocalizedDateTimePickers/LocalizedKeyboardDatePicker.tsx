@@ -25,6 +25,7 @@ import withFittingSections from "./withFittingSections";
 import withReportWhenDone from "./withReportWhenDone";
 import calendarNameSlotProps from "./calendarNameSlotProps";
 import calendarFocusRingSlotProps from "./calendarFocusRingSlotProps";
+import mobileDialogFitSlotProps from "./mobileDialogFitSlotProps";
 import OpenPickerButton from "./OpenPickerButton";
 import usePickerOpen from "./usePickerOpen";
 
@@ -55,6 +56,14 @@ import usePickerOpen from "./usePickerOpen";
  * the default `slots.openPickerButton`, which a caller's own button replaces,
  * and goes into `slotProps.layout.sx`, which keeps a caller's layout slot
  * props and puts a caller's `sx` after it.
+ *
+ * The content of the mobile dialog takes the width the dialog has: where the
+ * dialog scrolls up and down with a scrollbar that takes room (classic
+ * scrollbars, as on Windows), its calendar takes the width the scrollbar
+ * leaves of a 320px dialog, where MUI's would scroll sideways (see
+ * `mobileDialogFitSlotProps`). This goes into `slotProps.mobilePaper.sx`,
+ * which keeps a caller's mobile paper slot props and puts a caller's `sx`
+ * after it.
  *
  * Without `fullWidth` the field is as wide as its sections need, at least
  * MUI's 182px: where the date needs more (a long `format`, or the user's
@@ -258,6 +267,13 @@ const LocalizedKeyboardDatePicker = (
 		readOnly: otherProps.readOnly,
 	});
 
+	// names the open calendar: the desktop popup and the mobile dialog's paper
+	const calendarName = calendarNameSlotProps(otherProps.slotProps, {
+		name: ariaLabel,
+		hasLabel: !!otherProps.label,
+		fallbackName:
+			otherProps.localeText?.toolbarTitle ?? localeText?.datePickerToolbarTitle,
+	});
 	return (
 		<LocalizationProvider localeText={localeText}>
 			<DatePicker
@@ -275,14 +291,13 @@ const LocalizedKeyboardDatePicker = (
 				slots={slots}
 				slotProps={{
 					...otherProps.slotProps,
-					...calendarNameSlotProps(otherProps.slotProps, {
-						name: ariaLabel,
-						hasLabel: !!otherProps.label,
-						fallbackName:
-							otherProps.localeText?.toolbarTitle ??
-							localeText?.datePickerToolbarTitle,
-					}),
+					...calendarName,
 					...calendarFocusRingSlotProps(otherProps.slotProps),
+					// on the mobile dialog's paper, which carries its name
+					...mobileDialogFitSlotProps({
+						...otherProps.slotProps,
+						...calendarName,
+					}),
 					// focus in the mobile dialog is the field's, see useFieldBlur
 					dialog: withMobileDialogMark(otherProps.slotProps?.dialog),
 					textField: (ownerState) => {

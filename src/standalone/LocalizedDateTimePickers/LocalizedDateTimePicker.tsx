@@ -31,6 +31,7 @@ import withFittingSections from "./withFittingSections";
 import withReportWhenDone from "./withReportWhenDone";
 import calendarNameSlotProps from "./calendarNameSlotProps";
 import calendarFocusRingSlotProps from "./calendarFocusRingSlotProps";
+import mobileDialogFitSlotProps from "./mobileDialogFitSlotProps";
 import OpenPickerButton from "./OpenPickerButton";
 import usePickerOpen from "./usePickerOpen";
 import useDateTimeOpenPickerName from "./useDateTimeOpenPickerName";
@@ -40,7 +41,8 @@ import useDateTimeOpenPickerName from "./useDateTimeOpenPickerName";
  * a fine pointer, as in MUI, and only where the popup fits. The popup puts the
  * 320px calendar next to the time columns, up to 545px wide with seconds and
  * AM/PM, so a narrow window or a zoomed-in page would scroll sideways; 600px
- * leaves room for a scrollbar. The mobile dialog fits a 320px viewport.
+ * leaves room for a scrollbar. The mobile dialog fits a 320px viewport, also
+ * with a scrollbar that takes room (see `mobileDialogFitSlotProps`).
  */
 const DESKTOP_MODE_MEDIA_QUERY =
 	"@media (pointer: fine) and (min-width: 600px)";
@@ -76,6 +78,16 @@ const DESKTOP_MODE_MEDIA_QUERY =
  * the default `slots.openPickerButton`, which a caller's own button replaces,
  * and goes into `slotProps.layout.sx`, which keeps a caller's layout slot
  * props and puts a caller's `sx` after it.
+ *
+ * The content of the mobile dialog takes the width the dialog has: where the
+ * dialog scrolls up and down with a scrollbar that takes room (classic
+ * scrollbars, as on Windows, on a 320px screen or at 400% zoom of a 1280px
+ * window), its toolbar, tabs, calendar and clock take the width the
+ * scrollbar leaves of a 320px dialog, where MUI's would scroll sideways, and
+ * the toolbar puts its time below its date where the two do not fit side by
+ * side at least 8px apart (see `mobileDialogFitSlotProps`). This goes into
+ * `slotProps.mobilePaper.sx`, which keeps a caller's mobile paper slot props
+ * and puts a caller's `sx` after it.
  *
  * Without `fullWidth` the field is as wide as its sections need, at least
  * MUI's 182px: where the date and time need more (with the user's text
@@ -322,6 +334,14 @@ const LocalizedDateTimePicker = (
 		() => ({ openPickerButton: OpenPickerButton, ...consumerSlots }),
 		[consumerSlots],
 	);
+	// names the open calendar: the desktop popup and the mobile dialog's paper
+	const calendarName = calendarNameSlotProps(otherProps.slotProps, {
+		name: ariaLabel,
+		hasLabel: !!otherProps.label,
+		fallbackName:
+			otherProps.localeText?.toolbarTitle ??
+			localeText?.dateTimePickerToolbarTitle,
+	});
 	return (
 		<LocalizationProvider localeText={localeText}>
 			<DateTimePicker
@@ -342,14 +362,13 @@ const LocalizedDateTimePicker = (
 				slots={slots}
 				slotProps={{
 					...otherProps.slotProps,
-					...calendarNameSlotProps(otherProps.slotProps, {
-						name: ariaLabel,
-						hasLabel: !!otherProps.label,
-						fallbackName:
-							otherProps.localeText?.toolbarTitle ??
-							localeText?.dateTimePickerToolbarTitle,
-					}),
+					...calendarName,
 					...calendarFocusRingSlotProps(otherProps.slotProps),
+					// on the mobile dialog's paper, which carries its name
+					...mobileDialogFitSlotProps({
+						...otherProps.slotProps,
+						...calendarName,
+					}),
 					// focus in the mobile dialog is the field's, see useFieldBlur
 					dialog: withMobileDialogMark(otherProps.slotProps?.dialog),
 					// MUI names the button after the date alone; an aria-label the

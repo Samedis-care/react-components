@@ -997,3 +997,182 @@ export const Issue3474Item25FullWidthKeepsTheContainerWidth: StoryObj = {
 		}).toEqual({ fieldWidth: 240, buttonInsideField: true });
 	},
 };
+
+/** A 1280×1024 screen at 400% zoom: 320×256 CSS px */
+const ZOOMED_SCREEN = {
+	options: {
+		zoomed400: {
+			name: "1280×1024 at 400% zoom",
+			styles: { width: "320px", height: "256px" },
+			type: "desktop",
+		},
+	},
+};
+
+/**
+ * A scrollbar of 15px at the right of the mobile dialog, as Windows shows one
+ * where the dialog scrolls up and down. The test browser hides scrollbars, so
+ * a border of that width stands in for it: it takes the same room, between
+ * the dialog's content and its edge.
+ */
+const StandInScrollbar = () => (
+	<style>
+		{
+			".MuiDialog-root .MuiDialogContent-root { scrollbar-width: none; border-right: 15px solid #888; }"
+		}
+	</style>
+);
+
+/**
+ * How the open mobile dialog fits its width
+ * @param dialog The dialog
+ * @returns Whether it scrolls up and down (where a scrollbar shows), the room
+ * at its right that the scrollbar takes, the elements in it that scroll
+ * sideways, and the buttons that reach under the scrollbar or beyond its left
+ * edge
+ */
+const mobileDialogFit = (dialog: HTMLElement) => {
+	const content = dialog.querySelector<HTMLElement>(".MuiDialogContent-root")!;
+	const contentBox = content.getBoundingClientRect();
+	const visibleRight =
+		contentBox.left + content.clientLeft + content.clientWidth;
+	return {
+		scrollsUpAndDown: content.scrollHeight > content.clientHeight,
+		scrollbarRoom: content.offsetWidth - content.clientWidth,
+		scrollsSideways: [dialog, ...dialog.querySelectorAll("*")]
+			.filter(
+				(element) =>
+					["auto", "scroll"].includes(getComputedStyle(element).overflowX) &&
+					element.scrollWidth > element.clientWidth,
+			)
+			.map((element) => element.classList[0]),
+		cutOff: [...dialog.querySelectorAll("button")]
+			.filter((button) => {
+				const { left, right } = button.getBoundingClientRect();
+				return left < contentBox.left || right > visibleRight;
+			})
+			.map((button) => button.getAttribute("aria-label") ?? button.textContent),
+	};
+};
+
+/** What {@link mobileDialogFit} gives for a dialog that fits */
+const FITS = {
+	scrollsUpAndDown: true,
+	scrollbarRoom: 15,
+	scrollsSideways: [],
+	cutOff: [],
+};
+
+/**
+ * Whether the toolbar of the open date and time dialog keeps its date and its
+ * time apart
+ * @param dialog The dialog
+ * @returns true where the time is below the date, or at least 8px to its right
+ */
+const toolbarDateAndTimeApart = (dialog: HTMLElement) => {
+	const box = (part: string) =>
+		dialog
+			.querySelector(`.MuiDateTimePickerToolbar-${part}`)!
+			.getBoundingClientRect();
+	const date = box("dateContainer");
+	const time = box("timeContainer");
+	return time.top >= date.bottom || time.left - date.right >= 8;
+};
+
+export const Issue3474Item34DateTimeDialogFitsWithScrollbars: StoryObj = {
+	name: "ISSUE-3474-ITEM-34: the mobile date/time dialog fits 320px with classic scrollbars",
+	globals: { viewport: { value: "zoomed400", isRotated: false } },
+	parameters: {
+		viewport: ZOOMED_SCREEN,
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3474-ITEM-34: at 400% zoom on a 1280×1024 screen (320×256 CSS px) with scrollbars that take room, as on Windows, the DateTimePicker opens its mobile dialog, which scrolls up and down. Its scrollbar (15px here, a border standing in for it, as the test browser hides scrollbars) leaves 305px of the dialog\'s 320px. The toolbar, the tabs and the calendar take those 305px: nothing scrolls sideways and no button reaches under the scrollbar. The toolbar\'s time goes below its date where the two do not fit side by side at least 8px apart, so "Aug 12" does not run into "10:30".',
+			},
+		},
+	},
+	render: () => (
+		<>
+			<StandInScrollbar />
+			<LocalizedDateTimePicker
+				label="Date & time"
+				value={moment("2026-08-12T10:30")}
+				onChange={() => {}}
+				fullWidth
+			/>
+		</>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const dialog = await openedPicker(canvas, userEvent);
+		// all of them in one assertion, so the failure shows each of them
+		await expect({
+			...mobileDialogFit(dialog),
+			dateAndTimeApart: toolbarDateAndTimeApart(dialog),
+		}).toEqual({ ...FITS, dateAndTimeApart: true });
+	},
+};
+
+export const Issue3474Item34DateDialogFitsWithScrollbars: StoryObj = {
+	name: "ISSUE-3474-ITEM-34: the mobile date dialog fits 320px with classic scrollbars",
+	globals: { viewport: { value: "zoomed400", isRotated: false } },
+	parameters: {
+		viewport: ZOOMED_SCREEN,
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3474-ITEM-34: the DatePicker's mobile dialog, which a touch screen gets, at 320×256 CSS px with scrollbars that take room (15px here, a border standing in for the scrollbar): it scrolls up and down, and its calendar takes the 305px the scrollbar leaves, so nothing scrolls sideways and no button reaches under the scrollbar.",
+			},
+		},
+	},
+	render: () => (
+		<>
+			<StandInScrollbar />
+			<LocalizedDatePicker
+				label="Date"
+				value={moment("2026-08-12")}
+				onChange={() => {}}
+				// the mobile dialog, which this browser's mouse would not get
+				desktopModeMediaQuery="@media not all"
+				slotProps={{ textField: { fullWidth: true } }}
+			/>
+		</>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const dialog = await openedPicker(canvas, userEvent);
+		await expect(mobileDialogFit(dialog)).toEqual(FITS);
+	},
+};
+
+export const Issue3474Item34KeyboardDateDialogFitsWithScrollbars: StoryObj = {
+	name: "ISSUE-3474-ITEM-34: the keyboard date picker's mobile dialog fits 320px with classic scrollbars",
+	globals: { viewport: { value: "zoomed400", isRotated: false } },
+	parameters: {
+		viewport: ZOOMED_SCREEN,
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3474-ITEM-34: the KeyboardDatePicker's mobile dialog, which a touch screen gets, at 320×256 CSS px with scrollbars that take room (15px here, a border standing in for the scrollbar): it scrolls up and down, and its calendar takes the 305px the scrollbar leaves, so nothing scrolls sideways and no button reaches under the scrollbar.",
+			},
+		},
+	},
+	render: () => (
+		<>
+			<StandInScrollbar />
+			<LocalizedKeyboardDatePicker
+				label="Date"
+				value={moment("2026-08-12")}
+				onChange={() => {}}
+				// the mobile dialog, which this browser's mouse would not get
+				desktopModeMediaQuery="@media not all"
+				fullWidth
+			/>
+		</>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const dialog = await openedPicker(canvas, userEvent);
+		await expect(mobileDialogFit(dialog)).toEqual(FITS);
+	},
+};
