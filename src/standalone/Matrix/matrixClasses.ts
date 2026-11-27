@@ -22,6 +22,10 @@ export const matrixClasses = {
 	addHintHalf: "CcMatrixGrid-addHintHalf",
 	/** cell is part of the range the pointer is sweeping */
 	cellSelected: "CcMatrixGrid-cellSelected",
+	/** the first cell of that range (its inline start): framed on that side */
+	cellRangeStart: "CcMatrixGrid-cellRangeStart",
+	/** the last cell of that range (its inline end): framed on that side */
+	cellRangeEnd: "CcMatrixGrid-cellRangeEnd",
 	/** a range may start on (or run through) this cell */
 	cellSelectable: "CcMatrixGrid-cellSelectable",
 
@@ -64,6 +68,8 @@ export const matrixVars = {
 	currentLabelColor: "--cc-matrix-current-label-color",
 	/** label color of the "accent" column header, readable on its tint */
 	accentLabelColor: "--cc-matrix-accent-label-color",
+	/** color of the frame around the range the pointer is sweeping */
+	selectionColor: "--cc-matrix-selection-color",
 	tileBackground: "--cc-matrix-tile-bg",
 	tileForeground: "--cc-matrix-tile-fg",
 	tileBackgroundA: "--cc-matrix-tile-bg-a",

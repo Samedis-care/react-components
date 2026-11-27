@@ -5,6 +5,10 @@ import { MatrixRangeSelection } from "./types";
 export const MATRIX_CELL_SELECTED = 1;
 /** Bit of the cell state: the cell shows the "add" hint. */
 export const MATRIX_CELL_ADD_HINT = 2;
+/** Bit of the cell state: the cell is the first of the range being swept. */
+export const MATRIX_CELL_RANGE_START = 4;
+/** Bit of the cell state: the cell is the last of the range being swept. */
+export const MATRIX_CELL_RANGE_END = 8;
 
 export interface MatrixInteractionConfig {
 	/** Current column keys, in column order */
@@ -101,7 +105,13 @@ export class MatrixInteractionStore {
 			this.from >= 0
 		) {
 			const index = this.indexByKey.get(columnKey) ?? -1;
-			if (index >= this.from && index <= this.to) state |= MATRIX_CELL_SELECTED;
+			if (index >= this.from && index <= this.to) {
+				state |= MATRIX_CELL_SELECTED;
+				// the ends carry the frame's sides: a step of the sweep
+				// changes the old end and the new one, nothing in between
+				if (index === this.from) state |= MATRIX_CELL_RANGE_START;
+				if (index === this.to) state |= MATRIX_CELL_RANGE_END;
+			}
 		}
 		if (
 			!this.dragging &&

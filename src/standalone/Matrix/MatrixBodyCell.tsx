@@ -8,7 +8,7 @@ import {
 	matrixClasses,
 	matrixVars,
 } from "./matrixClasses";
-import { cellBorders, columnTintStyles } from "./matrixTints";
+import { cellBorders, columnTintStyles, selectionTint } from "./matrixTints";
 import {
 	isCellSelectableIn,
 	ownEntryOf,
@@ -17,12 +17,17 @@ import {
 import useMatrixActivation from "./useMatrixActivation";
 import {
 	MATRIX_CELL_ADD_HINT,
+	MATRIX_CELL_RANGE_END,
+	MATRIX_CELL_RANGE_START,
 	MATRIX_CELL_SELECTED,
 	useMatrixInteraction,
 } from "./MatrixInteractionContext";
 import { columnNameOf, isNamePart } from "./matrixNames";
 import { MatrixCellContext, MatrixColumn, MatrixRow } from "./types";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
+
+/** A side of the frame around the range the pointer is sweeping */
+const selectionLine = `2px solid ${cssVar(matrixVars.selectionColor)}`;
 
 export const MatrixBodyCellRoot = styled("div", {
 	name: "CcMatrixGrid",
@@ -53,10 +58,28 @@ export const MatrixBodyCellRoot = styled("div", {
 	},
 	// after the column tints, so a selected cell wins over its column
 	[`&.${matrixClasses.cellSelected}`]: {
-		backgroundColor: alpha(
-			theme.palette.info.main,
-			theme.palette.mode === "dark" ? 0.35 : 0.25,
-		),
+		backgroundColor: selectionTint(theme),
+		// The frame around the range, which sets it apart from the cells
+		// around it (the tint alone is 1.0-1.5:1): a line along the top and
+		// the bottom of every cell of the range, and one on each of its ends.
+		// A layer over the contents, so it runs on through a cell the range
+		// covers with entries, and lets the pointer through to them. Below
+		// the add hint and chip.
+		"&::after": {
+			content: '""',
+			position: "absolute",
+			inset: 0,
+			zIndex: 2,
+			pointerEvents: "none",
+			borderTop: selectionLine,
+			borderBottom: selectionLine,
+		},
+	},
+	[`&.${matrixClasses.cellRangeStart}::after`]: {
+		borderInlineStart: selectionLine,
+	},
+	[`&.${matrixClasses.cellRangeEnd}::after`]: {
+		borderInlineEnd: selectionLine,
 	},
 }));
 
@@ -391,6 +414,8 @@ const MatrixBodyCell = <TCell,>(props: MatrixBodyCellProps<TCell>) => {
 				columnVariantClass(column.variant),
 				cellSelectable && matrixClasses.cellSelectable,
 				!!(state & MATRIX_CELL_SELECTED) && matrixClasses.cellSelected,
+				!!(state & MATRIX_CELL_RANGE_START) && matrixClasses.cellRangeStart,
+				!!(state & MATRIX_CELL_RANGE_END) && matrixClasses.cellRangeEnd,
 			])}
 			onMouseDown={cellSelectable ? handleMouseDown : undefined}
 			// A range can only START on a selectable cell, but it has to hear

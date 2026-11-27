@@ -2474,6 +2474,35 @@ describe("MatrixGrid body cells", () => {
 				onSelectRange.mock.calls.map(([selection]) => selection.columnKeys),
 			).toEqual([["c1", "c2"]]);
 		});
+
+		it("[ISSUE-3481-ITEM-20] marks the first and the last cell of the range, which carry the ends of its frame", () => {
+			/** the columns of row 0 that start, and that end, the range */
+			const ends = () =>
+				[matrixClasses.cellRangeStart, matrixClasses.cellRangeEnd].map((end) =>
+					[0, 1, 2, 3].filter((i) => cellAt(0, i).classList.contains(end)),
+				);
+			const { rerender } = render(
+				grid({ selectable: true, onSelectRange: vi.fn() }),
+			);
+			// a press is a range of one cell, both of its ends
+			fireEvent.mouseDown(cellAt(0, 1), { button: 0 });
+			expect(ends()).toEqual([[1], [1]]);
+			fireEvent.mouseOver(cellAt(0, 3), { buttons: 1 });
+			expect(ends()).toEqual([[1], [3]]);
+			// swept back past the press cell, which now ends the range
+			fireEvent.mouseOver(cellAt(0, 0), { buttons: 1 });
+			expect(ends()).toEqual([[0], [1]]);
+			fireEvent.mouseUp(cellAt(0, 0), { button: 0 });
+			expect(ends()).toEqual([[], []]);
+			// a sweep clamped at a cell it may not run through ends before it
+			rerender(
+				grid({ selectable: true, onSelectRange: vi.fn(), rows: BUSY_C2 }),
+			);
+			fireEvent.mouseDown(cellAt(0, 0), { button: 0 });
+			fireEvent.mouseOver(cellAt(0, 3), { buttons: 1 });
+			expect(ends()).toEqual([[0], [0]]);
+			fireEvent.mouseUp(cellAt(0, 3), { button: 0 });
+		});
 	});
 });
 

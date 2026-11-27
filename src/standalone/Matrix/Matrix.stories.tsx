@@ -1667,6 +1667,219 @@ export const Issue3481Item19HighlightRingStandsOut: Story = {
 	},
 };
 
+/** true when the element or one of its pseudo elements draws an outline or a top border */
+const hasFrame = (element: Element) =>
+	[null, "::before", "::after"].some((pseudo) => {
+		const style = getComputedStyle(element, pseudo);
+		return style.outlineStyle !== "none" || style.borderTopStyle !== "none";
+	});
+
+/** ISSUE-3481-ITEM-20: the cells of a held sweep differ from their neighbors by a 1.4:1 tint alone. */
+export const Issue3481Item20SelectionStandsOutFromItsNeighbors: Story = {
+	render: (args) => (
+		<TileRoster
+			onSelectRange={args.onSelectRange}
+			onItemClick={args.onItemClick}
+		/>
+	),
+	play: async ({ canvasElement, args }) => {
+		const cells = [1, 2, 3, 4].map((column) =>
+			tileCell(canvasElement, 1, column),
+		);
+		await userEvent.pointer([
+			{ target: cells[0], keys: "[MouseLeft>]" },
+			{ target: cells[2] },
+		]);
+		const [, selected, , neighbor] = cells;
+		const paper = backgroundOf(tileScroller(canvasElement));
+		const seen = (cell: HTMLElement) =>
+			over(parseColor(getComputedStyle(cell).backgroundColor), paper);
+		const isSelected = selected.classList.contains(matrixClasses.cellSelected);
+		const ratio = contrast(seen(selected), seen(neighbor));
+		const framed = hasFrame(selected);
+		// let go where the pointer is (a pointer() call of its own would not
+		// know the button is down)
+		cells[2].dispatchEvent(
+			new MouseEvent("mouseup", { bubbles: true, button: 0 }),
+		);
+		await expect(isSelected).toBe(true);
+		await expect(args.onSelectRange).toHaveBeenCalledTimes(1);
+		// WCAG 1.4.11: what shows the range needs 3:1 against the cells beside it
+		await expect(
+			ratio >= 3 || framed,
+			`selected vs neighbor ${ratio.toFixed(2)}:1, no outline`,
+		).toBe(true);
+	},
+};
+
+/** ISSUE-3481-ITEM-20: a range across every column variant, through a highlighted entry, between two rows */
+const RANGE_COLUMNS: MatrixColumn[] = [
+	{ key: "r1", label: 1 },
+	{ key: "r2", label: 2, variant: "current" },
+	{ key: "r3", label: 3, variant: "accent" },
+	{ key: "r4", label: 4, variant: "muted" },
+	{ key: "r5", label: 5 },
+	{ key: "r6", label: 6 },
+];
+
+const RANGE_ROWS: MatrixRow<TileCell>[] = [
+	{ key: "above", label: "Alice Weber", cells: {} },
+	{
+		key: "swept",
+		label: "Bruno Fischer",
+		cells: { r3: { items: [HIGHLIGHTED_ON_CALL] } },
+	},
+	{ key: "below", label: "Chiara Neumann", cells: {} },
+];
+
+/** the columns the range covers, in the middle row */
+const RANGE_FROM = 1;
+const RANGE_TO = 4;
+/** the column of the highlighted entry the range runs through */
+const RANGE_ENTRY = 2;
+
+const ITEM_20_THEMES = [
+	createTheme(),
+	DARK_THEME,
+	// an info color darker than MUI's: a darker tint inside the range, on
+	// which the highlight ring keeps its contrast too
+	createTheme({ palette: { info: { main: "#6a1b9a" } } }),
+];
+
+/** the color of the 3px line of an element's box shadow: the highlight ring */
+const ringColorOf = (element: Element) => {
+	const ring = getComputedStyle(element)
+		.boxShadow.split(/,(?![^(]*\))/)
+		.find((shadow) => shadow.endsWith(" 0px 0px 0px 3px"));
+	if (!ring) throw new Error("no ring");
+	return parseColor(ring);
+};
+
+/** ISSUE-3481-ITEM-20: the frame around a held range, in every column variant and in a light and a dark theme. */
+export const Issue3481Item20RangeIsFramedOverItsContents: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<>
+			{ITEM_20_THEMES.map((theme, index) => (
+				<ThemeProvider key={index} theme={theme}>
+					<Box
+						data-palette={index}
+						sx={{
+							bgcolor: "background.default",
+							color: "text.primary",
+							p: 1,
+						}}
+					>
+						<MatrixGrid<TileCell>
+							columns={RANGE_COLUMNS}
+							rows={RANGE_ROWS}
+							label={`${TILE_LABEL} ${index + 1}`}
+							corner={"Ward C"}
+							classes={TILE_CLASSES}
+							selectable
+							isCellSelectable={acceptEveryCell}
+							onSelectRange={args.onSelectRange}
+							renderRowHeader={renderTileRowHeader}
+							renderCell={renderHighlightCell}
+						/>
+					</Box>
+				</ThemeProvider>
+			))}
+		</>
+	),
+	play: async ({ canvasElement, args }) => {
+		const palettes = Array.from(
+			canvasElement.querySelectorAll<HTMLElement>("[data-palette]"),
+		);
+		await expect(palettes).toHaveLength(ITEM_20_THEMES.length);
+		for (const palette of palettes) {
+			const name = `palette ${palette.dataset.palette}`;
+			const paper = backgroundOf(within(palette).getByRole("region"));
+			const cellAt = (row: number, column: number) =>
+				palette.querySelectorAll<HTMLElement>(`.${TILE_CLASSES.cell}`)[
+					row * RANGE_COLUMNS.length + column
+				];
+			const seen = (cell: HTMLElement) =>
+				over(parseColor(getComputedStyle(cell).backgroundColor), paper);
+			const frameOf = (cell: HTMLElement) => getComputedStyle(cell, "::after");
+			const range = RANGE_COLUMNS.slice(RANGE_FROM, RANGE_TO + 1).map((_, i) =>
+				cellAt(1, RANGE_FROM + i),
+			);
+			const around = [
+				cellAt(1, RANGE_FROM - 1),
+				cellAt(1, RANGE_TO + 1),
+				...range.map((_, i) => cellAt(0, RANGE_FROM + i)),
+				...range.map((_, i) => cellAt(2, RANGE_FROM + i)),
+			];
+			const user = userEvent.setup();
+			await user.pointer([
+				{ target: range[0], keys: "[MouseLeft>]" },
+				{ target: range[range.length - 1] },
+			]);
+			const line = parseColor(frameOf(range[0]).borderTopColor);
+			// the lines between the cells, next to which the frame runs
+			const divider = over(
+				parseColor(getComputedStyle(range[0]).borderBottomColor),
+				paper,
+			);
+			for (const [index, cell] of range.entries()) {
+				const where = `${name}, cell ${index + 1} of the range`;
+				const frame = frameOf(cell);
+				// a line along the top and the bottom of every cell
+				await expect(frame.borderTopStyle, where).toBe("solid");
+				await expect(frame.borderBottomStyle, where).toBe("solid");
+				await expect(frame.borderTopWidth, where).toBe("2px");
+				// and one on each end of the range, none in between
+				await expect(frame.borderLeftStyle, where).toBe(
+					index === 0 ? "solid" : "none",
+				);
+				await expect(frame.borderRightStyle, where).toBe(
+					index === range.length - 1 ? "solid" : "none",
+				);
+				// a layer over the contents, which lets the pointer through
+				await expect(frame.position, where).toBe("absolute");
+				await expect(Number(frame.zIndex), where).toBeGreaterThan(0);
+				await expect(frame.pointerEvents, where).toBe("none");
+				// WCAG 1.4.11: 3:1 on the range's own tint
+				await expect(contrast(line, seen(cell)), where).toBeGreaterThanOrEqual(
+					3,
+				);
+			}
+			// 3:1 on every cell around the range, and on the lines between
+			await expect(contrast(line, divider), name).toBeGreaterThanOrEqual(3);
+			for (const [index, cell] of around.entries()) {
+				const where = `${name}, cell ${index + 1} around the range`;
+				await expect(frameOf(cell).content, where).toBe("none");
+				await expect(contrast(line, seen(cell)), where).toBeGreaterThanOrEqual(
+					3,
+				);
+			}
+			// the entry under the frame is still the one the pointer reaches
+			const ringed = cellAt(1, RANGE_ENTRY).querySelector<HTMLElement>(
+				`.${HIGHLIGHT_TILE_CLASSES.highlight}`,
+			);
+			if (!ringed) throw new Error(`${name}: no highlighted entry`);
+			const box = ringed.getBoundingClientRect();
+			await expect(
+				ringed.contains(document.elementFromPoint(box.left + 4, box.top + 4)),
+				name,
+			).toBe(true);
+			// the highlight ring keeps 3:1 on the tint of the range
+			await expect(
+				contrast(ringColorOf(ringed), seen(cellAt(1, RANGE_ENTRY))),
+				name,
+			).toBeGreaterThanOrEqual(3);
+			await user.pointer({ keys: "[/MouseLeft]" });
+			// let go: no frame left
+			for (const cell of range)
+				await expect(frameOf(cell).content, name).toBe("none");
+		}
+		await expect(args.onSelectRange).toHaveBeenCalledTimes(
+			ITEM_20_THEMES.length,
+		);
+	},
+};
+
 /** ISSUE-3481-ITEM-22: labels sized by their length alone are cut off in split and stacked pairs, and in the horizontal flow. */
 const TIGHT_ROWS: MatrixRow<TileCell>[] = [
 	{

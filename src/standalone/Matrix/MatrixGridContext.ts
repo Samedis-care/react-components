@@ -54,7 +54,9 @@ export interface MatrixGridProps<TCell> {
 	 * Renders the contents of one cell. Called for every row/column pair, with
 	 * cell undefined where the row has no entry.
 	 * @remarks Not called again while the pointer sweeps a range: the grid
-	 * paints the selection itself, over the contents.
+	 * paints the selection itself, as the cell's background (behind the
+	 * contents) and a frame around the range over the contents, which lets
+	 * the pointer through to them.
 	 */
 	renderCell: (
 		cell: TCell | undefined,
