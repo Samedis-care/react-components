@@ -5,6 +5,7 @@ import {
 	Button,
 	createTheme,
 	Stack,
+	TextField,
 	ThemeProvider,
 	Typography,
 } from "@mui/material";
@@ -1055,4 +1056,61 @@ export const Issue3464Item12TwoExpandedBoxesHaveDistinctRegions: Story = {
 			/>
 		</div>
 	),
+};
+
+export const Issue3464Item13FieldDescribedAndErrorAnnounced: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3464-ITEM-13: the hint box has the `id` the name field\'s `aria-describedby` points at, so a screen reader reads the hint when the field gets focus. Save shows an error box with `role="alert"` while the focus stays on the button: screen readers announce it as it appears.',
+			},
+		},
+	},
+	render: function SaveWithNotices() {
+		const [failed, setFailed] = useState(false);
+		const save = useCallback(() => setFailed(true), []);
+		return (
+			<Stack spacing={1} style={{ width: 400 }}>
+				<InfoBox
+					id={"name-hint"}
+					heading={"Names are unique"}
+					message={"Use a name no other device has."}
+					alwaysExpanded
+				/>
+				<TextField
+					label={"Name"}
+					slotProps={{ htmlInput: { "aria-describedby": "name-hint" } }}
+				/>
+				<Button variant={"contained"} onClick={save}>
+					Save
+				</Button>
+				{failed && (
+					<InfoBox
+						role={"alert"}
+						status={"error"}
+						heading={"Saving failed"}
+						message={"The name is taken."}
+						alwaysExpanded
+					/>
+				)}
+			</Stack>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		await expect(
+			canvas.getByRole("textbox", { name: "Name" }),
+		).toHaveAccessibleDescription(
+			"Names are unique Use a name no other device has.",
+		);
+		await expect(canvas.queryByRole("alert")).toBeNull();
+		const save = canvas.getByRole("button", { name: "Save" });
+		await userEvent.click(save);
+		const alert = await canvas.findByRole("alert");
+		await expect(alert).toHaveTextContent(
+			/^Error: Saving failed\s*The name is taken\.$/,
+		);
+		await expect(save).toHaveFocus();
+	},
 };

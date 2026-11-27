@@ -14,6 +14,7 @@ import {
 	CSSObject,
 	PaletteColor,
 	styled,
+	SxProps,
 	Theme,
 	Typography,
 	TypographyProps,
@@ -282,7 +283,23 @@ export type InfoBoxClassKey =
 	| "details"
 	| "detailsText";
 
-export interface InfoBoxProps {
+/**
+ * The HTML attributes InfoBox sets on its root, the `<div>` of MUI's
+ * `Accordion` around the header and the message: those of a `div`, except
+ * `children` and `onChange`, which InfoBox takes itself.
+ */
+export type InfoBoxHTMLProps = Omit<
+	React.ComponentPropsWithoutRef<"div">,
+	"children" | "onChange"
+>;
+
+/**
+ * @remarks Every HTML attribute the box does not take itself is set on its
+ *          root, the `<div>` around the header and the message, e.g. `id`,
+ *          `role`, `aria-live`, `aria-label`, `style`, `data-*` and event
+ *          handlers. A `ref` gets the root.
+ */
+export interface InfoBoxProps extends InfoBoxHTMLProps {
 	/**
 	 * Title of the info box, shown in the header: text, or any node that may
 	 * stand inside a button, such as a `<Trans>` element or text with
@@ -401,6 +418,32 @@ export interface InfoBoxProps {
 	 */
 	headingComponent?: React.ElementType;
 	/**
+	 * The id of the root, the `<div>` around the header and the message. A
+	 * field whose `aria-describedby` points at it is described by the box:
+	 * the status name, the heading and, while the box is open, the message,
+	 * e.g. "Error: Saving failed The name is taken." The ids of the header
+	 * and of the message's region are InfoBox's own, whatever this is.
+	 */
+	id?: string;
+	/**
+	 * The ARIA role of the root. Not set by default, as a box is mostly
+	 * static content, read where it stands. A notice that appears after an
+	 * action, e.g. an error below a Save button while the focus stays on the
+	 * button, is announced only as a live region:
+	 * - `"alert"` for an error or a warning the user must notice: screen
+	 *   readers announce the box as soon as it appears, interrupting what
+	 *   they read.
+	 * - `"status"` for an advisory notice, e.g. a success: announced when
+	 *   the screen reader is idle, but only for content that changes inside
+	 *   a status already on the page. Keep the box rendered and change its
+	 *   heading and message, or render it into an element with
+	 *   `role="status"` that is on the page from the start.
+	 *
+	 * `aria-live`, `aria-atomic` and the other ARIA attributes are set on the
+	 * root as well.
+	 */
+	role?: React.AriaRole;
+	/**
 	 * custom class name to apply to root
 	 */
 	className?: string;
@@ -408,6 +451,11 @@ export interface InfoBoxProps {
 	 * Custom styles
 	 */
 	classes?: Partial<Record<InfoBoxClassKey, string>>;
+	/**
+	 * System styles for the root, as on MUI components. They apply after the
+	 * theme's `styleOverrides.root`.
+	 */
+	sx?: SxProps<Theme>;
 	/**
 	 * For which status InfoBox used. It sets the header's color, which stays
 	 * while the header has keyboard focus; the focused header shows a 2px
@@ -457,7 +505,10 @@ const statusName = (
 	}
 };
 
-const InfoBox = (inProps: InfoBoxProps) => {
+const InfoBox = React.forwardRef(function InfoBox(
+	inProps: InfoBoxProps,
+	ref: React.ForwardedRef<HTMLDivElement>,
+) {
 	const props = useThemeProps({ props: inProps, name: "CcInfoBox" });
 	const {
 		heading,
@@ -471,6 +522,8 @@ const InfoBox = (inProps: InfoBoxProps) => {
 		headingComponent = "h3",
 		className,
 		classes,
+		// the HTML attributes and sx of the root
+		...rootProps
 	} = props;
 
 	const { t } = useTranslation("translation", TRANSLATION_OPTIONS);
@@ -575,6 +628,8 @@ const InfoBox = (inProps: InfoBoxProps) => {
 
 	return (
 		<AccordionStyled
+			{...rootProps}
+			ref={ref}
 			className={combineClassNames([className, classes?.root, stateClasses])}
 			// opening the box keeps the header at 48px and adds no margin around
 			// the box, where MUI's gutters grow both
@@ -613,6 +668,6 @@ const InfoBox = (inProps: InfoBoxProps) => {
 			</AccordionDetailsStyled>
 		</AccordionStyled>
 	);
-};
+});
 
 export default React.memo(InfoBox);

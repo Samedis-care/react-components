@@ -20,6 +20,7 @@ import { TaskAlt } from "@mui/icons-material";
 import type { SvgIconComponent } from "@mui/icons-material";
 import InfoBox, {
 	InfoBoxClassKey,
+	InfoBoxHTMLProps,
 	InfoBoxProps,
 } from "../../src/standalone/InfoBox";
 import type * as PackageRoot from "../../src";
@@ -832,6 +833,71 @@ describe("InfoBox", () => {
 			expect(toggle).toHaveAttribute("aria-controls", region.id);
 			expect(region).toHaveAttribute("aria-labelledby", toggle.id);
 		});
+
+		it("[ISSUE-3464-ITEM-13] passes id, role and aria-* to the root, so a field can be described by the box and a notice can be a live region", () => {
+			renderInfoBox(
+				<>
+					<input aria-label="Name" aria-describedby="save-hint" />
+					<InfoBox
+						heading="Saving failed"
+						message="The name is taken."
+						expanded
+						alwaysExpanded
+						status="error"
+						id="save-hint"
+						role="status"
+						aria-live="polite"
+					/>
+				</>,
+			);
+			expect(
+				screen.getByRole("textbox", { name: "Name" }),
+			).toHaveAccessibleDescription(/Saving failed.*The name is taken\./);
+			expect(screen.getByRole("status")).toContainElement(
+				screen.getByText("Saving failed"),
+			);
+		});
+
+		it("[ISSUE-3464-ITEM-13] sx, style, data-* and event handlers reach the root, sx after the theme's root override, and a ref gets the root", () => {
+			const ref = React.createRef<HTMLDivElement>();
+			const onKeyDown = vi.fn();
+			const t = createTheme({
+				components: {
+					CcInfoBox: {
+						styleOverrides: {
+							root: { paddingTop: "4px", paddingBottom: "4px" },
+						},
+					},
+				},
+			});
+			const { container } = renderInfoBox(
+				<InfoBox
+					ref={ref}
+					heading="Notice"
+					message="The message"
+					data-testid="notice"
+					className="own"
+					sx={{ paddingTop: "12px" }}
+					style={{ marginBottom: "20px" }}
+					onKeyDown={onKeyDown}
+				/>,
+				t,
+			);
+			const root = container.firstElementChild;
+			if (!(root instanceof HTMLElement)) throw new Error("root missing");
+			expect(screen.getByTestId("notice")).toBe(root);
+			expect(ref.current).toBe(root);
+			expect(root).toHaveClass(
+				"own",
+				"MuiAccordion-root",
+				"CcInfoBox-statusInfo",
+			);
+			expect(getComputedStyle(root).paddingTop).toBe("12px");
+			expect(getComputedStyle(root).paddingBottom).toBe("4px");
+			expect(root.style.marginBottom).toBe("20px");
+			fireEvent.keyDown(header("Notice"), { key: "a" });
+			expect(onKeyDown).toHaveBeenCalledTimes(1);
+		});
 	});
 });
 
@@ -890,5 +956,11 @@ describe("InfoBox props types and exports", () => {
 		// checked by tsc, not at runtime
 		expectTypeOf<PackageRoot.InfoBoxProps>().toEqualTypeOf<InfoBoxProps>();
 		expectTypeOf<PackageRoot.InfoBoxClassKey>().toEqualTypeOf<InfoBoxClassKey>();
+	});
+
+	it("[ISSUE-3464-ITEM-13] exports the type of the root's HTML attributes from the package root", () => {
+		// checked by tsc, not at runtime
+		expectTypeOf<PackageRoot.InfoBoxHTMLProps>().toEqualTypeOf<InfoBoxHTMLProps>();
+		expectTypeOf<InfoBoxProps>().toExtend<InfoBoxHTMLProps>();
 	});
 });
