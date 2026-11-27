@@ -50,10 +50,11 @@ export interface DialogTitleProps {
 	 * DialogTitle does not name the dialog. Name it another way, as an MUI
 	 * `Dialog` without `DialogTitle`: `aria-labelledby` on the `Dialog`
 	 * pointing at a heading in its content, or an `aria-label` on its paper
-	 * (`slotProps.paper`). The title row is positioned absolutely at the top
-	 * right (padding `theme.spacing(1)`), so only the close button shows, over
-	 * the dialog content. Children are still rendered there, not as a heading
-	 * (pass none, or an icon). Default false.
+	 * (`slotProps.paper`). The title row then shows `action` and the close
+	 * button at the top right (padding `theme.spacing(1)`), and the dialog
+	 * content starts below them, as below a title. Children are still rendered
+	 * there, at the start of the row, not as a heading (pass none, or an icon).
+	 * Default false.
 	 */
 	noTitle?: boolean;
 	/**
@@ -93,10 +94,10 @@ const Root = styled("div", { name: "CcDialogTitle", slot: "root" })(
 			justifyContent: "flex-end",
 			"--cc-dialog-title-text-min-width": "7rem",
 		},
+		// a row as high as the controls, at the top of the paper: the content
+		// starts below them, as below a title
 		"&.CcDialogTitle-noTitle": {
 			padding: theme.spacing(1),
-			position: "absolute",
-			right: 0,
 		},
 	}),
 );

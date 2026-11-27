@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
@@ -10,6 +10,7 @@ import {
 	DialogContent,
 	DialogContentText,
 	getContrastRatio,
+	IconButton,
 	Paper,
 	paperClasses,
 	Stack,
@@ -27,7 +28,9 @@ import { FormDialog } from "./FormDialog";
 import { DialogTitle } from "./DialogTitle";
 import { setFrameworkHistory } from "../../framework/History";
 import { createMemoryHistory } from "history";
+import { Edit } from "@mui/icons-material";
 import FullFormDialog from "../../backend-components/Form/FormDialog";
+import useSetFormDialogTitleAction from "../../backend-components/Form/useSetFormDialogTitleAction";
 import HistoryRouter from "../../standalone/Routes/HistoryRouter";
 import Routes from "../../standalone/Routes/Routes";
 import Route from "../../standalone/Routes/Route";
@@ -1417,6 +1420,134 @@ export const Issue3497Item20CloseIconInOtherThemes: StoryObj<DialogTitleArgs> =
 			await expect(primary.color, "with primary IconButtons").toBe(
 				"rgba(0, 0, 0, 0.54)",
 			);
+		},
+	};
+
+/**
+ * The top edge of a text's first line, and the bottom edges of the given buttons of a dialog
+ * @param dialog The dialog (its paper)
+ * @param text The text whose first line is measured
+ * @param buttons The names of the buttons
+ */
+const lineAndButtons = (
+	dialog: HTMLElement,
+	text: string,
+	buttons: string[],
+) => ({
+	lineTop: within(dialog).getByText(text).getBoundingClientRect().top,
+	buttonBottoms: buttons.map(
+		(name) =>
+			within(dialog).getByRole("button", { name }).getBoundingClientRect()
+				.bottom,
+	),
+});
+
+const LOADING_LINE =
+	"Infusion pump 4711, ward 3B: the record is loading, please wait.";
+
+/** One line of content that puts an Edit button into its FullFormDialog's title row */
+const LoadingDeviceLine = (props: { onEdit: () => void }) => {
+	const { onEdit } = props;
+	const action = useMemo(
+		() => (
+			<IconButton aria-label="Edit" onClick={onEdit}>
+				<Edit />
+			</IconButton>
+		),
+		[onEdit],
+	);
+	useSetFormDialogTitleAction(true, action);
+	return <Typography>{LOADING_LINE}</Typography>;
+};
+
+interface UntitledFormDialogArgs {
+	onEdit: () => void;
+	onOpenInNew: () => void;
+}
+
+export const Issue3497Item34UntitledContentBelowControls: StoryObj<UntitledFormDialogArgs> =
+	{
+		args: { onEdit: fn(), onOpenInNew: fn() },
+		argTypes: {
+			onEdit: {
+				description:
+					"Called by the Edit button the content puts into the title row",
+			},
+			onOpenInNew: {
+				description:
+					"FullFormDialog's `openInNewLink`: shows the open-in-new button in the title row",
+			},
+		},
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"ISSUE-3497-ITEM-34: a FullFormDialog without a title yet, as while its content loads, named by its `aria-label`. The title row holds the Edit button the content sets, the open-in-new button and the close button, and the content's single line starts below them instead of under them.",
+				},
+			},
+		},
+		render: (args) => (
+			<FullFormDialog
+				aria-label="Edit device"
+				openInNewLink={args.onOpenInNew}
+				maxWidth="sm"
+			>
+				<LoadingDeviceLine onEdit={args.onEdit} />
+			</FullFormDialog>
+		),
+		play: async () => {
+			const dialog = await page().findByRole("dialog", { name: "Edit device" });
+			await waitFor(() => expect(dialog).toBeVisible());
+			await within(dialog).findByRole("button", { name: "Edit" });
+			const { lineTop, buttonBottoms } = lineAndButtons(dialog, LOADING_LINE, [
+				"Edit",
+				"Open in new tab",
+				"Close",
+			]);
+			await expect({
+				lineBelowControls: buttonBottoms.every((bottom) => lineTop >= bottom),
+				paperScrolls: dialog.scrollHeight > dialog.clientHeight,
+			}).toEqual({ lineBelowControls: true, paperScrolls: false });
+		},
+	};
+
+const untitledDialogSlotProps = { paper: { "aria-label": "Device saved" } };
+
+export const Issue3497Item34UntitledDialogDoesNotScroll: StoryObj<DialogTitleArgs> =
+	{
+		args: { onClose: fn() },
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"ISSUE-3497-ITEM-34: an MUI `Dialog` with an untitled DialogTitle (`noTitle`) and a `DialogContent` of one short line. The paper is as tall as the close button's row and the line together, so it does not scroll, and the line starts below the close button.",
+				},
+			},
+		},
+		render: (args) => (
+			<Dialog open maxWidth="sm" fullWidth slotProps={untitledDialogSlotProps}>
+				<DialogTitle noTitle onClose={args.onClose}>
+					{null}
+				</DialogTitle>
+				<DialogContent>
+					<DialogContentText>Saved.</DialogContentText>
+				</DialogContent>
+			</Dialog>
+		),
+		play: async () => {
+			const dialog = await page().findByRole("dialog", {
+				name: "Device saved",
+			});
+			await waitFor(() => expect(dialog).toBeVisible());
+			const { lineTop, buttonBottoms } = lineAndButtons(dialog, "Saved.", [
+				"Close",
+			]);
+			await expect({
+				lineBelowControls: lineTop >= buttonBottoms[0],
+				paperScrolls: dialog.scrollHeight > dialog.clientHeight,
+			}).toEqual({ lineBelowControls: true, paperScrolls: false });
 		},
 	};
 

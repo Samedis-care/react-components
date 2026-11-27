@@ -26,6 +26,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [`LazyConnector.update` of a record whose delete is queued rejects instead of queueing](2026-11-27-lazy-connector-update-of-deleted-record-rejects.md) | behavior |
 | 2026-11-27 | [`LazyConnector.update` of a record whose create was dropped rejects instead of queueing](2026-11-27-lazy-connector-update-of-dropped-create-rejects.md) | behavior |
 | 2026-11-27 | [The data grid multi select form field reloads its rows for a relation model of other data](2026-11-27-data-grid-multi-select-field-reloads-for-other-relation-data.md) | behavior |
+| 2026-11-27 | [An untitled DialogTitle's row takes its height, and the content starts below it](2026-11-27-dialog-title-untitled-row-takes-its-height.md) | behavior |
 | 2026-11-27 | [DialogTitle takes no `id`: the Dialog's `aria-labelledby` sets the heading's id](2026-11-27-dialog-title-no-id.md) | type |
 | 2026-11-27 | [The date pickers' mobile dialog fits its width with a scrollbar that takes room](2026-11-27-picker-mobile-dialog-fits-with-scrollbars.md) | behavior |
 | 2026-11-27 | [The date pickers report a blur when focus leaves a mobile dialog opened from outside the field](2026-11-27-picker-blur-on-leaving-a-mobile-dialog-opened-from-outside.md) | behavior |
