@@ -23,6 +23,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |
+| 2026-11-27 | [`LazyConnector.update` of a record whose delete is queued rejects instead of queueing](2026-11-27-lazy-connector-update-of-deleted-record-rejects.md) | behavior |
 | 2026-11-27 | [`LazyConnector.update` of a record whose create was dropped rejects instead of queueing](2026-11-27-lazy-connector-update-of-dropped-create-rejects.md) | behavior |
 | 2026-11-27 | [The data grid multi select form field reloads its rows for a relation model of other data](2026-11-27-data-grid-multi-select-field-reloads-for-other-relation-data.md) | behavior |
 | 2026-11-27 | [DialogTitle takes no `id`: the Dialog's `aria-labelledby` sets the heading's id](2026-11-27-dialog-title-no-id.md) | type |

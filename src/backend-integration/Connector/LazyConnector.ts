@@ -343,6 +343,10 @@ class LazyConnector extends Connector {
 	 *          was removed again, or its create undone) rejects as not found, as read does,
 	 *          and nothing is queued: the backend cannot have that record, so an update of
 	 *          it could only be refused when the queue is worked.
+	 *          A record whose delete is queued rejects ("data has been deleted"), as read
+	 *          does, and nothing is queued: the delete removes the record when the queue
+	 *          is worked, so the backend could only refuse an update of it. Cancelling the
+	 *          delete first (cancelQueuedOperation) lets the record be updated again.
 	 * @remarks A record which already has a create or an update queued keeps that one
 	 *          request, which then carries this data over the data queued before: what the
 	 *          two requests would have written one after the other. An update of a queued
@@ -354,6 +358,8 @@ class LazyConnector extends Connector {
 		model: ModelUnknown | undefined,
 	): Promise<ModelGetResponse<ModelUnknown>> | ModelGetResponse<ModelUnknown> {
 		const queueId = this.mapId(data.id as string);
+		if (this.queue.some((entry) => entry.deleteIds?.includes(queueId)))
+			return Promise.reject(new Error("data has been deleted"));
 		const previousQueueEntry = this.queue.find(
 			(entry) =>
 				(entry.type === "create" || entry.type === "update") &&

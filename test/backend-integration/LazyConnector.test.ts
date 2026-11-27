@@ -76,6 +76,17 @@ const dropCreate: [string, (lazy: LazyConnector, id: string) => void][] = [
 	["undone", (lazy, id) => void lazy.cancelQueuedOperation(id)],
 ];
 
+/**
+ * The ways a delete of a record the backend has is queued
+ */
+const queueDelete: [string, (lazy: LazyConnector, id: string) => void][] = [
+	["alone", (lazy, id) => lazy.delete(id, undefined)],
+	[
+		"with another record",
+		(lazy, id) => lazy.deleteMultiple([id, "b"], undefined),
+	],
+];
+
 describe("LazyConnector index enhancement", () => {
 	it("hides a queued delete, and takes the row counts with it", async () => {
 		const { lazy } = makeLazyOver([{ id: "a" }, { id: "b" }, { id: "c" }]);
@@ -777,6 +788,59 @@ describe("LazyConnector update", () => {
 
 		expect(calls).toStrictEqual(["update:7:n"]);
 	});
+
+	it.each(queueDelete)(
+		"[ISSUE-3505-ITEM-35] in an existing record's connector, an update of a record whose delete is queued %s rejects as deleted and queues nothing",
+		async (_, queue) => {
+			const { connector, calls } = makeUpdatingConnector([
+				{ id: "a", note: "before" },
+				{ id: "c", note: "kept" },
+			]);
+			// fakeReads false: index lists the records the backend has
+			const lazy = new LazyConnector(connector, false);
+			queue(lazy, "a");
+			const onQueueChange = vi.fn();
+			lazy.addQueueChangeListener(onQueueChange);
+
+			// a rejection of the returned promise, as read gives, not a synchronous throw
+			await expect(
+				Promise.resolve(lazy.update({ id: "a", note: "edited" }, undefined)),
+			).rejects.toThrow("data has been deleted");
+			expect(lazy.getQueuedOperation("a")).toBe("delete");
+			expect(onQueueChange).not.toHaveBeenCalled();
+			const [rows] = await lazy.index(undefined, undefined);
+			expect(rows).toStrictEqual([{ id: "c", note: "kept" }]);
+			await lazy.workQueue();
+			// the save sends the delete alone
+			expect(calls).toStrictEqual([expect.stringMatching(/^delete/)]);
+		},
+	);
+
+	it("[ISSUE-3505-ITEM-35] an update of a record whose delete was undone, or of one that was not deleted with the others, is queued and sent", async () => {
+		const { connector, calls } = makeUpdatingConnector([
+			{ id: "a", note: "before" },
+			{ id: "c", note: "before" },
+			{ id: "d", note: "before" },
+		]);
+		const lazy = new LazyConnector(connector, false);
+		lazy.deleteMultiple(["a", "c"], undefined);
+		lazy.cancelQueuedOperation("c");
+
+		void lazy.update({ id: "c", note: "edited" }, undefined);
+		void lazy.update({ id: "d", note: "edited" }, undefined);
+
+		const [rows] = await lazy.index(undefined, undefined);
+		expect(rows).toStrictEqual([
+			{ id: "c", note: "edited" },
+			{ id: "d", note: "edited" },
+		]);
+		await lazy.workQueue();
+		expect(calls).toStrictEqual([
+			"deleteMultiple:a",
+			"update:c:edited",
+			"update:d:edited",
+		]);
+	});
 });
 
 describe("LazyConnector after a first save", () => {
@@ -951,6 +1015,21 @@ describe("LazyConnector after a first save", () => {
 		});
 	});
 
+	it("[ISSUE-3505-ITEM-35] an update of a record created there whose delete is queued rejects as deleted, by its fake id and by its real id", async () => {
+		const { lazy, calls, fakeId } = await makeSavedHere();
+		lazy.delete(fakeId, undefined);
+
+		await expect(
+			Promise.resolve(lazy.update({ id: fakeId, note: "edited" }, undefined)),
+		).rejects.toThrow("data has been deleted");
+		await expect(
+			Promise.resolve(lazy.update({ id: "real-a", note: "edited" }, undefined)),
+		).rejects.toThrow("data has been deleted");
+		expect(lazy.getQueuedOperation(fakeId)).toBe("delete");
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["delete:real-a"]);
+	});
+
 	it("[ISSUE-3505-ITEM-19] cancelling one id of a batched delete keeps remembering a record created there", async () => {
 		const { lazy, fakeId } = await makeSavedHere();
 
@@ -1047,17 +1126,6 @@ describe("LazyConnector read", () => {
 			expect(backendRead).not.toHaveBeenCalled();
 		},
 	);
-
-	/**
-	 * The ways a delete of a record the backend has is queued
-	 */
-	const queueDelete: [string, (lazy: LazyConnector, id: string) => void][] = [
-		["alone", (lazy, id) => lazy.delete(id, undefined)],
-		[
-			"with another record",
-			(lazy, id) => lazy.deleteMultiple([id, "b"], undefined),
-		],
-	];
 
 	it.each(queueDelete)(
 		"[ISSUE-3505-ITEM-32] a read of a record whose delete is queued %s rejects, as a read of a record that is not there does, rather than throwing",
