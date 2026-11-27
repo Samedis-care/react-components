@@ -4,6 +4,7 @@ import React, {
 	useEffect,
 	useId,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { Notifications as NotificationsIcon } from "@mui/icons-material";
@@ -132,7 +133,9 @@ export interface NotificationsProps {
 	loadUnread: InfiniteScrollProps["loadMoreTop"] | undefined;
 	/**
 	 * Load the latest notifications. Called on mount, at `refreshInterval` and
-	 * on window focus.
+	 * on window focus. Each call uses the latest function passed: a new
+	 * function (e.g. an inline one on every render) neither calls it nor
+	 * restarts the interval, so it need not be stable.
 	 *
 	 * Return the promise of the load (an async function does): the unread
 	 * count the first load (the call on mount) brings is then not announced
@@ -468,12 +471,17 @@ const Notifications = (inProps: NotificationsProps) => {
 		setAnchor(null);
 	}, [setAnchor]);
 
-	const handleLoadLatest = useCallback(() => {
-		void loadLatest();
-	}, [loadLatest]);
+	// the latest loadLatest, which the polling and the focus listener call: a
+	// new function (e.g. an inline one) neither restarts the interval nor is
+	// called for the change
+	const loadLatestRef = useRef(loadLatest);
+	loadLatestRef.current = loadLatest;
 
 	const pollingDelay = getPollingDelay(refreshInterval);
 	useEffect(() => {
+		const handleLoadLatest = () => {
+			void loadLatestRef.current();
+		};
 		window.addEventListener("focus", handleLoadLatest);
 		const intervalHandle =
 			pollingDelay === null
@@ -483,7 +491,7 @@ const Notifications = (inProps: NotificationsProps) => {
 			window.removeEventListener("focus", handleLoadLatest);
 			window.clearInterval(intervalHandle);
 		};
-	}, [handleLoadLatest, pollingDelay]);
+	}, [pollingDelay]);
 	// the first load: the count it brings is not announced
 	const [firstLoadDone, setFirstLoadDone] = useState(false);
 	useEffect(() => {
@@ -491,7 +499,7 @@ const Notifications = (inProps: NotificationsProps) => {
 		const done = () => {
 			if (mounted) setFirstLoadDone(true);
 		};
-		const load = loadLatest();
+		const load = loadLatestRef.current();
 		// React renders the state the app sets before its promise settles
 		// together with firstLoadDone (its render waits for the promise
 		// callbacks), so counting starts from the first load's count. A
@@ -502,7 +510,6 @@ const Notifications = (inProps: NotificationsProps) => {
 		return () => {
 			mounted = false;
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	const Renderer = props.notificationRenderer || DefaultRenderer;

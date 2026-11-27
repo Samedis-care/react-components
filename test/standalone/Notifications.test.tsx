@@ -414,6 +414,44 @@ describe("Notifications: polling with loadLatest", () => {
 		advance(1000);
 		expect(loadLatest).toHaveBeenCalledTimes(3);
 	});
+
+	it("[ISSUE-3468-ITEM-4] keeps polling when loadLatest is a new function on every render", () => {
+		const spy = vi.fn();
+		const props = () =>
+			base({
+				loadLatest: () => {
+					spy();
+				},
+				refreshInterval: 60_000,
+			});
+		const { rerenderN } = renderN(props());
+		// the parent re-renders every 30 s for 5 minutes
+		for (let i = 0; i < 10; i++) {
+			advance(30_000);
+			rerenderN(props());
+		}
+		expect(
+			spy,
+			"mount call + one per 60 s over 5 minutes",
+		).toHaveBeenCalledTimes(6);
+	});
+
+	it("[ISSUE-3468-ITEM-4] calls a replaced loadLatest at the interval's next tick and on window focus, not the one it replaced", () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		const props = base({ loadLatest: first, refreshInterval: 1000 });
+		const { rerenderN } = renderN(props);
+		advance(600);
+		rerenderN({ ...props, loadLatest: second });
+		expect(second, "replacing it does not call it").not.toHaveBeenCalled();
+		advance(400);
+		expect(second, "the tick 1000 ms after mount").toHaveBeenCalledTimes(1);
+		act(() => {
+			window.dispatchEvent(new Event("focus"));
+		});
+		expect(second).toHaveBeenCalledTimes(2);
+		expect(first, "only the mount call").toHaveBeenCalledTimes(1);
+	});
 });
 
 describe("Notifications: accessibility", () => {
