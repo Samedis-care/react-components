@@ -1,5 +1,11 @@
 import React, { useCallback, useMemo } from "react";
-import { styled, Switch, Typography, useThemeProps } from "@mui/material";
+import {
+	styled,
+	Switch,
+	Theme,
+	Typography,
+	useThemeProps,
+} from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 import addSlotAttributes from "../../utils/internal/addSlotAttributes";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
@@ -146,6 +152,14 @@ export type InlineSwitchThemeProps = DistributiveOmit<
 	| "aria-describedby"
 >;
 
+// the opacity MUI's Switch fades a disabled track to
+const disabledTrackOpacity = (theme: Theme) =>
+	theme.vars
+		? theme.vars.opacity.switchTrackDisabled
+		: theme.palette.mode === "light"
+			? 0.12
+			: 0.2;
+
 const AntSwitch = styled(Switch, { name: "CcInlineSwitch", slot: "switch" })(
 	({ theme }) => ({
 		width: 35,
@@ -163,6 +177,14 @@ const AntSwitch = styled(Switch, { name: "CcInlineSwitch", slot: "switch" })(
 			// MUI widens the input past the thumb and lets the root clip it to the
 			// track; the root no longer clips, so the input covers just the track
 			"& .MuiSwitch-input": { left: 0, width: 35 },
+			// disabled, the whole track fades, its edge too, as MUI's Switch fades its
+			// track by default. With the theme's focusVisible, MUI's Switch fades only the
+			// track's background, in a color of its own, which would leave the edge at
+			// full strength
+			"&.Mui-disabled + .MuiSwitch-track": {
+				opacity: disabledTrackOpacity(theme),
+				backgroundColor: (theme.vars || theme).palette.background.paper,
+			},
 			"&.Mui-checked": {
 				transform: "translateX(18px)",
 				// the color for content on primary.main: at least 3:1 against the track
@@ -173,13 +195,11 @@ const AntSwitch = styled(Switch, { name: "CcInlineSwitch", slot: "switch" })(
 					backgroundColor: (theme.vars || theme).palette.primary.main,
 					borderColor: (theme.vars || theme).palette.primary.main,
 				},
-				// as faint as the unchecked track while disabled, like MUI's Switch
+				// as faint as the unchecked track while disabled, in its own color, which
+				// MUI's Switch with the theme's focusVisible would replace by a faint one
 				"&.Mui-disabled + .MuiSwitch-track": {
-					opacity: theme.vars
-						? theme.vars.opacity.switchTrackDisabled
-						: theme.palette.mode === "light"
-							? 0.12
-							: 0.2,
+					opacity: disabledTrackOpacity(theme),
+					backgroundColor: (theme.vars || theme).palette.primary.main,
 				},
 			},
 			// keyboard focus: with the theme's focusVisible MUI draws its own ring on
@@ -401,7 +421,9 @@ const InlineSwitch = (inProps: InlineSwitchProps) => {
  * The switch takes its colors from the theme's palette, through its CSS
  * variables if it has them: off, a `text.secondary` thumb on a
  * `background.paper` track with a `text.secondary` edge; on, a
- * `primary.contrastText` thumb on a `primary.main` track. `styleOverrides.switch`
- * can change them.
+ * `primary.contrastText` thumb on a `primary.main` track. Disabled, the whole
+ * track fades, its edge too, to the opacity MUI's Switch gives a disabled track
+ * (0.12 in the light palette, 0.2 in the dark one), also with the theme's
+ * `focusVisible`. `styleOverrides.switch` can change them.
  */
 export default React.memo(InlineSwitch) as typeof InlineSwitch;

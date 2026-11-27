@@ -663,6 +663,91 @@ export const Issue3465Item13ColorsFollowTheColorScheme: Story = {
 	},
 };
 
+const darkRingTheme = createTheme({
+	palette: { mode: "dark" },
+	focusVisible: true,
+});
+
+/** An rgb() color with its channels rounded to whole numbers */
+const rounded = (rgb: string) =>
+	rgb.replace(/[\d.]+/g, (v) => String(Math.round(Number(v))));
+
+/**
+ * The colors a track shows over an opaque page: its fill, and its edge drawn over
+ * the fill, both faded by the track's opacity
+ */
+const shownTrack = (track: CSSStyleDeclaration, page: string) => {
+	const fade = (color: string) => {
+		const [r, g, b] = (color.match(/[\d.]+/g) ?? []).map(Number);
+		return rounded(over(`rgba(${r}, ${g}, ${b}, ${track.opacity})`, page));
+	};
+	const fill = over(track.backgroundColor, page);
+	return { fill: fade(fill), edge: fade(over(track.borderTopColor, fill)) };
+};
+
+export const Issue3465Item22DisabledSwitchFadesWithFocusVisibleTheme: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3465-ITEM-22: with MUI's opt-in `createTheme({ focusVisible: true })`, MUI fades a disabled switch's track by its background instead of its opacity, so a disabled off switch keeps a grey track with an edge at full strength. Expected: every state, the disabled ones included, looks as with the default theme, in the light (left pair) and the dark palette (right pair).",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ display: "flex" }}>
+			<SwitchStates id="light" background="#fff" color="rgba(0, 0, 0, 0.87)" />
+			<ThemeProvider theme={ringTheme}>
+				<SwitchStates
+					id="light-ring"
+					background="#fff"
+					color="rgba(0, 0, 0, 0.87)"
+				/>
+			</ThemeProvider>
+			<ThemeProvider theme={darkTheme}>
+				<SwitchStates
+					id="dark"
+					background={darkTheme.palette.background.default}
+					color={darkTheme.palette.text.primary}
+				/>
+			</ThemeProvider>
+			<ThemeProvider theme={darkRingTheme}>
+				<SwitchStates
+					id="dark-ring"
+					background={darkRingTheme.palette.background.default}
+					color={darkRingTheme.palette.text.primary}
+				/>
+			</ThemeProvider>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		for (const mode of ["light", "dark"]) {
+			for (const [state] of SWITCH_STATES) {
+				const plain = switchParts(canvasElement, mode, state);
+				const ring = switchParts(canvasElement, `${mode}-ring`, state);
+				const page = plain.page.backgroundColor;
+				await expect(ring.page.backgroundColor).toBe(page);
+				const shown = shownTrack(plain.track, page);
+				const shownWithRing = shownTrack(ring.track, page);
+				await expect(shownWithRing.fill, `${mode}, ${state}: track`).toBe(
+					shown.fill,
+				);
+				await expect(shownWithRing.edge, `${mode}, ${state}: track edge`).toBe(
+					shown.edge,
+				);
+				await expect(
+					ring.thumb.backgroundColor,
+					`${mode}, ${state}: thumb`,
+				).toBe(plain.thumb.backgroundColor);
+				await expect(ring.label.color, `${mode}, ${state}: label`).toBe(
+					plain.label.color,
+				);
+			}
+		}
+	},
+};
+
 const LONG_COMPOUND =
 	"Medizinproduktebetreiberverordnungskonformitätsbescheinigungen anzeigen";
 
