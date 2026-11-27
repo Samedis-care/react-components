@@ -11,7 +11,14 @@ import TypeIds from "../TypeIds";
 type OmitProperties = "selected" | "onChange" | "readOnly" | "model";
 
 /**
- * Renders TypeEnum as drop-down selector (with search)
+ * Renders an ids field (TypeIds) editable as a BackendDataGridMultiSelect over the
+ * field's relation model (getRelationModel): a grid with a checkbox per record. It
+ * passes the field's label, value, onChange and read-only state, and puts the relation
+ * model's query key (getReactQueryKeyFetchAll: its name and cache keys) in front of
+ * forceRefreshToken, so a relation model for other data (other cache keys, e.g. built
+ * from other record values through getRelationModelValues) reloads the rows, while one
+ * rebuilt for the same data (e.g. with the labels of another language) keeps them
+ * without a request.
  */
 class RendererBackendDataGridMultiSelect<
 	M extends ModelUnknown,
@@ -21,6 +28,11 @@ class RendererBackendDataGridMultiSelect<
 		OmitProperties
 	>;
 
+	/**
+	 * @param props The props of the BackendDataGridMultiSelect, except those it takes
+	 *              from the field (selected, onChange, readOnly, model); a
+	 *              forceRefreshToken is put after the relation model's query key
+	 */
 	constructor(
 		props?: Omit<BackendDataGridMultiSelectProps<M>, OmitProperties>,
 	) {
@@ -78,6 +90,12 @@ class RendererBackendDataGridMultiSelect<
 						onChange={(value) => handleChange(field, value)}
 						readOnly={visibility.readOnly}
 						{...this.props}
+						// a relation model for other data (other cache keys) reloads the rows,
+						// one rebuilt for the same data keeps them
+						forceRefreshToken={
+							JSON.stringify(relationModel.getReactQueryKeyFetchAll()) +
+							(this.props?.forceRefreshToken ?? "")
+						}
 					/>
 					<FormHelperTextCC error={!!errorMsg} warning={!!warningMsg}>
 						{errorMsg || warningMsg}

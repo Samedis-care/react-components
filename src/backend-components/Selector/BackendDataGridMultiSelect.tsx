@@ -77,12 +77,48 @@ export interface BackendDataGridMultiSelectProps<
 	| "getRowLabel"
 > {
 	/**
-	 * The model to load data from. The grid's row counts follow its connector's
-	 * ResponseMeta: with `filteredRows`, `totalRows` is the whole collection and
-	 * `filteredRows` the records that match the search and filters; without it,
-	 * `totalRows` is the matching records.
+	 * The model: its fields give the columns and its index loads the rows. The grid's
+	 * row counts follow its connector's ResponseMeta: with `filteredRows`, `totalRows`
+	 * is the whole collection and `filteredRows` the records that match the search and
+	 * filters; without it, `totalRows` is the matching records.
+	 *
+	 * A new instance applies at once to the columns (headers, filters, sorting) and to
+	 * the loads from then on, but the rows already loaded stay and nothing is
+	 * requested: they load through the new instance at the next reload (a search,
+	 * filter or sort change, or forceRefreshToken). That suits a new instance for the
+	 * same data, e.g. a model rebuilt on useTranslation's t after a language change:
+	 * its headers show without a request.
+	 *
+	 * A model for other data (another tenant, parent record or fixed filter) needs the
+	 * field remounted with a key that names it (e.g. the tenant's id), or a
+	 * forceRefreshToken change in the same render. A key shows none of the old rows:
+	 * the search, filters, sort and scroll position start over. A forceRefreshToken
+	 * change keeps the search, filters and sort, and the old rows show until the
+	 * reload starts (after the grid's reload delay, as for a search). Without either,
+	 * the old rows stay under the new model: a tick on one of them reports its id
+	 * through onChange, and the pages loaded on scrolling and select all come from the
+	 * new model's data. selected stays in every case: it is the app's value, so clear
+	 * or change it when the data changes. As a form field
+	 * (ModelDataTypeBackendDataGridMultiSelectRenderer) the field changes
+	 * forceRefreshToken itself when the relation model's name or cache keys change.
+	 * @remarks Pass a stable instance, memoized on what it depends on (e.g. a tenant
+	 *          and useTranslation's t). A model whose labels change, e.g. with the
+	 *          language, has to be a new instance. The loaded rows' cells render
+	 *          through the model they were loaded with: they render again in
+	 *          components-care's current language when it changes, but a text that
+	 *          model takes from the app, e.g. an enum label translated with
+	 *          useTranslation's t, keeps the language of the load until the next
+	 *          reload.
 	 */
 	model: M;
+	/**
+	 * Changing it reloads the rows through the model's index, as a search change does
+	 * (DataGridProps.forceRefreshToken): the search, filters and sort stay, and the
+	 * records selected then are listed first (see selected). Change it after the
+	 * records changed outside the field, and in the same render as a model for other
+	 * data (see model).
+	 */
+	forceRefreshToken?: string;
 	/**
 	 * The text that identifies a row to assistive technology, e.g. a person's
 	 * name: the row's checkbox is named after it ("Select Carol Jones") and a
