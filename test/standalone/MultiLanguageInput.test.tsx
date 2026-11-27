@@ -553,6 +553,255 @@ describe("bugs", () => {
 		expect(labelEl).toHaveAttribute("data-shrink", "true");
 	});
 
+	it("[ISSUE-3486-ITEM-6] keeps ids unique and shows the helper text once when the languages are expanded", () => {
+		const { container } = render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				label="Title"
+				name="title"
+				id="title"
+				helperText="Max 20 chars"
+				values={{}}
+				onChange={noop}
+			/>,
+		);
+		fireEvent.click(toggle());
+		const ids = Array.from(container.querySelectorAll("[id]")).map(
+			(el) => el.id,
+		);
+		expect(ids).toEqual(Array.from(new Set(ids)));
+		expect(screen.getAllByText("Max 20 chars")).toHaveLength(1);
+	});
+
+	it("[ISSUE-3486-ITEM-6] gives the default language's input the id, and the other languages' inputs the id followed by their language", () => {
+		const { container, rerender } = render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				label="Title"
+				name="title"
+				id="title"
+				values={{}}
+				onChange={noop}
+			/>,
+		);
+		fireEvent.click(toggle());
+		expect(field("title-en")).toHaveAttribute("id", "title");
+		expect(field("title-de")).toHaveAttribute("id", "title-de");
+		expect(field("title-fr")).toHaveAttribute("id", "title-fr");
+		// the label is the default language's field's alone
+		expect(container.querySelector("label")).toHaveAttribute("for", "title");
+		// the id moves with the default language
+		rerender(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				defaultLanguage="de"
+				label="Title"
+				name="title"
+				id="title"
+				values={{}}
+				onChange={noop}
+			/>,
+		);
+		expect(field("title-de")).toHaveAttribute("id", "title");
+		expect(field("title-en")).toHaveAttribute("id", "title-en");
+	});
+
+	it("[ISSUE-3486-ITEM-6] shows the helper text under the last field shown, and describes every field with it", () => {
+		render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				label="Title"
+				name="title"
+				id="title"
+				helperText="Max 20 chars"
+				values={{}}
+				onChange={noop}
+			/>,
+		);
+		const helper = () => screen.getByText("Max 20 chars");
+		const formControl = (name: string) =>
+			field(name)!.closest<HTMLElement>(".MuiFormControl-root");
+		expect(formControl("title-en")).toContainElement(helper());
+		expect(field("title-en")).toHaveAccessibleDescription("Max 20 chars");
+		fireEvent.click(toggle());
+		expect(screen.getAllByText("Max 20 chars")).toHaveLength(1);
+		expect(formControl("title-fr")).toContainElement(helper());
+		expect(helper()).toHaveAttribute("id", "title-helper-text");
+		for (const name of ["title-en", "title-de", "title-fr"]) {
+			expect(field(name)).toHaveAccessibleDescription("Max 20 chars");
+		}
+		// collapsed again, it is back under the default language's field
+		fireEvent.click(toggle());
+		expect(formControl("title-en")).toContainElement(helper());
+		expect(field("title-en")).toHaveAccessibleDescription("Max 20 chars");
+	});
+
+	it("[ISSUE-3486-ITEM-6] keeps ids unique and every field described by the helper text without an id", () => {
+		// two fields without an id on one form
+		const { container } = render(
+			<>
+				<MultiLanguageInput
+					enabledLanguages={["en", "de", "fr"]}
+					label="Title"
+					name="title"
+					helperText="Max 20 chars"
+					values={{}}
+					onChange={noop}
+				/>
+				<MultiLanguageInput
+					enabledLanguages={["en", "de", "fr"]}
+					label="Subtitle"
+					name="subtitle"
+					helperText="Max 40 chars"
+					values={{}}
+					onChange={noop}
+				/>
+			</>,
+		);
+		for (const button of screen.getAllByRole("button", {
+			name: /Show translations/,
+		})) {
+			fireEvent.click(button);
+		}
+		const ids = Array.from(container.querySelectorAll("[id]")).map(
+			(el) => el.id,
+		);
+		expect(ids).toEqual(Array.from(new Set(ids)));
+		expect(screen.getAllByText("Max 20 chars")).toHaveLength(1);
+		for (const lang of ["en", "de", "fr"]) {
+			expect(field(`title-${lang}`)).toHaveAccessibleDescription(
+				"Max 20 chars",
+			);
+			expect(field(`subtitle-${lang}`)).toHaveAccessibleDescription(
+				"Max 40 chars",
+			);
+		}
+	});
+
+	it("[ISSUE-3486-ITEM-6] describes the fields with the helper text first, then with an aria-describedby given in slotProps.htmlInput", () => {
+		const languages: Lang[] = ["en", "de", "fr"];
+		const Field = (props: { helperText?: string }) => (
+			<>
+				<span id="extra">Extra</span>
+				<MultiLanguageInput
+					enabledLanguages={languages}
+					label="Title"
+					name="title"
+					id="title"
+					helperText={props.helperText}
+					values={{}}
+					onChange={noop}
+					slotProps={{ htmlInput: { "aria-describedby": "extra" } }}
+				/>
+			</>
+		);
+		const { rerender } = render(<Field helperText="Hint" />);
+		fireEvent.click(toggle());
+		for (const lang of languages) {
+			expect(field(`title-${lang}`)).toHaveAttribute(
+				"aria-describedby",
+				"title-helper-text extra",
+			);
+			expect(field(`title-${lang}`)).toHaveAccessibleDescription("Hint Extra");
+		}
+		// without a helper text, the given ids alone
+		rerender(<Field />);
+		for (const lang of languages) {
+			expect(field(`title-${lang}`)).toHaveAttribute(
+				"aria-describedby",
+				"extra",
+			);
+		}
+	});
+
+	it("[ISSUE-3486-ITEM-6] makes ids given in slotProps unique per language field, and keeps the helper text's", () => {
+		const { container, rerender } = render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				label="Title"
+				name="title"
+				helperText="Hint"
+				values={{}}
+				onChange={noop}
+				slotProps={{
+					root: { id: "root" } as object,
+					input: () => ({ id: "input" }),
+					formHelperText: () => ({ id: "hint" }) as object,
+				}}
+			/>,
+		);
+		fireEvent.click(toggle());
+		expect(field("title-en")).toHaveAttribute("id", "input");
+		expect(field("title-de")).toHaveAttribute("id", "input-de");
+		expect(field("title-fr")).toHaveAttribute("id", "input-fr");
+		expect(
+			Array.from(container.querySelectorAll(".MuiFormControl-root")).map(
+				(el) => el.id,
+			),
+		).toEqual(["root", "root-de", "root-fr"]);
+		// the helper text is shown once, with its id, and describes every field
+		expect(screen.getByText("Hint")).toHaveAttribute("id", "hint");
+		for (const name of ["title-en", "title-de", "title-fr"]) {
+			expect(field(name)).toHaveAttribute("aria-describedby", "hint");
+		}
+		rerender(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				label="Title"
+				name="title"
+				values={{}}
+				onChange={noop}
+				slotProps={{ htmlInput: { id: "html" } }}
+			/>,
+		);
+		expect(field("title-en")).toHaveAttribute("id", "html");
+		expect(field("title-de")).toHaveAttribute("id", "html-de");
+		expect(field("title-fr")).toHaveAttribute("id", "html-fr");
+	});
+
+	it("[ISSUE-3486-ITEM-6] points inputRef at the default language's input, while the other languages are shown and after they are hidden again", () => {
+		const ref = React.createRef<HTMLInputElement>();
+		render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				label="Title"
+				name="title"
+				values={{}}
+				onChange={noop}
+				inputRef={ref}
+			/>,
+		);
+		expect(ref.current).toBe(field("title-en"));
+		fireEvent.click(toggle());
+		expect(ref.current).toBe(field("title-en"));
+		fireEvent.click(toggle());
+		expect(ref.current).toBe(field("title-en"));
+	});
+
+	it("[ISSUE-3486-ITEM-6] keeps the id, the helper text and inputRef on the multiline textarea, whichever language it edits", () => {
+		const ref = React.createRef<HTMLTextAreaElement>();
+		render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				label="Description"
+				name="desc"
+				id="desc"
+				helperText="Hint"
+				multiline
+				values={{}}
+				onChange={noop}
+				inputRef={ref}
+			/>,
+		);
+		fireEvent.click(labelCode("de"));
+		const textarea = field("desc-de")!;
+		expect(textarea.tagName).toBe("TEXTAREA");
+		expect(textarea).toHaveAttribute("id", "desc");
+		expect(ref.current).toBe(textarea);
+		expect(screen.getAllByText("Hint")).toHaveLength(1);
+		expect(textarea).toHaveAccessibleDescription("Hint");
+	});
+
 	it("[ISSUE-3486-ITEM-9] exposes the multiline language codes as focusable controls with the active one marked", () => {
 		render(
 			<MultiLanguageInput

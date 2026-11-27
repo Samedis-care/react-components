@@ -141,6 +141,16 @@ const meta: Meta<typeof MultiLanguageInput> = {
 				"One textarea whose language is switched with the language buttons below it, instead of one field per language",
 			control: "boolean",
 		},
+		id: {
+			description:
+				"The id of the default language's input (multiline: the textarea); the other languages' inputs get it followed by their language, e.g. title-de",
+			control: "text",
+		},
+		helperText: {
+			description:
+				"Shown once, under the last language field shown (multiline: under the textarea), and describes every language field",
+			control: "text",
+		},
 		required: {
 			description:
 				"Marks the default language's field required (asterisk, native required); validates nothing, pair it with validateLocalizedPresenceFor([defaultLanguage])",
@@ -286,6 +296,42 @@ export const Issue3486Item5SlotProps: Story = {
 				.closest(".MuiInputBase-root")!
 				.querySelector('[data-testid="TitleIcon"]'),
 		).not.toBeNull();
+	},
+};
+
+export const Issue3486Item6HelperTextOnce: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3486-ITEM-6: with an `id` and a `helperText`, the expanded fields keep unique ids (`title` on the default language's input, `title-de` and `title-fr` on the others), and the helper text shows once, under the last field, and describes every field.",
+			},
+		},
+	},
+	args: {
+		id: "title",
+		helperText: "Up to 20 characters per language",
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: TOGGLE }));
+		const french = await canvas.findByRole("textbox", {
+			name: "Title (French)",
+		});
+		const helpers = canvas.getAllByText("Up to 20 characters per language");
+		await expect(helpers).toHaveLength(1);
+		// under the last field
+		await expect(helpers[0].getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			french.getBoundingClientRect().bottom,
+		);
+		for (const name of [
+			"Title (English)",
+			"Title (German)",
+			"Title (French)",
+		]) {
+			await expect(
+				canvas.getByRole("textbox", { name }),
+			).toHaveAccessibleDescription("Up to 20 characters per language");
+		}
 	},
 };
 

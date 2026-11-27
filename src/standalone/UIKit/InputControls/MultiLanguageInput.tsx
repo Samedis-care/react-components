@@ -220,6 +220,12 @@ export type MultiLanguageInputSupportedLanguages =
  * `htmlInput` gets the `aria-label` that names a field without a visible label
  * after its language (see `label`), in place of one given there; `inputLabel`
  * gets `shrink: true` in multiline mode.
+ *
+ * An `id` given in `root`, `input` or `htmlInput` stays on the default
+ * language's field; the other languages' fields get it followed by their
+ * language, as with `id`. `formHelperText` applies to the one helper text (see
+ * `helperText`), and an `aria-describedby` in `htmlInput` describes every field
+ * after the helper text.
  */
 export type MultiLanguageInputProps = Omit<
 	TextFieldProps,
@@ -231,6 +237,9 @@ export type MultiLanguageInputProps = Omit<
 	| "name"
 	| "required"
 	| "fullWidth"
+	| "id"
+	| "helperText"
+	| "inputRef"
 > & {
 	/**
 	 * The languages that can be edited: the default language first, then the
@@ -308,6 +317,31 @@ export type MultiLanguageInputProps = Omit<
 	 */
 	name?: string;
 	/**
+	 * The id of the default language's input (in multiline mode, of the
+	 * textarea), which the label points to. The other languages' inputs get the
+	 * id followed by their language, e.g. `title-de` next to `title`, and the
+	 * helper text gets the id followed by `-helper-text`. Without an id, one is
+	 * generated.
+	 * @default undefined
+	 */
+	id?: string;
+	/**
+	 * Text below the fields, e.g. a hint on the expected text. Shown once,
+	 * under the last language field shown: in single-line mode under the other
+	 * languages' fields while they are shown, otherwise under the default
+	 * language's field; in multiline mode under the textarea. It describes
+	 * every language field (`aria-describedby`).
+	 * @default undefined
+	 */
+	helperText?: React.ReactNode;
+	/**
+	 * Ref to the default language's `<input>` (in multiline mode, to the
+	 * `<textarea>`, whichever language it edits). The other languages' inputs
+	 * get no ref.
+	 * @default undefined
+	 */
+	inputRef?: TextFieldProps["inputRef"];
+	/**
 	 * Marks the default language's field as required: an asterisk after the
 	 * label and the native `required` attribute (in multiline mode while the
 	 * default language is shown). Display only, like MUI's `required`: nothing
@@ -383,6 +417,31 @@ const TranslateButton = styled(IconButton)(({ theme }) => ({
  */
 const hasText = (text: string | null | undefined) => !!text?.trim();
 
+/**
+ * The id a language field takes from a slot that every field gets: the id
+ * given there followed by `suffix` (the field's language, e.g. "-de"), so each
+ * field's id is its own
+ * @param props The caller's props of the slot
+ * @param suffix "" on the default language's field, which keeps the id
+ * @returns `{ id }` to spread over the slot's props, or nothing
+ */
+const suffixedId = (props: object | undefined, suffix: string) =>
+	suffix && props && "id" in props && typeof props.id === "string" && props.id
+		? { id: `${props.id}${suffix}` }
+		: undefined;
+
+/**
+ * A field's `aria-describedby`: the helper text first, as it is shown, then
+ * the ids given in `slotProps.htmlInput`, each once
+ * @param helperTextId The id of the helper text
+ * @param given The `aria-describedby` given in `slotProps.htmlInput`
+ */
+const describedBy = (helperTextId: string, given: unknown) => {
+	const ids =
+		typeof given === "string" ? given.split(/\s+/).filter(Boolean) : [];
+	return (ids.includes(helperTextId) ? ids : [helperTextId, ...ids]).join(" ");
+};
+
 /** The field's language name, read with its label but not shown */
 const LabelLanguageName = styled("span")(visuallyHidden);
 
@@ -428,6 +487,9 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 		warning,
 		dirty,
 		autoFocus,
+		id,
+		helperText,
+		inputRef,
 		...textFieldProps
 	} = props;
 	const { t } = useCCLanguagesTranslations();
@@ -476,6 +538,18 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 	// names the fields the toggle shows, for its aria-controls; unique per
 	// instance, so two fields on a form don't claim the same id
 	const otherLanguagesId = useId();
+	// the default language's input's id; the other inputs add their language.
+	// Generated without an id, so the helper text's id is known
+	const generatedId = useId();
+	const fieldId = id || generatedId;
+	// the helper text is shown once, under the last field shown: the last
+	// other language's while those are shown, else the first field's
+	const otherLanguages = languages.filter((lng) => lng !== defaultLanguage);
+	const helperTextLanguage =
+		(!textFieldProps.multiline &&
+			expanded &&
+			otherLanguages[otherLanguages.length - 1]) ||
+		activeLanguage;
 	// the toggle says which field it belongs to: a form with a localized title
 	// and description has two buttons that would otherwise read the same
 	const toggleLabel = label
@@ -555,6 +629,13 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 	// the caller's slotProps, which every language field gets
 	const ownSlotProps = textFieldProps.slotProps;
 
+	// what a field appends to the ids given: nothing on the first field (the
+	// default language's, or the multiline textarea), which keeps them, its
+	// language on the others
+	const getIdSuffix = (lang: MultiLanguageInputSupportedLanguages | null) =>
+		lang === activeLanguage ? "" : `-${lang}`;
+	const helperTextId = `${fieldId}-helper-text`;
+
 	// lang null: no language is enabled, so the field is shown disabled, with
 	// nothing to name it after, save to or switch to
 	const renderLanguage = (
@@ -589,8 +670,20 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 			value={(lang && values[lang]) ?? ""}
 			onChange={lang ? handleChange : undefined}
 			name={lang ? `${name ?? "mli"}-${lang}` : undefined}
+			id={fieldId + getIdSuffix(lang)}
+			inputRef={lang === activeLanguage ? inputRef : undefined}
+			helperText={lang === helperTextLanguage ? helperText : undefined}
 			slotProps={{
 				...ownSlotProps,
+				root: (state) => {
+					const own = accessSlotProps(state, ownSlotProps?.root);
+					return { ...own, ...suffixedId(own, getIdSuffix(lang)) };
+				},
+				// one id for the one helper text, whichever field shows it
+				formHelperText: (state) => ({
+					id: helperTextId,
+					...accessSlotProps(state, ownSlotProps?.formHelperText),
+				}),
 				inputLabel: (state) => ({
 					...accessSlotProps(state, ownSlotProps?.inputLabel),
 					// a multiline field keeps its label shrunk, whatever the caller says
@@ -598,9 +691,23 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 				}),
 				htmlInput: (state) => {
 					const ariaLabel = getFieldAriaLabel(lang);
+					const own = accessSlotProps(state, ownSlotProps?.htmlInput);
+					// the helper text describes every field, not only the one
+					// that shows it
+					const shownHelperTextId = helperText
+						? (accessSlotProps(state, ownSlotProps?.formHelperText)?.id ??
+							helperTextId)
+						: undefined;
 					return {
-						...accessSlotProps(state, ownSlotProps?.htmlInput),
+						...own,
 						...(ariaLabel && { "aria-label": ariaLabel }),
+						...suffixedId(own, getIdSuffix(lang)),
+						...(shownHelperTextId && {
+							"aria-describedby": describedBy(
+								shownHelperTextId,
+								own?.["aria-describedby"],
+							),
+						}),
 					};
 				},
 				// the language code first and the translate button last, the
@@ -609,6 +716,7 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 					const own = accessSlotProps(state, ownSlotProps?.input);
 					return {
 						...own,
+						...suffixedId(own, getIdSuffix(lang)),
 						startAdornment:
 							lang && !textFieldProps.multiline ? (
 								<>
