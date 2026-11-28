@@ -477,6 +477,8 @@
 				"step2": "Подключить данные",
 				"step3": "Проверка и обзор",
 				"step4": "Импортировать данные",
+				"step_heading": "Шаг {{INDEX}} из {{TOTAL}}: {{STEP}}",
+				"step_completed": "завершён",
 				"source_fields": "Исходные поля",
 				"source_field": "Поле",
 				"source_field_type": "Типы данных",

@@ -471,6 +471,8 @@
 				"step2": "Connecter les données",
 				"step3": "Validation et examen",
 				"step4": "Importer des données",
+				"step_heading": "Étape {{INDEX}} sur {{TOTAL}} : {{STEP}}",
+				"step_completed": "terminée",
 				"source_fields": "Champs sources",
 				"source_field": "Champ",
 				"source_field_type": "Types de données",

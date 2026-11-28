@@ -271,7 +271,8 @@ const Step2ConnectData = (props: CrudImporterStepProps) => {
 		<Grid container spacing={2}>
 			<Grid size={6}>
 				<Box sx={{ mb: 2 }}>
-					<Typography variant={"h5"}>
+					{/* one level below the step's heading (an h2 in CrudImport) */}
+					<Typography variant={"h5"} component={"h3"}>
 						{t("backend-components.crud.import.source_fields")}
 					</Typography>
 				</Box>
@@ -304,7 +305,7 @@ const Step2ConnectData = (props: CrudImporterStepProps) => {
 			</Grid>
 			<Grid size={6}>
 				<Box sx={{ mb: 2 }}>
-					<Typography variant={"h5"}>
+					<Typography variant={"h5"} component={"h3"}>
 						{t("backend-components.crud.import.destination_fields")}
 					</Typography>
 				</Box>

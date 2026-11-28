@@ -215,7 +215,7 @@ export const Issue3508Item23FocusGoesToTheStepAndBackToNextAndFinish: StoryObj =
 			await userEvent.keyboard("{Enter}");
 			const upload = await canvas.findByRole(
 				"group",
-				{ name: "Upload data" },
+				{ name: "Step 1 of 3: Upload data" },
 				LOAD,
 			);
 			await waitFor(() => expect(upload).toHaveFocus());
@@ -273,7 +273,7 @@ export const Issue3508Item23FocusStaysOnAReviewWithErrors: StoryObj = {
 		await userEvent.keyboard("{Enter}");
 		const review = await canvas.findByRole(
 			"group",
-			{ name: "Validation & Review" },
+			{ name: "Step 2 of 3: Validation & Review" },
 			LOAD,
 		);
 		// the review is done (its grid is shown) and has an error
@@ -333,7 +333,7 @@ export const Issue3508Item23FocusReturnsToNextAfterASlowReview: StoryObj = {
 		await userEvent.keyboard("{Enter}");
 		const review = await canvas.findByRole(
 			"group",
-			{ name: "Validation & Review" },
+			{ name: "Step 2 of 3: Validation & Review" },
 			LOAD,
 		);
 		await expect(next()).toBeDisabled();
@@ -342,6 +342,98 @@ export const Issue3508Item23FocusReturnsToNextAfterASlowReview: StoryObj = {
 		await canvas.findByText("ada@example.com", undefined, LOAD);
 		await waitFor(() => expect(next()).toBeEnabled(), LOAD);
 		await expect(next()).toHaveFocus();
+	},
+};
+
+/**
+ * ISSUE-3508-ITEM-24: screen readers are told which step is current and which are completed,
+ * each step has a heading ("Step 2 of 4: Connect data") that names its group, and a step
+ * change is announced: in a status message when the focus stays on Next, through the
+ * step's name when the step takes the focus. The heading, the status and the "completed"
+ * of the stepper are visually hidden, inside the wizard. The play ends on Connect data, so
+ * axe checks its headings (level 3, below the step's level 2).
+ */
+export const Issue3508Item24StepsAreAnnouncedAndHaveHeadings: StoryObj = {
+	render: () => <ImporterStory guided={false} />,
+	parameters: { a11y: { test: "error" } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const upload = await canvas.findByRole(
+			"group",
+			{ name: "Step 1 of 4: Upload data" },
+			LOAD,
+		);
+		const heading = canvas.getByRole("heading", {
+			level: 2,
+			name: "Step 1 of 4: Upload data",
+		});
+		await expect(heading.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+		await expect(edgesPast(heading, upload)).toEqual([]);
+		const stepper =
+			canvasElement.querySelector<HTMLElement>(".MuiStepper-root")!;
+		const current = () =>
+			stepper.querySelectorAll<HTMLElement>('[aria-current="step"]');
+		await expect(current()).toHaveLength(1);
+		await expect(current()[0]).toHaveTextContent("Upload data");
+		const firstLabel = canvas.getByText("Upload data", {
+			selector: ".MuiStepLabel-label",
+		});
+		const firstLabelWidth = firstLabel.getBoundingClientRect().width;
+
+		const next = () => canvas.getByRole("button", { name: "Next" });
+		await pickFile(canvasElement);
+		await waitFor(() => expect(next()).toBeEnabled(), LOAD);
+		next().focus();
+		await userEvent.keyboard("{Enter}");
+		await canvas.findByText('record["First name"]', undefined, LOAD);
+		// Next stays enabled and keeps the focus, so a status message names the new step
+		await expect(next()).toHaveFocus();
+		const status = await canvas.findByText("Step 2 of 4: Connect data", {
+			selector: "[role=status]",
+		});
+		await expect(status.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+		await expect(current()).toHaveLength(1);
+		await expect(current()[0]).toHaveTextContent("Connect data");
+		// the completed step says so in text, which takes no room
+		const completed = canvas.getByText("completed");
+		await expect(firstLabel).toContainElement(completed);
+		await expect(completed.getBoundingClientRect().width).toBeLessThanOrEqual(
+			1,
+		);
+		await expect(firstLabel.getBoundingClientRect().width).toBeCloseTo(
+			firstLabelWidth,
+			0,
+		);
+
+		// Back is disabled on the upload: the step takes the focus, and its name is read
+		canvas.getByRole("button", { name: "Back" }).focus();
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("group", { name: "Step 1 of 4: Upload data" }),
+			).toHaveFocus(),
+		);
+		await expect(status).toBeEmptyDOMElement();
+
+		// Next again: Connect data, with its headings one level below the step's
+		next().focus();
+		await userEvent.keyboard("{Enter}");
+		const connect = await canvas.findByRole(
+			"group",
+			{ name: "Step 2 of 4: Connect data" },
+			LOAD,
+		);
+		await expect(status).toHaveTextContent("Step 2 of 4: Connect data");
+		await expect(
+			within(connect)
+				.getAllByRole("heading")
+				.map((h) => [h.tagName, h.textContent]),
+		).toEqual([
+			["H2", "Step 2 of 4: Connect data"],
+			["H3", "Source fields"],
+			["H3", "Destination fields"],
+		]);
+		await expect(pageScrollsSideways()).toBe(false);
 	},
 };
 

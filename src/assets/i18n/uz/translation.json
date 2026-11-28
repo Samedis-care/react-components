@@ -465,6 +465,8 @@
 				"step2": "Ma'lumotlarni ulash",
 				"step3": "Tasdiqlash va ko'rib chiqish",
 				"step4": "Ma'lumotlarni import qilish",
+				"step_heading": "{{TOTAL}} ta qadamdan {{INDEX}}-qadam: {{STEP}}",
+				"step_completed": "yakunlangan",
 				"source_fields": "Manba maydonlari",
 				"source_field": "Maydon",
 				"source_field_type": "Ma'lumotlar turlari",

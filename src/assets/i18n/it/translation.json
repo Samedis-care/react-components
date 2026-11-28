@@ -471,6 +471,8 @@
 				"step2": "Collega dati",
 				"step3": "Validazione e revisione",
 				"step4": "Importa dati",
+				"step_heading": "Passaggio {{INDEX}} di {{TOTAL}}: {{STEP}}",
+				"step_completed": "completato",
 				"source_fields": "Campi di origine",
 				"source_field": "Campo",
 				"source_field_type": "Tipi di dati",

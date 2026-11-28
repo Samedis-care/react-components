@@ -465,6 +465,8 @@
 				"step2": "Connect data",
 				"step3": "Validation & Review",
 				"step4": "Import data",
+				"step_heading": "Step {{INDEX}} of {{TOTAL}}: {{STEP}}",
+				"step_completed": "completed",
 				"source_fields": "Source fields",
 				"source_field": "Field",
 				"source_field_type": "Data types",

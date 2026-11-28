@@ -2,7 +2,9 @@ import React, {
 	Dispatch,
 	SetStateAction,
 	useCallback,
+	useId,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -18,6 +20,7 @@ import {
 } from "../../../backend-integration";
 import { FileData } from "../../../standalone/FileUpload/Generic";
 import useCCTranslations from "../../../utils/useCCTranslations";
+import visuallyHidden from "../../../utils/internal/visuallyHidden";
 import { ValidationResult } from "../../Form";
 import { useCrudDispatchContext } from "../index";
 
@@ -92,7 +95,22 @@ const Wrapper = styled(Grid, { name: "CcCrudImport", slot: "wrapper" })({
 const StepContainer = styled(Grid, { name: "CcCrudImport", slot: "step" })({
 	// takes the focus on a step change only (tabIndex -1, not a tab stop): no focus ring
 	outline: "none",
+	// the box the visually hidden heading and status of the step are placed in
+	position: "relative",
 });
+
+const StepHeading = styled("h2", { name: "CcCrudImport", slot: "stepHeading" })(
+	visuallyHidden,
+);
+
+const StepStatus = styled("div", { name: "CcCrudImport", slot: "stepStatus" })(
+	visuallyHidden,
+);
+
+const StepCompleted = styled("span", {
+	name: "CcCrudImport",
+	slot: "stepCompleted",
+})(visuallyHidden);
 
 interface ConversionScript {
 	script?: string; // optional string version of scriptFn for eval. stored for text field
@@ -152,6 +170,7 @@ export const useCrudImportLogic = <M extends ModelUnknown>(
 	const { model, importConfig, updateKey } = props;
 	const guided = props.guided && importConfig;
 	const crudCtx = useCrudDispatchContext();
+	const { t } = useCCTranslations();
 
 	if (updateKey && !model.fields[updateKey]?.filterable) {
 		throw new Error("Update key not in model or not filterable");
@@ -178,6 +197,23 @@ export const useCrudImportLogic = <M extends ModelUnknown>(
 	});
 	const hasImportConfig = !!importConfig;
 
+	// the guided wizard has no Connect data
+	const skipsConnectData = !!guided;
+	const steps = useMemo(
+		() =>
+			IMPORT_STEPS.filter(
+				(_label, index) => !(skipsConnectData && index === 1),
+			),
+		[skipsConnectData],
+	);
+	const stepIndex =
+		skipsConnectData && activeStep > 1 ? activeStep - 1 : activeStep;
+	const stepHeading = t("backend-components.crud.import.step_heading", {
+		INDEX: stepIndex + 1,
+		TOTAL: steps.length,
+		STEP: t(IMPORT_STEPS[activeStep]),
+	});
+
 	// Keyboard focus on a step change. A step change can disable the Back or Next that
 	// was pressed (Back on the first step, Next until the review passed, Finish until the
 	// import is done), and a disabled button loses the focus to the page. Then the step
@@ -188,6 +224,12 @@ export const useCrudImportLogic = <M extends ModelUnknown>(
 	const pressedRef = useRef<HTMLElement | null>(null);
 	// the button whose focus the step took
 	const restoreRef = useRef<HTMLElement | null>(null);
+	// The step a status message announces: a step change that leaves the focus where it is
+	// (on the pressed Back or Next, which stays enabled) is announced there. When the step
+	// takes the focus, screen readers read its name instead, and the message is cleared.
+	const [announcedStep, setAnnouncedStep] = useState<number | null>(null);
+	// the step of the last commit
+	const committedStepRef = useRef(activeStep);
 	const rememberFocus = useCallback(() => {
 		const doc = stepRef.current?.ownerDocument ?? document;
 		const active = doc.activeElement;
@@ -195,27 +237,34 @@ export const useCrudImportLogic = <M extends ModelUnknown>(
 			active instanceof HTMLElement && active !== doc.body ? active : null;
 		restoreRef.current = null;
 	}, []);
-	// every commit: a button can be disabled after the step change (a review run again)
+	// every commit: a button can be disabled after the step change (a review run again).
+	// It sets the announced step only in a commit that changed the step or in which the step
+	// took the focus, neither of which repeats in the commit that update causes.
+	// eslint-disable-next-line react-hooks/exhaustive-deps
 	useLayoutEffect(() => {
+		const stepChanged = committedStepRef.current !== activeStep;
+		committedStepRef.current = activeStep;
 		const step = stepRef.current;
-		if (!step) return;
-		const active = step.ownerDocument.activeElement;
+		const active = step?.ownerDocument.activeElement;
 		const pressed = pressedRef.current;
-		if (pressed && !canHoldFocus(pressed)) {
+		if (step && pressed && !canHoldFocus(pressed)) {
 			pressedRef.current = null;
 			// the focus is still on the button (the browser moves it later) or fell to the page
 			// or to a container around the wizard; focus the user moved elsewhere stays there
 			if (!active || active === pressed || active.contains(step)) {
 				step.focus({ preventScroll: true });
 				restoreRef.current = pressed.isConnected ? pressed : null;
+				setAnnouncedStep(null);
+				return;
 			}
-			return;
+		} else if (step) {
+			const restore = restoreRef.current;
+			if (restore && canHoldFocus(restore)) {
+				restoreRef.current = null;
+				if (active === step) restore.focus();
+			}
 		}
-		const restore = restoreRef.current;
-		if (restore && canHoldFocus(restore)) {
-			restoreRef.current = null;
-			if (active === step) restore.focus();
-		}
+		if (stepChanged) setAnnouncedStep(activeStep);
 	});
 
 	const next = useCallback(() => {
@@ -243,12 +292,41 @@ export const useCrudImportLogic = <M extends ModelUnknown>(
 		 * For the element that holds the current step, which takes the keyboard focus when a
 		 * step change disables the focused Back or Next (Back on the first step, Next until the
 		 * review passed, Finish until the import is done). Give it `tabIndex={-1}`,
-		 * `role="group"` and the step's label as `aria-label`, so screen readers announce the
-		 * step. Once that Next or Finish is enabled again, and the focus is still on the step,
-		 * it gets the focus back. A focused button that stays enabled keeps the focus.
+		 * `role="group"` and name it by the step's heading (`aria-labelledby` the element
+		 * with stepHeading), so screen readers announce the step. Once that Next or Finish is
+		 * enabled again, and the focus is still on the step, it gets the focus back. A focused
+		 * button that stays enabled keeps the focus, and stepAnnouncement announces the step.
 		 * Without the ref, focus is left to the browser.
 		 */
 		stepRef,
+		/**
+		 * The translation keys of the steps the stepper shows, in order: IMPORT_STEPS, without
+		 * Connect data (`IMPORT_STEPS[1]`) in the guided wizard
+		 */
+		steps,
+		/**
+		 * The position of the current step in `steps`, from 0: the stepper's `activeStep`.
+		 * Mark that step with `aria-current="step"`, and the steps before it as completed in
+		 * text screen readers read (`backend-components.crud.import.step_completed`): the
+		 * stepper shows both only to the eye (by color, and a check icon hidden from assistive
+		 * technology).
+		 */
+		stepIndex,
+		/**
+		 * The heading of the current step, translated: "Step 2 of 4: Connect data", the number
+		 * and count of the steps the stepper shows. Render it as the step's heading (an `h2`
+		 * in CrudImport, visually hidden: the stepper shows the step), and name the step's
+		 * element (stepRef) by it.
+		 */
+		stepHeading,
+		/**
+		 * The text of a status message (`role="status"`) that announces a step change which
+		 * leaves the keyboard focus on the pressed Back or Next: stepHeading of the new step.
+		 * Empty when the wizard opens, and when the step took the focus (screen readers read
+		 * its name then). Render the status region all the time, also while it is empty, so
+		 * screen readers notice when the text changes.
+		 */
+		stepAnnouncement: announcedStep === activeStep ? stepHeading : "",
 	};
 };
 
@@ -266,7 +344,12 @@ const CrudImport = <M extends ModelUnknown>(props: CrudImportProps<M>) => {
 		prev,
 		finish,
 		stepRef,
+		steps,
+		stepIndex,
+		stepHeading,
+		stepAnnouncement,
 	} = useCrudImportLogic(props);
+	const headingId = useId();
 
 	return (
 		<Wrapper
@@ -280,16 +363,25 @@ const CrudImport = <M extends ModelUnknown>(props: CrudImportProps<M>) => {
 			wrap={"nowrap"}
 		>
 			<Grid>
-				<Stepper
-					activeStep={guided && activeStep > 1 ? activeStep - 1 : activeStep}
-				>
-					{IMPORT_STEPS.filter((label, index) => !(guided && index === 1)).map(
-						(label: string, index: number) => (
-							<Step key={index.toString(16)}>
-								<StepLabel>{t(label)}</StepLabel>
-							</Step>
-						),
-					)}
+				<Stepper activeStep={stepIndex}>
+					{steps.map((label, index) => (
+						<Step
+							key={index.toString(16)}
+							aria-current={index === stepIndex ? "step" : undefined}
+						>
+							<StepLabel>
+								{t(label)}
+								{index < stepIndex && (
+									<>
+										{" "}
+										<StepCompleted>
+											{t("backend-components.crud.import.step_completed")}
+										</StepCompleted>
+									</>
+								)}
+							</StepLabel>
+						</Step>
+					))}
 				</Stepper>
 			</Grid>
 			<StepContainer
@@ -297,8 +389,9 @@ const CrudImport = <M extends ModelUnknown>(props: CrudImportProps<M>) => {
 				ref={stepRef}
 				tabIndex={-1}
 				role="group"
-				aria-label={t(IMPORT_STEPS[activeStep])}
+				aria-labelledby={headingId}
 			>
+				<StepHeading id={headingId}>{stepHeading}</StepHeading>
 				{activeStep === 0 && (
 					<Step1LoadData
 						model={model}
@@ -344,6 +437,7 @@ const CrudImport = <M extends ModelUnknown>(props: CrudImportProps<M>) => {
 						setState={setState}
 					/>
 				)}
+				<StepStatus role="status">{stepAnnouncement}</StepStatus>
 			</StepContainer>
 			<Grid>
 				<Grid container spacing={2}>

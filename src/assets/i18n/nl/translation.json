@@ -465,6 +465,8 @@
 				"step2": "Gegevens verbinden",
 				"step3": "Validatie & Beoordeling",
 				"step4": "Data importeren",
+				"step_heading": "Stap {{INDEX}} van {{TOTAL}}: {{STEP}}",
+				"step_completed": "voltooid",
 				"source_fields": "Bronvelden",
 				"source_field": "Veld",
 				"source_field_type": "Gegevenstypen",

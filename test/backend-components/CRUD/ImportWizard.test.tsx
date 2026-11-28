@@ -10,6 +10,7 @@ import {
 	importModel,
 	PEOPLE,
 	pickFile,
+	stepLabels,
 	wizardEl,
 	xlsxFile,
 } from "./importFixture";
@@ -23,6 +24,11 @@ const back = () => screen.getByRole("button", { name: "Back" });
 const upload = async (container: HTMLElement, rows: unknown[][] = PEOPLE) => {
 	pickFile(container, xlsxFile([["Data", rows]]));
 	await waitFor(() => expect(next()).toBeEnabled(), LOAD);
+};
+
+const GUIDED_CONFIG = {
+	first_name: (r: Record<string, unknown>) => r.n,
+	email: (r: Record<string, unknown>) => r.mail,
 };
 
 describe("CrudImport: bugs", () => {
@@ -150,5 +156,146 @@ describe("CrudImport: bugs", () => {
 		fireEvent.click(next());
 		expect(await screen.findByText("Carol", undefined, LOAD)).toBeVisible();
 		expect(screen.queryByText("Alice")).toBeNull();
+	});
+
+	it("[ISSUE-3508-ITEM-24] marks the current step with aria-current", async () => {
+		const { container } = renderPlain(wizardEl(importModel()));
+		await screen.findByText("Upload data", undefined, LOAD);
+		const list = container.querySelector(".MuiStepper-root")!;
+		expect(list.querySelector('[aria-current="step"]')).toHaveTextContent(
+			"Upload data",
+		);
+		await upload(container);
+		fireEvent.click(next());
+		await screen.findByText('record["n"]', undefined, LOAD);
+		expect(list.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+		expect(list.querySelector('[aria-current="step"]')).toHaveTextContent(
+			"Connect data",
+		);
+	});
+
+	it("[ISSUE-3508-ITEM-24] says which steps are completed in the text of the stepper", async () => {
+		const { container } = renderPlain(wizardEl(importModel()));
+		await screen.findByText("Upload data", undefined, LOAD);
+		expect(stepLabels(container)).toEqual([
+			"Upload data",
+			"Connect data",
+			"Validation & Review",
+			"Import data",
+		]);
+		await upload(container);
+		fireEvent.click(next());
+		await screen.findByText('record["n"]', undefined, LOAD);
+		expect(stepLabels(container)).toEqual([
+			"Upload data completed",
+			"Connect data",
+			"Validation & Review",
+			"Import data",
+		]);
+	});
+
+	it("[ISSUE-3508-ITEM-24] each step has a heading that names its group, and Connect data's headings are one level below it", async () => {
+		const { container } = renderPlain(wizardEl(importModel()));
+		await screen.findByText("Upload data", undefined, LOAD);
+		const upload1 = screen.getByRole("group", {
+			name: "Step 1 of 4: Upload data",
+		});
+		expect(
+			within(upload1)
+				.getAllByRole("heading")
+				.map((h) => h.outerHTML),
+		).toEqual([
+			screen.getByRole("heading", {
+				level: 2,
+				name: "Step 1 of 4: Upload data",
+			}).outerHTML,
+		]);
+		await upload(container);
+		fireEvent.click(next());
+		await screen.findByText('record["n"]', undefined, LOAD);
+		const connect = screen.getByRole("group", {
+			name: "Step 2 of 4: Connect data",
+		});
+		expect(
+			within(connect)
+				.getAllByRole("heading")
+				.map((h) => [h.tagName, h.textContent]),
+		).toEqual([
+			["H2", "Step 2 of 4: Connect data"],
+			["H3", "Source fields"],
+			["H3", "Destination fields"],
+		]);
+	});
+
+	it("[ISSUE-3508-ITEM-24] numbers the steps of the guided wizard, which has no Connect data", async () => {
+		const { container } = renderPlain(
+			wizardEl(importModel(), {
+				initialView: "import",
+				importConfig: GUIDED_CONFIG,
+			}),
+		);
+		await screen.findByRole(
+			"heading",
+			{ level: 2, name: "Step 1 of 3: Upload data" },
+			LOAD,
+		);
+		await upload(container);
+		fireEvent.click(next());
+		expect(
+			await screen.findByRole(
+				"group",
+				{ name: "Step 2 of 3: Validation & Review" },
+				LOAD,
+			),
+		).toBeInTheDocument();
+		expect(
+			container.querySelector('.MuiStepper-root [aria-current="step"]'),
+		).toHaveTextContent("Validation & Review");
+		await waitFor(() => expect(next()).toBeEnabled(), LOAD);
+		fireEvent.click(next());
+		expect(
+			screen.getByRole("heading", {
+				level: 2,
+				name: "Step 3 of 3: Import data",
+			}),
+		).toBeInTheDocument();
+		await waitFor(
+			() =>
+				expect(screen.getByRole("button", { name: "Finish" })).toBeEnabled(),
+			LOAD,
+		);
+	});
+
+	it("[ISSUE-3508-ITEM-24] announces the new step when the focus stays on Next, and not when the step takes the focus", async () => {
+		const { container } = renderPlain(wizardEl(importModel()));
+		await screen.findByText("Upload data", undefined, LOAD);
+		const announcement = () =>
+			screen.queryByText(/^Step \d of \d: /, { selector: "[role=status]" });
+		// nothing is announced when the wizard opens
+		expect(announcement()).toBeNull();
+		await upload(container);
+		next().focus();
+		fireEvent.click(next());
+		await screen.findByText('record["n"]', undefined, LOAD);
+		expect(next()).toHaveFocus();
+		const status = announcement();
+		expect(status).toHaveTextContent(/^Step 2 of 4: Connect data$/);
+
+		// Back is disabled on the upload, so the upload step takes the focus and its group's
+		// name is read: the status says nothing
+		back().focus();
+		fireEvent.click(back());
+		await screen.findByText("people.xlsx", undefined, LOAD);
+		expect(
+			screen.getByRole("group", { name: "Step 1 of 4: Upload data" }),
+		).toHaveFocus();
+		expect(status).toBeInTheDocument();
+		expect(status).toBeEmptyDOMElement();
+
+		// the same status region announces the next step change
+		next().focus();
+		fireEvent.click(next());
+		await screen.findByText('record["n"]', undefined, LOAD);
+		expect(status).toHaveTextContent(/^Step 2 of 4: Connect data$/);
 	});
 });

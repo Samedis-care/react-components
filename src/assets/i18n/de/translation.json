@@ -465,6 +465,8 @@
 				"step2": "Daten verbinden",
 				"step3": "Validierung & Überprüfung",
 				"step4": "Daten importieren",
+				"step_heading": "Schritt {{INDEX}} von {{TOTAL}}: {{STEP}}",
+				"step_completed": "abgeschlossen",
 				"source_fields": "Quellfelder",
 				"source_field": "Feld",
 				"source_field_type": "Datentypen",

@@ -471,6 +471,8 @@
 				"step2": "Conectar datos",
 				"step3": "Validación y revisión",
 				"step4": "Importar datos",
+				"step_heading": "Paso {{INDEX}} de {{TOTAL}}: {{STEP}}",
+				"step_completed": "completado",
 				"source_fields": "Campos de origen",
 				"source_field": "Campo",
 				"source_field_type": "Tipos de datos",
