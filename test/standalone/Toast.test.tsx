@@ -1172,6 +1172,73 @@ describe("Toast: focus", () => {
 	});
 });
 
+describe("Toast: auto-hide", () => {
+	it.each([undefined, "success", "info", "warning", "error"] as const)(
+		"[ISSUE-3470-ITEM-23] a toast of severity %s stays until it is closed by default, as MUI's Snackbar does",
+		(severity) => {
+			vi.useFakeTimers();
+			// undefined, as the ToastContext passes an unset duration
+			const { onClose } = renderToast({
+				severity,
+				autoHideDuration: undefined,
+			});
+			tick(600_000);
+			expect(onClose).not.toHaveBeenCalled();
+		},
+	);
+
+	it("[ISSUE-3470-ITEM-23] a context toast shown without a duration stays until the user closes it", () => {
+		vi.useFakeTimers();
+		const [showToast] = renderToasts();
+		act(() => showToast({ severity: "error", message: "Not saved." }));
+		advance(60_000, 500);
+		const alert = screen.getByRole("alert");
+		expect(alert).toHaveTextContent("Not saved.");
+
+		fireEvent.click(within(alert).getByRole("button", { name: "Close" }));
+		advance(EXIT_MS + 300);
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("[ISSUE-3470-ITEM-23] the theme's autoHideDurations make a severity close by itself, the severities it leaves out stay", () => {
+		vi.useFakeTimers();
+		const t = createTheme({
+			components: {
+				CcToast: { defaultProps: { autoHideDurations: { success: 4000 } } },
+			},
+		});
+		const success = renderToast({ severity: "success" }, t);
+		tick(3999);
+		expect(success.onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(success.onClose).toHaveBeenCalledTimes(1);
+		cleanup();
+
+		const info = renderToast({ severity: "info" }, t);
+		tick(600_000);
+		expect(info.onClose).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3470-ITEM-23] an autoHideDuration passed to the toast wins over the theme's autoHideDurations, null included", () => {
+		vi.useFakeTimers();
+		const t = createTheme({
+			components: {
+				CcToast: { defaultProps: { autoHideDurations: { error: 1000 } } },
+			},
+		});
+		const kept = renderToast({ severity: "error", autoHideDuration: null }, t);
+		tick(600_000);
+		expect(kept.onClose).not.toHaveBeenCalled();
+		cleanup();
+
+		const quick = renderToast({ severity: "error", autoHideDuration: 500 }, t);
+		tick(499);
+		expect(quick.onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(quick.onClose).toHaveBeenCalledTimes(1);
+	});
+});
+
 /** The skeleton lines in element */
 const skeletonLines = (element: Element | null) =>
 	Array.from(element?.querySelectorAll(`.${skeletonClasses.root}`) ?? []);

@@ -1608,6 +1608,7 @@ describe("theme-def", () => {
 		const theme = createTheme({
 			components: {
 				CcToast: {
+					defaultProps: { autoHideDurations: { error: 6000 } },
 					variants: [
 						{
 							props: ({ anchorOrigin }) => anchorOrigin?.vertical === "top",
@@ -1652,8 +1653,10 @@ describe("theme-def", () => {
 		expect((await root("Saved")).outlineColor).toBe("rgb(1, 2, 3)");
 		expect((await root("Kept")).outlineColor).not.toBe("rgb(1, 2, 3)");
 		expect((await root("Kept")).borderTopColor).toBe("rgb(4, 5, 6)");
-		expect((await root("Saved")).borderTopColor).not.toBe("rgb(4, 5, 6)");
-		// an error toast hides after 6 s by default
+		// a toast without a duration stays until closed, as MUI's Snackbar does
+		expect((await root("Saved")).borderTopColor).toBe("rgb(4, 5, 6)");
+		// the theme's autoHideDurations give an error toast 6 s
+		expect((await root("Failed")).borderTopColor).not.toBe("rgb(4, 5, 6)");
 		expect((await root("Failed")).borderBottomColor).toBe("rgb(7, 8, 9)");
 		expect((await root("Saved")).borderBottomColor).not.toBe("rgb(7, 8, 9)");
 	});
