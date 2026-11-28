@@ -1,24 +1,30 @@
 /**
  * What CRUD derives from the permissions: the BackendDataGrid props (Delete, Export,
- * Edit/View, New, Import), the record form's read-only reason, and the routed views'
- * forbidden page.
+ * Edit/View, New, Import), the record form's read-only reason, and the views' forbidden
+ * page (routed and with disableRouting).
  */
+import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
-import { CrudProps } from "../../../src/backend-components/CRUD";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { createMemoryHistory } from "history";
+import { CrudDispatch, CrudProps } from "../../../src/backend-components/CRUD";
 import type { ModelUnknown } from "../../../src/backend-integration";
 import {
 	ALL,
 	CP,
 	crudEl,
+	fillCreateForm,
 	lastGrid,
 	LOAD,
 	peopleModel,
 	renderPlain,
+	renderRouted,
 	setupCrudTests,
 } from "./crudFixture";
 
 setupCrudTests();
+
+const Forbidden = () => <div>FORBIDDEN</div>;
 
 type GridProps = CrudProps<ModelUnknown>["gridProps"];
 
@@ -113,5 +119,154 @@ describe("the grid's New", () => {
 			false,
 		);
 		expect(props.onAddNew).toBeUndefined();
+	});
+});
+
+describe("routed views and the forbidden page", () => {
+	it("[ISSUE-3507-ITEM-6] shows the forbidden page for a record URL to a user who may only create", async () => {
+		const h = createMemoryHistory({ initialEntries: ["/rec/1"] });
+		renderRouted(h, crudEl(peopleModel(), { forbiddenPage: Forbidden }), [
+			"crud.new",
+		]);
+		// the routes render in the same commit as the grid
+		await screen.findByTestId("grid", undefined, LOAD);
+		expect(screen.queryByText("FORBIDDEN")).toBeInTheDocument();
+		expect(screen.queryByTestId("form-id")).toBeNull();
+	});
+
+	it("[ISSUE-3507-ITEM-6] shows the forbidden page at <url>/new to a user who may not create", async () => {
+		const h = createMemoryHistory({ initialEntries: ["/rec/new"] });
+		renderRouted(h, crudEl(peopleModel(), { forbiddenPage: Forbidden }), [
+			"crud.read",
+		]);
+		await screen.findByTestId("grid", undefined, LOAD);
+		expect(screen.queryByText("FORBIDDEN")).toBeInTheDocument();
+		expect(screen.queryByTestId("form-id")).toBeNull();
+	});
+
+	it("[ISSUE-3507-ITEM-6] opens a record URL for a user with edit but not read, and <url>/new for a user who may only create", async () => {
+		const h = createMemoryHistory({ initialEntries: ["/rec/1"] });
+		const { unmount } = renderRouted(
+			h,
+			crudEl(peopleModel(), { forbiddenPage: Forbidden }),
+			["crud.edit"],
+		);
+		expect(
+			await screen.findByDisplayValue("Alice", undefined, LOAD),
+		).toBeEnabled();
+		expect(screen.queryByText("FORBIDDEN")).toBeNull();
+		unmount();
+
+		const h2 = createMemoryHistory({ initialEntries: ["/rec/new"] });
+		renderRouted(h2, crudEl(peopleModel(), { forbiddenPage: Forbidden }), [
+			"crud.new",
+		]);
+		expect(
+			await screen.findByTestId("form-id", undefined, LOAD),
+		).toHaveTextContent("null");
+		expect(screen.queryByText("FORBIDDEN")).toBeNull();
+	});
+
+	it("[ISSUE-3507-ITEM-6] shows a user who may only create the record they have just saved, also on its tabs, until they leave it", async () => {
+		const h = createMemoryHistory({ initialEntries: ["/rec/new"] });
+		renderRouted(h, crudEl(peopleModel(), { forbiddenPage: Forbidden }), [
+			"crud.new",
+		]);
+		const inputs = await fillCreateForm();
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.location.pathname).toBe("/rec/9"));
+		await waitFor(() =>
+			expect(screen.getByTestId("form-id")).toHaveTextContent("9"),
+		);
+		expect(screen.queryByText("FORBIDDEN")).toBeNull();
+		// the create form's own page, read-only now
+		expect(screen.getAllByRole("textbox")[0]).toBe(inputs[0]);
+		expect(inputs[0]).toBeDisabled();
+		act(() => h.push("/rec/9/more"));
+		expect(screen.getByTestId("form-id")).toHaveTextContent("9");
+		expect(screen.queryByText("FORBIDDEN")).toBeNull();
+
+		act(() => h.push("/rec"));
+		await waitFor(() => expect(screen.queryByTestId("form-id")).toBeNull());
+		act(() => h.push("/rec/9"));
+		expect(await screen.findByText("FORBIDDEN")).toBeInTheDocument();
+		expect(screen.queryByTestId("form-id")).toBeNull();
+	});
+
+	it("[ISSUE-3507-ITEM-6] without a forbidden page, opens a record URL read-only for a user who may only create", async () => {
+		const h = createMemoryHistory({ initialEntries: ["/rec/1"] });
+		renderRouted(h, crudEl(peopleModel()), ["crud.new"]);
+		expect(
+			await screen.findByDisplayValue("Alice", undefined, LOAD),
+		).toBeDisabled();
+	});
+});
+
+describe("disableRouting views and the forbidden page", () => {
+	it("[ISSUE-3507-ITEM-6] shows the forbidden page for a record to a user who may only create, and the create form", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(
+			crudEl(
+				peopleModel(),
+				{ disableRouting: true, initialView: "1", forbiddenPage: Forbidden },
+				ref,
+			),
+			["crud.new"],
+		);
+		expect(
+			await screen.findByText("FORBIDDEN", undefined, LOAD),
+		).toBeInTheDocument();
+		expect(screen.queryByTestId("form-id")).toBeNull();
+		act(() => ref.current!.openView("new"));
+		expect(
+			await screen.findByTestId("form-id", undefined, LOAD),
+		).toHaveTextContent("null");
+		expect(screen.queryByText("FORBIDDEN")).toBeNull();
+	});
+
+	it('[ISSUE-3507-ITEM-6] shows the forbidden page for "new" to a user who may not create, and a record', async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(
+			crudEl(
+				peopleModel(),
+				{ disableRouting: true, initialView: "new", forbiddenPage: Forbidden },
+				ref,
+			),
+			["crud.read"],
+		);
+		expect(
+			await screen.findByText("FORBIDDEN", undefined, LOAD),
+		).toBeInTheDocument();
+		expect(screen.queryByTestId("form-id")).toBeNull();
+		act(() => ref.current!.openView("1"));
+		expect(
+			await screen.findByDisplayValue("Alice", undefined, LOAD),
+		).toBeInTheDocument();
+		expect(screen.queryByText("FORBIDDEN")).toBeNull();
+	});
+
+	it("[ISSUE-3507-ITEM-6] shows a user who may only create the record they have just saved, until another view opens", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(
+			crudEl(
+				peopleModel(),
+				{ disableRouting: true, initialView: "new", forbiddenPage: Forbidden },
+				ref,
+			),
+			["crud.new"],
+		);
+		const inputs = await fillCreateForm();
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("form-id")).toHaveTextContent("9"),
+		);
+		expect(screen.queryByText("FORBIDDEN")).toBeNull();
+		expect(screen.getAllByRole("textbox")[0]).toBe(inputs[0]);
+
+		act(() => ref.current!.openView("1"));
+		expect(await screen.findByText("FORBIDDEN")).toBeInTheDocument();
+		act(() => ref.current!.openView("9"));
+		expect(screen.getByText("FORBIDDEN")).toBeInTheDocument();
+		expect(screen.queryByTestId("form-id")).toBeNull();
 	});
 });

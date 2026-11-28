@@ -176,8 +176,14 @@ export interface CrudProps<M extends ModelUnknown> {
 	 */
 	deletePermissionHint?: string;
 	/**
-	 * The view permission (shows form in read-only mode if edit permission is not present)
-	 * Set to `false` to only show the form page if edit permissions are present
+	 * Viewing records: a record page needs readPermission or editPermission, and shows
+	 * read-only without editPermission; the grid's Edit is then "View" (eye icon). Set it
+	 * to `false` to show records only to users with editPermission.
+	 * Users with neither get no Edit or View in the grid, and a record they open anyway
+	 * (by URL, initialView, openView or the page's open) shows forbiddenPage (without one,
+	 * the record page read-only). The one exception is the record the create form has just
+	 * saved: it stays shown, read-only, until the next view switch, also to a user with
+	 * newPermission only.
 	 */
 	readPermission: Permission;
 	/**
@@ -190,7 +196,9 @@ export interface CrudProps<M extends ModelUnknown> {
 	editPermissionHint?: string;
 	/**
 	 * Creating records: the grid's New (see gridProps.onAddNew), the "new"
-	 * view and the importer
+	 * view and the importer. A user without it who opens "new" anyway (by URL,
+	 * initialView, openView or the page's open) gets forbiddenPage (without one,
+	 * a read-only create form).
 	 */
 	newPermission: Permission;
 	/**
@@ -217,12 +225,14 @@ export interface CrudProps<M extends ModelUnknown> {
 	 */
 	initialView?: string | null;
 	/**
-	 * Forbidden page to show if the user navigated to a URL he has no permissions for,
-	 * and for an import view ("import" or "devimport", also with disableRouting) that is
-	 * not enabled (enableUserImport, enableDevImport) or that the user may not import in
-	 * (see enableUserImport)
-	 * If not set: Shows edit form in read-only mode and an enabled import view to every
-	 * user; an import view that is not enabled shows nothing
+	 * Shown instead of a view the user may not open, routed or with disableRouting: a
+	 * record without readPermission and editPermission (see readPermission for the record
+	 * the create form has just saved), "new" without newPermission, and an import view
+	 * ("import" or "devimport") that is not enabled (enableUserImport, enableDevImport) or
+	 * that the user may not import in (see enableUserImport)
+	 * If not set: such a record or "new" shows its record page read-only, an enabled
+	 * import view shows to every user, and an import view that is not enabled shows
+	 * nothing
 	 */
 	forbiddenPage?: React.ComponentType;
 	/**
@@ -488,6 +498,11 @@ const CRUD = <M extends ModelUnknown>(
 	// set while the routed move of the create form to its saved record navigates: the view it
 	// moves to, which keeps its switch count
 	const formMove = useRef<CrudView | null>(null);
+	// the view switch count at which the create form moved on to the record it has just saved:
+	// that record shows to a user who may only create, until the next view switch
+	const [savedRecordSwitches, setSavedRecordSwitches] = useState<number | null>(
+		null,
+	);
 	const countViewSwitch = useCallback((view: string | null) => {
 		const latest = latestView.current;
 		if (latest.id === view) return;
@@ -593,6 +608,7 @@ const CRUD = <M extends ModelUnknown>(
 			) {
 				// the Form stays: no view switch
 				const moved: CrudView = { id, switches: formSwitches };
+				setSavedRecordSwitches(formSwitches);
 				if (disableRouting) {
 					latestView.current = moved;
 					setId(id);
@@ -723,10 +739,29 @@ const CRUD = <M extends ModelUnknown>(
 		);
 	};
 
+	/**
+	 * May the user open this view of the record page? "new" needs newPermission, a record
+	 * readPermission or editPermission, except the record the create form has just saved
+	 * @param id "new" or a record id
+	 */
+	const mayOpenRecordPage = (id: string) =>
+		id === "new"
+			? hasPermission(perms, props.newPermission)
+			: hasPermission(perms, props.readPermission) ||
+				hasPermission(perms, props.editPermission) ||
+				// no view switch since the create form moved on to it
+				savedRecordSwitches === viewSwitches;
+
+	/**
+	 * The record page for a view, or forbiddenPage if the user may not open it
+	 * @param id "new" or a record id
+	 * @param formComponent The page component of the Form
+	 */
 	const form = (
 		id: string,
 		formComponent: NonNullable<typeof props.children>,
 	) => {
+		if (ForbiddenPage && !mayOpenRecordPage(id)) return <ForbiddenPage />;
 		return (
 			<DialogContextProvider>
 				<Form
@@ -877,16 +912,9 @@ const CRUD = <M extends ModelUnknown>(
 									<RouteComponent
 										path={`:id/*`}
 										element={
-											hasPermission(perms, props.readPermission) ||
-											hasPermission(perms, props.editPermission) ||
-											hasPermission(perms, props.newPermission) ||
-											!ForbiddenPage ? (
-												<FormPageWrapper form={form}>
-													{props.children}
-												</FormPageWrapper>
-											) : (
-												<ForbiddenPage />
-											)
+											<FormPageWrapper form={form}>
+												{props.children}
+											</FormPageWrapper>
 										}
 									/>
 								</Routes>
