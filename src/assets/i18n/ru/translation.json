@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Неделя",
+			"choose-week": "{{WEEK}}, выбрать неделю",
 			"today": "Сегодня",
 			"prev-week": "Предыдущая неделя",
 			"next-week": "Следующая неделя",

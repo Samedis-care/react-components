@@ -4,6 +4,7 @@ import moment, { Moment } from "moment";
 import {
 	Box,
 	Button,
+	buttonBaseClasses,
 	CircularProgress,
 	Divider,
 	Grid,
@@ -31,6 +32,7 @@ import useCCTranslations from "../../../utils/useCCTranslations";
 import useCurrentLocale from "../../../utils/useCurrentLocale";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import ScheduleFilterRenderer from "../Common/ScheduleFilterRenderers";
+import focusRing from "../../../utils/internal/focusRing";
 
 export interface WeekViewProps {
 	/**
@@ -98,9 +100,19 @@ const LoadWrapper = styled(Grid, { name: "CcWeekView", slot: "loadWrapper" })({
 	minHeight: 204,
 });
 
-const Week = styled("span", { name: "CcWeekView", slot: "week" })({
-	cursor: "pointer",
-});
+/**
+ * The week label between the arrows: a button that opens the week picker. It
+ * keeps the font of the header around it (no capitals) and draws a focus ring
+ * for the keyboard.
+ */
+const Week = styled(Button, { name: "CcWeekView", slot: "week" })(
+	({ theme }) => ({
+		font: "inherit",
+		letterSpacing: "inherit",
+		textTransform: "none",
+		[`&.${buttonBaseClasses.focusVisible}`]: focusRing(theme, 2),
+	}),
+);
 
 const Picker = styled("div", { name: "CcWeekView", slot: "picker" })({
 	opacity: 0,
@@ -285,6 +297,10 @@ const WeekView = (inProps: WeekViewProps) => {
 		};
 	}, [filterValues, language, loadData, weekOffset]);
 
+	const datePickerOpen = datePickerAnchorEl != null;
+	const shownWeek = nowNormalized().add(weekOffset, "week");
+	const weekLabel = `${t("standalone.schedule.week")} ${shownWeek.week()} ${shownWeek.weekYear()}`;
+
 	const now = moment();
 	const weekday = now.weekday();
 	const weekdays = [0, 1, 2, 3, 4, 5, 6].map((day) => day - weekday);
@@ -342,10 +358,17 @@ const WeekView = (inProps: WeekViewProps) => {
 							>
 								<ArrowBackIos />
 							</IconButton>
-							<Week onClick={openDatePicker} className={classes?.week}>
-								{t("standalone.schedule.week")}{" "}
-								{nowNormalized().add(weekOffset, "week").week()}{" "}
-								{nowNormalized().add(weekOffset, "week").weekYear()}
+							<Week
+								color="inherit"
+								onClick={openDatePicker}
+								className={classes?.week}
+								aria-label={t("standalone.schedule.choose-week", {
+									WEEK: weekLabel,
+								})}
+								aria-haspopup="dialog"
+								aria-expanded={datePickerOpen}
+							>
+								{weekLabel}
 							</Week>
 							<Picker className={classes?.picker}>
 								<LocalizationProvider
@@ -354,7 +377,7 @@ const WeekView = (inProps: WeekViewProps) => {
 								>
 									<DatePicker
 										format={"II RRRR"}
-										open={datePickerAnchorEl != null}
+										open={datePickerOpen}
 										label={t("standalone.schedule.week")}
 										value={nowNormalized().add(weekOffset, "week")}
 										onChange={setWeek}

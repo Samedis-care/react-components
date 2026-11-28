@@ -535,6 +535,52 @@ describe("accessibility", () => {
 		expect(gear).not.toHaveAttribute("aria-controls");
 	});
 
+	it("[ISSUE-3477-ITEM-17] the week label is a button that opens the week picker", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		const trigger = screen.getByRole("button", { name: /Week 42 2026/ });
+		expect(trigger).toHaveAttribute("aria-haspopup");
+		fireEvent.click(trigger);
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3477-ITEM-17] the week button says that it opens a dialog and whether it is open", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		const trigger = screen.getByRole("button", {
+			name: "Week 42 2026, choose week",
+		});
+		expect(trigger).toHaveTextContent(/^Week 42 2026$/);
+		expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+		expect(trigger).toHaveAttribute("aria-expanded", "false");
+		fireEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog");
+		expect(trigger).toHaveAttribute("aria-expanded", "true");
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		await waitForGone(() => screen.queryByRole("dialog"));
+		expect(trigger).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("[ISSUE-3477-ITEM-17] the week button's name follows the shown week and the language", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		click("Next week");
+		await flush();
+		expect(
+			screen.getByRole("button", { name: "Week 43 2026, choose week" }),
+		).toBeInTheDocument();
+		await act(async () => {
+			await ccI18n.changeLanguage("de");
+		});
+		await flush();
+		expect(
+			screen.getByRole("button", { name: "Woche 43 2026, Woche auswählen" }),
+		).toHaveTextContent(/^Woche 43 2026$/);
+	});
+
 	it("[ISSUE-3477-ITEM-28] today's column is marked as the current date", async () => {
 		setNow(WED);
 		const { container } = render(<WeekView loadData={() => week("w")} />);

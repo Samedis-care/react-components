@@ -123,7 +123,7 @@ const meta: Meta<WeeklyScheduleStoryProps> = {
 		docs: {
 			description: {
 				component:
-					"One week as seven day columns under a header with Today, week navigation, a week picker (click the week label), up to two inline filters and one inline action. The week, the filter values and the loaded entries are internal state; `loadData` is called for every week and filter change. For narrow screens use `ScrollableSchedule`.",
+					"One week as seven day columns under a header with Today, week navigation, a week picker (the week label is a button that opens it), up to two inline filters and one inline action. The week, the filter values and the loaded entries are internal state; `loadData` is called for every week and filter change. For narrow screens use `ScrollableSchedule`.",
 			},
 		},
 	},
@@ -351,6 +351,62 @@ export const Issue3477Item16SettingsPopupByKeyboard: Story = {
 		await userEvent.keyboard("{Enter}");
 		const reopened = await within(document.body).findByRole("dialog");
 		await waitFor(() => expect(getComputedStyle(reopened).opacity).toBe("1"));
+	},
+};
+
+export const Issue3477Item17WeekButtonByKeyboard: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3477-ITEM-17: the week label is a button, named "Week N YYYY, choose week", that Tab reaches after "Previous week" and that shows a focus ring. Enter or Space opens the week picker, a dialog, with the focus on the selected day; the button says that it opens a dialog and whether it is open. It is at least 24px high.',
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("Team standup 09:00");
+		canvas.getByRole("button", { name: "Previous week" }).focus();
+		await userEvent.tab();
+		const weekBtn = canvas.getByRole("button", {
+			name: /^Week \d+ \d{4}, choose week$/,
+		});
+		await expect(weekBtn).toHaveFocus();
+		await expect(weekBtn).toHaveAttribute("aria-haspopup", "dialog");
+		await expect(weekBtn).toHaveAttribute("aria-expanded", "false");
+		await waitFor(() => expect(weekBtn).toHaveClass("Mui-focusVisible"));
+		const style = getComputedStyle(weekBtn);
+		await expect(style.outlineStyle).toBe("solid");
+		await expect(parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+		await expect(rectOf(weekBtn).height).toBeGreaterThanOrEqual(24);
+		await expect(rectOf(weekBtn).width).toBeGreaterThanOrEqual(24);
+
+		/** the open picker, once the focus is on its selected day */
+		const pickerWithSelectedDayFocused = async () => {
+			const dialog = await within(document.body).findByRole("dialog");
+			await waitFor(() =>
+				expect(document.activeElement).toHaveAttribute("aria-selected", "true"),
+			);
+			await expect(dialog.contains(document.activeElement)).toBe(true);
+			await expect(weekBtn).toHaveAttribute("aria-expanded", "true");
+			return dialog;
+		};
+
+		await userEvent.keyboard("{Enter}");
+		await pickerWithSelectedDayFocused();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(within(document.body).queryByRole("dialog")).toBeNull(),
+		);
+		await expect(weekBtn).toHaveAttribute("aria-expanded", "false");
+
+		weekBtn.focus();
+		await userEvent.keyboard(" ");
+		// axe runs after play: leave the picker open and fully shown
+		const dialog = await pickerWithSelectedDayFocused();
+		const paper = dialog.querySelector(".MuiPaper-root");
+		if (!paper) throw new Error("no picker paper");
+		await waitFor(() => expect(getComputedStyle(paper).opacity).toBe("1"));
 	},
 };
 

@@ -44,6 +44,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [DataGrid's column filter labels its condition select, its value fields, its boolean radio group and its enum search](2026-11-28-data-grid-column-filter-fields-labelled.md) | behavior |
 | 2026-11-28 | [MultiImage clears its file input after every pick](2026-11-28-multi-image-clears-input-after-pick.md) | behavior |
 | 2026-11-28 | [The image preview's buttons sit on a backing](2026-11-28-image-preview-dialog-button-backing.md) | behavior |
+| 2026-11-28 | [WeeklySchedule's week label is a button](2026-11-28-weekly-schedule-week-label-is-a-button.md) | behavior |
 | 2026-11-28 | [WeeklySchedule's settings popup is a dialog, not a menu](2026-11-28-weekly-schedule-settings-popup-is-a-dialog.md) | behavior |
 | 2026-11-28 | [The import wizard's steps have headings, its stepper marks the current and completed steps, and a step change is announced](2026-11-28-import-step-headings-and-current-step.md) | behavior, theme |
 | 2026-11-28 | [A schedule's select filter needs a label, shown above the select](2026-11-28-schedule-select-filter-label.md) | type, behavior |
