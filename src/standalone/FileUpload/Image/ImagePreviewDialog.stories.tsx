@@ -328,6 +328,62 @@ export const RotationResetsOnReopen: Story = {
 };
 
 // ---------------------------------------------------------------------------
+// Zoom bounds, touch and phone width
+// ---------------------------------------------------------------------------
+
+const touchHelpers = (container: HTMLElement) => {
+	const touch = (identifier: number, clientX: number, clientY: number) =>
+		new Touch({ identifier, target: container, clientX, clientY });
+	const fire = (type: string, touches: Touch[]) => {
+		const evt = new TouchEvent(type, {
+			touches,
+			changedTouches: touches,
+			bubbles: true,
+			cancelable: true,
+		});
+		container.dispatchEvent(evt);
+		return evt;
+	};
+	return { touch, fire };
+};
+
+/**
+ * One finger at 1× is left to the page (a parent's swipe keeps working), a pinch from 40px
+ * to 80px zooms to 2×, and one finger at 2× pans.
+ */
+export const TouchGestures: Story = {
+	args: { open: true },
+	play: async () => {
+		const { image } = await getDialogImage();
+		const container = image.parentElement;
+		if (!container) throw new Error("container not found");
+		const { touch, fire } = touchHelpers(container);
+		// the browser may pan the page from the container at 1×
+		const touchAction = getComputedStyle(container).touchAction;
+		await expect(
+			touchAction === "auto" ||
+				touchAction === "manipulation" ||
+				touchAction.includes("pan-"),
+			`touch-action ${touchAction}`,
+		).toBe(true);
+		fire("touchstart", [touch(0, 100, 100)]);
+		const swipe = fire("touchmove", [touch(0, 150, 100)]);
+		const unzoomed = readTransform(image);
+		await expect([unzoomed.scale, unzoomed.x, unzoomed.y]).toEqual([1, 0, 0]);
+		await expect(swipe.defaultPrevented).toBe(false);
+		fire("touchend", []);
+		fire("touchstart", [touch(0, 100, 100), touch(1, 140, 100)]);
+		fire("touchmove", [touch(0, 80, 100), touch(1, 160, 100)]);
+		await expect(readTransform(image).scale).toBeCloseTo(2, 5);
+		fire("touchend", [touch(0, 80, 100)]);
+		fire("touchstart", [touch(0, 100, 100)]);
+		fire("touchmove", [touch(0, 130, 120)]);
+		const panned = readTransform(image);
+		await expect([panned.x, panned.y]).toEqual([30, 20]);
+	},
+};
+
+// ---------------------------------------------------------------------------
 // Bug stories: each asserts the expected behavior and fails until its BUGS.md entry is fixed
 // ---------------------------------------------------------------------------
 
@@ -626,5 +682,38 @@ export const Issue3490Item9BackingInDarkTheme: Story = {
 	parameters: { a11y: { test: "error" } },
 	play: async () => {
 		await expectIconsOverPhoto("rgb(255, 255, 255)");
+	},
+};
+
+export const Issue3490Item19PinchCancelsBrowserZoom: Story = {
+	args: { open: true },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3490-ITEM-19: React registers touchmove as a passive listener, so the preview's preventDefault() during a pinch is ignored, and at 1× the container still allows the browser's own pinch zoom (`touch-action: auto`). The first pinch zooms the image and the page together. Expected: the pinch is cancelled for the browser, or touch-action excludes pinch-zoom from the start.",
+			},
+		},
+	},
+	play: async () => {
+		const { image } = await getDialogImage();
+		const container = image.parentElement;
+		if (!container) throw new Error("container not found");
+		const touchAction = getComputedStyle(container).touchAction;
+		const { touch, fire } = touchHelpers(container);
+		fire("touchstart", [touch(0, 100, 100), touch(1, 140, 100)]);
+		const pinch = fire("touchmove", [touch(0, 80, 100), touch(1, 160, 100)]);
+		// the image itself zooms
+		await expect(readTransform(image).scale).toBeCloseTo(2, 5);
+		const browserZoomBlocked =
+			pinch.defaultPrevented ||
+			touchAction === "none" ||
+			(!touchAction.includes("pinch-zoom") &&
+				touchAction !== "auto" &&
+				touchAction !== "manipulation");
+		await expect(
+			browserZoomBlocked,
+			`touch-action ${touchAction}, defaultPrevented ${String(pinch.defaultPrevented)}`,
+		).toBe(true);
 	},
 };

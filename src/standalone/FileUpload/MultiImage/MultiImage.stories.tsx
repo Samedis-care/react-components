@@ -789,6 +789,27 @@ export const Issue3490Item8FullScreenToolbarFitsAPhone: Story = {
 	},
 };
 
+/**
+ * In the full-screen view the browser may pan from the image at 1×, so one finger still swipes
+ * to the next image, but never pinch-zooms the page over it; zoomed in, it does neither and
+ * one finger pans the image.
+ */
+export const Issue3490Item19FullScreenPinchLeavesPageZoomAlone: Story = {
+	args: { readOnly: true },
+	play: async ({ canvasElement }) => {
+		const dialog = await openFullScreen(canvasElement);
+		const view = within(dialog);
+		const image = dialog.querySelector("img");
+		if (!image?.parentElement) throw new Error("no image");
+		const container = image.parentElement;
+		await expect(getComputedStyle(container).touchAction).toBe("pan-x pan-y");
+		await userEvent.click(view.getByRole("button", { name: "Zoom in" }));
+		await expect(getComputedStyle(container).touchAction).toBe("none");
+		await userEvent.click(view.getByRole("button", { name: "Reset zoom" }));
+		await expect(getComputedStyle(container).touchAction).toBe("pan-x pan-y");
+	},
+};
+
 export const Issue3491Item29EditDialogEntriesFormAList: Story = {
 	parameters: {
 		...AXE_GATE,

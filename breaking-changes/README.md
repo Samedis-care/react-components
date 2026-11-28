@@ -43,6 +43,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [A removal that waits for canUnselect or the confirm question is applied to the selection as it is once allowed](2026-11-28-multi-select-removal-applies-to-current-selection.md) | behavior |
 | 2026-11-28 | [DataGrid's column filter labels its condition select, its value fields, its boolean radio group and its enum search](2026-11-28-data-grid-column-filter-fields-labelled.md) | behavior |
 | 2026-11-28 | [MultiImage clears its file input after every pick](2026-11-28-multi-image-clears-input-after-pick.md) | behavior |
+| 2026-11-28 | [A pinch over an image viewer zooms only the image: useImageZoomPan sets the container's touch-action at 1× too](2026-11-28-image-viewers-pinch-zooms-only-the-image.md) | behavior |
 | 2026-11-28 | [The image preview's buttons sit on a backing](2026-11-28-image-preview-dialog-button-backing.md) | behavior |
 | 2026-11-28 | [WeeklySchedule's week picker has no hidden field](2026-11-28-weekly-schedule-week-picker-has-no-hidden-field.md) | behavior, type, theme |
 | 2026-11-28 | [WeeklySchedule's week label is a button](2026-11-28-weekly-schedule-week-label-is-a-button.md) | behavior |
