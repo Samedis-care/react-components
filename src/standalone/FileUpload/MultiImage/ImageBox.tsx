@@ -70,13 +70,15 @@ export interface ImageBoxProps {
 	/**
 	 * Goto next image. Optional, will show next arrow if set. On the box the arrow shows
 	 * while the box is hovered or holds the focus, and always on devices that cannot
-	 * hover; in the fullscreen preview always.
+	 * hover; in the fullscreen preview always. Swiping the image to the left (by touch,
+	 * or a sideways scroll) calls it too, once per swipe.
 	 */
 	onNextImage?: () => void;
 	/**
 	 * Goto prev image. Optional, will show go back arrow if set. On the box the arrow shows
 	 * while the box is hovered or holds the focus, and always on devices that cannot
-	 * hover; in the fullscreen preview always.
+	 * hover; in the fullscreen preview always. Swiping the image to the right (by touch,
+	 * or a sideways scroll) calls it too, once per swipe.
 	 */
 	onPrevImage?: () => void;
 	/**
@@ -401,64 +403,94 @@ export type ImageBoxClassKey =
 	| "imageDotsWrapper"
 	| "imageDots";
 
+/**
+ * Swiping through the images on the swipe pane. At rest the pane is centred: scrolled past
+ * the swipe room on the left while there is a previous image. A scroll to its left or right
+ * edge shows the previous or next image, one per swipe: after a switch the pane ignores
+ * scrolling until the swipe is over, and then it is centred again. A touch swipe is over
+ * when the finger lifts, a wheel or trackpad swipe when no wheel or scroll event has come
+ * for 200ms (a trackpad keeps sending wheel events while the pane rests at its edge), and
+ * any other scroll (the arrow keys, a script) once the image has changed, or 200ms after
+ * its last scroll event.
+ */
 const useScrollSwipe = (
-	params: Pick<ImageBoxProps, "onPrevImage" | "onNextImage">,
+	params: Pick<ImageBoxProps, "image" | "onPrevImage" | "onNextImage">,
 ): {
 	containerRef: React.RefObject<HTMLDivElement | null>;
 	handleScroll: React.UIEventHandler<HTMLDivElement>;
+	handleWheel: React.WheelEventHandler<HTMLDivElement>;
+	handleTouchStart: React.TouchEventHandler<HTMLDivElement>;
 	handleTouchEnd: React.TouchEventHandler<HTMLDivElement>;
 } => {
-	const { onPrevImage, onNextImage } = params;
+	const { image, onPrevImage, onNextImage } = params;
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	// the swipe going on has shown another image
+	const scrolled = useRef(false);
+	// a finger is on the pane
+	const touching = useRef(false);
+	// wheel events have come in the last 200ms
+	const wheeling = useRef(false);
+	// whether there is a previous image, as of the latest render: the debounced reset may
+	// run after a render that changed it
+	const hasPrevImage = useRef(!!onPrevImage);
+	hasPrevImage.current = !!onPrevImage;
 
 	const handleResetScroll = useCallback(() => {
-		const ref = containerRef.current;
-		if (!ref) return;
-		const scrollBase = onPrevImage ? swipeWidth : 0;
-		ref.scrollTo(scrollBase, 0);
 		scrolled.current = false;
-	}, [onPrevImage]);
-	const [debouncedHandleResetScroll, cancelResetScroll] = useDebounce(
-		handleResetScroll,
-		200,
-	);
+		containerRef.current?.scrollTo(hasPrevImage.current ? swipeWidth : 0, 0);
+	}, []);
+	// the scrolling has stopped: centre the pane, unless a finger still holds it
+	const handleScrollEnd = useCallback(() => {
+		wheeling.current = false;
+		if (!touching.current) handleResetScroll();
+	}, [handleResetScroll]);
+	const [debouncedHandleScrollEnd] = useDebounce(handleScrollEnd, 200);
 	const handleScroll = useCallback(
 		(evt: React.UIEvent<HTMLDivElement>) => {
 			const x = evt.currentTarget.scrollLeft;
 			const scrollTarget = onPrevImage ? swipeWidth * 2 : swipeWidth;
-			let resetScroll = false;
-			if (scrolled.current) {
-				resetScroll = true;
-			} else {
+			if (!scrolled.current) {
 				if (x <= 1 && onPrevImage) {
 					onPrevImage();
-					resetScroll = true;
+					scrolled.current = true;
 				}
 				if (x >= scrollTarget - 1 && onNextImage) {
 					onNextImage();
-					resetScroll = true;
+					scrolled.current = true;
 				}
 			}
-			if (resetScroll) {
-				scrolled.current = true;
-				cancelResetScroll();
-			} else {
-				debouncedHandleResetScroll();
-			}
+			debouncedHandleScrollEnd();
 		},
-		[cancelResetScroll, debouncedHandleResetScroll, onNextImage, onPrevImage],
+		[debouncedHandleScrollEnd, onNextImage, onPrevImage],
 	);
+	const handleWheel = useCallback(() => {
+		wheeling.current = true;
+		debouncedHandleScrollEnd();
+	}, [debouncedHandleScrollEnd]);
+	const handleTouchStart = useCallback(() => {
+		touching.current = true;
+	}, []);
+	const handleTouchEnd = useCallback(
+		(evt: React.TouchEvent<HTMLDivElement>) => {
+			touching.current = evt.touches.length > 0;
+			if (!touching.current) handleResetScroll();
+		},
+		[handleResetScroll],
+	);
+	// another image, or the swipe room changed: centre the pane, unless the touch or wheel
+	// swipe that switched goes on (the pane is centred when it is over)
 	useEffect(() => {
+		if (scrolled.current && (touching.current || wheeling.current)) return;
 		handleResetScroll();
-	}, [onPrevImage, onNextImage, handleResetScroll]);
-	const scrolled = useRef(false);
-	const containerRef = useRef<HTMLDivElement | null>(null);
-	useEffect(() => {
-		handleResetScroll();
-		cancelResetScroll();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [handleResetScroll]);
+	}, [image, onPrevImage, onNextImage, handleResetScroll]);
 
-	return { containerRef, handleScroll, handleTouchEnd: handleResetScroll };
+	return {
+		containerRef,
+		handleScroll,
+		handleWheel,
+		handleTouchStart,
+		handleTouchEnd,
+	};
 };
 
 const ImageBox = (inProps: ImageBoxProps) => {
@@ -507,11 +539,15 @@ const ImageBox = (inProps: ImageBoxProps) => {
 	const {
 		containerRef: containerRefImage,
 		handleScroll: handleScrollImage,
+		handleWheel: handleWheelImage,
+		handleTouchStart: handleTouchStartImage,
 		handleTouchEnd: handleTouchEndImage,
 	} = useScrollSwipe(props);
 	const {
 		containerRef: containerRefFS,
 		handleScroll: handleScrollFS,
+		handleWheel: handleWheelFS,
+		handleTouchStart: handleTouchStartFS,
 		handleTouchEnd: handleTouchEndFS,
 	} = useScrollSwipe(props);
 
@@ -566,7 +602,10 @@ const ImageBox = (inProps: ImageBoxProps) => {
 					className={classes?.swipeListener}
 					onScroll={handleScrollImage}
 					ref={containerRefImage}
+					onWheel={handleWheelImage}
+					onTouchStart={handleTouchStartImage}
 					onTouchEnd={handleTouchEndImage}
+					onTouchCancel={handleTouchEndImage}
 				>
 					{onClick === undefined ? (
 						// its click, also from Enter and Space, reaches the root's handler
@@ -627,7 +666,10 @@ const ImageBox = (inProps: ImageBoxProps) => {
 								className={classes?.swipeListener}
 								onScroll={handleScrollFS}
 								ref={containerRefFS}
+								onWheel={handleWheelFS}
+								onTouchStart={handleTouchStartFS}
 								onTouchEnd={handleTouchEndFS}
+								onTouchCancel={handleTouchEndFS}
 							>
 								<FullScreenZoomContainer
 									ref={zoomContainerRef}

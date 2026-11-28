@@ -120,6 +120,11 @@ const rectOf = (element: Element | null) => {
 	return element.getBoundingClientRect();
 };
 
+const activeDot = (root: HTMLElement) =>
+	Array.from(
+		root.querySelectorAll('[class*="CcImageDots-imageDot"]'),
+	).findIndex((dot) => dot.classList.contains("Mui-active"));
+
 /**
  * Reads back what the zoom hook wrote into the image's transform. Browsers may shorten
  * `translate(x, 0px)` to `translate(x)`.
@@ -461,6 +466,30 @@ export const Issue3491Item2ImageBoxOpensByKeyboard: StoryObj = {
 			expect(within(document.body).queryByRole("dialog")).toBeNull(),
 		);
 		await expect(opener).toHaveFocus();
+	},
+};
+
+export const Issue3491Item7SwipesThroughAllImages: Story = {
+	args: { readOnly: true, initialImages: makeImages(5) },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-7: a horizontal swipe (trackpad, shift+wheel, arrow keys on the pane) scrolls the pane to its edge, which switches the image. From the third image on the pane is no longer re-centred, so further swipes do nothing and the picture stays shifted by 30px. Expected: one image per swipe, through all images, with the picture centred after each.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const pane = canvasElement.querySelector<HTMLElement>(
+			'[class*="CcImageBox-swipeListener"]',
+		);
+		if (!pane) throw new Error("no swipe pane");
+		for (let shown = 1; shown <= 4; shown++) {
+			pane.scrollTo(pane.scrollWidth, 0);
+			await waitFor(() => expect(activeDot(canvasElement)).toBe(shown));
+			// re-centred: the 30px swipe margin on the left is scrolled away again
+			await waitFor(() => expect(pane.scrollLeft).toBe(30));
+		}
 	},
 };
 

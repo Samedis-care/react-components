@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -157,6 +158,134 @@ describe("ImageBox full-screen zoom", () => {
 		fireEvent.keyDown(dialog, { key: "+" });
 		fireEvent.keyDown(dialog, { key: "0" });
 		expect(image.style.transform).toContain("scale(1)");
+	});
+});
+
+describe("ImageBox swiping", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	// An ImageBox between a previous and a next image, held by an owner that shows another
+	// image on a switch, with the same callbacks. jsdom has no layout: Element.scrollTo sets
+	// scrollLeft as a browser would, and the tests fire the scroll events a browser fires.
+	const renderSwipeBox = () => {
+		vi.spyOn(Element.prototype, "scrollTo").mockImplementation(function (
+			this: Element,
+			x?: number | ScrollToOptions,
+		) {
+			if (typeof x === "number") this.scrollLeft = x;
+		});
+		const onPrevImage = vi.fn();
+		const onNextImage = vi.fn();
+		const tree = (image: string) => (
+			<ThemeProvider theme={theme}>
+				<ImageBox
+					image={image}
+					fileName={image}
+					onPrevImage={onPrevImage}
+					onNextImage={onNextImage}
+				/>
+			</ThemeProvider>
+		);
+		const utils = render(tree("photo-2.png"));
+		const pane = utils.container.querySelector<HTMLElement>(
+			'[class*="CcImageBox-swipeListener"]',
+		)!;
+		const showImage = (image: string) => utils.rerender(tree(image));
+		const scrollPaneTo = (x: number) => {
+			pane.scrollLeft = x;
+			fireEvent.scroll(pane);
+		};
+		return { pane, onPrevImage, onNextImage, showImage, scrollPaneTo };
+	};
+
+	it("[ISSUE-3491-ITEM-7] every scroll to an edge shows the next or previous image: the pane is centred again after each switch, also while the callbacks stay the same", () => {
+		const { pane, onPrevImage, onNextImage, showImage, scrollPaneTo } =
+			renderSwipeBox();
+		expect(pane.scrollLeft).toBe(30);
+		for (let shown = 1; shown <= 3; shown++) {
+			scrollPaneTo(60);
+			expect(onNextImage).toHaveBeenCalledTimes(shown);
+			showImage(`photo-${shown + 2}.png`);
+			expect(pane.scrollLeft).toBe(30);
+		}
+		scrollPaneTo(0);
+		expect(onPrevImage).toHaveBeenCalledTimes(1);
+		showImage("photo-4.png");
+		expect(pane.scrollLeft).toBe(30);
+	});
+
+	it("[ISSUE-3491-ITEM-7] a trackpad swipe shows one image: the wheel events that keep coming while the pane rests at its edge hold it there, and it is centred 200ms after the last one", () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const { pane, onNextImage, showImage, scrollPaneTo } = renderSwipeBox();
+		fireEvent.wheel(pane, { deltaX: 30 });
+		scrollPaneTo(60);
+		expect(onNextImage).toHaveBeenCalledTimes(1);
+		showImage("photo-3.png");
+		// the momentum of the swipe: wheel events for a second, the pane clamped at its edge
+		for (let i = 0; i < 20; i++) {
+			act(() => {
+				vi.advanceTimersByTime(50);
+			});
+			fireEvent.wheel(pane, { deltaX: 5 });
+			if (i === 10) scrollPaneTo(60);
+		}
+		expect(onNextImage).toHaveBeenCalledTimes(1);
+		expect(pane.scrollLeft).toBe(60);
+		act(() => {
+			vi.advanceTimersByTime(199);
+		});
+		expect(pane.scrollLeft).toBe(60);
+		act(() => {
+			vi.advanceTimersByTime(1);
+		});
+		expect(pane.scrollLeft).toBe(30);
+		// the next swipe shows the next image
+		fireEvent.wheel(pane, { deltaX: 30 });
+		scrollPaneTo(60);
+		expect(onNextImage).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3491-ITEM-7] a touch swipe shows one image: the pane stays where the finger holds it until the finger lifts", () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const { pane, onNextImage, showImage, scrollPaneTo } = renderSwipeBox();
+		const finger = { touches: [{ clientX: 200, clientY: 50 }] };
+		fireEvent.touchStart(pane, finger);
+		scrollPaneTo(60);
+		expect(onNextImage).toHaveBeenCalledTimes(1);
+		showImage("photo-3.png");
+		act(() => {
+			vi.advanceTimersByTime(1000);
+		});
+		scrollPaneTo(60);
+		act(() => {
+			vi.advanceTimersByTime(1000);
+		});
+		expect(onNextImage).toHaveBeenCalledTimes(1);
+		expect(pane.scrollLeft).toBe(60);
+		fireEvent.touchEnd(pane, { touches: [] });
+		expect(pane.scrollLeft).toBe(30);
+		fireEvent.touchStart(pane, finger);
+		scrollPaneTo(60);
+		expect(onNextImage).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3491-ITEM-7] the full-screen view's pane is centred again after each switch too", () => {
+		const { onNextImage, showImage } = renderSwipeBox();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Open photo-2.png in full screen" }),
+		);
+		const pane = screen
+			.getByRole("dialog")
+			.querySelector<HTMLElement>('[class*="CcImageBox-swipeListener"]')!;
+		for (let shown = 1; shown <= 2; shown++) {
+			pane.scrollLeft = 60;
+			fireEvent.scroll(pane);
+			expect(onNextImage).toHaveBeenCalledTimes(shown);
+			showImage(`photo-${shown + 2}.png`);
+			expect(pane.scrollLeft).toBe(30);
+		}
 	});
 });
 
