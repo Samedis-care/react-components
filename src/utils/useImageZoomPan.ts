@@ -53,6 +53,10 @@ const applyTransform = (
 	img.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) rotate(${rotation}deg)`;
 };
 
+/**
+ * What {@link useImageZoomPan} returns: the refs and handlers to attach to the image and its
+ * container, and the zoom, rotation and keyboard controls for a viewer's buttons
+ */
 export interface UseImageZoomPanResult {
 	/**
 	 * Callback ref to attach to the zoomable image element
