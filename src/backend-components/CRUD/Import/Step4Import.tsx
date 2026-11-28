@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CrudImporterStepProps } from "./index";
 import convertImportRow from "./convertImportRow";
 import { Grid, TextField, Typography } from "@mui/material";
@@ -16,6 +16,15 @@ interface ImportCounters {
 	failed: number;
 }
 
+/**
+ * The logic of step 4 (Import data): when the step mounts, it creates or updates one record
+ * per row of state.data and sets state.importDone once every row has settled. The import
+ * runs once per mount of the step, also under React.StrictMode, which runs the mount effect
+ * twice in development.
+ * @param props The step props
+ * @returns counters (rows in queue, written, failed) and lastError, the last failure as
+ *          JSON, "" while none failed
+ */
 export const useImportStep4Logic = (props: CrudImporterStepProps) => {
 	const { model, state, setState, updateKey, additionalUpdateKeyFilters } =
 		props;
@@ -55,7 +64,13 @@ export const useImportStep4Logic = (props: CrudImporterStepProps) => {
 	});
 	const [lastError, setLastError] = useState("");
 
+	// Writes happen once per mount: React.StrictMode runs this effect a second time, which
+	// would write every row again (and, with an update key, create a row twice because both
+	// runs look its key up before either has written it).
+	const importStarted = useRef(false);
 	useEffect(() => {
+		if (importStarted.current) return;
+		importStarted.current = true;
 		void (async () => {
 			setCounters({
 				todo: state.data.length,

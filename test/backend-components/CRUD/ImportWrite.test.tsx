@@ -3,10 +3,16 @@
  * fields of a row are written, when a row creates or updates a record (update key), how many
  * requests run at once, the counters and the last error, and when Finish may be pressed.
  */
+import React, { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { waitFor } from "@testing-library/react";
-import { useImportStep4Logic } from "../../../src/backend-components/CRUD/Import/Step4Import";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryHistory } from "history";
+import Step4Import, {
+	useImportStep4Logic,
+} from "../../../src/backend-components/CRUD/Import/Step4Import";
 import type { CrudImporterState } from "../../../src/backend-components/CRUD/Import";
+import { Framework } from "../../../src/framework";
+import { setFrameworkHistory } from "../../../src/framework/History";
 import {
 	ModelDataTypeDateTimeNullableRendererCC,
 	ModelDataTypeDateTimeRendererCC,
@@ -22,6 +28,7 @@ import {
 	extraFields,
 	importModel,
 	initState,
+	KeyConnector,
 	renderStep,
 	script,
 } from "./importFixture";
@@ -167,5 +174,109 @@ describe("Step 4: what a row writes", () => {
 			count: 0,
 			active: false,
 		});
+	});
+});
+
+describe("Step 4: the run", () => {
+	it("[ISSUE-3508-ITEM-7] imports each row once under React.StrictMode", async () => {
+		const connector = new MockConnector([]);
+		const create = vi.spyOn(connector, "create");
+		const model = importModel(connector);
+		let done = false;
+		// the step mounts after a click, as it does in the wizard
+		const Host = () => {
+			const [state, setState] = useState(
+				initState([{ n: "Alice" }, { n: "Bob" }], {
+					first_name: script((r) => r.n),
+				}),
+			);
+			done = state.importDone;
+			const [show, setShow] = useState(false);
+			return (
+				<>
+					<button type={"button"} onClick={() => setShow(true)}>
+						Start
+					</button>
+					{show && (
+						<Step4Import
+							model={model}
+							updateKey={undefined}
+							additionalUpdateKeyFilters={undefined}
+							hasImportConfig={false}
+							validate={undefined}
+							state={state}
+							setState={setState}
+						/>
+					)}
+				</>
+			);
+		};
+		setFrameworkHistory(createMemoryHistory({ initialEntries: ["/page"] }));
+		render(
+			<Framework>
+				<React.StrictMode>
+					<Host />
+				</React.StrictMode>
+			</Framework>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Start" }, LOAD));
+		await waitFor(() => expect(done).toBe(true), LOAD);
+		expect(create).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3508-ITEM-7] looks each row's update key up once under React.StrictMode, so a new key creates one record", async () => {
+		const connector = new KeyConnector([
+			{ id: "1", first_name: "Old", email: "a@x.de" },
+		]);
+		const create = vi.spyOn(connector, "create");
+		const update = vi.spyOn(connector, "update");
+		const model = importModel(connector);
+		let done = false;
+		const Host = () => {
+			const [state, setState] = useState(
+				initState(
+					[
+						{ n: "Alice", m: "a@x.de" },
+						{ n: "Bob", m: "b@x.de" },
+					],
+					{ first_name: script((r) => r.n), email: script((r) => r.m) },
+				),
+			);
+			done = state.importDone;
+			const [show, setShow] = useState(false);
+			return (
+				<>
+					<button type={"button"} onClick={() => setShow(true)}>
+						Start
+					</button>
+					{show && (
+						<Step4Import
+							model={model}
+							updateKey={"email"}
+							additionalUpdateKeyFilters={undefined}
+							hasImportConfig={false}
+							validate={undefined}
+							state={state}
+							setState={setState}
+						/>
+					)}
+				</>
+			);
+		};
+		setFrameworkHistory(createMemoryHistory({ initialEntries: ["/page"] }));
+		render(
+			<Framework>
+				<React.StrictMode>
+					<Host />
+				</React.StrictMode>
+			</Framework>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Start" }, LOAD));
+		await waitFor(() => expect(done).toBe(true), LOAD);
+		expect(connector.indexCalls).toHaveLength(2);
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(screen.getByText("Success: 2")).toBeInTheDocument();
+		expect(screen.getByText("In queue: 0")).toBeInTheDocument();
 	});
 });
