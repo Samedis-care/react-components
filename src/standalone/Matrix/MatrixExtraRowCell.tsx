@@ -29,7 +29,11 @@ export const MatrixExtraCellRoot = styled("div", {
 	[`&.${matrixClasses.extraCellClickable}`]: {
 		cursor: "pointer",
 		"&:hover": { backgroundColor: theme.palette.action.hover },
-		"&:hover .MuiSvgIcon-root": { opacity: 1 },
+		// The "+" says what a click does, and on keyboard focus what Enter
+		// does: the focus ring alone does not.
+		"&:hover .MuiSvgIcon-root, &:focus-visible .MuiSvgIcon-root": {
+			opacity: 1,
+		},
 		// No hover on a touch device, so the hint has to be there from the
 		// start: without it the cell is an empty button.
 		[`&.${matrixClasses.touch} .MuiSvgIcon-root`]: { opacity: 1 },
@@ -82,7 +86,10 @@ export const MatrixExtraCellAddHint = styled(Add, {
 })(({ theme }) => ({
 	fontSize: 15,
 	opacity: 0,
-	color: theme.palette.text.disabled,
+	// The color of MUI's default IconButton: the "+" is all that shows the
+	// action, so it needs 3:1 on the cell (WCAG 1.4.11), on its hover and on
+	// the column tints.
+	color: theme.palette.action.active,
 }));
 
 export interface MatrixExtraRowCellProps {

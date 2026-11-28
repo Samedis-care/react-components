@@ -918,6 +918,108 @@ export const Issue3480Item16BadgeKeepsAReadableWarningColor: Story = {
 	},
 };
 
+/**
+ * ISSUE-3480-ITEM-23: the "+" of a clickable aggregate cell without a badge shows on
+ * hover only, not on keyboard focus, and has less than 3:1 when it shows.
+ */
+export const Issue3480Item23AddHintShowsOnFocus: Story = {
+	render: (args) => <PlainRoster onExtraCellClick={args.onExtraCellClick} />,
+	play: async ({ canvasElement }) => {
+		const scroller = plainScroller(canvasElement);
+		scroller.focus();
+		await userEvent.tab();
+		const cell = document.activeElement as HTMLElement;
+		await expect(cell).toHaveAccessibleName(/^Open demand on /);
+		await expect(cell.matches(":focus-visible")).toBe(true);
+		// the row's tab stop has no badge, so the cell offers "add"
+		await expect(cell.querySelector(`.${PLAIN_CLASSES.badge}`)).toBeNull();
+		const hint = cell.querySelector(`.${PLAIN_CLASSES.extraCellAddHint}`);
+		await expect(hint).not.toBeNull();
+		if (!hint) throw new Error("the focused cell has no add hint");
+		const style = getComputedStyle(hint);
+		// a keyboard user sees what Enter does, as a mouse user does on hover
+		await expect(style.opacity, "opacity of the focused cell's hint").toBe("1");
+		const cellBackground = over(
+			parseColor(getComputedStyle(cell).backgroundColor),
+			backgroundOf(scroller),
+		);
+		// the only sign of the action: WCAG 1.4.11 asks for 3:1
+		await expect(
+			contrast(parseColor(style.color), cellBackground),
+		).toBeGreaterThanOrEqual(3);
+	},
+};
+
+/** [ISSUE-3480-ITEM-23] a week with a weekend ("muted"), today ("current") and an "accent" day */
+const ITEM_23_COLUMNS = buildDateColumns({
+	from: "2026-02-08",
+	to: "2026-02-14",
+	locale: "en-GB",
+	today: "2026-02-10",
+	accent: "2026-02-12",
+});
+
+/** [ISSUE-3480-ITEM-23] an aggregate row without badges: every cell offers "add" */
+const ITEM_23_DEMAND: MatrixExtraRow = {
+	...PLAIN_DEMAND,
+	badges: {},
+};
+
+const ITEM_23_THEMES = [
+	createTheme(),
+	createTheme({ palette: { mode: "dark" } }),
+];
+
+/** [ISSUE-3480-ITEM-23] the focused "+" has 3:1 on every column tint, in the light and the dark palette. */
+export const Issue3480Item23AddHintHasContrastOnEveryColumn: Story = {
+	render: (args) => (
+		<>
+			{ITEM_23_THEMES.map((theme, index) => (
+				<ThemeProvider key={index} theme={theme}>
+					<Box data-palette={index} sx={{ mb: 2 }}>
+						<PlainRoster
+							onExtraCellClick={args.onExtraCellClick}
+							extraRow={ITEM_23_DEMAND}
+							columns={ITEM_23_COLUMNS}
+						/>
+					</Box>
+				</ThemeProvider>
+			))}
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		const palettes = Array.from(
+			canvasElement.querySelectorAll<HTMLElement>("[data-palette]"),
+		);
+		await expect(palettes).toHaveLength(ITEM_23_THEMES.length);
+		for (const [index, palette] of palettes.entries()) {
+			const scroller = plainScroller(palette);
+			scroller.focus();
+			await userEvent.tab();
+			for (const column of ITEM_23_COLUMNS) {
+				const cell = document.activeElement as HTMLElement;
+				const what = `${column.key} in palette ${index}`;
+				await expect(cell, what).toHaveAccessibleName(
+					`Open demand on ${column.key}`,
+				);
+				const hint = cell.querySelector(`.${PLAIN_CLASSES.extraCellAddHint}`);
+				if (!hint) throw new Error(`${what} has no add hint`);
+				const style = getComputedStyle(hint);
+				await expect(style.opacity, what).toBe("1");
+				const cellBackground = over(
+					parseColor(getComputedStyle(cell).backgroundColor),
+					backgroundOf(scroller),
+				);
+				await expect(
+					contrast(parseColor(style.color), cellBackground),
+					what,
+				).toBeGreaterThanOrEqual(3);
+				await userEvent.keyboard("{ArrowRight}");
+			}
+		}
+	},
+};
+
 /** ISSUE-3480-ITEM-9: the grid exposes its rows, header cells and cells, and axe checks how they nest. */
 export const Issue3480Item9GridHasRowsAndHeaderCells: Story = {
 	args: { extraRowsPosition: "top" },
