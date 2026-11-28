@@ -1,11 +1,21 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { styled } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import ccI18n from "../../i18n";
 import { useMatrixConfig } from "./MatrixGridContext";
 import MatrixContents from "./MatrixContents";
 import MatrixExtraRowHeader from "./MatrixExtraRowHeader";
-import MatrixExtraRowCell from "./MatrixExtraRowCell";
+import MatrixExtraRowCell, { badgeColorVars } from "./MatrixExtraRowCell";
 import { MatrixExtraRow } from "./types";
+
+/**
+ * The row around an aggregate row's header and cells. It draws no box, but
+ * its cells inherit its custom properties: the badge fill, worked out once
+ * per row.
+ */
+const MatrixExtraRowContents = styled(MatrixContents)(({ theme }) =>
+	badgeColorVars(theme),
+);
 
 export interface MatrixExtraRowGroupProps {
 	/**
@@ -76,7 +86,7 @@ const MatrixExtraRowGroup = (props: MatrixExtraRowGroupProps) => {
 	}, []);
 
 	return (
-		<MatrixContents role={"row"}>
+		<MatrixExtraRowContents role={"row"}>
 			<MatrixExtraRowHeader extraRow={props.extraRow} />
 			{columns.map((column) => (
 				<MatrixExtraRowCell
@@ -92,7 +102,7 @@ const MatrixExtraRowGroup = (props: MatrixExtraRowGroupProps) => {
 					addName={addName}
 				/>
 			))}
-		</MatrixContents>
+		</MatrixExtraRowContents>
 	);
 };
 

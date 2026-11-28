@@ -7,6 +7,7 @@ import {
 	Box,
 	Button,
 	createTheme,
+	hexToRgb,
 	ThemeProvider,
 	Typography,
 } from "@mui/material";
@@ -861,6 +862,59 @@ export const Issue3480Item15HeaderLabelsHaveContrastInOtherPalettes: Story = {
 				...context,
 				canvasElement,
 			});
+	},
+};
+
+/** ISSUE-3480-ITEM-16: the aggregate badge is small white text on warning orange, 3.11:1. */
+export const Issue3480Item16BadgeHasContrast: Story = {
+	render: (args) => <PlainRoster onExtraCellClick={args.onExtraCellClick} />,
+	play: async ({ canvasElement }) => {
+		const [badge] = plainSlot(canvasElement, "badge");
+		const style = getComputedStyle(badge);
+		await expect(
+			contrast(parseColor(style.color), parseColor(style.backgroundColor)),
+		).toBeGreaterThanOrEqual(4.5);
+	},
+};
+
+/** warning colors whose text already has 4.5:1 on them */
+const ITEM_16_THEMES = [
+	// a yellow warning color, with dark text
+	createTheme({ palette: { warning: { main: "#FFCF00" } } }),
+	createTheme({ palette: { mode: "dark" } }),
+];
+
+/** ISSUE-3480-ITEM-16: a warning color its text reads on already stays the badge's fill. */
+export const Issue3480Item16BadgeKeepsAReadableWarningColor: Story = {
+	render: (args) => (
+		<>
+			{ITEM_16_THEMES.map((theme, index) => (
+				<ThemeProvider key={index} theme={theme}>
+					<Box data-palette={index} sx={{ mb: 2 }}>
+						<PlainRoster onExtraCellClick={args.onExtraCellClick} />
+					</Box>
+				</ThemeProvider>
+			))}
+		</>
+	),
+	play: async (context) => {
+		const palettes = Array.from(
+			context.canvasElement.querySelectorAll<HTMLElement>("[data-palette]"),
+		);
+		await expect(palettes).toHaveLength(ITEM_16_THEMES.length);
+		for (const [index, canvasElement] of palettes.entries()) {
+			await Issue3480Item16BadgeHasContrast.play?.({
+				...context,
+				canvasElement,
+			});
+			const [badge] = plainSlot(canvasElement, "badge");
+			await expect(
+				parseColor(getComputedStyle(badge).backgroundColor),
+				`fill in palette ${index}`,
+			).toEqual(
+				parseColor(hexToRgb(ITEM_16_THEMES[index].palette.warning.main)),
+			);
+		}
 	},
 };
 

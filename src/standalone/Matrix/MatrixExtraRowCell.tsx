@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useId, useRef } from "react";
-import { styled } from "@mui/material";
+import { styled, Theme } from "@mui/material";
 import { Add } from "@mui/icons-material";
 import combineClassNames from "../../utils/combineClassNames";
+import readableFill from "../../utils/internal/readableFill";
 import {
 	columnVariantClass,
 	cssVar,
@@ -39,6 +40,24 @@ export const MatrixExtraCellRoot = styled("div", {
 	},
 }));
 
+/**
+ * The fill of the badges, as the custom property the badge reads:
+ * palette.warning.main, darkened (behind dark text: lightened) just enough
+ * that the badge's text reaches 4.5:1 on it. The badge's text is 0.72rem,
+ * normal-size text, and MUI picks warning.contrastText against 3:1 only.
+ * @param theme The theme
+ * @returns The custom property and its value
+ * @remarks Set on the aggregate row rather than in the badge's style: the
+ * search for the fill would otherwise run in the style of every badge, up to
+ * one per column.
+ */
+export const badgeColorVars = (theme: Theme) => ({
+	[matrixVars.badgeBackground]: readableFill(
+		theme.palette.warning.main,
+		theme.palette.warning.contrastText,
+	),
+});
+
 export const MatrixBadge = styled("div", {
 	name: "CcMatrixGrid",
 	slot: "badge",
@@ -47,7 +66,8 @@ export const MatrixBadge = styled("div", {
 	height: 22,
 	padding: theme.spacing(0, 0.5),
 	borderRadius: 11,
-	backgroundColor: theme.palette.warning.main,
+	// see badgeColorVars
+	backgroundColor: cssVar(matrixVars.badgeBackground),
 	color: theme.palette.warning.contrastText,
 	fontSize: "0.72rem",
 	fontWeight: 700,

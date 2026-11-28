@@ -80,6 +80,12 @@ export const matrixVars = {
 	tileSecondaryFontSize: "--cc-matrix-tile-secondary-font-size",
 	/** the scale an entry's content is drawn at to fit the entry; unset: 1 */
 	tileFit: "--cc-matrix-tile-fit",
+	/**
+	 * fill of an aggregate row's badges: warning.main, darkened (behind dark
+	 * text: lightened) until the badge's text has 4.5:1 on it; set on each
+	 * aggregate row
+	 */
+	badgeBackground: "--cc-matrix-badge-bg",
 } as const;
 
 /** `var(--x)`, for use inside a styled() slot. */
