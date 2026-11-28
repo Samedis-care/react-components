@@ -43,14 +43,15 @@ export interface SignalPortletItemProps {
 	/**
 	 * Where the row links to: a path of the app, with an optional `?query` and
 	 * `#hash`, as the `to` of the library's `Link`, which needs a
-	 * HistoryRouter above it. The row is then a link, an `<a>` with this
-	 * href, named by its count and text: a click or Enter navigates in the
-	 * app. A click with Ctrl, Meta, Shift or Alt and a middle click are left
-	 * to the browser, which opens the href in a new tab or window, as for any
-	 * other link. A URL with a scheme ("https://…") makes a plain link that
-	 * the browser follows.
+	 * HistoryRouter above it (Framework renders one) and throws without one.
+	 * The row is then a link, an `<a>` with this href, named by its count and
+	 * text: a click or Enter navigates in the app. A click with Ctrl, Meta,
+	 * Shift or Alt and a middle click are left to the browser, which opens the
+	 * href in a new tab or window, as for any other link. A URL with a scheme
+	 * ("https://…") makes a plain link that the browser follows.
 	 * Default: none (no link, also for an empty string): the row is a plain,
-	 * non-interactive list item.
+	 * non-interactive list item, which needs no HistoryRouter, so a portlet
+	 * without links renders outside of one too.
 	 */
 	link?: string;
 	/**

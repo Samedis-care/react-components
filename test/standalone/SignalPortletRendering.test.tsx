@@ -135,6 +135,16 @@ describe("SignalPortlet: content", () => {
 		expect(screen.getByText("999+")).toHaveClass("capped");
 		expect(screen.getByText("1500")).toHaveClass("full");
 	});
+
+	it("[ISSUE-3469-ITEM-6] renders without a HistoryRouter when no item has a link", () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		render(
+			<ThemeProvider theme={theme}>
+				<SignalPortlet title="T" items={[{ count: 1, text: "plain" }]} />
+			</ThemeProvider>,
+		);
+		expect(screen.getByText("plain")).toBeInTheDocument();
+	});
 });
 
 describe("SignalPortlet: footer", () => {
