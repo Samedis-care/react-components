@@ -29,19 +29,19 @@ export interface CenteredTypographyProps extends Omit<
 	component?: React.ElementType;
 }
 
+// at least as tall as the parent, and as tall as the text where that is more;
+// in a parent without a definite height the 100% resolves to 0, so the root
+// takes the height of its text and stays in the flow
 const Root = styled("div", { name: "CcCenteredTypography", slot: "root" })({
-	position: "relative",
-	height: "100%",
+	display: "flex",
+	alignItems: "center",
+	justifyContent: "center",
+	minHeight: "100%",
 	width: "100%",
 });
 
 const Inner = styled("div", { name: "CcCenteredTypography", slot: "inner" })({
-	height: 70,
-	left: "50%",
-	position: "absolute",
 	textAlign: "center",
-	top: "50%",
-	transform: "translate(-50%, -50%)",
 	width: "100%",
 });
 
@@ -53,8 +53,10 @@ const StyledTypography = styled(Typography, {
 /**
  * Keys of the theme's `components.CcCenteredTypography.styleOverrides`, also
  * the keys of the `classes` prop:
- * - `root`: the outer box
- * - `inner`: the box centred in it
+ * - `root`: the outer box, a flex container as wide as its parent and at
+ *   least as tall (`min-height: 100%`), that centres `inner` in it
+ * - `inner`: the box around the text, as wide as `root` and as tall as the
+ *   text, with the text centred in it
  * - `typography`: the text
  *
  * No slot receives an `ownerState`: a function override is called with the
@@ -64,6 +66,17 @@ const StyledTypography = styled(Typography, {
  */
 export type CenteredTypographyClassKey = "root" | "inner" | "typography";
 
+/**
+ * A Typography centred in its parent, horizontally and vertically, whatever
+ * the height of its text.
+ *
+ * In a parent with a definite height (its own `height`, or the height a flex
+ * or grid layout gives it), the component fills it and centres the text in
+ * it; text taller than the parent makes the component taller instead of
+ * running out of it.
+ * In a parent without a definite height, the component is as tall as its text
+ * and takes that space in the flow.
+ */
 const CenteredTypography = (inProps: CenteredTypographyProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcCenteredTypography" });
 	const { className, classes, ...typographyProps } = props;

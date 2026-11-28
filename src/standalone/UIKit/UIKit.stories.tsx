@@ -1311,6 +1311,157 @@ export const CenteredTypographyStory: ActionButtonStory = {
 	),
 };
 
+const centre = (rect: DOMRect) => ({
+	x: (rect.left + rect.right) / 2,
+	y: (rect.top + rect.bottom) / 2,
+});
+
+// the box the glyphs of an element's text take
+const textRect = (el: Element) => {
+	const range = document.createRange();
+	range.selectNodeContents(el);
+	return range.getBoundingClientRect();
+};
+
+export const CenteredHorizontally: ActionButtonStory = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"The parent has a definite height; the text is centred horizontally and stays inside the parent.",
+			},
+		},
+	},
+	render: () => (
+		<Box data-testid={"box"} sx={{ width: 400, height: 200 }}>
+			<CenteredTypography variant={"h5"}>Nothing found</CenteredTypography>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		const box = canvas.getByTestId("box").getBoundingClientRect();
+		const text = textRect(canvas.getByText("Nothing found"));
+		await expect(Math.abs(centre(text).x - centre(box).x)).toBeLessThanOrEqual(
+			1,
+		);
+		await expect(text.top).toBeGreaterThanOrEqual(box.top);
+		await expect(text.bottom).toBeLessThanOrEqual(box.bottom);
+	},
+};
+
+export const Issue3482Item25CentresText: ActionButtonStory = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-25: a fixed 70px box is centred, not the text, so a one-line h5 sits 19px above the centre of its parent.",
+			},
+		},
+	},
+	render: () => (
+		<Box data-testid={"box"} sx={{ width: 400, height: 200 }}>
+			<CenteredTypography variant={"h5"}>Nothing found</CenteredTypography>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		const box = canvas.getByTestId("box").getBoundingClientRect();
+		const text = textRect(canvas.getByText("Nothing found"));
+		await expect(Math.abs(centre(text).y - centre(box).y)).toBeLessThanOrEqual(
+			2,
+		);
+	},
+};
+
+export const Issue3482Item25TakesSpaceInAutoHeightParent: ActionButtonStory = {
+	parameters: {
+		layout: "padded",
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-25: in a parent without a height the component is 0px tall, and its text is painted over the content above it.",
+			},
+		},
+	},
+	render: () => (
+		<div>
+			<p data-testid={"above"} style={{ margin: 0 }}>
+				Above
+			</p>
+			<CenteredTypography>Nothing found</CenteredTypography>
+			<p data-testid={"below"} style={{ margin: 0 }}>
+				Below
+			</p>
+		</div>
+	),
+	play: async ({ canvas }) => {
+		const above = canvas.getByTestId("above").getBoundingClientRect();
+		const below = canvas.getByTestId("below").getBoundingClientRect();
+		const text = textRect(canvas.getByText("Nothing found"));
+		await expect(text.top).toBeGreaterThanOrEqual(above.bottom);
+		await expect(text.bottom).toBeLessThanOrEqual(below.top);
+	},
+};
+
+export const Issue3482Item25CentresTallText: ActionButtonStory = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-25: text of several lines, taller than 70px, is centred in its parent as one line is.",
+			},
+		},
+	},
+	render: () => (
+		<Box data-testid={"box"} sx={{ width: 300, height: 400 }}>
+			<CenteredTypography variant={"h3"} component={"p"}>
+				The page you are looking for is no longer here
+			</CenteredTypography>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		const box = canvas.getByTestId("box").getBoundingClientRect();
+		const text = textRect(canvas.getByText(/no longer here/));
+		await expect(text.height).toBeGreaterThan(70);
+		await expect(Math.abs(centre(text).y - centre(box).y)).toBeLessThanOrEqual(
+			2,
+		);
+	},
+};
+
+export const Issue3482Item25GrowsPastAShortParent: ActionButtonStory = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-25: text taller than its parent makes the component taller; it starts at the parent's top, so a scrolling parent shows all of it.",
+			},
+		},
+	},
+	render: () => (
+		<Box
+			data-testid={"box"}
+			sx={{ width: 300, height: 100, overflow: "auto" }}
+			tabIndex={0}
+			aria-label={"Message"}
+			role={"region"}
+		>
+			<CenteredTypography variant={"h4"} component={"p"}>
+				The page you are looking for is no longer here
+			</CenteredTypography>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		const box = canvas.getByTestId("box");
+		const text = textRect(canvas.getByText(/no longer here/));
+		await expect(text.height).toBeGreaterThan(100);
+		await expect(text.top).toBeGreaterThanOrEqual(
+			box.getBoundingClientRect().top,
+		);
+		await expect(
+			box.firstElementChild!.getBoundingClientRect().height,
+		).toBeGreaterThanOrEqual(text.height);
+	},
+};
+
 // an enabled box's border reaches WCAG 1.4.11's 3:1 against the box
 const expectBoxBoundaryContrast: ActionButtonStory["play"] = async ({
 	canvas,
