@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import GroupBox, { GroupBoxHTMLProps } from "../GroupBox";
 import useCCTranslations from "../../utils/useCCTranslations";
-import { styled, SxProps, Theme, useThemeProps } from "@mui/material";
+import { styled, SxProps, Theme, useTheme, useThemeProps } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 
 /**
@@ -95,7 +95,13 @@ export interface HowToBoxProps extends GroupBoxHTMLProps {
 	 */
 	ordered?: boolean;
 	/**
-	 * CSS class to apply to the frame, the `<fieldset>`
+	 * CSS class to apply to the frame, the `<fieldset>`.
+	 *
+	 * Omitted (`undefined`), the frame gets the `className` of the theme's
+	 * `CcGroupBox` `defaultProps`, as a {@link GroupBox} without a `className`
+	 * does. A `className` here, also one from the theme's `CcHowToBox`
+	 * `defaultProps`, replaces it, as a `className` replaces a GroupBox's
+	 * default. `classes.root` is added in either case.
 	 */
 	className?: string;
 	/**
@@ -225,6 +231,13 @@ const HowToBox = React.forwardRef(function HowToBox(
 	const { titleLabel, labels, ordered, className, classes, ...frameProps } =
 		props;
 	const { t } = useCCTranslations();
+	const theme = useTheme();
+	// The frame GroupBox always gets the class of the styled root, so the
+	// className of CcGroupBox's defaultProps would never apply to it. Without
+	// a className of its own, the box passes that one on, as a GroupBox
+	// without a className takes it.
+	const frameClassName =
+		className ?? theme.components?.CcGroupBox?.defaultProps?.className;
 	const legendClass = classes?.legend;
 	// without a class of its own, the GroupBox keeps the classes of its theme's
 	// defaultProps, which a classes object would replace
@@ -250,7 +263,7 @@ const HowToBox = React.forwardRef(function HowToBox(
 					? t("standalone.how-it-works.title")
 					: titleLabel
 			}
-			className={combineClassNames([className, classes?.root])}
+			className={combineClassNames([frameClassName, classes?.root])}
 			classes={groupBoxClasses}
 		>
 			<List

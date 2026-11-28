@@ -510,6 +510,63 @@ describe("HowToBox", () => {
 			expect(own).not.toHaveClass("next-legend");
 		});
 
+		it("[ISSUE-3463-ITEM-14] gives the frame the className of CcGroupBox's defaultProps, as a GroupBox gets it: classes.root adds to it, a className of the box replaces it", () => {
+			const themed = createTheme({
+				components: {
+					CcGroupBox: { defaultProps: { className: "theme-frame" } },
+				},
+			});
+			const boxes = (first?: string, third?: string) =>
+				withTheme(
+					<>
+						<HowToBox labels={["a"]} className={first} />
+						<HowToBox labels={["b"]} classes={{ root: "own-root" }} />
+						<HowToBox labels={["c"]} className={third} />
+						<GroupBox label={"d"} classes={{ root: "own-root" }} />
+					</>,
+					themed,
+				);
+			const { container, rerender } = render(boxes(undefined, "own-frame"));
+			const [plain, withRoot, own, groupBox] = Array.from(
+				container.querySelectorAll("fieldset"),
+			);
+			expect(plain).toHaveClass("theme-frame");
+			expect(withRoot).toHaveClass("theme-frame", "own-root");
+			expect(groupBox).toHaveClass("theme-frame", "own-root");
+			expect(own).toHaveClass("own-frame");
+			expect(own).not.toHaveClass("theme-frame");
+			// a className that comes after mount replaces the theme's, which
+			// comes back when it goes
+			rerender(boxes("next-frame", undefined));
+			expect(container.querySelector("fieldset")).toBe(plain);
+			expect(plain).toHaveClass("next-frame");
+			expect(plain).not.toHaveClass("theme-frame");
+			expect(own).toHaveClass("theme-frame");
+			expect(own).not.toHaveClass("own-frame");
+		});
+
+		it("[ISSUE-3463-ITEM-14] takes the className of CcHowToBox's defaultProps as the box's own, over CcGroupBox's", () => {
+			const themed = createTheme({
+				components: {
+					CcGroupBox: { defaultProps: { className: "theme-frame" } },
+					CcHowToBox: { defaultProps: { className: "theme-how-to" } },
+				},
+			});
+			const { container } = renderHowToBox(
+				<>
+					<HowToBox labels={["a"]} />
+					<GroupBox label={"b"} />
+				</>,
+				themed,
+			);
+			const [howTo, groupBox] = Array.from(
+				container.querySelectorAll("fieldset"),
+			);
+			expect(howTo).toHaveClass("theme-how-to");
+			expect(howTo).not.toHaveClass("theme-frame");
+			expect(groupBox).toHaveClass("theme-frame");
+		});
+
 		it("[ISSUE-3463-ITEM-11] numbers the entries in an ordered list with ordered, keeps the list's id and classes, and bullets them without it", () => {
 			const consoleError = vi
 				.spyOn(console, "error")
