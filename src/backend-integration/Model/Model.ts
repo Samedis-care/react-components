@@ -834,8 +834,6 @@ class Model<
 		this.requestBatchingEnabled = options?.enableRequestBatching ?? false;
 		this.cacheKeysIndex = options?.cacheKeysIndex;
 		if (Model.autoValidateUX) this.validateUX(Model.autoValidateUXThrow);
-		if (this.requestBatchingEnabled)
-			this.canRequestsBeBatched(Model.printDevWarnings);
 	}
 
 	/**
@@ -1783,31 +1781,6 @@ class Model<
 					);
 			}
 		});
-	}
-
-	/**
-	 * dev util to check if requests can be batched
-	 * @param printWarnings output warnings, default false
-	 */
-	public canRequestsBeBatched(printWarnings = false): boolean {
-		const fieldsNotInOverview = Object.entries(this.fields)
-			.filter(([field, def]) => {
-				if (field === "id") return false;
-				const fieldDef = def;
-				const edit = getVisibility(fieldDef.visibility.edit, {}, {});
-				const overview = getVisibility(fieldDef.visibility.overview, {}, {});
-				const enabled = (vis: Visibility) => !vis.disabled || vis.readOnly;
-				return enabled(edit) && !enabled(overview);
-			})
-			.map(([field]) => field);
-		if (printWarnings && fieldsNotInOverview.length > 0) {
-			// eslint-disable-next-line no-console
-			console.log(
-				`[Components-Care] [Model(id = ${this.modelId}).canRequestsBeBatched] Fields enabled in edit, but not in overview:`,
-				fieldsNotInOverview,
-			);
-		}
-		return fieldsNotInOverview.length === 0;
 	}
 
 	// EVENT HANDLERS

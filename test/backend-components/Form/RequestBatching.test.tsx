@@ -164,3 +164,22 @@ describe("getCached on a model with request batching", () => {
 		expect(read).not.toHaveBeenCalled();
 	});
 });
+
+describe("a model with request batching, in development", () => {
+	it("[ISSUE-3501-ITEM-46] constructing it logs no warning about the fields disabled in overview", () => {
+		const connector = new MockConnector(records());
+		const printDevWarnings = Model.printDevWarnings;
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			Model.printDevWarnings = true;
+			batchedModel(connector);
+			expect(log).not.toHaveBeenCalled();
+			expect(warn).not.toHaveBeenCalled();
+		} finally {
+			Model.printDevWarnings = printDevWarnings;
+			log.mockRestore();
+			warn.mockRestore();
+		}
+	});
+});
