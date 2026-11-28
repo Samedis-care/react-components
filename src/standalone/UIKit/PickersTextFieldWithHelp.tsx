@@ -25,13 +25,16 @@ export interface PickersTextFieldWithHelpProps extends UIInputProps {
 	 * Clears the picker's value, e.g. `() => onChange(null)`: called without
 	 * arguments when the touch Clear button is pressed. Focus then moves to the
 	 * date's first section, as after the clear button of MUI X's own fields,
-	 * since the Clear button goes away with the value.
+	 * since the Clear button goes away with the value. The field holds no value
+	 * of its own to clear, so without this there is no Clear button. DateInput
+	 * and DateTimeInput pass it. Default: none.
 	 */
-	customHandleClear: () => void;
+	customHandleClear?: () => void;
 	/**
 	 * Hides the Clear button. That button is only rendered on touch devices,
-	 * while the field has a value and is neither disabled nor read-only (the
-	 * picker's `readOnly`, which reaches the field as `slotProps.input.readOnly`).
+	 * with `customHandleClear`, while the field has a value and is neither
+	 * disabled nor read-only (the picker's `readOnly`, which reaches the field
+	 * as `slotProps.input.readOnly`).
 	 * @default false
 	 */
 	disableClearable?: boolean;
@@ -96,6 +99,7 @@ const TextFieldWithHelp: React.ForwardRefExoticComponent<
 	// a read-only picker passes its readOnly as slotProps.input.readOnly
 	const showClear =
 		isTouchDevice() &&
+		!!customHandleClear &&
 		hasValue &&
 		!muiProps.disabled &&
 		!inputSlotProps?.readOnly &&
