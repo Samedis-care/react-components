@@ -79,6 +79,7 @@
 				"set-filter": {
 					"label": "Werte",
 					"search": "Suche…",
+					"search-label": "Werte durchsuchen",
 					"select-all": "Alle auswählen",
 					"invert": "Alle anzeigen außer…"
 				},
@@ -115,7 +116,12 @@
 					"date": "Datum",
 					"date-time": "Datum und Uhrzeit",
 					"from": "Von",
-					"to": "Bis"
+					"to": "Bis",
+					"value": "Wert"
+				},
+				"filter-condition": {
+					"label": "Bedingung",
+					"numbered": "Bedingung {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Filter löschen",
 				"no-data-filters": "Mit den eingestellten Filtern wurden keine Daten gefunden.",

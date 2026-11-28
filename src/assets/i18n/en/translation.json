@@ -83,6 +83,7 @@
 				"set-filter": {
 					"label": "Values",
 					"search": "Search…",
+					"search-label": "Search values",
 					"select-all": "Select all",
 					"invert": "Show all except…"
 				},
@@ -119,7 +120,12 @@
 					"date": "Date",
 					"date-time": "Date and time",
 					"from": "From",
-					"to": "To"
+					"to": "To",
+					"value": "Value"
+				},
+				"filter-condition": {
+					"label": "Condition",
+					"numbered": "Condition {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Clear filters",
 				"no-data-filters": "No data matched your filters.",

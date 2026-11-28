@@ -79,6 +79,7 @@
 				"set-filter": {
 					"label": "Qiymatlar",
 					"search": "Qidirmoq…",
+					"search-label": "Qiymatlarni qidirish",
 					"select-all": "Hammasini belgilash",
 					"invert": "Barchasini ko'rsatish…"
 				},
@@ -115,7 +116,12 @@
 					"date": "Sana",
 					"date-time": "Sana va vaqt",
 					"from": "Dan",
-					"to": "Gacha"
+					"to": "Gacha",
+					"value": "Qiymat"
+				},
+				"filter-condition": {
+					"label": "Shart",
+					"numbered": "Shart {{NUMBER}}"
 				},
 				"no-data-filters": "Filtrlaringizga mos keladigan maʼlumotlar topilmadi.",
 				"no-data-reset-filters": "Filtrlarni tozalash",

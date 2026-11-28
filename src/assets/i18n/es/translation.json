@@ -85,6 +85,7 @@
 				"set-filter": {
 					"label": "Valores",
 					"search": "Buscar…",
+					"search-label": "Buscar valores",
 					"select-all": "Seleccionar todo",
 					"invert": "Mostrar todo excepto…"
 				},
@@ -121,7 +122,12 @@
 					"date": "Fecha",
 					"date-time": "Fecha y hora",
 					"from": "Desde",
-					"to": "Hasta"
+					"to": "Hasta",
+					"value": "Valor"
+				},
+				"filter-condition": {
+					"label": "Condición",
+					"numbered": "Condición {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Borrar filtros",
 				"no-data-filters": "Ningún dato coincide con sus filtros.",

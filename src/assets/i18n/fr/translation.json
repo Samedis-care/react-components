@@ -81,6 +81,7 @@
 				"set-filter": {
 					"label": "Valeurs",
 					"search": "Chercher…",
+					"search-label": "Rechercher des valeurs",
 					"select-all": "Tout sélectionner",
 					"invert": "Afficher tout sauf…"
 				},
@@ -117,7 +118,12 @@
 					"date": "Date",
 					"date-time": "Date et heure",
 					"from": "Du",
-					"to": "Au"
+					"to": "Au",
+					"value": "Valeur"
+				},
+				"filter-condition": {
+					"label": "Condition",
+					"numbered": "Condition {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Effacer les filtres",
 				"no-data-filters": "Aucune donnée ne correspond à vos filtres.",

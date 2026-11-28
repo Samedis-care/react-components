@@ -83,6 +83,7 @@
 				"set-filter": {
 					"label": "Значения",
 					"search": "Поиск…",
+					"search-label": "Поиск значений",
 					"select-all": "Выбрать все",
 					"invert": "Показать все, кроме…"
 				},
@@ -119,7 +120,12 @@
 					"date": "Дата",
 					"date-time": "Дата и время",
 					"from": "От",
-					"to": "До"
+					"to": "До",
+					"value": "Значение"
+				},
+				"filter-condition": {
+					"label": "Условие",
+					"numbered": "Условие {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Очистить фильтры",
 				"no-data-filters": "Данные, соответствующие вашим фильтрам, не найдены.",

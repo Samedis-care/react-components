@@ -259,6 +259,47 @@ export const Issue3494Item16EnumFilterCheckboxesAreNamed: Story = {
 };
 
 /**
+ * ISSUE-3494-ITEM-17: a text column's filter has an unnamed condition select and an
+ * unnamed value field; axe's aria-input-field-name and label rules fail. Named, they
+ * show their labels "Condition" and "Value"; once a value is typed, the chained
+ * condition's select is "Condition 2"
+ */
+export const Issue3494Item17ConditionAndValueAreNamed: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		classes: STORY_CLASSES,
+	},
+	parameters: {
+		a11y: {
+			test: "error",
+			context: { include: [".story-filter-popup"] },
+			options: {
+				runOnly: { type: "rule", values: ["aria-input-field-name", "label"] },
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await userEvent.click(filterButtonOf(canvasElement, "name"));
+		const paper = await openPopup();
+		// the popup grows in: wait until it is shown
+		await waitFor(() =>
+			expect(within(paper).getByRole("combobox")).toBeVisible(),
+		);
+		await expect(within(paper).getByRole("textbox")).toBeVisible();
+		await expect(
+			within(paper).getByRole("combobox", { name: "Condition" }),
+		).toBeVisible();
+		const value = within(paper).getByRole("textbox", { name: "Value" });
+		await userEvent.type(value, "a");
+		await expect(
+			await within(paper).findByRole("combobox", { name: "Condition 2" }),
+		).toBeVisible();
+	},
+};
+
+/**
  * ISSUE-3494-ITEM-19: between two conditions of a text column's filter, AND and OR
  * are two toggle buttons named "Combine conditions". A click on the word already
  * picked keeps it, a click on the other word picks that one, and axe finds

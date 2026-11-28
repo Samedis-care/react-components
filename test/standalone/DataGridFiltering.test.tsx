@@ -447,6 +447,13 @@ const invertBox = () =>
 		.closest("li")!
 		.querySelector<HTMLInputElement>("input")!;
 
+describe("FilterEntry: boolean", () => {
+	it("[ISSUE-3494-ITEM-17] the boolean radio group is named", () => {
+		renderEntry({ valueType: "boolean" });
+		expect(computeAccessibleName(screen.getByRole("radiogroup"))).not.toBe("");
+	});
+});
+
 describe("FilterEntry: enum", () => {
 	it("[ISSUE-3494-ITEM-2] unticking None after A, B and None leaves no empty condition", () => {
 		renderEntry({ valueType: "enum", valueData: ENUM3 });
@@ -578,6 +585,19 @@ describe("FilterEntry: enum", () => {
 		renderEntry({ valueType: "enum", valueData: ENUM3 });
 		fireEvent.click(screen.getByText("A"));
 		expect(last).toMatchObject({ type: "inSet", value1: "a" });
+	});
+	it("[ISSUE-3494-ITEM-17] the search field has a label, not only a placeholder", () => {
+		const data: DataGridSetFilterData = Array.from({ length: 11 }, (_, i) => ({
+			value: `v${i}`,
+			getLabelText: () => `Item ${i}`,
+		}));
+		renderEntry({ valueType: "enum", valueData: data });
+		const search = screen.getByPlaceholderText<HTMLInputElement>("Search…");
+		expect(
+			(search.labels?.length ?? 0) > 0 ||
+				search.hasAttribute("aria-label") ||
+				search.hasAttribute("aria-labelledby"),
+		).toBe(true);
 	});
 	it("[ISSUE-3494-ITEM-16] clicking the text of Select all and Show all except… toggles them", () => {
 		renderEntry({ valueType: "enum", valueData: ENUM6 });
@@ -774,6 +794,144 @@ describe("FilterEntry: AND/OR", () => {
 		// the next Tab leaves the group, to the next condition
 		await user.tab();
 		expect(screen.getAllByRole("combobox")[1]).toHaveFocus();
+	});
+});
+
+describe("FilterEntry: accessible names", () => {
+	it("[ISSUE-3494-ITEM-17] the condition select and the value field are named", () => {
+		renderEntry({ valueType: "string" });
+		expect(screen.getByRole("combobox")).toHaveAccessibleName();
+		expect(screen.getByRole("textbox")).toHaveAccessibleName();
+	});
+	it("[ISSUE-3494-ITEM-17] the two fields of a range are named apart", () => {
+		renderEntry({
+			valueType: "number",
+			initial: { type: "inRange", value1: "", value2: "" },
+		});
+		const [from, to] = screen.getAllByRole("textbox");
+		expect(from).toHaveAccessibleName();
+		expect(to).toHaveAccessibleName();
+		expect(computeAccessibleName(from)).not.toBe(computeAccessibleName(to));
+	});
+	it("[ISSUE-3494-ITEM-17] the condition and the value are named by the labels they show, the chained condition with its number", () => {
+		renderEntry({ valueType: "string" });
+		const condition = screen.getByRole("combobox", { name: "Condition" });
+		expect(
+			document.getElementById(condition.getAttribute("aria-labelledby")!),
+		).toHaveTextContent("Condition");
+		const value = screen.getByRole<HTMLInputElement>("textbox", {
+			name: "Value",
+		});
+		expect(value.labels?.[0]).toHaveTextContent("Value");
+		fireEvent.change(value, { target: { value: "x" } });
+		expect(
+			screen.getByRole("combobox", { name: "Condition 2" }),
+		).toBeInTheDocument();
+		expect(screen.getAllByRole("textbox", { name: "Value" })).toHaveLength(2);
+	});
+	it("[ISSUE-3494-ITEM-17] the condition's label follows a theme whose fields are standard, as its select does", () => {
+		const standard = createTheme({
+			components: {
+				MuiTextField: { defaultProps: { variant: "standard" } },
+				MuiSelect: { defaultProps: { variant: "standard" } },
+			},
+		});
+		render(
+			<ThemeProvider theme={standard}>
+				<DataGridPropsContext.Provider value={{} as DataGridProps}>
+					<FilterEntry
+						field="f"
+						valueType="string"
+						valueData={undefined}
+						onChange={vi.fn()}
+						close={close}
+						depth={1}
+					/>
+				</DataGridPropsContext.Provider>
+			</ThemeProvider>,
+		);
+		const condition = screen.getByRole("combobox", { name: "Condition" });
+		expect(condition).toHaveClass("MuiSelect-standard");
+		expect(
+			document.getElementById(condition.getAttribute("aria-labelledby")!),
+		).toHaveClass("MuiInputLabel-standard");
+	});
+	it("[ISSUE-3494-ITEM-17] the two fields of a number range show the labels From and To", () => {
+		renderEntry({
+			valueType: "number",
+			initial: { type: "inRange", value1: "", value2: "" },
+		});
+		const [from, to] = screen.getAllByRole<HTMLInputElement>("textbox");
+		expect(from).toHaveAccessibleName("From");
+		expect(from.labels?.[0]).toHaveTextContent("From");
+		expect(to).toHaveAccessibleName("To");
+		expect(to.labels?.[0]).toHaveTextContent("To");
+	});
+	it("[ISSUE-3494-ITEM-17] the two pickers of a date range show the labels From and To", () => {
+		renderEntry({
+			valueType: "date",
+			initial: { type: "inRange", value1: "", value2: "" },
+		});
+		const [from, to] = screen.getAllByRole("group");
+		expect(from).toHaveAccessibleName("From");
+		expect(to).toHaveAccessibleName("To");
+		expect(screen.getByText("From", { selector: "label" })).toBeVisible();
+		expect(screen.getByText("To", { selector: "label" })).toBeVisible();
+	});
+	it('[ISSUE-3494-ITEM-17] the boolean radio group is named "Value" by the label shown above it', () => {
+		renderEntry({ valueType: "boolean" });
+		const group = screen.getByRole("radiogroup", { name: "Value" });
+		expect(
+			document.getElementById(group.getAttribute("aria-labelledby")!),
+		).toHaveTextContent("Value");
+	});
+	it('[ISSUE-3494-ITEM-17] the enum search shows the label "Search values" and keeps its placeholder', () => {
+		const data: DataGridSetFilterData = Array.from({ length: 11 }, (_, i) => ({
+			value: `v${i}`,
+			getLabelText: () => `Item ${i}`,
+		}));
+		renderEntry({ valueType: "enum", valueData: data });
+		const search = screen.getByRole<HTMLInputElement>("textbox", {
+			name: "Search values",
+		});
+		expect(search.labels?.[0]).toHaveTextContent("Search values");
+		expect(search).toHaveAttribute("placeholder", "Search…");
+	});
+	it("[ISSUE-3494-ITEM-17] every locale has the labels of the condition, the value and the search", () => {
+		const i18nDir = path.resolve(__dirname, "../../src/assets/i18n");
+		const missing = fs
+			.readdirSync(i18nDir, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.flatMap((entry) => {
+				const translation = JSON.parse(
+					fs.readFileSync(
+						path.join(i18nDir, entry.name, "translation.json"),
+						"utf8",
+					),
+				) as {
+					standalone: {
+						"data-grid": {
+							content: Record<string, Record<string, string>>;
+						};
+					};
+				};
+				const content = translation.standalone["data-grid"].content;
+				const texts: Record<string, string | undefined> = {
+					"filter-condition.label": content["filter-condition"]?.label,
+					"filter-condition.numbered": content["filter-condition"]?.numbered,
+					"filter-value.value": content["filter-value"]?.value,
+					"set-filter.search-label": content["set-filter"]?.["search-label"],
+				};
+				return Object.entries(texts)
+					.filter(
+						([key, text]) =>
+							!text?.trim() ||
+							(key === "filter-condition.numbered" &&
+								!text.includes("{{NUMBER}}")),
+					)
+					.map(([key]) => `${entry.name}: ${key}`);
+			});
+		expect(missing).toEqual([]);
 	});
 });
 

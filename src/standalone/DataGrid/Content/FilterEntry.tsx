@@ -1,14 +1,14 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useId, useState } from "react";
 import {
 	Checkbox,
 	FormControl,
 	FormControlLabel,
+	FormLabel,
 	Grid,
 	List,
 	MenuItem,
 	Radio,
 	RadioGroup,
-	Select,
 	TextField,
 	Tooltip,
 } from "@mui/material";
@@ -38,7 +38,6 @@ import {
 	normalizeDate,
 	parseDateOnly,
 } from "../../../utils/dateOnlyUtils";
-import { SelectChangeEvent } from "@mui/material/Select";
 import moment, { Moment } from "moment";
 // From the defining file, not the backend-components index: that index loads the Form, CRUD
 // and the backend DataGrid, which import this DataGrid, an import cycle
@@ -147,6 +146,8 @@ export interface DataGridContentFilterEntryProps {
 
 const ENUM_FILTER_MAGIC_EMPTY = "__MAGIC_EMPTY__";
 const LIST_ITEM_LABEL_SLOT_PROPS = { typography: { noWrap: true } };
+/** Room above the pickers for their labels, as `margin="dense"` gives the text fields */
+const DATE_PICKER_SLOT_PROPS = { textField: { margin: "dense" } } as const;
 
 /**
  * The values "Select all" ticks: every entry of an enum filter except the
@@ -164,6 +165,13 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 	const isFirstFilter = depth === 1;
 	const { t } = useCCTranslations();
 	const { filterLimit, isFilterSupported, classes } = useDataGridProps();
+	const boolLabelId = useId();
+	// "Condition" while it is the only one, "Condition 2" and on for the chained ones
+	const conditionLabel = isFirstFilter
+		? t("standalone.data-grid.content.filter-condition.label")
+		: t("standalone.data-grid.content.filter-condition.numbered", {
+				NUMBER: depth,
+			});
 
 	const checkSupport = (
 		dataType: ModelFilterType,
@@ -215,12 +223,12 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 			nextFilter: subFilter,
 		});
 
-	const onFilterTypeChange = (event: SelectChangeEvent<FilterType>) => {
+	const onFilterTypeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
 		// clear magic value
 		if (filterType === "empty" || filterType === "notEmpty") {
 			filterValue = "";
 		}
-		filterType = event.target.value;
+		filterType = event.target.value as FilterType;
 		// set magic value to mark filter as active
 		if (filterType === "empty" || filterType === "notEmpty") {
 			filterValue = filterType;
@@ -552,15 +560,22 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 				manualIdEntry) && (
 				<>
 					<Grid size={12}>
-						<Select onChange={onFilterTypeChange} value={filterType} fullWidth>
+						<TextField
+							select
+							label={conditionLabel}
+							value={filterType}
+							onChange={onFilterTypeChange}
+							fullWidth
+							margin="dense"
+						>
 							{filterTypeMenuItems}
-						</Select>
+						</TextField>
 					</Grid>
 					{filterType !== "empty" && filterType !== "notEmpty" && (
 						<Grid size={12}>
 							{props.valueType === "date" ? (
 								<LocalizedKeyboardDatePicker
-									aria-label={
+									label={
 										filterType === "inRange"
 											? t("standalone.data-grid.content.filter-value.from")
 											: t("standalone.data-grid.content.filter-value.date")
@@ -569,10 +584,11 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 									onChange={onFilterValueChangeDate}
 									fullWidth
 									autoFocus={depth === 1}
+									slotProps={DATE_PICKER_SLOT_PROPS}
 								/>
 							) : props.valueType === "datetime" ? (
 								<LocalizedDateTimePicker
-									aria-label={
+									label={
 										filterType === "inRange"
 											? t("standalone.data-grid.content.filter-value.from")
 											: t("standalone.data-grid.content.filter-value.date-time")
@@ -581,12 +597,19 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 									onChange={onFilterValueChangeDateTime}
 									fullWidth
 									autoFocus={depth === 1}
+									slotProps={DATE_PICKER_SLOT_PROPS}
 								/>
 							) : (
 								<TextField
+									label={
+										filterType === "inRange"
+											? t("standalone.data-grid.content.filter-value.from")
+											: t("standalone.data-grid.content.filter-value.value")
+									}
 									value={filterValue}
 									onChange={onFilterValueChange}
 									fullWidth
+									margin="dense"
 									autoFocus={depth === 1}
 								/>
 							)}
@@ -596,23 +619,27 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 						<Grid size={12}>
 							{props.valueType === "date" ? (
 								<LocalizedKeyboardDatePicker
-									aria-label={t("standalone.data-grid.content.filter-value.to")}
+									label={t("standalone.data-grid.content.filter-value.to")}
 									value={dateFilterValue(filterValue2)}
 									onChange={onFilterValue2ChangeDate}
 									fullWidth
+									slotProps={DATE_PICKER_SLOT_PROPS}
 								/>
 							) : props.valueType === "datetime" ? (
 								<LocalizedDateTimePicker
-									aria-label={t("standalone.data-grid.content.filter-value.to")}
+									label={t("standalone.data-grid.content.filter-value.to")}
 									value={filterValue2 === "" ? null : moment(filterValue2)}
 									onChange={onFilterValue2ChangeDateTime}
 									fullWidth
+									slotProps={DATE_PICKER_SLOT_PROPS}
 								/>
 							) : (
 								<TextField
+									label={t("standalone.data-grid.content.filter-value.to")}
 									value={filterValue2}
 									onChange={onFilterValue2Change}
 									fullWidth
+									margin="dense"
 								/>
 							)}
 						</Grid>
@@ -622,7 +649,14 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 			{props.valueType === "boolean" && (
 				<Grid size={12}>
 					<FormControl>
-						<RadioGroup value={filterValue} onChange={onFilterValueChangeBool}>
+						<FormLabel id={boolLabelId}>
+							{t("standalone.data-grid.content.filter-value.value")}
+						</FormLabel>
+						<RadioGroup
+							aria-labelledby={boolLabelId}
+							value={filterValue}
+							onChange={onFilterValueChangeBool}
+						>
 							<FormControlLabel
 								value={""}
 								control={<Radio />}
@@ -647,6 +681,9 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 					{(props.valueData as DataGridSetFilterData).length > 10 && (
 						<Grid size={12}>
 							<TextField
+								label={t(
+									"standalone.data-grid.content.set-filter.search-label",
+								)}
 								value={enumFilterSearch}
 								onChange={(evt: React.ChangeEvent<HTMLInputElement>) =>
 									setEnumFilterSearch(evt.target.value)
@@ -655,6 +692,7 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 									"standalone.data-grid.content.set-filter.search",
 								)}
 								fullWidth
+								margin="dense"
 								autoFocus={depth === 1}
 							/>
 						</Grid>

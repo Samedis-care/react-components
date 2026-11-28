@@ -79,6 +79,7 @@
 				"set-filter": {
 					"label": "Waarden",
 					"search": "Zoeken…",
+					"search-label": "Waarden zoeken",
 					"select-all": "Selecteer alles",
 					"invert": "Toon alles behalve…"
 				},
@@ -115,7 +116,12 @@
 					"date": "Datum",
 					"date-time": "Datum en tijd",
 					"from": "Van",
-					"to": "Tot"
+					"to": "Tot",
+					"value": "Waarde"
+				},
+				"filter-condition": {
+					"label": "Voorwaarde",
+					"numbered": "Voorwaarde {{NUMBER}}"
 				},
 				"no-data-filters": "Er zijn geen gegevens die aan uw filters voldoen.",
 				"no-data-reset-filters": "Filters wissen",

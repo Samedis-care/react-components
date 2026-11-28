@@ -85,6 +85,7 @@
 				"set-filter": {
 					"label": "Valori",
 					"search": "Cerca…",
+					"search-label": "Cerca valori",
 					"select-all": "Seleziona tutto",
 					"invert": "Mostra tutto tranne…"
 				},
@@ -121,7 +122,12 @@
 					"date": "Data",
 					"date-time": "Data e ora",
 					"from": "Dal",
-					"to": "Al"
+					"to": "Al",
+					"value": "Valore"
+				},
+				"filter-condition": {
+					"label": "Condizione",
+					"numbered": "Condizione {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Cancella filtri",
 				"no-data-filters": "Nessun dato corrisponde ai filtri impostati.",
