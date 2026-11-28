@@ -857,6 +857,58 @@ export const Issue3465Item25DisabledThumbDoesNotDependOnWhatRenderedFirst: Story
 		},
 	};
 
+export const Issue3465Item26DisabledThumbHasMuiShadow: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3465-ITEM-26: a disabled thumb has the pale color of MUI's disabled Switch, which MUI's Switch outlines with the thumb's shadow. InlineSwitch's thumb had no shadow, so a disabled off thumb (`grey[100]` on a faded white track, 1.09:1 against the page) could hardly be told from the track. Expected: a disabled thumb, off and on, has the shadow of a disabled MUI Switch's thumb (the pair of MUI switches below each group), in the light (left) and the dark palette (right); an enabled thumb stays flat.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ display: "flex" }}>
+			<MuiSwitchAndStates
+				id="light"
+				background="#fff"
+				color="rgba(0, 0, 0, 0.87)"
+				muiFirst={false}
+			/>
+			<ThemeProvider theme={darkTheme}>
+				<MuiSwitchAndStates
+					id="dark"
+					background={darkTheme.palette.background.default}
+					color={darkTheme.palette.text.primary}
+					muiFirst={false}
+				/>
+			</ThemeProvider>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		for (const id of ["light", "dark"]) {
+			for (const [state, , disabled] of SWITCH_STATES) {
+				const { thumb } = switchParts(canvasElement, id, state);
+				if (!disabled) {
+					await expect(thumb.boxShadow, `${id}, ${state}: thumb`).toBe("none");
+					continue;
+				}
+				const muiThumb = getComputedStyle(
+					elementOf(
+						canvasElement.querySelector(
+							`[data-testid="${id}-mui"] [data-state="${state}"] .MuiSwitch-thumb`,
+						),
+					),
+				);
+				await expect(muiThumb.boxShadow).not.toBe("none");
+				await expect(thumb.boxShadow, `${id}, ${state}: thumb`).toBe(
+					muiThumb.boxShadow,
+				);
+			}
+		}
+	},
+};
+
 const LONG_COMPOUND =
 	"Medizinproduktebetreiberverordnungskonformitätsbescheinigungen anzeigen";
 

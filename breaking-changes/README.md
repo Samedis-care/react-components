@@ -78,6 +78,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [MatrixCellTile is generic in its item type](2026-11-28-matrix-cell-tile-generic-item-type.md) | type |
 | 2026-11-28 | [DataGrid's "Reset all" loads once and keeps a controlled selection](2026-11-28-data-grid-reset-all-keeps-controlled-selection.md) | behavior |
 | 2026-11-28 | [An export entry follows the grid's query, and a failed export says why and tries again](2026-11-28-data-grid-export-follows-query-and-retries.md) | behavior |
+| 2026-11-28 | [A disabled InlineSwitch's thumb has the shadow of MUI's Switch thumb](2026-11-28-inline-switch-disabled-thumb-shadow.md) | behavior |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |

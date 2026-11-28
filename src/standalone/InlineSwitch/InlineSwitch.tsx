@@ -236,6 +236,12 @@ const AntSwitch = styled(Switch, { name: "CcInlineSwitch", slot: "switch" })(
 			height: 12,
 			boxShadow: "none",
 		},
+		// disabled, the thumb has the pale colors of MUI's disabled Switch (above), which
+		// MUI's Switch outlines with the thumb's shadow; without it the off thumb could
+		// hardly be told from the faded track
+		"& .MuiSwitch-switchBase.Mui-disabled .MuiSwitch-thumb": {
+			boxShadow: (theme.vars || theme).shadows[1],
+		},
 		"& .MuiSwitch-track": {
 			// the track's edge: at least 3:1 against the page
 			border: `1px solid ${(theme.vars || theme).palette.text.secondary}`,
@@ -450,5 +456,10 @@ const InlineSwitch = (inProps: InlineSwitchProps) => {
  * and `primary.main` lightened by 0.62 on in the light palette, `grey[600]` and
  * `primary.main` darkened by 0.55 in the dark one, or with CSS variables the
  * theme's `palette.Switch.defaultDisabledColor` and `primaryDisabledColor`.
+ *
+ * A disabled thumb also has the shadow of MUI's `Switch` thumb (the theme's
+ * `shadows[1]`), which outlines it on the faded track as on MUI's disabled `Switch`;
+ * an enabled thumb is flat. `styleOverrides.switch` can change it through
+ * `"& .MuiSwitch-switchBase.Mui-disabled .MuiSwitch-thumb"`.
  */
 export default React.memo(InlineSwitch) as typeof InlineSwitch;
