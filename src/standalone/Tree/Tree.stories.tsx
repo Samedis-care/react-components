@@ -1198,3 +1198,157 @@ export const Issue3476Item10ExposesATree: Story = {
 		await expect(aria("package.json")).toEqual(["2", "3", "3", null]);
 	},
 };
+
+interface LazyLoadingStoryProps {
+	renderer?: React.ComponentType<TreeViewRendererProps>;
+	onLoadChildren?: (id: string) => void;
+}
+
+/**
+ * root > lazy folder, second lazy folder: the children of both load until
+ * Finish loading is clicked
+ */
+const LazyLoadingStory = ({
+	renderer,
+	onLoadChildren,
+}: LazyLoadingStoryProps) => {
+	const [expanded, toggle] = useToggleSet(["root"]);
+	const [loaded, setLoaded] = useState<string[]>([]);
+	const pending = useRef<{ id: string; resolve: () => void }[]>([]);
+	const handleLoad = useCallback(
+		(id: string) => {
+			onLoadChildren?.(id);
+			return new Promise<void>((resolve) => {
+				pending.current.push({ id, resolve });
+			});
+		},
+		[onLoadChildren],
+	);
+	const handleFinish = useCallback(() => {
+		const loads = pending.current;
+		pending.current = [];
+		// the children are in data before the promises resolve
+		setLoaded((prev) => [...prev, ...loads.map((load) => load.id)]);
+		loads.forEach((load) => load.resolve());
+	}, []);
+	const data = useMemo(
+		() =>
+			applyExpanded(
+				folder("root", [
+					folder(
+						"lazy folder",
+						loaded.includes("lazy folder") ? [leaf("lazy child")] : null,
+					),
+					folder(
+						"second lazy folder",
+						loaded.includes("second lazy folder")
+							? [leaf("second lazy child")]
+							: null,
+					),
+				]),
+				expanded,
+			),
+		[expanded, loaded],
+	);
+	return (
+		<div>
+			<Button onClick={handleFinish}>Finish loading</Button>
+			<Box sx={{ width: 320, height: 200, border: "1px solid #ccc" }}>
+				<TreeView
+					aria-label="Files"
+					data={data}
+					renderer={renderer}
+					onToggleExpanded={toggle}
+					onLoadChildren={handleLoad}
+				/>
+			</Box>
+		</div>
+	);
+};
+
+const playLoadingState: Story["play"] = async ({
+	args,
+	canvas,
+	canvasElement,
+}) => {
+	const label = await canvas.findByText("lazy folder", {}, { timeout: 5000 });
+	const row = rowById(canvasElement, "lazy folder");
+	const labelLeft = label.getBoundingClientRect().left;
+	const chevron = within(row).getByTestId("KeyboardArrowUpIcon");
+	const chevronBox = chevron.getBoundingClientRect();
+	await userEvent.click(chevron);
+	await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
+	await expect(args.onLoadChildren).toHaveBeenCalledTimes(1);
+	await expect(args.onLoadChildren).toHaveBeenCalledWith("lazy folder");
+	// a spinner in the chevron's place, which leaves the row's name alone
+	await expect(within(row).queryByTestId("KeyboardArrowUpIcon")).toBeNull();
+	const spinner = within(row).getByRole("progressbar", { hidden: true });
+	await expect(spinner).toBeVisible();
+	const spinnerBox = spinner.getBoundingClientRect();
+	await expect(
+		spinnerBox.left + spinnerBox.width / 2,
+		"spinner centered where the chevron was",
+	).toBeCloseTo(chevronBox.left + chevronBox.width / 2, 0);
+	await expect(spinnerBox.top + spinnerBox.height / 2).toBeCloseTo(
+		chevronBox.top + chevronBox.height / 2,
+		0,
+	);
+	await expect(label.getBoundingClientRect().left, "label in place").toBe(
+		labelLeft,
+	);
+	await expect(row).toHaveAccessibleName("lazy folder");
+	// the children arrived: the row is expanded and no longer busy
+	await userEvent.click(canvas.getByRole("button", { name: "Finish loading" }));
+	await expect(await canvas.findByText("lazy child")).toBeVisible();
+	await waitFor(() => expect(row).not.toHaveAttribute("aria-busy"));
+	await expect(row).toHaveAttribute("aria-expanded", "true");
+	await expect(within(row).getByTestId("KeyboardArrowDownIcon")).toBeVisible();
+	await expect(
+		within(row).queryByRole("progressbar", { hidden: true }),
+	).toBeNull();
+	// ArrowRight loads as well. The story ends while it loads, so that axe
+	// checks the spinner too
+	const second = rowById(canvasElement, "second lazy folder");
+	second.focus();
+	await userEvent.keyboard("{ArrowRight}");
+	await waitFor(() => expect(second).toHaveAttribute("aria-busy", "true"));
+	await expect(
+		within(second).getByRole("progressbar", { hidden: true }),
+	).toBeVisible();
+	await expect(second).toHaveFocus();
+};
+
+export const Issue3476Item17ShowsLoadingState: Story = {
+	args: { onLoadChildren: fn() },
+	render: (args) => <LazyLoadingStory onLoadChildren={args.onLoadChildren} />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-17: while `onLoadChildren` loads a folder's children (until **Finish loading**), its row is `aria-busy` and shows a spinner in place of its chevron. Once the children are there, the row is expanded (`aria-expanded`).",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: playLoadingState,
+};
+
+export const Issue3476Item17ShowsLoadingStateWithCheckboxes: Story = {
+	args: { onLoadChildren: fn() },
+	render: (args) => (
+		<LazyLoadingStory
+			renderer={TreeViewCheckboxSelectionRenderer}
+			onLoadChildren={args.onLoadChildren}
+		/>
+	),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-17: `TreeViewCheckboxSelectionRenderer` shows the spinner in place of the chevron as well.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: playLoadingState,
+};

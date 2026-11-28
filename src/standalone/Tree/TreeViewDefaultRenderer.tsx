@@ -5,6 +5,7 @@ import {
 	KeyboardArrowDown as ExpandedIcon,
 } from "@mui/icons-material";
 import { TreeViewRendererProps } from "./TreeView";
+import TreeViewLoadingIndicator from "./TreeViewLoadingIndicator";
 
 const TreeViewDefaultRenderer = (props: TreeViewRendererProps) => {
 	const {
@@ -18,6 +19,7 @@ const TreeViewDefaultRenderer = (props: TreeViewRendererProps) => {
 		depth,
 		onClick,
 		onAuxClick,
+		childrenLoading,
 	} = props;
 
 	const handleExpand = useCallback(
@@ -41,7 +43,13 @@ const TreeViewDefaultRenderer = (props: TreeViewRendererProps) => {
 					key={"expandable"}
 					onClick={expandLocked ? undefined : handleExpand}
 				>
-					{expanded ? <ExpandedIcon /> : <ClosedIcon />}
+					{childrenLoading ? (
+						<TreeViewLoadingIndicator />
+					) : expanded ? (
+						<ExpandedIcon />
+					) : (
+						<ClosedIcon />
+					)}
 				</Grid>
 			)}
 			{icon && (

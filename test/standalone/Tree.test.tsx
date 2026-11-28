@@ -7,6 +7,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import TreeView from "../../src/standalone/Tree/TreeView";
 import TreeViewCheckboxSelectionRenderer from "../../src/standalone/Tree/TreeViewCheckboxSelectionRenderer";
@@ -889,6 +890,116 @@ describe("TreeView accessibility bugs", () => {
 				[],
 			);
 	});
+
+	it("[ISSUE-3476-ITEM-17] marks an entry busy while its children load", async () => {
+		const load = deferred();
+		render(
+			<TreeView
+				data={node("root", {
+					hasChildren: true,
+					expanded: true,
+					children: [node("lazy", { hasChildren: true })],
+				})}
+				onToggleExpanded={vi.fn()}
+				onLoadChildren={() => load.promise}
+			/>,
+		);
+		await settle(() =>
+			fireEvent.click(within(rowOf("lazy")).getByTestId("KeyboardArrowUpIcon")),
+		);
+		expect(rowOf("lazy")).toHaveAttribute("aria-busy", "true");
+		expect(rowOf("root")).not.toHaveAttribute("aria-busy");
+		await settle(() => load.resolve());
+		expect(rowOf("lazy")).not.toHaveAttribute("aria-busy");
+	});
+
+	it.each([
+		["TreeViewDefaultRenderer", undefined],
+		["TreeViewCheckboxSelectionRenderer", TreeViewCheckboxSelectionRenderer],
+	])(
+		"[ISSUE-3476-ITEM-17] %s shows a loading indicator in place of the chevron while the children load",
+		async (_name, renderer) => {
+			const load = deferred();
+			render(
+				<TreeView
+					data={node("root", {
+						hasChildren: true,
+						expanded: true,
+						children: [node("lazy", { hasChildren: true })],
+					})}
+					renderer={renderer}
+					onToggleExpanded={vi.fn()}
+					onLoadChildren={() => load.promise}
+				/>,
+			);
+			const row = rowOf("lazy");
+			expect(
+				within(row).queryByRole("progressbar", { hidden: true }),
+			).toBeNull();
+			await settle(() =>
+				fireEvent.click(within(row).getByTestId("KeyboardArrowUpIcon")),
+			);
+			expect(
+				within(row).getByRole("progressbar", { hidden: true }),
+			).toBeInTheDocument();
+			expect(within(row).queryByTestId("KeyboardArrowUpIcon")).toBeNull();
+			// hidden from assistive technology, to which the row's aria-busy tells
+			// that it loads: the row keeps its name
+			expect(within(row).queryByRole("progressbar")).toBeNull();
+			expect(row).toHaveAccessibleName("lazy");
+			await settle(() => load.resolve());
+			expect(
+				within(row).queryByRole("progressbar", { hidden: true }),
+			).toBeNull();
+			expect(
+				within(row).getByTestId("KeyboardArrowUpIcon"),
+			).toBeInTheDocument();
+		},
+	);
+
+	it("[ISSUE-3476-ITEM-17] reports the entry expanded once its children arrived, and collapsed and not busy after a failed load", async () => {
+		const loads = { ok: deferred(), broken: deferred() };
+		const onLoadChildren = vi.fn((id: string) =>
+			id === "ok" ? loads.ok.promise : loads.broken.promise,
+		);
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		try {
+			render(
+				<ControlledTree
+					tree={node("root", {
+						hasChildren: true,
+						children: [
+							node("ok", { hasChildren: true, children: null }),
+							node("broken", { hasChildren: true, children: null }),
+						],
+					})}
+					initial={["root"]}
+					onLoadChildren={onLoadChildren}
+				/>,
+			);
+			act(() => rowOf("ok").focus());
+			await settle(() => press("ArrowRight"));
+			expect(rowOf("ok")).toHaveAttribute("aria-busy", "true");
+			expect(rowOf("ok")).toHaveAttribute("aria-expanded", "false");
+			await settle(() => loads.ok.resolve());
+			expect(rowOf("ok")).not.toHaveAttribute("aria-busy");
+			expect(rowOf("ok")).toHaveAttribute("aria-expanded", "true");
+
+			act(() => rowOf("broken").focus());
+			await settle(() => press("ArrowRight"));
+			expect(rowOf("broken")).toHaveAttribute("aria-busy", "true");
+			await settle(() => loads.broken.reject(new Error("network")));
+			expect(rowOf("broken")).not.toHaveAttribute("aria-busy");
+			expect(rowOf("broken")).toHaveAttribute("aria-expanded", "false");
+			expect(
+				within(rowOf("broken")).getByTestId("KeyboardArrowUpIcon"),
+			).toBeInTheDocument();
+		} finally {
+			consoleError.mockRestore();
+		}
+	});
 });
 
 /** Runs fn inside an async act, so the toggle's promise chain settles before the asserts */
@@ -897,6 +1008,16 @@ const settle = (fn: () => void) =>
 		fn();
 		await Promise.resolve();
 	});
+
+const deferred = () => {
+	let resolve!: () => void;
+	let reject!: (err: unknown) => void;
+	const promise = new Promise<void>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+};
 
 /** The part of Node's process this file uses (the test config has no Node types) */
 interface RejectionEvents {

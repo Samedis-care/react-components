@@ -5,6 +5,7 @@ import {
 	KeyboardArrowDown as ExpandedIcon,
 } from "@mui/icons-material";
 import type { TreeViewRenderer, TreeViewRendererProps } from "./TreeView";
+import TreeViewLoadingIndicator from "./TreeViewLoadingIndicator";
 
 const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 	const {
@@ -20,6 +21,7 @@ const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 		hasConnector,
 		onClick,
 		onAuxClick,
+		childrenLoading,
 	} = props;
 
 	const handleExpand = useCallback(
@@ -84,7 +86,9 @@ const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 				onClick={expandLocked ? undefined : handleExpand}
 			>
 				{hasChildren ? (
-					expanded ? (
+					childrenLoading ? (
+						<TreeViewLoadingIndicator />
+					) : expanded ? (
 						<ExpandedIcon />
 					) : (
 						<ClosedIcon />

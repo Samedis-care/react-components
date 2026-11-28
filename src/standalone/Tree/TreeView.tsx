@@ -129,7 +129,11 @@ export interface TreeDataForRenderer extends Omit<TreeData, "children"> {
 	 */
 	hasConnector: boolean;
 	/**
-	 * Are children currently being loaded?
+	 * True while the `onLoadChildren` call that TreeView started for this entry
+	 * is pending. Loads the caller starts itself are not reflected. Meanwhile
+	 * TreeView marks the entry's row `aria-busy="true"`, and the built-in
+	 * renderers show a spinner in place of the entry's chevron; a custom
+	 * renderer has to show it itself.
 	 */
 	childrenLoading: boolean;
 	/**
@@ -150,9 +154,10 @@ export interface TreeViewRendererProps extends TreeDataForRenderer {
  * A component that draws the content of one TreeView row.
  *
  * TreeView wraps each row in its own `treeitem` element, which carries the
- * entry's level, position among its siblings and, for an entry with
- * `hasChildren`, its expanded state. The renderer draws only what is inside
- * that element and must not add tree roles of its own.
+ * entry's level and position among its siblings, the expanded state of an
+ * entry with `hasChildren`, and `aria-busy` while the entry's children load
+ * (`childrenLoading`). The renderer draws only what is inside that element and
+ * must not add tree roles of its own.
  *
  * That element is also the row's keyboard focus target, and TreeView handles
  * the tree's keys on it (see {@link TreeViewProps}). So a renderer's own
@@ -252,9 +257,9 @@ export interface TreeViewProps extends TreeViewRendererCallbacks {
 	/**
 	 * Loads the children of the given record. TreeView calls it when the user
 	 * toggles an entry that has `hasChildren` and no children in `data`, marks
-	 * the entry `childrenLoading` until the load ends, and calls
-	 * `onToggleExpanded(id)` once it succeeded. Add the children to `data`
-	 * before the returned promise resolves.
+	 * the entry `childrenLoading` and its row `aria-busy` until the load ends,
+	 * and calls `onToggleExpanded(id)` once it succeeded. Add the children to
+	 * `data` before the returned promise resolves.
 	 *
 	 * If it throws or its promise rejects, TreeView ends the entry's loading
 	 * state without toggling it, so the next toggle loads again, and passes the
@@ -525,6 +530,9 @@ const RendererWrapper = (props: RowComponentProps<TreeViewContextType>) => {
 			aria-setsize={entry.siblingCount}
 			aria-expanded={entry.hasChildren ? entry.expanded : undefined}
 			aria-checked={checkable ? entry.expanded : undefined}
+			// while the entry's children load. The built-in renderers' spinner is
+			// hidden from assistive technology, which learns of the load from this
+			aria-busy={entry.childrenLoading || undefined}
 		>
 			<Renderer {...rendererProps} {...entry} />
 		</TreeItem>
