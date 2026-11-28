@@ -38,6 +38,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [The badges of a Matrix aggregate row are darkened until their text reaches 4.5:1](2026-11-28-matrix-badge-fill-contrast.md) | behavior |
 | 2026-11-28 | [MaterialMenuItem applies typographyProps to its title](2026-11-28-material-menu-item-typography-props.md) | behavior |
 | 2026-11-28 | [CenteredTypography centres its text, and takes the height of its text in a parent without a height](2026-11-28-centered-typography-centres-its-text.md) | behavior |
+| 2026-11-28 | [A pick of an entry that is already selected is not added again](2026-11-28-multi-select-adds-an-entry-once.md) | behavior |
 | 2026-11-28 | [A removal that waits for canUnselect or the confirm question is applied to the selection as it is once allowed](2026-11-28-multi-select-removal-applies-to-current-selection.md) | behavior |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |

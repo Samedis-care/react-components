@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { Chip, createTheme, List, Theme, ThemeProvider } from "@mui/material";
 import {
+	BaseSelectorLoadHandler,
 	getStringLabel,
 	selectorLocalLoadHandler,
 } from "../../src/standalone/Selector/BaseSelector";
@@ -280,6 +281,28 @@ describe("MultiSelect bugs", () => {
 		});
 		await flush();
 		expect(values(onSel)).toEqual([["banana"]]);
+	});
+
+	it("[ISSUE-3488-ITEM-5] does not add an entry twice when it is picked again before the options reloaded", async () => {
+		// BackendMultiSelect debounces its loads by 500 ms, plus the request
+		let gate: ReturnType<typeof deferred<void>> | null = null;
+		const onLoad: BaseSelectorLoadHandler<MultiSelectorData> = async (
+			query,
+		) => {
+			if (gate) await gate.promise;
+			return loadFruits(query);
+		};
+		const onSel = vi.fn();
+		renderUi(<Host onLoad={onLoad} onSel={onSel} />);
+		await flush();
+		await open();
+		gate = deferred<void>();
+		fireEvent.click(screen.getByRole("option", { name: "Apple" }));
+		await flush();
+		await open();
+		fireEvent.click(screen.getByRole("option", { name: "Apple" }));
+		await flush();
+		expect(values(onSel).at(-1)).toEqual(["apple"]);
 	});
 
 	it("[ISSUE-3488-ITEM-9] removes an entry through a selectedEntryRenderer built on Chip", async () => {

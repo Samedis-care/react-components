@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { createTheme, ThemeProvider } from "@mui/material";
 import {
+	BaseSelectorLoadHandler,
 	getStringLabel,
 	selectorLocalLoadHandler,
 } from "../../src/standalone/Selector/BaseSelector";
@@ -197,6 +198,44 @@ describe("MultiSelectWithoutGroup bugs", () => {
 		});
 		await flush();
 		expect(values(onSel)).toEqual([["banana"]]);
+	});
+
+	it("[ISSUE-3488-ITEM-5] does not add an entry twice when it is picked again before the options reloaded", async () => {
+		// BackendMultiSelectWithTags debounces its loads by 500 ms, plus the request
+		let gate: ReturnType<typeof deferred<void>> | null = null;
+		const loadDataOptions: BaseSelectorLoadHandler<MultiSelectorData> = async (
+			query,
+		) => {
+			if (gate) await gate.promise;
+			return loadFruits(query);
+		};
+		const onSel = vi.fn();
+		renderUi(<Host loadDataOptions={loadDataOptions} onSel={onSel} />);
+		await flush();
+		await open();
+		gate = deferred<void>();
+		fireEvent.click(screen.getByRole("option", { name: "Apple" }));
+		await flush();
+		await open();
+		fireEvent.click(screen.getByRole("option", { name: "Apple" }));
+		await flush();
+		expect(values(onSel)).toEqual([["apple"]]);
+		expect(chipLabels()).toEqual(["Apple"]);
+	});
+
+	it("[ISSUE-3488-ITEM-5] does not add free text again that is already selected", async () => {
+		const onSel = vi.fn();
+		renderUi(<Host freeSolo onSel={onSel} />);
+		await flush();
+		for (let i = 0; i < 2; i++) {
+			await open();
+			fireEvent.change(combobox(), { target: { value: "Kiwi" } });
+			await flush();
+			fireEvent.keyDown(combobox(), { key: "Enter" });
+			await flush();
+		}
+		expect(values(onSel).at(-1)).toEqual(["Kiwi"]);
+		expect(chipLabels()).toEqual(["Kiwi"]);
 	});
 
 	it("[ISSUE-3488-ITEM-2] does not reorder the caller's selected array when sortCompareFn is set", async () => {

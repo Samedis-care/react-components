@@ -56,7 +56,10 @@ export type MultiSelectProps<DataT extends MultiSelectorData> =
 		"multiple" | "onSelect" | "selected" | "classes"
 	> & {
 		/**
-		 * Extended selection change handler
+		 * Extended selection change handler. A pick reports `selected` with the picked
+		 * entry appended. An entry whose id (`getIdOfData`) is already selected is not
+		 * added again and reports nothing, e.g. one picked again from a list that has not
+		 * reloaded since its first pick.
 		 * @param data The selected data entry/entries
 		 */
 		onSelect?: (value: DataT[]) => void;
@@ -266,10 +269,13 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 	const multiSelectHandler = useCallback(
 		(data: DataT | null) => {
 			if (!data) return;
+			// an entry is selected once: the options drop a picked one only once they reload,
+			// and free text can be typed again
+			if (selectedIds.includes(getId(data))) return;
 			const selectedOptions: DataT[] = [...selected, data];
 			if (onSelect) onSelect(selectedOptions);
 		},
-		[onSelect, selected],
+		[getId, onSelect, selected, selectedIds],
 	);
 
 	const multiSelectLoadHandler = useCallback(
