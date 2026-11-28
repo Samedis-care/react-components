@@ -180,6 +180,9 @@ const headerWrapper = (c: HTMLElement, field: string) =>
 	c.querySelector<HTMLElement>(`[class~="column-header-${field}"]`)!;
 const resizer = (c: HTMLElement, field: string) =>
 	headerWrapper(c, field).querySelector<HTMLElement>(".probe-resizer")!;
+/** a header's filter button */
+const filterButton = (c: HTMLElement, field: string) =>
+	within(headerWrapper(c, field)).getByRole("button", { name: /filter/i });
 /**
  * The pointer's x position: a press on a resize handle sets it, every move
  * advances it. The moves carry both clientX and movementX, so the tests hold
@@ -556,6 +559,59 @@ describe("ColumnHeader: keyboard", () => {
 			{ field: "name", direction: 1 },
 			{ field: "role", direction: -1 },
 		]);
+	});
+});
+
+describe("ColumnHeaderContent: filter popup", () => {
+	it("[ISSUE-3493-ITEM-11] the filter popup of an id column gets classes.columnHeaderFilterPopupId", async () => {
+		const cols: IDataGridColumnDef[] = [
+			{ field: "owner", headerName: "Owner", type: "id", filterable: true },
+		];
+		const { container } = render(
+			<Grid
+				columns={cols}
+				loadData={() => ({ rowsTotal: 1, rows: [{ id: "1", owner: "o1" }] })}
+				classes={{
+					columnHeaderFilterPopup: "pop-generic",
+					columnHeaderFilterPopupId: "pop-id",
+				}}
+			/>,
+		);
+		await screen.findByText("o1");
+		fireEvent.click(filterButton(container, "owner"));
+		// wait until the popup is open, whichever class it got
+		await waitFor(() =>
+			expect(document.querySelector(".pop-id, .pop-generic")).not.toBeNull(),
+		);
+		expect(document.querySelector(".pop-generic")).toBeNull();
+		expect(document.querySelector(".pop-id")).not.toBeNull();
+	});
+
+	it("[ISSUE-3493-ITEM-11] the filter popup of a string column keeps classes.columnHeaderFilterPopup", async () => {
+		const cols: IDataGridColumnDef[] = [
+			{ field: "name", headerName: "Name", type: "string", filterable: true },
+			{ field: "owner", headerName: "Owner", type: "id", filterable: true },
+		];
+		const { container } = render(
+			<Grid
+				columns={cols}
+				loadData={() => ({
+					rowsTotal: 1,
+					rows: [{ id: "1", name: "Alice", owner: "o1" }],
+				})}
+				classes={{
+					columnHeaderFilterPopup: "pop-generic",
+					columnHeaderFilterPopupId: "pop-id",
+				}}
+			/>,
+		);
+		await screen.findByText("Alice");
+		fireEvent.click(filterButton(container, "name"));
+		await waitFor(() =>
+			expect(document.querySelector(".pop-id, .pop-generic")).not.toBeNull(),
+		);
+		expect(document.querySelector(".pop-id")).toBeNull();
+		expect(document.querySelector(".pop-generic")).not.toBeNull();
 	});
 });
 

@@ -263,7 +263,9 @@ const ColumnHeaderContent = (
 								? classes?.columnHeaderFilterPopupDateTime
 								: props.columnType === "enum"
 									? classes?.columnHeaderFilterPopupEnum
-									: classes?.columnHeaderFilterPopup
+									: props.columnType === "id"
+										? classes?.columnHeaderFilterPopupId
+										: classes?.columnHeaderFilterPopup
 						}
 					>
 						<FilterEntry
