@@ -535,11 +535,15 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 								) : actions.length > 0 ? (
 									(() => {
 										const action = actions[0];
+										// the header bar's text color, as the date has it and as
+										// MUI's buttons on an AppBar take it: in primary, the
+										// button's text would be the bar's own background color
 										return (
 											<Button
 												key={"action-" + action.id}
 												onClick={action.onClick}
 												disabled={action.disabled}
+												color="inherit"
 											>
 												{action.label}
 											</Button>

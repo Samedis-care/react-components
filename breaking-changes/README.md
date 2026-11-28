@@ -27,6 +27,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [TreeView marks an entry busy while its children load, and the built-in renderers show a spinner in place of its chevron](2026-11-28-tree-view-shows-children-loading.md) | behavior |
 | 2026-11-28 | [The DataGrid's filler column takes exactly the width the columns leave, so columns that fit don't scroll sideways](2026-11-28-data-grid-filler-cell-takes-its-width.md) | behavior, theme |
 | 2026-11-28 | [DataGrid texts corrected in French, Russian, Dutch and Uzbek; unused keys removed](2026-11-28-data-grid-texts-corrected.md) | behavior, i18n |
+| 2026-11-28 | [ScrollableSchedule's inline action has the header bar's text color](2026-11-28-scrollable-schedule-inline-action-header-text-color.md) | behavior |
 | 2026-11-28 | [ScrollableSchedule's date button moves the focus to today's row](2026-11-28-scrollable-schedule-date-button-focuses-today.md) | behavior |
 | 2026-11-28 | [ScrollableSchedule's settings popup is a dialog, not a menu](2026-11-28-scrollable-schedule-settings-popup-is-a-dialog.md) | behavior |
 | 2026-11-28 | [DataGrid applies `classes.columnHeaderFilterPopupId` to an id column's filter popup](2026-11-28-data-grid-id-filter-popup-class.md) | behavior |

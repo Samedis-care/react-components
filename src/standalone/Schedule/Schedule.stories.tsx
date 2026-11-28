@@ -531,6 +531,49 @@ const waitForFill = async (
 	return scroller;
 };
 
+// contrast (WCAG relative luminance) of an element's text against what is
+// painted behind it
+type RGBA = [number, number, number, number];
+const parseColor = (color: string): RGBA => {
+	const m = /rgba?\(([^)]+)\)/.exec(color);
+	if (!m) return [0, 0, 0, 0];
+	const p = m[1]
+		.split(/[ ,/]+/)
+		.filter(Boolean)
+		.map(Number);
+	return [p[0], p[1], p[2], p[3] ?? 1];
+};
+const over = (fg: RGBA, bg: RGBA): RGBA => [
+	fg[0] * fg[3] + bg[0] * (1 - fg[3]),
+	fg[1] * fg[3] + bg[1] * (1 - fg[3]),
+	fg[2] * fg[3] + bg[2] * (1 - fg[3]),
+	1,
+];
+const luminance = ([r, g, b]: RGBA) => {
+	const f = (v: number) => {
+		const s = v / 255;
+		return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+	};
+	return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const contrast = (a: RGBA, b: RGBA) => {
+	const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (l1 + 0.05) / (l2 + 0.05);
+};
+const backgroundBehind = (el: Element): RGBA => {
+	const chain: RGBA[] = [];
+	for (let n: Element | null = el; n; n = n.parentElement)
+		chain.push(parseColor(getComputedStyle(n).backgroundColor));
+	let bg: RGBA = [255, 255, 255, 1];
+	for (let i = chain.length - 1; i >= 0; i--)
+		if (chain[i][3] > 0) bg = over(chain[i], bg);
+	return bg;
+};
+const textContrast = (el: Element) => {
+	const bg = backgroundBehind(el);
+	return contrast(over(parseColor(getComputedStyle(el).color), bg), bg);
+};
+
 // ─── Bug stories (fail until the bug is fixed) ───────────────────────────────
 
 export const Issue3478Item2RestartsAtTheCurrentWeek: Story = {
@@ -786,6 +829,31 @@ export const Issue3478Item12JumpWaitsForTodaysWeek: Story = {
 			"today's row is out of view",
 		).toBe(true);
 		await expect(today).toHaveFocus();
+	},
+};
+
+export const Issue3478Item13InlineActionIsVisible: Story = {
+	args: {
+		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-13: a single inline action has the header bar's text color, as the date does: white on the primary-colored bar, at least 4.5:1.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		// the date button passes (white on primary, 4.6:1)
+		await expect(
+			textContrast(todayButtonOf(canvasElement)),
+		).toBeGreaterThanOrEqual(4.5);
+		await expect(
+			textContrast(canvas.getByRole("button", { name: "Subscribe" })),
+		).toBeGreaterThanOrEqual(4.5);
 	},
 };
 
