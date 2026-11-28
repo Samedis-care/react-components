@@ -1,8 +1,11 @@
 /**
- * FormAutoSave: saves the form once the user stops changing values. Real timers with a
- * short debounce: react-query notifies through setTimeout(0), so fake timers stall the form.
+ * FormAutoSave: saves the form once the user stops changing values. The form loads on real
+ * timers: react-query notifies through setTimeout(0), and waitFor does not move a fake clock.
+ * A test that checks that a save has not run yet then fakes the clock (fakeClock) and moves it
+ * itself (pass): on real timers, a loaded machine can take longer to settle the form than
+ * the debounce waits, and the save runs before the check.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { act, screen, waitFor } from "@testing-library/react";
 import FormAutoSave from "../../../src/backend-components/Form/FormAutoSave";
@@ -22,6 +25,29 @@ import {
 
 setupFormTests();
 
+/**
+ * Fakes setTimeout and clearTimeout from here on, which FormAutoSave's debounce runs on: no
+ * time passes until the test moves the clock with pass(). Call it once the form has loaded.
+ * After the test the real timers are back, and the fake ones still pending (react-query's
+ * notifications and cache timers) are dropped: none of them runs later.
+ */
+const fakeClock = () => {
+	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+};
+
+/**
+ * Moves the fake clock ms milliseconds on, runs the timers that come due (the debounce, the
+ * save it starts and react-query's notifications) and lets the renders they cause finish
+ */
+const pass = async (ms: number) => {
+	await act(() => vi.advanceTimersByTimeAsync(ms));
+	await settle();
+};
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 describe("FormAutoSave: bugs", () => {
 	it("[ISSUE-3502-ITEM-3] a pending auto-save does not run after the form unmounts", async () => {
 		const connector = new MockConnector(recordData());
@@ -32,11 +58,12 @@ describe("FormAutoSave: bugs", () => {
 			capture(sink, () => <FormAutoSave debounceTime={50} />),
 		);
 		await loaded(sink);
+		fakeClock();
 		act(() => sink.ctx!.setFieldValue("title", "discard me"));
 		await settle();
 		// the user leaves and discards the change before the pause is over
 		unmount();
-		await wait(150);
+		await pass(150);
 		expect(update.mock.calls.map((call) => call[0].title)).toEqual([]);
 	});
 
@@ -57,15 +84,17 @@ describe("FormAutoSave: bugs", () => {
 			capture(sink, () => <AutoSave />),
 		);
 		await loaded(sink);
+		fakeClock();
 		act(() => sink.ctx!.setFieldValue("title", "edited"));
 		await settle();
 		// a longer time: the save does not run when the old 200 ms are over
 		act(() => control.setDebounceTime(2000));
-		await wait(400);
+		await pass(400);
 		expect(update).not.toHaveBeenCalled();
 		// a shorter time: the change is still saved, after the new time
 		act(() => control.setDebounceTime(30));
-		await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+		await pass(30);
+		expect(update).toHaveBeenCalledTimes(1);
 		expect(update.mock.calls[0][0].title).toBe("edited");
 	});
 
@@ -124,13 +153,15 @@ describe("FormAutoSave: bugs", () => {
 			capture(sink, () => <FormAutoSave debounceTime={40} />),
 		);
 		await loaded(sink);
+		fakeClock();
 		act(() => sink.ctx!.setFieldValue("title", "edited"));
 		await settle();
 		act(() => sink.ctx!.addBusyReason("upload"));
-		await wait(120);
+		await pass(120);
 		expect(update).not.toHaveBeenCalled();
 		act(() => sink.ctx!.removeBusyReason("upload"));
-		await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+		await pass(40);
+		expect(update).toHaveBeenCalledTimes(1);
 		expect(update.mock.calls[0][0].title).toBe("edited");
 	});
 
@@ -241,9 +272,11 @@ describe("FormAutoSave: bugs", () => {
 			capture(sink, () => <FormAutoSave debounceTime={40} />),
 		);
 		await loaded(sink);
+		fakeClock();
 		act(() => sink.ctx!.setFieldValue("title", "x"));
 		const status = screen.getByRole("status");
-		await waitFor(() => expect(status.textContent).toBe("Saved"));
+		await pass(40);
+		expect(status.textContent).toBe("Saved");
 		act(() => sink.ctx!.setFieldValue("title", "y"));
 		await settle();
 		// not saved yet: the pause is not over
@@ -254,8 +287,14 @@ describe("FormAutoSave: bugs", () => {
 			saves: 1,
 			status: "",
 		});
-		await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-		await waitFor(() => expect(status.textContent).toBe("Saved"));
+		await pass(40);
+		expect({
+			saves: update.mock.calls.length,
+			status: status.textContent,
+		}).toEqual({
+			saves: 2,
+			status: "Saved",
+		});
 	});
 
 	it("[ISSUE-3502-ITEM-19] a save the form's preSubmit cancels tells nothing", async () => {
