@@ -1221,4 +1221,98 @@ describe("scroll container", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Wed 14 October" }));
 		expect(scroller.scrollTop).toBe(TODAY_TOP);
 	});
+	it("[ISSUE-3478-ITEM-12] the date button moves the focus to today's row, named by its date", async () => {
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => week("w" + o)}
+			/>,
+		);
+		await advance(400);
+		const button = screen.getByRole("button", { name: "Wed 14 October" });
+		button.focus();
+		fireEvent.click(button);
+		expect(todayRow(container)).toHaveFocus();
+		expect(document.activeElement).toHaveAccessibleName(
+			"Wednesday, October 14, 2026",
+		);
+		expect(scrollerOf(container).scrollTop).toBe(TODAY_TOP);
+	});
+	it("[ISSUE-3478-ITEM-12] a click on the header bar next to the date moves the focus to today's row", async () => {
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => week("w" + o)}
+				classes={{ today: "header-bar" }}
+			/>,
+		);
+		await advance(400);
+		fireEvent.click(container.querySelector(".header-bar")!);
+		expect(todayRow(container)).toHaveFocus();
+		expect(scrollerOf(container).scrollTop).toBe(TODAY_TOP);
+	});
+	it("[ISSUE-3478-ITEM-12] the date button pressed while today's week loads jumps to today's row once it has loaded", async () => {
+		const current = deferred<IDayData[][]>();
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => (o === 0 ? current.promise : week("w" + o))}
+			/>,
+		);
+		await advance(400);
+		expect(todayRow(container)).toBeNull();
+		const button = screen.getByRole("button", { name: "Wed 14 October" });
+		button.focus();
+		fireEvent.click(button);
+		expect(button).toHaveFocus();
+		await act(async () => {
+			current.resolve(week("w0"));
+			await current.promise;
+		});
+		expect(todayRow(container)).toHaveFocus();
+		expect(scrollerOf(container).scrollTop).toBe(TODAY_TOP);
+	});
+	it("[ISSUE-3478-ITEM-12] a click on the header bar while today's week loads jumps to today's row once it has loaded", async () => {
+		const current = deferred<IDayData[][]>();
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => (o === 0 ? current.promise : week("w" + o))}
+				classes={{ today: "header-bar" }}
+			/>,
+		);
+		await advance(400);
+		// a click on the bar, which cannot take the focus, leaves it on the page
+		expect(document.activeElement).toBe(document.body);
+		fireEvent.click(container.querySelector(".header-bar")!);
+		await act(async () => {
+			current.resolve(week("w0"));
+			await current.promise;
+		});
+		expect(todayRow(container)).toHaveFocus();
+		expect(scrollerOf(container).scrollTop).toBe(TODAY_TOP);
+	});
+	it("[ISSUE-3478-ITEM-12] a jump that waits for today's week is dropped when the focus moves on before the week has loaded", async () => {
+		const current = deferred<IDayData[][]>();
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => (o === 0 ? current.promise : week("w" + o))}
+			/>,
+		);
+		await advance(400);
+		const button = screen.getByRole("button", { name: "Wed 14 October" });
+		button.focus();
+		fireEvent.click(button);
+		// the user goes on to next week's first entry
+		const entry = screen.getByRole("button", { name: "w1-idx0" });
+		entry.focus();
+		await act(async () => {
+			current.resolve(week("w0"));
+			await current.promise;
+		});
+		expect(todayRow(container)).not.toBeNull();
+		expect(entry).toHaveFocus();
+		expect(scrollerOf(container).scrollTop).not.toBe(TODAY_TOP);
+	});
 });

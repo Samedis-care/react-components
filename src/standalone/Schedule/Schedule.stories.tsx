@@ -189,7 +189,7 @@ const meta: Meta<ScrollableScheduleStoryProps> = {
 		docs: {
 			description: {
 				component:
-					"An endless list of weeks for narrow screens, below a header bar with today's date (click: scroll to today's row) and the filters and actions. Each week starts with a heading (level 3) with its dates and year, and each day is a group named by its full date. Weeks are requested one at a time through `loadWeekCallback` while the list fills and whenever the user scrolls to its top or bottom. The scroll container's height must come from `wrapperClass` (here a class with `height: 400px`). For wide screens use `WeeklySchedule`.",
+					"An endless list of weeks for narrow screens, below a header bar with today's date (click or Enter: scroll to today's row and move the focus to it, once today's week has loaded) and the filters and actions. Each week starts with a heading (level 3) with its dates and year, and each day is a group named by its full date. Weeks are requested one at a time through `loadWeekCallback` while the list fills and whenever the user scrolls to its top or bottom. The scroll container's height must come from `wrapperClass` (here a class with `height: 400px`). For wide screens use `WeeklySchedule`.",
 			},
 		},
 	},
@@ -464,8 +464,21 @@ const scrollerOf = (root: HTMLElement) => {
 	if (!scroller) throw new Error("no scroll container");
 	return scroller;
 };
+const todayButtonOf = (root: HTMLElement) => {
+	const button = root.querySelector<HTMLElement>(
+		"[class*=CcScrollableSchedule-todayBtn]",
+	);
+	if (!button) throw new Error("no date button");
+	return button;
+};
 const todayRowOf = (root: HTMLElement) =>
 	root.querySelector<HTMLElement>(".CcScrollableScheduleDay-today");
+/** the numbers of the weeks in the list, from their "Week N, …" lines */
+const weekNumbers = (scroller: HTMLElement) =>
+	Array.from(scroller.querySelectorAll<HTMLElement>(".MuiGrid-container > *"))
+		.map((d) => /^Week (\d+), /.exec(d.textContent ?? "")?.[1])
+		.filter((n): n is string => n != null)
+		.map(Number);
 /**
  * the weeks in the list, in document order: a week starts with its divider
  * row, followed by its "Week N, …" line and its day rows
@@ -656,6 +669,130 @@ export const Issue3478Item11SettingsPopupByKeyboard: Story = {
 		await userEvent.keyboard("{Enter}");
 		const reopened = await within(document.body).findByRole("dialog");
 		await waitFor(() => expect(getComputedStyle(reopened).opacity).toBe("1"));
+	},
+};
+
+export const Issue3478Item12TodayMovesFocusToToday: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-12: the date button scrolls today's row into view but leaves focus in the header, so the next Tab goes to the first entry of the top-most loaded week and scrolls the list back there. Expected: focus moves to today's row.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
+		// load last week above the current one
+		scroller.scrollTop = 0;
+		await waitFor(() =>
+			expect(args.loadWeekCallback).toHaveBeenLastCalledWith(-1, {}),
+		);
+		await waitFor(() => expect(weekNumbers(scroller)).toHaveLength(3));
+		const todayButton = todayButtonOf(canvasElement);
+		todayButton.focus();
+		await userEvent.keyboard("{Enter}");
+		await userEvent.tab();
+		const today = todayRowOf(canvasElement)!;
+		const active = document.activeElement!;
+		// focus is in today's row, or past it (when today has no entries);
+		// today it is on the first entry of last week
+		const inOrAfterToday =
+			today.contains(active) ||
+			!!(
+				today.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING
+			);
+		await expect(
+			inOrAfterToday,
+			`focus is on "${active.textContent}", above today's row`,
+		).toBe(true);
+	},
+};
+
+export const Issue3478Item12TodayRowShowsFocusRing: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-12: Enter on the date button scrolls today's row to the top of the list and moves the focus to it, a group named by its full date. The row shows a focus ring inside its edges, which the top of the list does not clip.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
+		todayButtonOf(canvasElement).focus();
+		await userEvent.keyboard("{Enter}");
+		const today = todayRowOf(canvasElement)!;
+		await expect(today).toHaveFocus();
+		await expect(today).toHaveAccessibleName(
+			/^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4}$/,
+		);
+		await expect(
+			Math.abs(rectOf(today).top - rectOf(scroller).top),
+		).toBeLessThanOrEqual(1);
+		await expect(outlineOf(today), "today's row shows no focus ring").not.toBe(
+			null,
+		);
+		const style = getComputedStyle(today);
+		await expect(
+			parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth),
+			"the focus ring lies outside today's row",
+		).toBeLessThanOrEqual(0);
+	},
+};
+
+/**
+ * The loads of the current week by the story below, held until its play
+ * function calls them; each one then resolves with the sample week
+ */
+const heldCurrentWeeks: (() => void)[] = [];
+/** loads like loadSampleWeek, but holds the current week (see heldCurrentWeeks) */
+const loadHoldingCurrentWeek: LoadWeekCallback = (weekOffset, filters) =>
+	weekOffset === 0
+		? new Promise<IDayData[][]>((resolve) => {
+				heldCurrentWeeks.push(() => resolve(loadSampleWeek(0, filters)));
+			})
+		: loadSampleWeek(weekOffset, filters);
+
+export const Issue3478Item12JumpWaitsForTodaysWeek: Story = {
+	args: { loadWeekCallback: fn(loadHoldingCurrentWeek) },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-12: Enter on the date button while today's week is still loading leaves the focus on the button; once the week has loaded, today's row takes the focus and is scrolled into view, to the top of the list as far as the weeks loaded below it allow.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const scroller = scrollerOf(canvasElement);
+		await waitFor(() =>
+			expect(args.loadWeekCallback).toHaveBeenCalledWith(0, {}),
+		);
+		await waitFor(() => expect(heldCurrentWeeks.length).toBeGreaterThan(0));
+		const todayButton = todayButtonOf(canvasElement);
+		todayButton.focus();
+		await userEvent.keyboard("{Enter}");
+		await expect(todayRowOf(canvasElement)).toBeNull();
+		await expect(todayButton).toHaveFocus();
+		for (const release of heldCurrentWeeks.splice(0)) release();
+		await waitFor(() => expect(todayRowOf(canvasElement)).toHaveFocus());
+		const today = todayRowOf(canvasElement)!;
+		// the row stays in view while the weeks around it load
+		await waitFor(() =>
+			expect(scroller.querySelector(".MuiCircularProgress-root")).toBeNull(),
+		);
+		await waitFor(() => expect(isFull(scroller)).toBe(true));
+		const row = rectOf(today);
+		const view = rectOf(scroller);
+		await expect(
+			row.top >= view.top - 1 && row.bottom <= view.bottom + 1,
+			"today's row is out of view",
+		).toBe(true);
+		await expect(today).toHaveFocus();
 	},
 };
 

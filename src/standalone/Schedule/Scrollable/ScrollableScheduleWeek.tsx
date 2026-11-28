@@ -27,9 +27,10 @@ export interface IProps extends WithTranslation {
 	 */
 	today: Moment;
 	/**
-	 * Callback which gets called to set the HTML element for today, used for
-	 * jumpToToday
-	 * @param elem The HTML element
+	 * Gets today's day row, the target of the date button: the ref of today's
+	 * ScrollableScheduleDay, so it is called only by the week that contains
+	 * today, with the row when it appears and with null when it goes
+	 * @param elem Today's row, or null
 	 */
 	setTodayElement: (elem: HTMLElement | null) => void;
 	/**

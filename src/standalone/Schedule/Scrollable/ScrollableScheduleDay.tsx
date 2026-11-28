@@ -3,6 +3,7 @@ import { Grid, styled, useThemeProps } from "@mui/material";
 import DayContents, { IDayData } from "../Common/DayContents";
 import { Moment } from "moment";
 import visuallyHidden from "../../../utils/internal/visuallyHidden";
+import focusRing from "../../../utils/internal/focusRing";
 
 export interface ScrollableScheduleDayProps {
 	/**
@@ -13,9 +14,10 @@ export interface ScrollableScheduleDayProps {
 	moment: Moment;
 	/**
 	 * Marks the row as today's: the root gets the class
-	 * `CcScrollableScheduleDay-today` and `aria-current="date"`. By default
-	 * the row then has a bar in the primary color on its left edge and its
-	 * date label is bold. Default false
+	 * `CcScrollableScheduleDay-today` and `aria-current="date"`, and it can
+	 * take the focus (`tabIndex` -1), which ScrollableSchedule's date button
+	 * moves to it. By default the row then has a bar in the primary color on
+	 * its left edge and its date label is bold. Default false
 	 */
 	today?: boolean;
 	/**
@@ -33,6 +35,10 @@ const Root = styled("div", {
 })(({ theme }) => ({
 	margin: theme.spacing(0, -2),
 	paddingLeft: theme.spacing(1),
+	// today's row takes the focus; its ring is drawn inside the row, since the
+	// scroll container clips a ring outside it at its sides, and at its top
+	// once the date button has scrolled the row there
+	"&:focus-visible": focusRing(theme, -2) ?? theme.focusVisible,
 	"&.CcScrollableScheduleDay-today": {
 		// a border, not only a color, so the mark stays in forced-colors mode;
 		// the padding shrinks by its width, so the label stays in line
@@ -71,7 +77,7 @@ export type ScrollableScheduleDayClassKey = "root" | "label" | "fullDate";
  * entries. The row is a group named by the full date, so a screen reader names
  * the day and its date when focus moves into it. The short label is hidden
  * from assistive technology, which reads the visually hidden full date in its
- * place. The forwarded ref is the label cell.
+ * place. The forwarded ref is the row (the group).
  */
 const ScrollableScheduleDay = React.forwardRef(function ScrollableScheduleDay(
 	inProps: ScrollableScheduleDayProps,
@@ -85,13 +91,15 @@ const ScrollableScheduleDay = React.forwardRef(function ScrollableScheduleDay(
 	return (
 		<Grid size={12}>
 			<Root
+				ref={ref}
 				role="group"
 				aria-labelledby={labelId}
 				className={props.today ? "CcScrollableScheduleDay-today" : undefined}
 				aria-current={props.today ? "date" : undefined}
+				tabIndex={props.today ? -1 : undefined}
 			>
 				<Grid container spacing={2}>
-					<Label ref={ref} size={1} id={labelId}>
+					<Label size={1} id={labelId}>
 						<span aria-hidden>{props.moment.format("DD ddd")}</span>
 						<FullDate>{props.moment.format("dddd, LL")}</FullDate>
 					</Label>

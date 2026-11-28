@@ -223,6 +223,13 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 	const actions = props.actions ?? NO_ACTIONS;
 	const { t, i18n } = useCCTranslations();
 	const todayElem = useRef<HTMLElement | null>(null);
+	/**
+	 * A jump to today that waits for today's row while its week loads:
+	 * `focused` is the element that had the focus when it was asked for (the
+	 * date button, or the page after a click on the header bar). null while
+	 * no jump waits.
+	 */
+	const pendingJump = useRef<{ focused: Element | null } | null>(null);
 	const scrollElem = useRef<HTMLDivElement | null>(null);
 	/**
 	 * Set when the list is started over while focus is inside it, so that the
@@ -314,15 +321,51 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 	 */
 	const loadMoreBottom = useCallback(() => loadMore(false), [loadMore]);
 
-	const setTodayElement = useCallback((elem: HTMLElement | null) => {
-		todayElem.current = elem;
+	/**
+	 * Scrolls today's row to the top of the list (as far as the weeks below it
+	 * allow) and moves the focus to it, so the next Tab goes on to today's
+	 * entries instead of the first entry of the week at the top of the list.
+	 * Focusing it does not scroll the list again, so a row taller than the
+	 * list stays at its top.
+	 * @param row Today's row
+	 */
+	const showToday = useCallback((row: HTMLElement) => {
+		if (scrollElem.current) scrollElem.current.scrollTop = row.offsetTop;
+		row.focus({ preventScroll: true });
 	}, []);
 
-	const jumpToToday = useCallback(() => {
-		if (!todayElem.current || !scrollElem.current) return;
+	const setTodayElement = useCallback(
+		(elem: HTMLElement | null) => {
+			todayElem.current = elem;
+			const jump = pendingJump.current;
+			if (!elem || !jump) return;
+			pendingJump.current = null;
+			// the user has moved on meanwhile
+			if (elem.ownerDocument.activeElement !== jump.focused) return;
+			showToday(elem);
+		},
+		[showToday],
+	);
 
-		scrollElem.current.scrollTop = todayElem.current.offsetTop;
-	}, []);
+	/**
+	 * The date button and the header bar show today's row (see showToday).
+	 * While today's week loads, the jump waits for the row and is made when it
+	 * appears, unless the focus has moved meanwhile.
+	 */
+	const jumpToToday = useCallback(
+		(evt: React.MouseEvent<HTMLElement>) => {
+			const row = todayElem.current;
+			if (row) {
+				pendingJump.current = null;
+				showToday(row);
+			} else {
+				pendingJump.current = {
+					focused: evt.currentTarget.ownerDocument.activeElement,
+				};
+			}
+		},
+		[showToday],
+	);
 
 	const handleFilterChange = useCallback(
 		(evt: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
