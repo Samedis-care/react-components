@@ -694,8 +694,16 @@ describe("BackendMultiSelect bugs", () => {
 		await releaseAlice();
 		expect(removeButtons()).toEqual(["Remove Alice"]);
 		await releaseTeam();
+		// the group's entries are merged into the selection as it is when they arrive:
+		// Alice by then is her entry, not the placeholder listed at the pick
 		expect(onChange.mock.calls).toEqual([
-			[["1", "2"], [{ value: "2", label: "Bob" }]],
+			[
+				["1", "2"],
+				[
+					{ value: "1", label: "Alice" },
+					{ value: "2", label: "Bob" },
+				],
+			],
 		]);
 		expect(removeButtons()).toEqual(["Remove Alice", "Remove Bob"]);
 	});

@@ -72,7 +72,10 @@ export type MultiSelectWithTagsProps<
 		dataSelector: MultiSelectWithoutGroupProps<DataT>["classes"];
 	};
 	/**
-	 * Change event callback
+	 * Change event callback: called after a pick or removal in the data field, and after a
+	 * group pick once `loadGroupEntries` has returned. A group's entries are appended to
+	 * the selection as it is then (the latest `selected`, so a removal or pick made while
+	 * they load is kept); an entry that is selected already (by `getIdOfData`) stays as it is.
 	 * @param data The currently selected entries. This should be feed back to selected prop
 	 */
 	onChange?: (data: DataT[]) => void;
@@ -81,8 +84,9 @@ export type MultiSelectWithTagsProps<
 	 * Callback which loads the data entries for the given group
 	 * @remarks While they load, the control is busy (`aria-busy`) and the group
 	 * field is read-only: it keeps focus, but nothing can be typed or picked.
-	 * An entry of `removed` among them (the same id, see `getIdOfData`) is selected again
-	 * as the entry of `removed`, so that `onChange` restores it rather than adding it anew.
+	 * An entry of `removed` among them (the same id, see `getIdOfData`; `removed` as it is
+	 * when they arrive) is selected again as the entry of `removed`, so that `onChange`
+	 * restores it rather than adding it anew.
 	 * @param group The group which was selected
 	 * @returns The data entries to add for this group
 	 */
@@ -240,9 +244,17 @@ const MultiSelectWithTags = <
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [selected]);
 
+	// The selection, removed entries and handlers of the latest render. A group's entries
+	// are merged into the selection as it is when they arrive and reported to the onChange
+	// passed last, so a removal or a pick made while they load is kept, and an entry the
+	// caller replaced meanwhile (a loading placeholder by its record) is reported as the
+	// replacement.
+	const latest = useRef({ selected, removed, onChange, getId });
+	latest.current = { selected, removed, onChange, getId };
+
 	const handleGroupSelect = useCallback(
 		async (selectedGroup: GroupT | null) => {
-			if (!selectedGroup || !onChange) return;
+			if (!selectedGroup || !latest.current.onChange) return;
 			// the pick blurs the group field, and the reload after the load replaces it, so
 			// it gets focus back; not after a touch, whose blur closes the on-screen keyboard
 			const groupInput = getGroupInput();
@@ -252,8 +264,11 @@ const MultiSelectWithTags = <
 				groupInput === groupInput.ownerDocument.activeElement;
 			try {
 				setLoadingGroupRecords(true);
+				const loadedEntries = await loadGroupEntries(selectedGroup);
+				const { selected, removed, onChange, getId } = latest.current;
+				if (!onChange) return;
 				// a removed entry comes back as itself: a caller with pending changes restores it
-				const groupEntries = (await loadGroupEntries(selectedGroup)).map(
+				const groupEntries = loadedEntries.map(
 					(entry) =>
 						removed?.find((other) => getId(other) === getId(entry)) ?? entry,
 				);
@@ -282,7 +297,7 @@ const MultiSelectWithTags = <
 				setLoadingGroupRecords(false);
 			}
 		},
-		[onChange, loadGroupEntries, getId, selected, removed, getGroupInput],
+		[loadGroupEntries, getGroupInput],
 	);
 
 	// gives focus back to the group field after a group pick, but only from the page:

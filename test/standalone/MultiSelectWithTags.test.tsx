@@ -90,6 +90,9 @@ const pickGroup = async (label: string) => {
 	await flush();
 };
 
+const removeButton = (label: string) =>
+	screen.getByRole("button", { name: `Remove ${label}` });
+
 type HostProps = PartialExcept<
 	DistributiveOmit<
 		MultiSelectWithTagsProps<MultiSelectorData, BaseSelectorData>,
@@ -281,6 +284,85 @@ describe("MultiSelectWithTags bugs", () => {
 		);
 		await flush();
 		expect(document.body).toHaveFocus();
+	});
+});
+
+describe("MultiSelectWithTags: a group's entries arrive after the selection changed", () => {
+	it("[ISSUE-3488-ITEM-4] merges a group's entries into the selection current when they arrive", async () => {
+		const gate = deferred<MultiSelectorData[]>();
+		const onChg = vi.fn();
+		renderUi(
+			<Host
+				initial={[APPLE]}
+				onChg={onChg}
+				loadGroupEntries={() => gate.promise}
+			/>,
+		);
+		await flush();
+		await pickGroup("Yellow fruits");
+		// the chips stay clickable during the load
+		fireEvent.click(removeButton("Apple"));
+		await flush();
+		act(() => {
+			gate.resolve([BANANA]);
+		});
+		await flush();
+		expect(values(onChg)).toEqual([[], ["banana"]]);
+	});
+
+	it("[ISSUE-3488-ITEM-4] keeps a pick made in the data field while a group's entries load", async () => {
+		const gate = deferred<MultiSelectorData[]>();
+		const onChg = vi.fn();
+		renderUi(
+			<Host
+				initial={[APPLE]}
+				onChg={onChg}
+				loadGroupEntries={() => gate.promise}
+			/>,
+		);
+		await flush();
+		await pickGroup("Yellow fruits");
+		await open(dataField());
+		fireEvent.click(screen.getByRole("option", { name: "Zeta" }));
+		await flush();
+		act(() => {
+			gate.resolve([BANANA]);
+		});
+		await flush();
+		expect(values(onChg)).toEqual([
+			["apple", "zeta"],
+			["apple", "zeta", "banana"],
+		]);
+	});
+
+	it("[ISSUE-3488-ITEM-4] selects an entry of the group removed during its load again as the entry the caller lists in removed by then", async () => {
+		const gate = deferred<MultiSelectorData[]>();
+		const onChg = vi.fn<(value: MultiSelectorData[]) => void>();
+		// as a CRUD caller lists it once the user removed Apple
+		const removedApple: MultiSelectorData = { ...APPLE };
+		const ui = (removed?: MultiSelectorData[]) => (
+			<ThemeProvider theme={createTheme()}>
+				<Host
+					initial={[APPLE, BANANA]}
+					removed={removed}
+					onChg={onChg}
+					loadGroupEntries={() => gate.promise}
+				/>
+			</ThemeProvider>
+		);
+		const { rerender } = render(ui());
+		await flush();
+		await pickGroup("Red fruits");
+		fireEvent.click(removeButton("Apple"));
+		await flush();
+		rerender(ui([removedApple]));
+		await flush();
+		act(() => {
+			gate.resolve([APPLE, CHERRY]);
+		});
+		await flush();
+		expect(values(onChg)).toEqual([["banana"], ["banana", "apple", "cherry"]]);
+		expect(onChg.mock.calls[1][0][1]).toBe(removedApple);
 	});
 });
 
