@@ -301,17 +301,18 @@ export interface IDataGridCallbacks {
 	 * Use together with onSelectionChange for controlled selection.
 	 * @remarks While this prop is set, the selection is the parent's value: a
 	 *          reload (a search, filter, sort, custom data or forceRefreshToken
-	 *          change) keeps it, also the ids the new result does not contain.
-	 *          Only the user (reported through onSelectionChange) and this prop
-	 *          change it. Without it, a reload clears the selected ids (an
-	 *          active select all stays on).
+	 *          change) and Reset → "Reset all" keep it, also the ids the new
+	 *          result does not contain. Only the user (reported through
+	 *          onSelectionChange) and this prop change it. Without it, a reload
+	 *          clears the selected ids (an active select all stays on), and
+	 *          "Reset all" clears the whole selection.
 	 */
 	selection?: [boolean, string[]];
 	/**
 	 * Event for selection change: a row click, a row checkbox, select all, a
 	 * successful delete clearing the selection, or (without the selection prop)
-	 * a reload clearing the selected ids. Not called for a change made through
-	 * the selection prop.
+	 * a reload clearing the selected ids and Reset → "Reset all" clearing the
+	 * selection. Not called for a change made through the selection prop.
 	 * @param invert Are ids inverted? If true: Everything is selected except ids. If false: Only ids are selected
 	 * @param ids The ids that are selected/not selected based on invert
 	 */
@@ -1958,7 +1959,18 @@ const DataGrid = (
 		}
 		return JSON.stringify(cloned);
 	}, [columnsState]);
+	// the load the effect below saw last (refreshDataInstance)
+	const reloadSeenInstance = useRef(refreshDataInstance);
 	useEffect(() => {
+		// a load started in this commit (Reset all starts one, as does the
+		// debounced reload) reads the query of this commit: a query change that
+		// comes with it needs no reload of its own, and a reload still waiting
+		// for its debounce would load the same query again
+		if (reloadSeenInstance.current !== refreshDataInstance) {
+			reloadSeenInstance.current = refreshDataInstance;
+			resetView.cancel();
+			return;
+		}
 		// make sure we don't refresh data twice on initial render
 		if (refreshData && isObjectEmpty(rows) && initialRender.current) {
 			initialRender.current = false;
@@ -1967,7 +1979,14 @@ const DataGrid = (
 
 		resetView();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [resetView, search, columnStateHash, customData, forceRefreshToken]);
+	}, [
+		resetView,
+		search,
+		columnStateHash,
+		customData,
+		forceRefreshToken,
+		refreshDataInstance,
+	]);
 
 	// manual row updates: through the ref and, for the cells, DataGridUpdateRowContext
 	const updateRow = useCallback<DataGridDispatch["updateRow"]>(

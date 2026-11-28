@@ -731,6 +731,24 @@ const openMenu = async (trigger: string, item?: string) => {
 };
 
 describe("reset menu", () => {
+	it("[ISSUE-3495-ITEM-23] Reset all loads the grid once", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const loadData = loadSpy();
+		render(<Grid loadData={loadData} />);
+		await idle();
+		passDebounce();
+		await idle();
+		loadData.mockClear();
+
+		await openMenu("Reset", "Reset all");
+		await idle();
+		passDebounce();
+		await idle();
+		passDebounce();
+		await idle();
+		expect(loadData).toHaveBeenCalledOnce();
+	});
+
 	it("[ISSUE-3495-ITEM-3] Reset column settings that hides a filtered column again drops its filter, as hiding it in the settings does", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const loadData = loadSpy();
@@ -837,6 +855,132 @@ describe("reset menu", () => {
 		expect(probe!.state.columnPinned.name).toBe(false);
 		expect(probe!.columnState.name.filter).toEqual(NAME_FILTER);
 		expect(loadData).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3495-ITEM-23] Reset all after a change of the search, a filter, a sort and the custom data loads once, with the default query", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const loadData = loadSpy();
+		render(
+			<Grid
+				loadData={loadData}
+				defaultCustomData={{ a: 1 }}
+				defaultSort={[{ field: "role", direction: 1 }]}
+			/>,
+		);
+		await idle();
+		typeSearch("b");
+		act(() => {
+			probe!.setState((p) => ({ ...p, customData: { a: 2 } }));
+			probe!.setColumnState((p) => ({
+				...p,
+				name: { ...p.name, filter: NAME_FILTER, sort: 1, sortOrder: 1 },
+				role: { ...p.role, sort: 0, sortOrder: undefined },
+			}));
+		});
+		passDebounce();
+		await idle();
+		loadData.mockClear();
+
+		await openMenu("Reset", "Reset all");
+		await idle();
+		passDebounce();
+		await idle();
+		passDebounce();
+		await idle();
+		expect(loadData).toHaveBeenCalledOnce();
+		expect(loadData.mock.lastCall![0]).toMatchObject({
+			page: 1,
+			quickFilter: "",
+			additionalFilters: { a: 1 },
+			fieldFilter: {},
+			sort: [{ field: "role", direction: 1 }],
+		});
+	});
+
+	it("[ISSUE-3495-ITEM-23] Reset all while a search still waits for its reload loads once, without the search", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const loadData = loadSpy();
+		render(<Grid loadData={loadData} />);
+		await idle();
+		// the clock moves on: Reset all's load gets an id (Date.now()) of its own
+		passDebounce();
+		loadData.mockClear();
+		const box = searchBox();
+
+		// the menu is open, so the search's reload is still waiting when the
+		// user clicks Reset all
+		await openMenu("Reset");
+		const resetAll = await screen.findByRole("menuitem", { name: "Reset all" });
+		act(() => void fireEvent.change(box, { target: { value: "b" } }));
+		fireEvent.click(resetAll);
+		await idle();
+		passDebounce();
+		await idle();
+		passDebounce();
+		await idle();
+		expect(loadData).toHaveBeenCalledOnce();
+		expect(loadData.mock.lastCall![0].quickFilter).toBe("");
+	});
+
+	it("[ISSUE-3495-ITEM-23] after Reset all, a search reloads the grid once more", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const loadData = loadSpy();
+		render(<Grid loadData={loadData} />);
+		await idle();
+		// the clock moves on: Reset all's load gets an id (Date.now()) of its own
+		passDebounce();
+		await openMenu("Reset", "Reset all");
+		await idle();
+		loadData.mockClear();
+
+		typeSearch("b");
+		passDebounce();
+		await idle();
+		passDebounce();
+		await idle();
+		expect(loadData).toHaveBeenCalledOnce();
+		expect(loadData.mock.lastCall![0].quickFilter).toBe("b");
+	});
+
+	it("[ISSUE-3495-ITEM-23] Reset all keeps a selection the app controls, as a reload does", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const onSelectionChange = vi.fn();
+		render(
+			<Grid selection={[false, ["1"]]} onSelectionChange={onSelectionChange} />,
+		);
+		await idle();
+		// the clock moves on: Reset all's load gets an id (Date.now()) of its own
+		passDebounce();
+		// the user ticks Bob too
+		select(["1", "2"]);
+		expect(onSelectionChange).toHaveBeenLastCalledWith(false, ["1", "2"]);
+		onSelectionChange.mockClear();
+
+		await openMenu("Reset", "Reset all");
+		passDebounce();
+		await idle();
+		expect(probe!.state).toMatchObject({
+			selectAll: false,
+			selectedRows: ["1", "2"],
+		});
+		expect(onSelectionChange).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3495-ITEM-23] Reset all clears a selection the grid holds itself, and reports it", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const onSelectionChange = vi.fn();
+		render(<Grid onSelectionChange={onSelectionChange} />);
+		await idle();
+		// the clock moves on: Reset all's load gets an id (Date.now()) of its own
+		passDebounce();
+		select(["2"], true);
+		onSelectionChange.mockClear();
+
+		await openMenu("Reset", "Reset all");
+		passDebounce();
+		await idle();
+		expect(probe!.state).toMatchObject({ selectAll: false, selectedRows: [] });
+		expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith(false, []);
 	});
 });
 
