@@ -1303,6 +1303,62 @@ describe("MatrixGrid", () => {
 			);
 			expect(extraCellNames()).toEqual(["Add", "9", "Add", "Add"]);
 		});
+
+		it("[ISSUE-3480-ITEM-7] renders no badge for false or an empty string", () => {
+			const count = 0 as number;
+			render(
+				gridElement({
+					extraRows: [
+						...demandRow({
+							// the usual JSX idiom gives false for a day without demand
+							badges: { c1: count > 0 && count, c2: "", c3: 0 },
+						}),
+						{ key: "total", header: "Total", badges: { c1: false, c2: "" } },
+					],
+				}),
+			);
+			// zero stays a badge, the only one of both rows
+			expect(
+				Array.from(document.querySelectorAll(".t-badge"), (badge) => [
+					badge.closest("[role=button]")?.getAttribute("aria-label"),
+					badge.textContent,
+				]),
+			).toEqual([["Open demand on c3", "0"]]);
+			// the clickable row shows its "add" hint there, as for a missing entry
+			for (const columnKey of ["c1", "c2"]) {
+				const cell = screen.getByRole("button", {
+					name: `Open demand on ${columnKey}`,
+				});
+				expect(cell.querySelector(".t-hint"), columnKey).not.toBeNull();
+			}
+		});
+
+		it("[ISSUE-3480-ITEM-7] renders no badge for true either, as React renders nothing for it", () => {
+			render(
+				gridElement({
+					extraRows: [{ key: "total", header: "Total", badges: { c1: true } }],
+				}),
+			);
+			expect(document.querySelectorAll(".t-badge")).toHaveLength(0);
+		});
+
+		it("[ISSUE-3480-ITEM-7] names a cell with a badge of false or an empty string as Add when its row and column have no text", () => {
+			render(
+				gridElement({
+					// node labels and no name: the column says nothing
+					columns: COLUMNS.map((column) => ({
+						key: column.key,
+						label: <b>{column.label}</b>,
+					})),
+					extraRows: demandRow({
+						label: undefined,
+						getCellLabel: undefined,
+						badges: { c1: false, c2: "", c3: 0 },
+					}),
+				}),
+			);
+			expect(extraCellNames()).toEqual(["Add", "Add", "0", "Add"]);
+		});
 	});
 	describe("touch mode", () => {
 		beforeEach(() => {

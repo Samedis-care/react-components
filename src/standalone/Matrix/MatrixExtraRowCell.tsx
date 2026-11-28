@@ -130,9 +130,10 @@ const MatrixExtraRowCell = (props: MatrixExtraRowCellProps) => {
 	const activate = useCallback(() => {
 		onCellClick?.(column.key);
 	}, [onCellClick, column.key]);
-	// Zero is a value: only a missing (or null) badge means "nothing known".
+	// No badge for what React renders as nothing (null, a boolean, ""), so
+	// `count > 0 && count` leaves a column blank. Zero is a value: it stays a badge.
 	const badge = ownEntryOf(extraRow.badges, column.key);
-	const hasBadge = badge != null;
+	const hasBadge = badge != null && typeof badge !== "boolean" && badge !== "";
 	// The cell in words: getCellLabel, else the row's and the column's names
 	// ("Open demand, Thursday, March 5, 2026"), so that the cells of a row do
 	// not all sound alike. Without any of them a cell with a badge is named by

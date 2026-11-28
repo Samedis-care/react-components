@@ -40,6 +40,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [The theme's `CcPortalLayoutMenu` defaultProps take `closeMenu` instead of `toggleMenu`](2026-11-28-portal-layout-menu-close-menu.md) | type |
 | 2026-11-28 | [A loading ActionButton hides its label under the spinner](2026-11-28-action-button-loading-hides-label.md) | behavior |
 | 2026-11-28 | [ActionButton's outlined and text variants look like MUI's](2026-11-28-action-button-outlined-and-text-variants.md) | behavior |
+| 2026-11-28 | [A Matrix aggregate row shows no badge for false, true or an empty string](2026-11-28-matrix-badge-false-or-empty-shows-none.md) | behavior |
 | 2026-11-28 | [The badges of a Matrix aggregate row are darkened until their text reaches 4.5:1](2026-11-28-matrix-badge-fill-contrast.md) | behavior |
 | 2026-11-28 | [MaterialMenuItem applies typographyProps to its title](2026-11-28-material-menu-item-typography-props.md) | behavior |
 | 2026-11-28 | [CenteredTypography centres its text, and takes the height of its text in a parent without a height](2026-11-28-centered-typography-centres-its-text.md) | behavior |
