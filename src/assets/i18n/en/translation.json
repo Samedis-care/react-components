@@ -136,8 +136,6 @@
 				"more-options": "More options",
 				"custom-filter-button": "Filter",
 				"custom-filter-button-label": "Filter selection",
-				"delete": "Delete",
-				"edit": "Edit",
 				"reset-options": {
 					"refresh": "Refresh",
 					"filter": "Reset filter",
@@ -169,14 +167,7 @@
 				"delete": "Delete",
 				"more": "More",
 				"select-all": "All",
-				"select-first": "First {{NUM}}",
-				"first-page": "First page",
-				"last-page": "Last page",
-				"next-page": "Next page",
-				"page-of": "from",
-				"page-size": "Pagesize:",
-				"page-size-tooltip": "Number of records per page",
-				"prev-page": "Previous page"
+				"select-first": "First {{NUM}}"
 			}
 		},
 		"selector": {

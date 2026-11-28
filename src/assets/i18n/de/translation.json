@@ -132,8 +132,6 @@
 				"more-options": "Weitere Optionen",
 				"custom-filter-button": "Filter",
 				"custom-filter-button-label": "Filter auswählen",
-				"delete": "Löschen",
-				"edit": "Bearbeiten",
 				"reset-options": {
 					"refresh": "Neu laden",
 					"filter": "Filter zurücksetzen",
@@ -165,14 +163,7 @@
 				"delete": "Löschen",
 				"more": "Mehr",
 				"select-all": "Alle",
-				"select-first": "Erste {{NUM}}",
-				"first-page": "Erste Seite",
-				"last-page": "Letzte Seite",
-				"next-page": "Nächste Seite",
-				"page-of": "von",
-				"page-size": "Seitengröße:",
-				"page-size-tooltip": "Anzahl Einträge pro Seite",
-				"prev-page": "Vorherige Seite"
+				"select-first": "Erste {{NUM}}"
 			}
 		},
 		"selector": {

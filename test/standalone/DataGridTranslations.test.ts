@@ -1,0 +1,51 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import ccI18n, { langs } from "../../src/i18n";
+import { waitForCcI18n } from "../waitForCcI18n";
+
+// The texts of the DataGrid's header, footer and column settings in every
+// language, as the grid's own t() gives them.
+beforeAll(async () => {
+	await waitForCcI18n();
+	await ccI18n.loadLanguages(langs);
+});
+
+const KEY_PREFIX = "standalone.data-grid.";
+
+describe("DataGrid header, footer and settings texts", () => {
+	it.each([
+		["fr", "header.reset-options.all", "Tout réinitialiser"],
+		["fr", "footer.delete", "Supprimer"],
+		["fr", "settings.pin", "Épingler"],
+		["ru", "footer.more", "Ещё"],
+		["nl", "footer.select-all", "Alle"],
+		["uz", "settings.pin", "Mahkamlash"],
+		["uz", "settings.close", "Yopish"],
+		["uz", "header.reset-options.refresh", "Qayta yuklash"],
+	])("[ISSUE-3495-ITEM-12] %s: %s says %s", (lng, key, expected) => {
+		expect(ccI18n.getFixedT(lng)(KEY_PREFIX + key)).toBe(expected);
+	});
+
+	it("[ISSUE-3495-ITEM-12] no language keeps texts the grid never shows", () => {
+		const unused = [
+			"header.delete",
+			"header.edit",
+			"footer.first-page",
+			"footer.last-page",
+			"footer.next-page",
+			"footer.page-of",
+			"footer.page-size",
+			"footer.page-size-tooltip",
+			"footer.prev-page",
+		];
+		const left = langs.flatMap((lng) =>
+			unused
+				.filter(
+					(key) =>
+						ccI18n.getResource(lng, "translation", KEY_PREFIX + key) !==
+						undefined,
+				)
+				.map((key) => `${lng}: ${key}`),
+		);
+		expect(left).toEqual([]);
+	});
+});

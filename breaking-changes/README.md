@@ -25,6 +25,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [MultiGrid's no-content placeholder is a status message](2026-11-28-multi-grid-placeholder-is-a-status.md) | behavior |
 | 2026-11-28 | [TreeView marks an entry busy while its children load, and the built-in renderers show a spinner in place of its chevron](2026-11-28-tree-view-shows-children-loading.md) | behavior |
 | 2026-11-28 | [The DataGrid's filler column takes exactly the width the columns leave, so columns that fit don't scroll sideways](2026-11-28-data-grid-filler-cell-takes-its-width.md) | behavior, theme |
+| 2026-11-28 | [DataGrid texts corrected in French, Russian, Dutch and Uzbek; unused keys removed](2026-11-28-data-grid-texts-corrected.md) | behavior, i18n |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |

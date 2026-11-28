@@ -132,10 +132,8 @@
 				"more-options": "Ko'proq parametrlar",
 				"custom-filter-button": "Filtr",
 				"custom-filter-button-label": "Filtr: filtrlarni tanlash",
-				"delete": "O'chirish",
-				"edit": "Tahrirlash",
 				"reset-options": {
-					"refresh": "Qayta yuklang",
+					"refresh": "Qayta yuklash",
 					"filter": "Filtrni tiklash",
 					"sort": "Saralash sozlamalarini tiklash",
 					"column": "Ustun sozlamalarini tiklash",
@@ -148,10 +146,10 @@
 				"no-match": "Mos ustun topilmadi",
 				"column": "Ustun",
 				"show": "Ko'rinadigan",
-				"pin": "Qoplash uchun",
+				"pin": "Mahkamlash",
 				"pin-hidden": "Yashirin ustunlarni mahkamlab bo'lmaydi",
 				"pin-forced": "Bu ustun doim mahkamlangan",
-				"close": "Yoping"
+				"close": "Yopish"
 			},
 			"custom-filters": {
 				"title": "Filtrni tanlash",
@@ -165,14 +163,7 @@
 				"delete": "O'chirish",
 				"more": "Ko'proq",
 				"select-all": "Hammasi",
-				"select-first": "Ilk {{NUM}} ta",
-				"first-page": "Birinchi sahifa",
-				"last-page": "Oxirgi sahifa",
-				"next-page": "Keyingi sahifa",
-				"page-of": "dan",
-				"page-size": "Sahifa hajmi:",
-				"page-size-tooltip": "Bir varaqdagi yozuvlar soni",
-				"prev-page": "Oldingi sahifa"
+				"select-first": "Ilk {{NUM}} ta"
 			}
 		},
 		"selector": {

@@ -132,8 +132,6 @@
 				"more-options": "Meer opties",
 				"custom-filter-button": "Filter",
 				"custom-filter-button-label": "Filter selecteren",
-				"delete": "Verwijderen",
-				"edit": "Bewerken",
 				"reset-options": {
 					"refresh": "Vernieuwen",
 					"filter": "Filter resetten",
@@ -164,15 +162,8 @@
 				"edit": "Bewerken",
 				"delete": "Verwijderen",
 				"more": "Meer",
-				"select-all": "Allen",
-				"select-first": "Eerste {{NUM}}",
-				"first-page": "Eerste pagina",
-				"last-page": "Laatste pagina",
-				"next-page": "Volgende pagina",
-				"page-of": "van",
-				"page-size": "Pagina grootte:",
-				"page-size-tooltip": "Aantal records per pagina",
-				"prev-page": "Vorige pagina"
+				"select-all": "Alle",
+				"select-first": "Eerste {{NUM}}"
 			}
 		},
 		"selector": {
