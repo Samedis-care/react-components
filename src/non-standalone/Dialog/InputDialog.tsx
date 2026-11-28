@@ -11,13 +11,13 @@ import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseConte
 import useCCTranslations from "../../utils/useCCTranslations";
 import {
 	DialogActions,
-	DialogContent,
 	DialogContentText,
 	DialogTitle,
 	TextField,
 } from "@mui/material";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 
 const InputDialogRaw = (props: IDialogConfigInput) => {
 	const {
@@ -38,6 +38,8 @@ const InputDialogRaw = (props: IDialogConfigInput) => {
 	const inputRef = useRef<HTMLInputElement>(null);
 	// the message is the dialog's description
 	const messageId = useId();
+	// the title names the dialog, and its message while that scrolls
+	const titleId = useId();
 
 	const updateValue = useCallback(
 		(evt: ChangeEvent<HTMLInputElement>) => {
@@ -72,10 +74,11 @@ const InputDialogRaw = (props: IDialogConfigInput) => {
 		<ForcedColorsEdgeDialog
 			open={true}
 			onClose={removeDialog}
+			aria-labelledby={titleId}
 			aria-describedby={messageId}
 		>
-			<DialogTitle>{props.title}</DialogTitle>
-			<DialogContent>
+			<DialogTitle id={titleId}>{props.title}</DialogTitle>
+			<ScrollRegionDialogContent titleId={titleId}>
 				{/* a <div>, not MUI's <p>: the message may be block content */}
 				<DialogContentText component={"div"} id={messageId}>
 					{props.message}
@@ -98,7 +101,7 @@ const InputDialogRaw = (props: IDialogConfigInput) => {
 					}
 					fullWidth
 				/>
-			</DialogContent>
+			</ScrollRegionDialogContent>
 			<DialogActions>
 				<FocusRingButton onClick={handleNo} color="primary">
 					{props.textButtonNo}
@@ -119,8 +122,15 @@ const InputDialogRaw = (props: IDialogConfigInput) => {
  * `handlerButtonYes`. While the validator rejects the value, the field is marked invalid
  * and described by `textFieldErrorText`, and Yes moves focus to the field instead.
  * No closes it and calls `handlerButtonNo`; Escape and a backdrop click
- * close it and call `onClose`. It closes the dialog it was pushed in, and only that one, also
- * when dialogs were pushed after it. Rendered without pushDialog, it is always open: it closes
- * through `onClose` and the button handlers, which have to stop rendering it.
+ * close it and call `onClose`.
+ *
+ * A message longer than the dialog scrolls in the dialog's content area. While it scrolls,
+ * the area is a tab stop before the text field, so keyboard users can scroll it with the
+ * arrow, page, Home and End keys, and a region named by the title. A message that fits adds
+ * no tab stop.
+ *
+ * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
+ * after it. Rendered without pushDialog, it is always open: it closes through `onClose` and
+ * the button handlers, which have to stop rendering it.
  */
 export const InputDialog = React.memo(InputDialogRaw);

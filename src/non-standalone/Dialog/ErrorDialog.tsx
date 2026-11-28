@@ -4,7 +4,6 @@ import {
 	buttonClasses,
 	CircularProgress,
 	DialogActions,
-	DialogContent,
 	DialogContentText,
 	DialogTitle,
 } from "@mui/material";
@@ -13,6 +12,7 @@ import useRefState from "../../utils/useRefState";
 import { dialogButtonClose } from "./dialogButtonClose";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import { useReportButtonError } from "./useReportButtonError";
 
 // shown before the label of the button whose handler runs; the button's aria-disabled and
@@ -37,6 +37,8 @@ const ErrorDialogRaw = (props: IDialogConfigSimple) => {
 	const busy = busyButton !== null;
 	// the message is the dialog's description
 	const messageId = useId();
+	// the title names the dialog, and its message while that scrolls
+	const titleId = useId();
 	const reportButtonError = useReportButtonError("ErrorDialog.onClick");
 
 	const removeDialog = React.useCallback(() => {
@@ -58,15 +60,16 @@ const ErrorDialogRaw = (props: IDialogConfigSimple) => {
 		<ForcedColorsEdgeDialog
 			open={true}
 			onClose={handleClose}
+			aria-labelledby={titleId}
 			aria-describedby={messageId}
 			slotProps={slotProps}
 		>
-			<DialogTitle>{props.title}</DialogTitle>
-			<DialogContent>
+			<DialogTitle id={titleId}>{props.title}</DialogTitle>
+			<ScrollRegionDialogContent titleId={titleId}>
 				<DialogContentText component={"span"} id={messageId}>
 					{props.message}
 				</DialogContentText>
-			</DialogContent>
+			</ScrollRegionDialogContent>
 			<DialogActions>
 				{props.buttons.map((data, index) => (
 					<FocusRingButton
@@ -130,6 +133,10 @@ const ErrorDialogRaw = (props: IDialogConfigSimple) => {
  * again and `onClose` is not called (unless the handler called `close`); the error is
  * reported (captureError, source `"ErrorDialog.onClick"`) and shown in an error dialog over
  * the dialog, as showErrorDialog shows it.
+ * A message longer than the dialog scrolls in the dialog's content area. While it scrolls,
+ * the area is a tab stop before the buttons, so keyboard users can scroll it with the arrow,
+ * page, Home and End keys, and a region named by the title. A message that fits adds no tab
+ * stop.
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,
  * which has to stop rendering it.

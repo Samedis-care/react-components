@@ -2,7 +2,6 @@ import React, { useContext, useId, useMemo } from "react";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
 import {
 	DialogActions,
-	DialogContent,
 	DialogContentText,
 	DialogTitle,
 	buttonClasses,
@@ -13,6 +12,7 @@ import useRefState from "../../utils/useRefState";
 import { dialogButtonClose } from "./dialogButtonClose";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import { useReportButtonError } from "./useReportButtonError";
 
 // shown before the label of the button whose handler runs; the button's aria-disabled and
@@ -37,6 +37,8 @@ const FormDialogRaw = (props: IDialogConfigForm) => {
 	const busy = busyButton !== null;
 	// the message is the dialog's description
 	const messageId = useId();
+	// the title names the dialog, and its message while that scrolls
+	const titleId = useId();
 	const reportButtonError = useReportButtonError("FormDialog.onClick");
 
 	// Escape and the backdrop, ignored while a button's handler runs
@@ -55,17 +57,18 @@ const FormDialogRaw = (props: IDialogConfigForm) => {
 		<ForcedColorsEdgeDialog
 			open={true}
 			onClose={removeDialog}
+			aria-labelledby={titleId}
 			aria-describedby={messageId}
 			slotProps={slotProps}
 		>
-			<DialogTitle>{props.title}</DialogTitle>
-			<DialogContent>
+			<DialogTitle id={titleId}>{props.title}</DialogTitle>
+			<ScrollRegionDialogContent titleId={titleId}>
 				{/* a <div>, not MUI's <p>: the message may be block content */}
 				<DialogContentText component={"div"} id={messageId}>
 					{props.message}
 				</DialogContentText>
 				<>{props.inputs}</>
-			</DialogContent>
+			</ScrollRegionDialogContent>
 			<DialogActions>
 				{props.buttons.map((btn, index) => (
 					<FocusRingButton
@@ -132,6 +135,11 @@ const FormDialogRaw = (props: IDialogConfigForm) => {
  * buttons enabled again, and `onClose` is not called (unless the handler called `close`);
  * the error is reported (captureError, source `"FormDialog.onClick"`) and shown in an error
  * dialog over the dialog, as showErrorDialog shows it.
+ *
+ * A message and inputs longer than the dialog scroll in the dialog's content area. While they
+ * scroll, the area is a tab stop before the inputs, so keyboard users can scroll it with the
+ * arrow, page, Home and End keys, and a region named by the title. Content that fits adds no
+ * tab stop.
  *
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,

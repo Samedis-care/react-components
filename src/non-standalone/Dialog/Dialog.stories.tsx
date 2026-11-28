@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
@@ -8,6 +8,7 @@ import {
 	createTheme,
 	Dialog,
 	DialogContent,
+	dialogContentClasses,
 	DialogContentText,
 	getContrastRatio,
 	IconButton,
@@ -87,8 +88,10 @@ const parseColor = (css: string) => {
 		.map(Number);
 	return [parts[0], parts[1], parts[2], parts[3] ?? 1];
 };
+
 const over = (fg: number[], bg: number[]) =>
 	[0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3])).concat(1);
+
 const luminance = (c: number[]) => {
 	const f = (v: number) => {
 		v /= 255;
@@ -96,10 +99,12 @@ const luminance = (c: number[]) => {
 	};
 	return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
 };
+
 const contrast = (a: number[], b: number[]) => {
 	const [x, y] = [luminance(a), luminance(b)];
 	return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
+
 const WHITE = [255, 255, 255, 1];
 
 // ─── ErrorDialog ─────────────────────────────────────────────────────────────
@@ -1199,6 +1204,337 @@ export const Issue3497Item18KeepsThemeFocusRing: StoryObj<ConfirmDialogArgs> = {
 	},
 };
 
+const LONG_MESSAGE = (
+	<>
+		{Array.from({ length: 120 }, (_, i) => (
+			<React.Fragment key={i}>
+				Line {i + 1}: the inventory check found a deviation that needs
+				review.{" "}
+			</React.Fragment>
+		))}
+	</>
+);
+
+export const Issue3497Item22LongMessageScrollRegion: StoryObj = {
+	parameters: {
+		// no exception: axe checks "scrollable-region-focusable"
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-22: a message longer than the dialog scrolls in `DialogContent`, which is then a tab stop and a region named by the dialog's title.",
+			},
+		},
+	},
+	render: () => (
+		<Opener
+			label="Open long message"
+			dialog={
+				<InfoDialog
+					title="Inventory check"
+					message={LONG_MESSAGE}
+					buttons={[{ text: "OK", autoFocus: true }]}
+				/>
+			}
+		/>
+	),
+	play: async ({ canvas }) => {
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open long message" }),
+		);
+		const dialog = await page().findByRole("dialog", {
+			name: "Inventory check",
+		});
+		const content = dialog.querySelector<HTMLElement>(".MuiDialogContent-root");
+		if (!content) throw new Error("no DialogContent");
+		await expect(content.scrollHeight).toBeGreaterThan(content.clientHeight);
+	},
+};
+
+/** Long-message dialogs of each kind whose message ISSUE-3497-ITEM-22 scrolls */
+const longMessageDialogs = [
+	{
+		opener: "Open long error",
+		title: "Import failed",
+		dialog: (
+			<ErrorDialog
+				title="Import failed"
+				message={LONG_MESSAGE}
+				buttons={[{ text: "OK", autoFocus: true }]}
+			/>
+		),
+	},
+	{
+		opener: "Open long input",
+		title: "Rename inventory",
+		dialog: (
+			<InputDialog
+				title="Rename inventory"
+				message={LONG_MESSAGE}
+				textButtonYes="Rename"
+				textButtonNo="Cancel"
+				textFieldLabel="Name"
+				textFieldValidator={validateName}
+				handlerButtonYes={noop}
+				handlerButtonNo={noop}
+			/>
+		),
+	},
+	{
+		opener: "Open long form",
+		title: "Export inventory",
+		dialog: (
+			<FormDialog
+				title="Export inventory"
+				message={LONG_MESSAGE}
+				inputs={<TextField label="File name" fullWidth />}
+				buttons={[
+					{ text: "Export", autoFocus: true },
+					{ text: "Cancel", color: "secondary" },
+				]}
+			/>
+		),
+	},
+];
+
+const ScrollRegionOpeners = () => (
+	<Stack spacing={1}>
+		<SimpleDialogOpeners />
+		<Stack direction="row" spacing={1}>
+			{longMessageDialogs.map((entry) => (
+				<Opener key={entry.opener} label={entry.opener} dialog={entry.dialog} />
+			))}
+		</Stack>
+	</Stack>
+);
+
+/**
+ * How the keyboard reaches the message of `dialog`: "fits, no tab stop" for a
+ * message that fits and whose DialogContent has no tabindex and no role, else
+ * whether Shift+Tab from where the dialog put focus reaches the DialogContent,
+ * and its role, name and focus ring there
+ */
+const messageAreaOf = async (
+	dialog: HTMLElement,
+	user: { tab: (options?: { shift?: boolean }) => Promise<void> },
+) => {
+	const content = dialog.querySelector<HTMLElement>(
+		`.${dialogContentClasses.root}`,
+	);
+	if (!content) return "no DialogContent";
+	await waitFor(() =>
+		expect(dialog).toContainElement(document.activeElement as HTMLElement),
+	);
+	// two rendering updates: the content has been measured
+	await nextFrame();
+	await nextFrame();
+	const tabStop = `tabindex ${content.getAttribute("tabindex")}, role ${content.getAttribute("role")}`;
+	if (content.scrollHeight <= content.clientHeight)
+		return content.hasAttribute("tabindex") || content.hasAttribute("role")
+			? `fits, ${tabStop}`
+			: "fits, no tab stop";
+	for (let i = 0; i < 3 && document.activeElement !== content; i++)
+		await user.tab({ shift: true });
+	if (document.activeElement !== content)
+		return `scrolls, Shift+Tab does not reach it (${tabStop})`;
+	const region = within(dialog).queryByRole("region", {
+		name: dialog.querySelector("h2")?.textContent ?? "",
+	});
+	return `scrolls, tab stop, ${region === content ? "region named by the title" : tabStop}, ring ${focusRingOf(content)} at ${getComputedStyle(content).outlineOffset}`;
+};
+
+export const Issue3497Item22EveryDialogScrollsByKeyboard: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-22: while the message of ErrorDialog (and so of InfoDialog and ConfirmDialog), InputDialog or FormDialog is longer than the dialog, its scrolling area is a tab stop, before the field and the buttons, so the arrow keys scroll it, and a region named by the dialog's title. It draws the focus ring 2px inside its edges. A message that fits adds no tab stop and no region.",
+			},
+		},
+	},
+	render: () => <ScrollRegionOpeners />,
+	play: async ({ canvas, userEvent: user }) => {
+		const areas: Record<string, string> = {};
+		for (const { opener, title } of [...simpleDialogs, ...longMessageDialogs]) {
+			await user.click(canvas.getByRole("button", { name: opener }));
+			const dialog = await page().findByRole("dialog", { name: title });
+			areas[title] = await messageAreaOf(dialog, user);
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		}
+		const scrolls =
+			"scrolls, tab stop, region named by the title, ring ok at -2px";
+		await expect(areas, "message area of each dialog").toEqual({
+			"Delete device?": "fits, no tab stop",
+			"Rename device": "fits, no tab stop",
+			"Export devices": "fits, no tab stop",
+			"Import failed": scrolls,
+			"Rename inventory": scrolls,
+			"Export inventory": scrolls,
+		});
+	},
+};
+
+const SHORT_MESSAGE = "The inventory check found no deviation.";
+
+const OK_BUTTON = [{ text: "OK", autoFocus: true }];
+
+// set by ChangingMessageDialog: shows the long or the short message
+let showLongMessage: (long: boolean) => void = () => {};
+
+/** An ErrorDialog, rendered without pushDialog, whose message the story changes */
+const ChangingMessageDialog = () => {
+	const [long, setLong] = useState(false);
+	useEffect(() => {
+		showLongMessage = setLong;
+	}, []);
+	return (
+		<ErrorDialog
+			title="Inventory check"
+			message={long ? LONG_MESSAGE : SHORT_MESSAGE}
+			buttons={OK_BUTTON}
+		/>
+	);
+};
+
+export const Issue3497Item22MessageChangesWhileOpen: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-22: the message of an open dialog grows past the dialog's height, then shrinks while its area has the focus. The area becomes a tab stop and a named region when the message starts to scroll, keeps the focus and its tab stop when the message shrinks to fit, and stops being a tab stop once the focus leaves it. With the theme's `focusVisible` option (here 3px in purple), the area draws the theme's ring, 2px inside its edges.",
+			},
+		},
+	},
+	render: () => (
+		<ThemeProvider theme={themeRingTheme}>
+			<ChangingMessageDialog />
+		</ThemeProvider>
+	),
+	play: async ({ userEvent: user }) => {
+		const dialog = await page().findByRole("dialog", {
+			name: "Inventory check",
+		});
+		const content = dialog.querySelector<HTMLElement>(
+			`.${dialogContentClasses.root}`,
+		);
+		if (!content) throw new Error("no DialogContent");
+		const ok = within(dialog).getByRole("button", { name: "OK" });
+		await waitFor(() => expect(ok).toHaveFocus());
+		await nextFrame();
+		await nextFrame();
+		await expect(content).not.toHaveAttribute("tabindex");
+		await expect(within(dialog).queryByRole("region")).toBeNull();
+		showLongMessage(true);
+		await waitFor(() =>
+			expect(
+				within(dialog).getByRole("region", { name: "Inventory check" }),
+			).toBe(content),
+		);
+		await expect(content).toHaveAttribute("tabindex", "0");
+		await user.tab({ shift: true });
+		await expect(content).toHaveFocus();
+		const cs = getComputedStyle(content);
+		await expect(
+			`${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor} at ${cs.outlineOffset}`,
+		).toBe("3px solid rgb(156, 39, 176) at -2px");
+		showLongMessage(false);
+		await waitFor(() =>
+			expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight),
+		);
+		// two rendering updates: the browser's focus fixup for an element that
+		// is no longer focusable would have run
+		await nextFrame();
+		await nextFrame();
+		await expect(content).toHaveFocus();
+		await expect(content).toHaveAttribute("tabindex", "0");
+		await user.tab();
+		await expect(ok).toHaveFocus();
+		await waitFor(() => expect(content).not.toHaveAttribute("tabindex"));
+		await expect(within(dialog).queryByRole("region")).toBeNull();
+	},
+};
+
+/** A theme that gives every dialog's paper a fixed size of 400 x 320px */
+const fixedSizeDialogTheme = createTheme({
+	components: {
+		MuiDialog: { styleOverrides: { paper: { width: 400, height: 320 } } },
+	},
+});
+
+// set by GrowingInputsDialog: shows the tall inputs or none
+let showTallInputs: (tall: boolean) => void = () => {};
+
+const TALL_INPUTS = (
+	<Stack spacing={2} sx={{ pt: 1 }}>
+		{["Street", "City", "Postcode", "Country", "Phone", "E-mail"].map(
+			(label) => (
+				<TextField key={label} label={label} fullWidth />
+			),
+		)}
+	</Stack>
+);
+
+const EXPORT_BUTTONS = [{ text: "Export", autoFocus: true }];
+
+/** A FormDialog, rendered without pushDialog, whose inputs the story adds */
+const GrowingInputsDialog = () => {
+	const [tall, setTall] = useState(false);
+	useEffect(() => {
+		showTallInputs = setTall;
+	}, []);
+	return (
+		<ThemeProvider theme={fixedSizeDialogTheme}>
+			<FormDialog
+				title="Export address"
+				message="Enter the address to export."
+				inputs={tall ? TALL_INPUTS : null}
+				buttons={EXPORT_BUTTONS}
+			/>
+		</ThemeProvider>
+	);
+};
+
+export const Issue3497Item22InputsAddedToFixedSizeDialog: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-22: in a dialog of fixed size (here set by the theme), inputs added to an open FormDialog overflow its content area, whose own size stays the same. The area becomes a tab stop and a region named by the title.",
+			},
+		},
+	},
+	render: () => <GrowingInputsDialog />,
+	play: async () => {
+		const dialog = await page().findByRole("dialog", {
+			name: "Export address",
+		});
+		const content = dialog.querySelector<HTMLElement>(
+			`.${dialogContentClasses.root}`,
+		);
+		if (!content) throw new Error("no DialogContent");
+		await waitFor(() => expect(dialog).toBeVisible());
+		await nextFrame();
+		await nextFrame();
+		await expect(content).not.toHaveAttribute("tabindex");
+		const size = [content.clientWidth, content.clientHeight];
+		showTallInputs(true);
+		await waitFor(() =>
+			expect(content.scrollHeight).toBeGreaterThan(content.clientHeight),
+		);
+		await expect([content.clientWidth, content.clientHeight]).toEqual(size);
+		await waitFor(() =>
+			expect(
+				within(dialog).getByRole("region", { name: "Export address" }),
+			).toBe(content),
+		);
+		await expect(content).toHaveAttribute("tabindex", "0");
+	},
+};
+
 const LONG_TITLE =
 	"Hochfrequenzchirurgiegerät Modell XYZ-2000 Sicherheitsmeldung Rückruf Charge 2026-17 Ersatzteile";
 
@@ -1332,15 +1668,18 @@ export const Issue3497Item20CloseIconMeets3To1: StoryObj<DialogTitleArgs> = {
 };
 
 const darkTheme = createTheme({ palette: { mode: "dark" } });
+
 // CSS variables with both color schemes; an element with the class
 // `scheme-dark` gives its subtree the dark scheme's variables
 const cssVarsTheme = createTheme({
 	cssVariables: { colorSchemeSelector: ".scheme-%s" },
 	colorSchemes: { light: true, dark: true },
 });
+
 // keep the provider's color scheme off the page and out of the storage; MUI types
 // colorSchemeNode only for apps that declare their CSS variables in its types
 const SCHEME_IN_STORY_ONLY = { colorSchemeNode: null, storageManager: null };
+
 /** A theme whose IconButtons are `primary` unless they say otherwise */
 const iconButtonPrimaryTheme = createTheme({
 	components: { MuiIconButton: { defaultProps: { color: "primary" } } },
