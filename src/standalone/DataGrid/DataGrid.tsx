@@ -476,7 +476,10 @@ export interface IDataGridColumnProps {
 	 * every custom data action button handle it. loadData loads the pages of them the grid hasn't loaded
 	 * yet, and rows canSelectRow refuses are skipped. A change of the limit
 	 * while select all still loads its rows ends that load: the grid requests
-	 * no further page, aborts loadData's signal and selects nothing.
+	 * no further page, aborts loadData's signal and selects nothing. Rows it
+	 * selected before a change count as select all only while they are the
+	 * first rows by the new limit: otherwise the checkbox shows them as a
+	 * partial selection, and a click selects by the new limit.
 	 * @remarks While more rows match the filter than the limit, the checkbox is
 	 *          labelled "First" and the limit instead of "All"
 	 * @default undefined (select all selects every row)
@@ -834,12 +837,23 @@ export interface IDataGridState {
 	 */
 	selectedRows: string[];
 	/**
-	 * The ids the last limited select all (DataGridProps.limitSelectAll)
-	 * selected. While selectedRows holds exactly these ids (in any order), the
-	 * select all checkbox is checked. A reload clears it: they are the first
-	 * rows of the query they were loaded for.
+	 * What the last limited select all (DataGridProps.limitSelectAll)
+	 * selected. While selectedRows holds exactly its ids (in any order) and
+	 * they are the first rows by the current limitSelectAll, the select all
+	 * checkbox is checked. A reload clears it: they are the first rows of the
+	 * query they were loaded for.
 	 */
-	limitedSelectAll: string[] | null;
+	limitedSelectAll: {
+		/**
+		 * The ids it selected: the first rows by its limit
+		 */
+		ids: string[];
+		/**
+		 * The limitSelectAll it selected them by. Fewer ids than this are all
+		 * the rows: the first rows by any limit at least as high as their count
+		 */
+		limit: number;
+	} | null;
 	/**
 	 * Was the selection updated by DataGrid props
 	 */

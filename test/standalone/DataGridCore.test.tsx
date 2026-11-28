@@ -1035,6 +1035,124 @@ describe("limited select all: the signal", () => {
 	});
 });
 
+describe("limited select all: a changed limit", () => {
+	/** the first n of the 75 rows, by id */
+	const first = (n: number) => Array.from({ length: n }, (_, i) => String(i));
+	/** 75 rows, the last page ends them */
+	const loadData = (p: IDataGridLoadDataParameters): DataGridData => ({
+		rowsTotal: 75,
+		rows: first(75)
+			.slice((p.page - 1) * p.rows, p.page * p.rows)
+			.map((id) => ({ id })),
+	});
+
+	/**
+	 * Clicks the select all checkbox of the 75 rows, labelled label under
+	 * limitSelectAll limit, and waits until it has selected its rows
+	 * @returns Rerenders the grid with another limitSelectAll
+	 */
+	const selectLimited = async (
+		limit: number,
+		label: string,
+		onSelectionChange = vi.fn(),
+	) => {
+		const grid = (limitSelectAll: number | undefined) => (
+			<Grid
+				loadData={loadData}
+				enableSelectAll
+				limitSelectAll={limitSelectAll}
+				onSelectionChange={onSelectionChange}
+			/>
+		);
+		const { rerender } = render(grid(limit));
+		await idle();
+		const selectAll = screen.getByRole("checkbox", { name: label });
+		fireEvent.click(selectAll);
+		await waitFor(() =>
+			expect(probe!.state.selectedRows).toHaveLength(Math.min(limit, 75)),
+		);
+		expect(selectAll).toBeChecked();
+		onSelectionChange.mockClear();
+		return (limitSelectAll: number | undefined) =>
+			rerender(grid(limitSelectAll));
+	};
+
+	it("[ISSUE-3492-ITEM-37] limitSelectAll changed to 10 after 'First 60' selected its rows: 'First 10' is indeterminate over the 60, and a click selects the first 10", async () => {
+		const onSelectionChange = vi.fn();
+		const setLimit = await selectLimited(60, "First 60", onSelectionChange);
+		setLimit(10);
+		const selectAll = screen.getByRole("checkbox", { name: "First 10" });
+		expect(selectAll).not.toBeChecked();
+		expect(selectAll).toHaveAttribute("data-indeterminate", "true");
+		expect(probe!.state.selectedRows).toEqual(first(60));
+		expect(onSelectionChange).not.toHaveBeenCalled();
+
+		fireEvent.click(selectAll);
+		await waitFor(() => expect(probe!.state.selectedRows).toEqual(first(10)));
+		expect(onSelectionChange).toHaveBeenLastCalledWith(false, first(10));
+		expect(selectAll).toBeChecked();
+	});
+
+	it("[ISSUE-3492-ITEM-37] limitSelectAll removed after 'First 60' selected its rows: 'All' is indeterminate over the 60, and a click selects all", async () => {
+		const onSelectionChange = vi.fn();
+		const setLimit = await selectLimited(60, "First 60", onSelectionChange);
+		setLimit(undefined);
+		const selectAll = screen.getByRole("checkbox", { name: "All" });
+		expect(selectAll).not.toBeChecked();
+		expect(selectAll).toHaveAttribute("data-indeterminate", "true");
+		expect(onSelectionChange).not.toHaveBeenCalled();
+
+		fireEvent.click(selectAll);
+		expect(probe!.state.selectAll).toBe(true);
+		expect(probe!.state.selectedRows).toEqual([]);
+		expect(onSelectionChange).toHaveBeenLastCalledWith(true, []);
+		expect(selectAll).toBeChecked();
+	});
+
+	it.each([
+		[61, "First 61"],
+		[100, "All"],
+	])(
+		"[ISSUE-3492-ITEM-37] limitSelectAll raised to %s after 'First 60' selected 60 of the 75 rows: '%s' is indeterminate, the 60 are not the first rows by it",
+		async (limit, label) => {
+			const setLimit = await selectLimited(60, "First 60");
+			setLimit(limit);
+			const selectAll = screen.getByRole("checkbox", { name: label });
+			expect(selectAll).not.toBeChecked();
+			expect(selectAll).toHaveAttribute("data-indeterminate", "true");
+		},
+	);
+
+	it("[ISSUE-3492-ITEM-37] limitSelectAll changed and changed back after 'First 60' selected its rows: the checkbox is checked again, they are still the first 60", async () => {
+		const setLimit = await selectLimited(60, "First 60");
+		setLimit(10);
+		expect(
+			screen.getByRole("checkbox", { name: "First 10" }),
+		).not.toBeChecked();
+		setLimit(60);
+		expect(screen.getByRole("checkbox", { name: "First 60" })).toBeChecked();
+	});
+
+	it.each([
+		[75, "All", true],
+		[80, "All", true],
+		[74, "First 74", false],
+	])(
+		"[ISSUE-3492-ITEM-37] 'All' under limitSelectAll 100 selected all 75 rows: under a limit of %s, '%s' is checked: %s",
+		async (limit, label, checked) => {
+			const setLimit = await selectLimited(100, "All");
+			expect(probe!.state.selectedRows).toEqual(first(75));
+			setLimit(limit);
+			const selectAll = screen.getByRole("checkbox", { name: label });
+			if (checked) expect(selectAll).toBeChecked();
+			else {
+				expect(selectAll).not.toBeChecked();
+				expect(selectAll).toHaveAttribute("data-indeterminate", "true");
+			}
+		},
+	);
+});
+
 describe("limited select all: repeated rows", () => {
 	it("[ISSUE-3492-ITEM-33] a record added after the grid loaded page 1 makes page 2 repeat a row, which select all selects once, and it still selects the limit", async () => {
 		const onSelectionChange = vi.fn();
