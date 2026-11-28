@@ -16,6 +16,10 @@ import SignalPortlet, {
 import HistoryRouter from "../../src/standalone/Routes/HistoryRouter";
 import ccI18n, { langs } from "../../src/i18n";
 import timestampToAge from "../../src/utils/timestampToAge";
+import {
+	configureErrorReporting,
+	getErrorReportingConfig,
+} from "../../src/framework/ErrorReporting";
 
 // The component-level tests. SignalPortlet.test.ts next to this file mocks the
 // i18n module for the timestampToAge helper, so the component, which needs the
@@ -54,6 +58,17 @@ const avatars = (container: HTMLElement) =>
 const ageLabel = () => screen.queryByText(/^Last refresh: /);
 
 const refreshButton = () => screen.queryByRole("button", { name: "Refresh" });
+
+/** A pending promise and the functions that settle it */
+const deferred = () => {
+	let resolve: () => void = () => {};
+	let reject: (error: unknown) => void = () => {};
+	const promise = new Promise<void>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+};
 
 beforeAll(async () => {
 	await ccI18n.changeLanguage("en");
@@ -480,6 +495,170 @@ describe("SignalPortlet: accessibility", () => {
 			"LI",
 		]);
 		expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+	});
+
+	it("[ISSUE-3469-ITEM-16] marks Refresh busy while the promise returned by onRefresh is pending, and ignores clicks meanwhile", async () => {
+		let resolve: () => void = () => {};
+		const pending = new Promise<void>((r) => {
+			resolve = r;
+		});
+		const onRefresh = vi.fn(() => pending);
+		renderP({ title: "T", items: [], onRefresh });
+		const btn = refreshButton() as HTMLElement;
+		fireEvent.click(btn);
+		expect(btn).toHaveAttribute("aria-busy", "true");
+		fireEvent.click(btn);
+		expect(onRefresh).toHaveBeenCalledTimes(1);
+		await act(async () => {
+			resolve();
+			await pending;
+		});
+		expect(btn).not.toHaveAttribute("aria-busy", "true");
+	});
+
+	it("[ISSUE-3469-ITEM-16] keeps the busy Refresh enabled and focused, shows progress, and calls onRefresh again once the promise settled", async () => {
+		const first = deferred();
+		const onRefresh = vi.fn(() => first.promise);
+		const { container } = renderP({ title: "T", items: [], onRefresh });
+		const btn = refreshButton() as HTMLElement;
+		btn.focus();
+		fireEvent.click(btn);
+		expect(btn).toHaveFocus();
+		expect(btn).toBeEnabled();
+		expect(btn).toHaveAttribute("aria-disabled", "true");
+		expect(btn).toHaveClass("CcSignalPortlet-refreshing");
+		// the progress circle, hidden from assistive technology like the icon
+		expect(
+			within(btn).getByRole("progressbar", { hidden: true }),
+		).toBeVisible();
+		expect(screen.queryByRole("progressbar")).toBeNull();
+		await act(async () => {
+			first.resolve();
+			await first.promise;
+		});
+		expect(btn).not.toHaveAttribute("aria-disabled");
+		expect(btn).not.toHaveClass("CcSignalPortlet-refreshing");
+		expect(container.querySelector(".MuiCircularProgress-root")).toBeNull();
+		onRefresh.mockImplementation(() => deferred().promise);
+		fireEvent.click(btn);
+		expect(onRefresh).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3469-ITEM-16] ignores a second click that lands before the render that marks Refresh busy", () => {
+		const onRefresh = vi.fn(() => deferred().promise);
+		renderP({ title: "T", items: [], onRefresh });
+		const btn = refreshButton() as HTMLElement;
+		act(() => {
+			btn.click();
+			btn.click();
+		});
+		expect(onRefresh).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3469-ITEM-16] tells how a refresh ended in a polite status region next to the button, and reports a rejection", async () => {
+		const report = vi.fn();
+		const configBefore = { ...getErrorReportingConfig() };
+		configureErrorReporting({ report, shouldReport: () => true });
+		try {
+			let current = deferred();
+			const onRefresh = vi.fn(() => current.promise);
+			renderP({ title: "T", items: [], onRefresh });
+			const btn = refreshButton() as HTMLElement;
+			const status = screen.getByRole("status");
+			expect(btn).not.toContainElement(status);
+			expect(status).toHaveTextContent(/^$/);
+
+			fireEvent.click(btn);
+			expect(status).toHaveTextContent(/^$/);
+			await act(async () => {
+				current.resolve();
+				await current.promise;
+			});
+			expect(status).toHaveTextContent(/^Refreshed$/);
+
+			// emptied while the next refresh runs, so the next outcome is told again
+			current = deferred();
+			fireEvent.click(btn);
+			expect(status).toHaveTextContent(/^$/);
+			const error = new Error("offline");
+			await act(async () => {
+				current.reject(error);
+				await current.promise.catch(() => {});
+			});
+			expect(status).toHaveTextContent(/^Could not refresh$/);
+			expect(report.mock.calls).toEqual([
+				[error, expect.objectContaining({ source: "SignalPortlet.onRefresh" })],
+			]);
+			// focus is not moved to the message
+			expect(btn).not.toHaveAttribute("aria-busy");
+		} finally {
+			configureErrorReporting(configBefore);
+		}
+	});
+
+	it("[ISSUE-3469-ITEM-16] tells a refresh that resolved with a failed react-query result as failed, without reporting it", async () => {
+		const report = vi.fn();
+		const configBefore = { ...getErrorReportingConfig() };
+		configureErrorReporting({ report, shouldReport: () => true });
+		try {
+			// what react-query's refetch resolves with when the fetch failed
+			const failed = Promise.resolve({ status: "error", isError: true });
+			const succeeded = Promise.resolve({ status: "success", isError: false });
+			const onRefresh = vi.fn(() => failed);
+			renderP({ title: "T", items: [], onRefresh });
+			await act(async () => {
+				fireEvent.click(refreshButton() as HTMLElement);
+				await failed;
+			});
+			expect(screen.getByRole("status")).toHaveTextContent(
+				/^Could not refresh$/,
+			);
+			onRefresh.mockImplementation(() => succeeded);
+			await act(async () => {
+				fireEvent.click(refreshButton() as HTMLElement);
+				await succeeded;
+			});
+			expect(screen.getByRole("status")).toHaveTextContent(/^Refreshed$/);
+			expect(report).not.toHaveBeenCalled();
+		} finally {
+			configureErrorReporting(configBefore);
+		}
+	});
+
+	it("[ISSUE-3469-ITEM-16] shows no progress and tells nothing for an onRefresh that returns no promise", () => {
+		const onRefresh = vi.fn();
+		renderP({ title: "T", items: [], onRefresh });
+		const btn = refreshButton() as HTMLElement;
+		fireEvent.click(btn);
+		expect(btn).not.toHaveAttribute("aria-busy");
+		expect(btn).not.toHaveAttribute("aria-disabled");
+		expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+		fireEvent.click(btn);
+		expect(onRefresh).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3469-ITEM-16] reports a refresh that rejects after the card unmounted", async () => {
+		const report = vi.fn();
+		const configBefore = { ...getErrorReportingConfig() };
+		configureErrorReporting({ report, shouldReport: () => true });
+		try {
+			const pending = deferred();
+			const { unmount } = renderP({
+				title: "T",
+				items: [],
+				onRefresh: () => pending.promise,
+			});
+			fireEvent.click(refreshButton() as HTMLElement);
+			unmount();
+			const error = new Error("offline");
+			pending.reject(error);
+			await pending.promise.catch(() => {});
+			expect(report.mock.calls).toEqual([
+				[error, expect.objectContaining({ source: "SignalPortlet.onRefresh" })],
+			]);
+		} finally {
+			configureErrorReporting(configBefore);
+		}
 	});
 });
 

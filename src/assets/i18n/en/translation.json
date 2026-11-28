@@ -59,7 +59,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Last refresh: {{AGE}}",
-			"refresh": "Refresh"
+			"refresh": "Refresh",
+			"refreshed": "Refreshed",
+			"refresh-failed": "Could not refresh"
 		},
 		"notifications": {
 			"title": "Notifications",

@@ -59,7 +59,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Ultimo aggiornamento: {{AGE}}",
-			"refresh": "Aggiorna"
+			"refresh": "Aggiorna",
+			"refreshed": "Aggiornato",
+			"refresh-failed": "Impossibile aggiornare"
 		},
 		"notifications": {
 			"title": "Notifiche",

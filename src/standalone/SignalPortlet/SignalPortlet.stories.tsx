@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, createTheme, Grid, ThemeProvider } from "@mui/material";
 import { createMemoryHistory } from "history";
 // eslint-disable-next-line import/no-unresolved
-import { expect, fn, userEvent, waitFor } from "storybook/test";
+import { expect, fn, mocked, userEvent, waitFor } from "storybook/test";
 import SignalPortlet from "./index";
 import { HistoryRouter, useLocation } from "../Routes";
 import {
@@ -565,6 +565,86 @@ export const Issue3469Item14ThemeFocusVisibleRing: Story = {
 			row: rowRing,
 			refresh: getComputedStyle(refresh).outlineColor,
 		}).toEqual({ row: "rgb(0, 128, 0)", refresh: "rgb(0, 128, 0)" });
+	},
+};
+
+/** Resolves after the browser has rendered two more frames */
+const nextFrames = () =>
+	new Promise<void>((resolve) =>
+		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+	);
+
+/**
+ * While the promise that `onRefresh` returned is pending, Refresh shows a
+ * progress circle in place of its icon, at the same size, is busy, ignores
+ * further presses and keeps keyboard focus. Once the promise settles, the
+ * status region next to it says "Refreshed"
+ */
+export const Issue3469Item16RefreshShowsProgress: Story = {
+	args: {
+		title: "Dashboard",
+		items: [{ count: 3, text: "Pending Tasks" }],
+		updatedAt: Date.now() - 5 * MINUTE,
+		onRefresh: fn(),
+	},
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<WithRouter>
+			<SignalPortlet {...args} />
+		</WithRouter>
+	),
+	play: async ({ args, canvas }) => {
+		if (!args.onRefresh) throw new Error("no onRefresh");
+		// the refresh runs until the play function ends it
+		let finish = () => {};
+		mocked(args.onRefresh).mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		const refresh = canvas.getByRole("button", { name: "Refresh" });
+		const icon = refresh.querySelector(".MuiSvgIcon-root");
+		const size = () => [refresh.offsetWidth, refresh.offsetHeight];
+		const idleSize = size();
+		await userEvent.tab();
+		await expect(refresh).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await expect(refresh).toHaveAttribute("aria-busy", "true");
+		// the busy button keeps keyboard focus, also after the next rendering
+		// update, where the browser moves focus off an element that turned
+		// unfocusable
+		await nextFrames();
+		await expect(refresh).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await userEvent.click(refresh);
+		await expect(args.onRefresh).toHaveBeenCalledTimes(1);
+
+		// the progress circle in the middle of the button, in place of the icon
+		const progress = refresh.querySelector(".MuiCircularProgress-root");
+		if (!progress) throw new Error("no progress circle");
+		await expect(progress).toBeVisible();
+		await expect(icon).not.toBeVisible();
+		await expect(size()).toEqual(idleSize);
+		const box = refresh.getBoundingClientRect();
+		const circle = progress.getBoundingClientRect();
+		await expect([
+			Math.round(circle.left + circle.width / 2 - (box.left + box.width / 2)),
+			Math.round(circle.top + circle.height / 2 - (box.top + box.height / 2)),
+		]).toEqual([0, 0]);
+		// in the button's color, at least 3:1 against the card
+		const white = { r: 255, g: 255, b: 255, a: 1 };
+		await expect(
+			contrast(over(parseRgba(getComputedStyle(progress).color), white), white),
+		).toBeGreaterThanOrEqual(3);
+
+		finish();
+		await waitFor(() =>
+			expect(canvas.getByRole("status")).toHaveTextContent(/^Refreshed$/),
+		);
+		await expect(refresh).not.toHaveAttribute("aria-busy");
+		await expect(refresh).toHaveFocus();
+		await expect(icon).toBeVisible();
 	},
 };
 

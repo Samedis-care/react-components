@@ -293,7 +293,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Dernière actualisation : {{AGE}}",
-			"refresh": "Actualiser"
+			"refresh": "Actualiser",
+			"refreshed": "Actualisé",
+			"refresh-failed": "Échec de l'actualisation"
 		},
 		"toast": {
 			"close": "Fermer",

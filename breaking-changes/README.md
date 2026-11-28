@@ -32,6 +32,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [ScrollableSchedule's settings popup is a dialog, not a menu](2026-11-28-scrollable-schedule-settings-popup-is-a-dialog.md) | behavior |
 | 2026-11-28 | [DataGrid applies `classes.columnHeaderFilterPopupId` to an id column's filter popup](2026-11-28-data-grid-id-filter-popup-class.md) | behavior |
 | 2026-11-28 | [RoutedTabs forwards its ref on React 18](2026-11-28-routed-tabs-forwards-ref.md) | behavior |
+| 2026-11-28 | [SignalPortlet's Refresh button shows progress while the promise of its onRefresh is pending, and announces how the refresh ended](2026-11-28-signal-portlet-refresh-follows-its-promise.md) | behavior, type |
 | 2026-11-28 | [SignalPortlet fills its parent, so the cards of a row are equally tall with their footers at the bottom](2026-11-28-signal-portlet-fills-its-parent.md) | behavior, theme |
 | 2026-11-28 | [A message dialog's message is a tab stop and a named region while it scrolls](2026-11-28-dialog-long-message-is-a-tab-stop.md) | behavior |
 | 2026-11-28 | [A CRUD's create form gives newPermissionHint as its read-only reason, not editPermissionHint](2026-11-28-crud-create-form-new-permission-hint.md) | behavior |

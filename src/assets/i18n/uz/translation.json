@@ -291,7 +291,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Oxirgi yangilanish: {{AGE}}",
-			"refresh": "Yangilash"
+			"refresh": "Yangilash",
+			"refreshed": "Yangilandi",
+			"refresh-failed": "Yangilab boʻlmadi"
 		},
 		"toast": {
 			"close": "Yoping",

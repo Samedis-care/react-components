@@ -291,7 +291,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Laatste vernieuwing: {{AGE}}",
-			"refresh": "Vernieuwen"
+			"refresh": "Vernieuwen",
+			"refreshed": "Vernieuwd",
+			"refresh-failed": "Vernieuwen mislukt"
 		},
 		"toast": {
 			"close": "Sluiten",

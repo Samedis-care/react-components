@@ -295,7 +295,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Последнее обновление: {{AGE}}",
-			"refresh": "Обновить"
+			"refresh": "Обновить",
+			"refreshed": "Обновлено",
+			"refresh-failed": "Не удалось обновить"
 		},
 		"toast": {
 			"close": "Закрыть",
