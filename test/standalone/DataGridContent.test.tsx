@@ -862,6 +862,90 @@ describe("Content / ColumnHeader: widths", () => {
 		// the header alone is no reason to change the width
 		expect(probe!.widths.name).toBe(300);
 	});
+
+	it("[ISSUE-3493-ITEM-7] a right-button press on the resizer does not start a resize, and a move without a pressed button ends one", async () => {
+		const cols: IDataGridColumnDef[] = [
+			{
+				field: "name",
+				headerName: "Name",
+				type: "string",
+				width: [0, 9999, 200],
+			},
+			{ field: "role", headerName: "Role", type: "string" },
+		];
+		const { container } = render(<Grid columns={cols} />);
+		await screen.findByText("Alice");
+		await sized();
+		const start = probe!.widths.name;
+		// the context menu opens on the press and takes the release
+		pressResizer(container, "name", { button: 2, buttons: 2 });
+		mouseMove(20, 0);
+		expect(probe!.widths.name, "a right-button press resizes").toBe(start);
+		mouseUp();
+		// a left-button drag whose release the page never sees
+		pressResizer(container, "name", { button: 0, buttons: 1 });
+		mouseMove(20, 1);
+		expect(probe!.widths.name).toBe(start + 20);
+		mouseMove(20, 0);
+		expect(probe!.widths.name, "a move without a pressed button resizes").toBe(
+			start + 20,
+		);
+		mouseUp();
+	});
+
+	it("[ISSUE-3493-ITEM-7] a middle- or right-button press on the resizer does not start a resize that a later left-button drag continues", async () => {
+		const { container } = render(<Grid />);
+		await screen.findByText("Alice");
+		await sized();
+		const start = probe!.widths.role;
+		for (const [button, buttons] of [
+			[1, 4],
+			[2, 2],
+		]) {
+			// the release does not reach the page (a context menu takes it); a
+			// left-button drag that starts on a data cell then moves with the left
+			// button pressed
+			pressResizer(container, "role", { button, buttons });
+			fireEvent.mouseDown(cellOf(container, "Alice"), {
+				button: 0,
+				buttons: 1,
+			});
+			mouseMove(20, 1);
+			expect(probe!.widths.role, `button ${button}`).toBe(start);
+			mouseUp();
+		}
+	});
+
+	it("[ISSUE-3493-ITEM-7] the headers listen to the page's mouse moves and releases only while a resize runs", async () => {
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		// the drag listeners on the document: added minus removed
+		const dragListeners = () => {
+			const isDrag = ([type]: Parameters<Document["addEventListener"]>) =>
+				type === "mousemove" || type === "mouseup";
+			const added = add.mock.calls.filter(isDrag);
+			const addedFns = new Set(added.map((call) => call[1]));
+			return (
+				added.length -
+				remove.mock.calls.filter(isDrag).filter((call) => addedFns.has(call[1]))
+					.length
+			);
+		};
+		const { container, unmount } = render(<Grid />);
+		await screen.findByText("Alice");
+		await sized();
+		expect(dragListeners(), "listening without a resize").toBe(0);
+		pressResizer(container, "name");
+		expect(dragListeners()).toBe(2);
+		mouseMove(10);
+		mouseUp();
+		expect(dragListeners(), "listening after the release").toBe(0);
+		// a resize that runs when the grid goes away ends with it
+		pressResizer(container, "role");
+		expect(dragListeners()).toBe(2);
+		unmount();
+		expect(dragListeners(), "listening after the unmount").toBe(0);
+	});
 });
 
 describe("Cell: ARIA structure", () => {
