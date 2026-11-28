@@ -239,6 +239,34 @@ const contrast = (fgColor: string, bgColor: string) => {
 	return (hi + 0.05) / (lo + 0.05);
 };
 
+/** style declarations of all :hover rules that would apply to el while hovered */
+const hoverStylesFor = (el: Element) => {
+	const found: CSSStyleDeclaration[] = [];
+	const visit = (rules: CSSRuleList) => {
+		for (const rule of Array.from(rules)) {
+			if (rule instanceof CSSStyleRule) {
+				if (!rule.selectorText.includes(":hover")) continue;
+				const selector = rule.selectorText.replace(/:hover/g, "");
+				try {
+					if (el.matches(selector)) found.push(rule.style);
+				} catch {
+					// selector the engine cannot match against an element
+				}
+			} else if ("cssRules" in rule) {
+				visit((rule as CSSGroupingRule).cssRules);
+			}
+		}
+	};
+	for (const sheet of Array.from(document.styleSheets)) {
+		try {
+			visit(sheet.cssRules);
+		} catch {
+			// cross-origin sheet
+		}
+	}
+	return found;
+};
+
 const fullHeight = { height: "100vh" };
 
 const drawerRoot = () => {
@@ -982,6 +1010,202 @@ export const Issue3479Item17JumboDotInForcedColors: Story = {
 		}
 		for (const name of ["Jumbo light", "Jumbo dark"])
 			await expect(dotOf(canvas.getByRole("button", { name }))).toBeNull();
+	},
+};
+
+export const Issue3479Item10JumboHoverStylesApply: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-10: hovering an entry shows the renderer's own hover look (Light: primary text; Dark: white text on `#1d1d1d`), not MUI's default tint. The hover rules used to target `.MuiListItemButton-button`, a class MUI no longer renders.",
+			},
+		},
+	},
+	render: () => (
+		<Paper sx={lightSurface}>
+			<NavWrapper>
+				<JumboReactLightMenuItem
+					title="Light entry"
+					expandable={false}
+					active={false}
+					onClick={noop}
+					onAuxClick={noop}
+					depth={0}
+				/>
+				<Paper sx={darkSurface}>
+					<JumboReactDarkMenuItem
+						title="Dark entry"
+						expandable={false}
+						active={false}
+						onClick={noop}
+						onAuxClick={noop}
+						depth={0}
+					/>
+				</Paper>
+			</NavWrapper>
+		</Paper>
+	),
+	play: async ({ canvas }) => {
+		const light = canvas.getByRole("button", { name: "Light entry" });
+		const dark = canvas.getByRole("button", { name: "Dark entry" });
+		await expect(hoverStylesFor(light).map((s) => s.color)).toContain(
+			"rgb(25, 118, 210)",
+		);
+		await expect(hoverStylesFor(dark).map((s) => s.color)).toContain(
+			"rgb(255, 255, 255)",
+		);
+	},
+};
+
+// the colors of `el` while the pointer is over it: synthetic events don't set
+// :hover, so every rule of the page is repeated after the others with :hover
+// replaced by an attribute (same specificity, same order) that `el` and its
+// ancestors get meanwhile, as :hover does. With `touch`, the repeated rules
+// answer the hover media queries as a touch screen does (`hover: none`), where
+// the element last tapped stays hovered
+const hoveredStyle = (el: Element, touch = false) => {
+	const rules = Array.from(document.styleSheets).flatMap((sheet) => {
+		try {
+			return Array.from(sheet.cssRules, (rule) => {
+				const css = rule.cssText.replace(/:hover\b/g, "[data-sim-hover]");
+				return touch
+					? css
+							.replace(/@media \(hover: hover\)/g, "@media not all")
+							.replace(/@media \(hover: none\)/g, "@media all")
+					: css;
+			});
+		} catch {
+			return []; // cross-origin sheet
+		}
+	});
+	// no transition, so the hovered colors are there at once
+	rules.push("* { transition: none !important; }");
+	const sheet = document.createElement("style");
+	sheet.textContent = rules.join("\n");
+	const hovered: Element[] = [];
+	for (let node: Element | null = el; node; node = node.parentElement)
+		hovered.push(node);
+	document.head.append(sheet);
+	hovered.forEach((node) => node.setAttribute("data-sim-hover", ""));
+	try {
+		const { color, backgroundColor } = getComputedStyle(el);
+		return { color, backgroundColor };
+	} finally {
+		hovered.forEach((node) => node.removeAttribute("data-sim-hover"));
+		sheet.remove();
+	}
+};
+
+// a light primary, whose contrast text is dark: then white hover text on the
+// active entry would differ from its contrast text
+const lightPrimaryTheme = createTheme({
+	palette: { primary: { main: "#ffc107" } },
+});
+
+export const Issue3479Item10JumboHoverKeepsActiveAndGroupLooks: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-10: what a hovered Jumbo entry looks like, with a light primary color. An inactive entry turns primary (Light) or white on `#1d1d1d` (Dark); the active entry keeps its contrast text on the primary pill; a Light group keeps its look, a Dark group only turns white. As with MUI's own hover, a tap on a touch screen leaves no hover look behind.",
+			},
+		},
+	},
+	render: () => (
+		<ThemeProvider theme={lightPrimaryTheme}>
+			<Paper sx={lightSurface}>
+				<NavWrapper>
+					<JumboReactLightMenuItem
+						title="Light active"
+						expandable={false}
+						active={true}
+						onClick={noop}
+						onAuxClick={noop}
+						depth={0}
+					/>
+					<JumboReactLightMenuItem
+						title="Light entry"
+						expandable={false}
+						active={false}
+						onClick={noop}
+						onAuxClick={noop}
+						depth={0}
+					/>
+					<JumboReactLightMenuItem
+						title="Light group"
+						expandable={true}
+						expanded={false}
+						onClick={noop}
+						onAuxClick={noop}
+						depth={0}
+					/>
+					<Paper sx={darkSurface}>
+						<JumboReactDarkMenuItem
+							title="Dark active"
+							expandable={false}
+							active={true}
+							onClick={noop}
+							onAuxClick={noop}
+							depth={0}
+						/>
+						<JumboReactDarkMenuItem
+							title="Dark entry"
+							expandable={false}
+							active={false}
+							onClick={noop}
+							onAuxClick={noop}
+							depth={0}
+						/>
+						<JumboReactDarkMenuItem
+							title="Dark group"
+							expandable={true}
+							expanded={false}
+							onClick={noop}
+							onAuxClick={noop}
+							depth={0}
+						/>
+					</Paper>
+				</NavWrapper>
+			</Paper>
+		</ThemeProvider>
+	),
+	play: async ({ canvas }) => {
+		const hovered = (name: string) =>
+			hoveredStyle(canvas.getByRole("button", { name }));
+		const primary = "rgb(255, 193, 7)";
+		const contrastText = "rgba(0, 0, 0, 0.87)";
+		const transparent = "rgba(0, 0, 0, 0)";
+		await expect(hovered("Light entry")).toEqual({
+			color: primary,
+			backgroundColor: transparent,
+		});
+		await expect(hovered("Dark entry")).toEqual({
+			color: "rgb(255, 255, 255)",
+			backgroundColor: "rgb(29, 29, 29)",
+		});
+		for (const name of ["Light active", "Dark active"])
+			await expect(hovered(name)).toEqual({
+				color: contrastText,
+				backgroundColor: primary,
+			});
+		// the Light group keeps the menu's text color
+		await expect(hovered("Light group")).toEqual({
+			color: "rgba(0, 0, 0, 0.87)",
+			backgroundColor: transparent,
+		});
+		await expect(hovered("Dark group")).toEqual({
+			color: "rgb(255, 255, 255)",
+			backgroundColor: transparent,
+		});
+		// a tap on a touch screen leaves no hover look: as MUI's own hover
+		for (const name of ["Light entry", "Dark entry", "Dark group"]) {
+			const el = canvas.getByRole("button", { name });
+			const { color, backgroundColor } = getComputedStyle(el);
+			await expect(hoveredStyle(el, true)).toEqual({ color, backgroundColor });
+		}
 	},
 };
 
