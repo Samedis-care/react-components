@@ -208,6 +208,10 @@
 			"upload": "Hochladen",
 			"remove-file": "{{NAME}} entfernen",
 			"restore-file": "{{NAME}} wiederherstellen",
+			"change": {
+				"added": "Hinzugefügt",
+				"removed": "Entfernt"
+			},
 			"upload-modern": "Datei per Drag & Drop ablegen oder hier klicken",
 			"no-files": "Keine Anhänge verfügbar",
 			"formats": "Dateiformate",

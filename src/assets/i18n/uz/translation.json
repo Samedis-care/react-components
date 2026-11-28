@@ -208,6 +208,10 @@
 			"upload": "Yuklash",
 			"remove-file": "«{{NAME}}» faylini o‘chirish",
 			"restore-file": "«{{NAME}}» faylini tiklash",
+			"change": {
+				"added": "Qo'shildi",
+				"removed": "O'chirildi"
+			},
 			"upload-modern": "Faylni bu yerga sudrab olib tashlang yoki yuklash oynasi uchun bosing",
 			"no-files": "Qo'shimchalar mavjud emas",
 			"formats": "Fayl formatlari",

@@ -866,9 +866,10 @@ export const GetFileIconOrDefaultDemo: StoryObj = {
 };
 
 /**
- * Per-file pending change: a file the user added is green, one they removed is struck
- * through and offers a restore in place of its remove button. Removal is deliberately
- * not coloured red — red reads as an error, and this is a pending change.
+ * Per-file pending change: an outlined chip says "Added" or "Removed" after the name. A
+ * file the user added is green, one they removed is struck through and offers a restore
+ * in place of its remove button. Removal is deliberately not coloured red — red reads as
+ * an error, and this is a pending change.
  */
 export const FileChangeStates: StoryObj = {
 	name: "FileUploadGeneric — added / removed files",
@@ -1341,6 +1342,149 @@ export const Issue3489Item4RemoveAndRestoreByKeyboard: StoryObj = {
 			classic.getByRole("button", { name: "Restore contract.pdf" }),
 		).toBe(classicRemove);
 		await expectUsable(classicRemove);
+	},
+};
+
+/**
+ * A file's pending change is a text, not only a style: an outlined chip "Added" or
+ * "Removed" after the name (in the box variant under it), which describes the name, in
+ * icon-only the icon that opens the file. In a row the chip sits on the middle of the
+ * name's line, also with a larger preview, and keeps clear of the name and the button.
+ */
+export const Issue3489Item9ChangeStateIsText: StoryObj = {
+	name: "FilePreview — added / removed as text",
+	parameters: { a11y: { test: "error" } },
+	render: () => {
+		const files = [
+			["contract.pdf", "application/pdf", undefined],
+			["budget.xlsx", "application/vnd.ms-excel", "removed"],
+			["summary.docx", "application/msword", "added"],
+		] as const;
+		const rows = [
+			["list", 24],
+			["list", 48],
+			["compact-list", 24],
+			["icon-only", 24],
+		] as const;
+		return (
+			<div style={{ width: 480 }}>
+				<ControlledUpload
+					label="Classic"
+					initial={[
+						{
+							file: {
+								name: "contract.pdf",
+								type: "application/pdf",
+								downloadLink: "https://example.com/contract.pdf",
+							},
+						},
+						{
+							file: {
+								name: "budget.xlsx",
+								type: "application/vnd.ms-excel",
+								downloadLink: "https://example.com/budget.xlsx",
+							},
+							delete: true,
+						},
+						{
+							file: new File(["x"], "summary.docx", {
+								type: "application/msword",
+							}),
+							canBeUploaded: true,
+						},
+					]}
+				/>
+				{rows.map(([variant, size]) => (
+					<div key={`${variant}-${size}`} data-row={`${variant}-${size}`}>
+						{files.map(([name, type, changeState]) => (
+							<div key={name} data-file={name}>
+								<FilePreview
+									name={name}
+									mimeType={type}
+									downloadLink={"https://example.com/" + name}
+									size={size}
+									disabled={changeState === "removed"}
+									changeState={changeState}
+									variant={variant}
+									onRemove={() => {}}
+									onRestore={() => {}}
+								/>
+							</div>
+						))}
+					</div>
+				))}
+			</div>
+		);
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const box = (el: Element) => el.getBoundingClientRect();
+		const middle = (el: Element) => box(el).top + box(el).height / 2;
+		const chipOf = (el: Element) =>
+			document.getElementById(el.getAttribute("aria-describedby") ?? "")!;
+		const changes = [
+			["budget.xlsx", "Removed", "Restore budget.xlsx"],
+			["summary.docx", "Added", "Remove summary.docx"],
+		] as const;
+
+		// the box variant: under the name, centred, no wider than the file
+		const classic = within(canvas.getByRole("group", { name: "Classic" }));
+		await expect(
+			classic.getByRole("link", { name: "contract.pdf" }),
+		).not.toHaveAttribute("aria-describedby");
+		for (const [name, text] of changes) {
+			const label = classic.getByText(name);
+			await expect(label).toHaveAccessibleDescription(text);
+			const chip = chipOf(label);
+			await expect(chip).toBeVisible();
+			// an outline, which forced-colors mode keeps
+			await expect(getComputedStyle(chip).borderTopStyle).toBe("solid");
+			await expect(box(chip).top).toBeGreaterThanOrEqual(box(label).bottom);
+			await expect(
+				Math.abs(
+					box(chip).left +
+						box(chip).width / 2 -
+						(box(label).left + box(label).width / 2),
+				),
+			).toBeLessThanOrEqual(1);
+			await expect(box(chip).width).toBeLessThanOrEqual(box(label).width + 0.5);
+		}
+
+		// the rows: after the name, on the middle of its line, before the button
+		for (const row of canvasElement.querySelectorAll<HTMLElement>(
+			"[data-row]",
+		)) {
+			const variant = row.dataset.row;
+			const kept = row.querySelector('[data-file="contract.pdf"]')!;
+			await expect(
+				within(row).getByRole("link", { name: "contract.pdf" }),
+				variant,
+			).not.toHaveAttribute("aria-describedby");
+			await expect(kept.querySelector(".MuiChip-root"), variant).toBe(null);
+			for (const [name, text, button] of changes) {
+				const file = row.querySelector(`[data-file="${name}"]`)!;
+				// list variants: the name; icon-only: the icon
+				const link = within(row).getByRole("link", { name });
+				await expect(link, variant).toHaveAccessibleDescription(text);
+				const chip = chipOf(link);
+				await expect(chip, variant).toBeVisible();
+				await expect(file.contains(chip), variant).toBe(true);
+				await expect(getComputedStyle(chip).borderTopStyle, variant).toBe(
+					"solid",
+				);
+				// the file icon is as high as the name's line
+				const icon = file.querySelector("svg")!;
+				await expect(
+					Math.abs(middle(chip) - middle(icon)),
+					variant,
+				).toBeLessThanOrEqual(1);
+				await expect(box(chip).left, variant).toBeGreaterThanOrEqual(
+					box(link).right,
+				);
+				await expect(box(chip).right, variant).toBeLessThanOrEqual(
+					box(within(row).getByRole("button", { name: button })).left,
+				);
+			}
+		}
 	},
 };
 

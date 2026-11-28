@@ -220,6 +220,10 @@
 			"upload": "Carica",
 			"remove-file": "Rimuovi {{NAME}}",
 			"restore-file": "Ripristina {{NAME}}",
+			"change": {
+				"added": "Aggiunto",
+				"removed": "Rimosso"
+			},
 			"upload-capture": {
 				"image": "Scatta foto"
 			},

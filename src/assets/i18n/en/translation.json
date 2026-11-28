@@ -218,6 +218,10 @@
 			"upload": "Upload",
 			"remove-file": "Remove {{NAME}}",
 			"restore-file": "Restore {{NAME}}",
+			"change": {
+				"added": "Added",
+				"removed": "Removed"
+			},
 			"upload-capture": {
 				"image": "Take photo"
 			},

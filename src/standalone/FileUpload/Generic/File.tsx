@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useId, useMemo } from "react";
 import {
+	Chip,
 	CSSObject,
 	Grid,
 	IconButton,
@@ -63,10 +64,17 @@ export interface FileProps {
 	onRemove?: () => void;
 	/**
 	 * The file's pending change relative to the server, if any
-	 * @remarks Marks the file name: green for a file the user added, struck through for
-	 *          one they removed. Not the icon — in the list variants that is already
+	 * @remarks Shown as a text, "Added" or "Removed", in an outlined chip after the name
+	 *          (in the box variant under it; the `changeState` slot), as MultiSelect marks
+	 *          its entries: the text says it, not the colour, also to screen readers and
+	 *          in forced-colors mode. The name, and in icon-only the icon when it opens
+	 *          the file, is described by that text (`aria-describedby`).
+	 *
+	 *          The name is marked as well: green for a file the user added, struck through
+	 *          for one they removed. Not the icon — in the list variants that is already
 	 *          `palette.error.main` — and removal is not coloured at all, because red
 	 *          reads as an error and this is a pending change, not a problem.
+	 * @default undefined (no pending change: no chip, the name unmarked)
 	 */
 	changeState?: FileChangeState;
 	/**
@@ -299,6 +307,37 @@ const StyledLabel = styled(Typography, {
 	...changeStateStyles(theme),
 })) as typeof Typography;
 
+/**
+ * The size of the preview (FileProps.size), in px, on the changeState slot of a row
+ */
+const SIZE_VAR = "--CcFile-size";
+
+/**
+ * The text of a file's pending change ("Added", "Removed"), see FileProps.changeState: an
+ * outlined chip like MultiSelectEntry's `changeState`.
+ * @remarks In a row it keeps its width, and its middle is on the middle of the name's line,
+ *          the top `size` px of the row (the icon's line box makes the row taller). In the
+ *          box variant (`CcFile-changeState-box`) it is centred under the name and at most
+ *          as wide as the file.
+ */
+const ChangeState = styled(Chip, {
+	name: "CcFile",
+	slot: "changeState",
+})({
+	flexShrink: 0,
+	alignSelf: "flex-start",
+	position: "relative",
+	top: `calc(var(${SIZE_VAR}) / 2)`,
+	transform: "translateY(-50%)",
+	"&.CcFile-changeState-box": {
+		display: "flex",
+		width: "fit-content",
+		margin: "4px auto 0",
+		top: 0,
+		transform: "none",
+	},
+});
+
 // the restore icon of the box variant and of every other variant, like the
 // CloseIcon/CloseIconList pair
 const RestoreIconBox = styled(RestoreIconSvg, {
@@ -329,6 +368,7 @@ export type FileClassKey =
 	| "iconWrapper"
 	| "listLabel"
 	| "label"
+	| "changeState"
 	| "restoreIcon"
 	| "restoreIconBox";
 
@@ -596,16 +636,34 @@ const openInNewTab = (url: string) => {
 };
 
 /**
- * One file of FileUploadGeneric: its icon or image preview, its name, and its remove or
- * restore button. The default export of this module, imported as FilePreview by apps.
+ * One file of FileUploadGeneric: its icon or image preview, its name, the text of its
+ * pending change, and its remove or restore button. The default export of this module,
+ * imported as FilePreview by apps.
  * @remarks A file with a link is opened by keyboard through its name (in icon-only its
  *          icon), see FileProps.downloadLink. The remove and restore buttons are named
  *          after the file ("Remove contract.pdf"), see FileProps.onRemove and onRestore.
+ *          A pending change is a text ("Added", "Removed") that describes the name, see
+ *          FileProps.changeState.
  */
 const File = (inProps: FileProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcFile" });
-	const { name, downloadLink, variant, className, classes, onClick } = props;
+	const {
+		name,
+		downloadLink,
+		variant,
+		className,
+		classes,
+		onClick,
+		changeState,
+	} = props;
 	const { t } = useCCTranslations();
+	const changeStateId = useId();
+	// what the name (icon-only: the icon that opens the file) is described by
+	const describedBy = changeState ? changeStateId : undefined;
+	const changeStateStyle = useMemo(
+		() => ({ [SIZE_VAR]: `${props.size}px` }) as React.CSSProperties,
+		[props.size],
+	);
 
 	const FileIcon = getFileIconOrDefault(props.name, props.mimeType);
 	const previewSrc = useObjectUrl(props.preview);
@@ -678,6 +736,7 @@ const File = (inProps: FileProps) => {
 			<IconWrapperComp
 				as={control?.component}
 				{...control?.props}
+				aria-describedby={control ? describedBy : undefined}
 				className={combineClassNames([
 					isList ? classes?.iconWrapperList : classes?.iconWrapper,
 					props.disabled && "Mui-disabled",
@@ -707,7 +766,8 @@ const File = (inProps: FileProps) => {
 				variant === "list" ? classes?.listLabel : classes?.label,
 				hasLink && "Mui-active",
 			]),
-			"data-cc-change": props.changeState,
+			"data-cc-change": changeState,
+			"aria-describedby": describedBy,
 			variant: "body2",
 			style: isList
 				? {
@@ -732,9 +792,25 @@ const File = (inProps: FileProps) => {
 		);
 	};
 
+	// the pending change as a text, which the name is described by
+	const changeStateChip = changeState && (
+		<ChangeState
+			id={changeStateId}
+			size={"small"}
+			variant={"outlined"}
+			color={changeState === "added" ? "success" : "default"}
+			label={t(`standalone.file-upload.change.${changeState}`)}
+			className={combineClassNames([
+				classes?.changeState,
+				variant === "box" && "CcFile-changeState-box",
+			])}
+			style={changeStateStyle}
+		/>
+	);
+
 	// a removed file offers a restore where it used to offer a remove, in the same button:
 	// keyboard focus stays on it
-	const restoring = props.changeState === "removed" && !!props.onRestore;
+	const restoring = changeState === "removed" && !!props.onRestore;
 	const removing = !restoring && !!props.onRemove && !props.disabled;
 	const actionLabel = restoring
 		? t("standalone.file-upload.restore-file", { NAME: name })
@@ -784,7 +860,10 @@ const File = (inProps: FileProps) => {
 						{actionBtn}
 						{renderIcon()}
 					</IconContainer>
-					<Grid size={12}>{renderName()}</Grid>
+					<Grid size={12}>
+						{renderName()}
+						{changeStateChip}
+					</Grid>
 				</Grid>
 			</Grid>
 		);
@@ -803,6 +882,7 @@ const File = (inProps: FileProps) => {
 				<ListEntryText size={"grow"} className={classes?.listEntryText}>
 					{renderName()}
 				</ListEntryText>
+				{changeStateChip}
 				{actionBtn && <Grid>{actionBtn}</Grid>}
 			</Grid>
 		);
@@ -822,6 +902,7 @@ const File = (inProps: FileProps) => {
 					<ListEntryText className={classes?.listEntryText}>
 						{renderName()}
 					</ListEntryText>
+					{changeStateChip}
 					{actionBtn && <Grid>{actionBtn}</Grid>}
 				</Grid>
 			</CompactListWrapper>
@@ -843,6 +924,7 @@ const File = (inProps: FileProps) => {
 							{openControl ? renderIcon() : <span>{renderIcon()}</span>}
 						</Tooltip>
 					</Grid>
+					{changeStateChip}
 					{actionBtn && <Grid>{actionBtn}</Grid>}
 				</Grid>
 			</CompactListWrapper>

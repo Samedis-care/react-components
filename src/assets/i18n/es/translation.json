@@ -220,6 +220,10 @@
 			"upload": "Subir",
 			"remove-file": "Quitar {{NAME}}",
 			"restore-file": "Restaurar {{NAME}}",
+			"change": {
+				"added": "Añadido",
+				"removed": "Quitado"
+			},
 			"upload-capture": {
 				"image": "Tomar foto"
 			},

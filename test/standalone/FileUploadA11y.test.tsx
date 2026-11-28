@@ -51,6 +51,14 @@ const renderUpload = (props?: Partial<FileUploadProps>) =>
 		</Framework>,
 	);
 
+/** The text an element's aria-describedby points at */
+const describedBy = (el: Element) =>
+	(el.getAttribute("aria-describedby") ?? "")
+		.split(/\s+/)
+		.filter(Boolean)
+		.map((id) => document.getElementById(id)?.textContent ?? "")
+		.join(" ");
+
 describe("FileUpload — accessible names and roles", () => {
 	it("[ISSUE-3489-ITEM-2] modern: a named button opens the picker and carries name and onBlur", () => {
 		const onBlur = vi.fn();
@@ -198,6 +206,24 @@ describe("FileUpload — accessible names and roles", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Remove a.txt" }));
 		expect(screen.queryByText("a.txt")).toBe(null);
 		expect(document.activeElement).toBe(elsewhere);
+	});
+	it("[ISSUE-3489-ITEM-9] a removed and an added file say so in text, not only in style", () => {
+		const { container } = renderUpload({
+			files: [
+				stored("budget.xlsx", { delete: true }),
+				{
+					// a name without "add", "new" or "remov", so only a state text can match
+					file: new File(["x"], "summary.docx"),
+					canBeUploaded: true,
+				},
+			],
+		});
+		const exposed = (change: string) => {
+			const el = container.querySelector(`[data-cc-change="${change}"]`)!;
+			return [el.textContent, describedBy(el)].join(" ");
+		};
+		expect(exposed("removed")).toMatch(/remov/i);
+		expect(exposed("added")).toMatch(/add|new/i);
 	});
 });
 

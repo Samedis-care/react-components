@@ -208,6 +208,10 @@
 			"upload": "Uploaden",
 			"remove-file": "{{NAME}} verwijderen",
 			"restore-file": "{{NAME}} herstellen",
+			"change": {
+				"added": "Toegevoegd",
+				"removed": "Verwijderd"
+			},
 			"upload-modern": "Bestand via drag & drop of klik hier",
 			"no-files": "Geen bijlagen beschikbaar",
 			"formats": "Bestandsindelingen",

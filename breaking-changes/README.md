@@ -48,6 +48,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [The import wizard's steps have headings, its stepper marks the current and completed steps, and a step change is announced](2026-11-28-import-step-headings-and-current-step.md) | behavior, theme |
 | 2026-11-28 | [A schedule's select filter needs a label, shown above the select](2026-11-28-schedule-select-filter-label.md) | type, behavior |
 | 2026-11-28 | [A FormField's function override gets a copy of the field definition, so changing its argument no longer changes the model](2026-11-28-form-field-function-override-gets-a-copy.md) | behavior |
+| 2026-11-28 | [A file's pending change is a text: an "Added" or "Removed" chip with its name](2026-11-28-file-upload-change-state-text.md) | behavior, type |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |
