@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useId, useMemo } from "react";
+import React, { useCallback, useContext, useId, useMemo, useRef } from "react";
 import BaseSelector, {
 	BaseSelectorData,
 	BaseSelectorProps,
@@ -30,7 +30,11 @@ export interface MultiSelectorData extends BaseSelectorData {
 	 */
 	onClick?: () => void;
 	/**
-	 * Can the entry be unselected?
+	 * Can the entry be unselected? Asked when the user removes it; while it is pending
+	 * the entry stays selected. Once it allows the removal, the entry is removed from the
+	 * selection as it is by then and reported to the `onSelect` passed last, so removals
+	 * whose checks overlap all apply. Nothing is reported if the entry has left the
+	 * selection meanwhile.
 	 * @param data The data entry to be unselected
 	 * @param evt The click or key event that asks to remove it: the remove button's click,
 	 *            or whatever a selectedEntryRenderer calls handleDelete from, e.g. a Chip's
@@ -304,26 +308,33 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 		[dialogContext, t],
 	);
 
+	// The selection and handler of the latest render. A removal that waits for canUnselect
+	// or the confirmDelete question is applied to the selection as it is once that answers
+	// and reported to the handler passed last, so removals that overlap keep each other.
+	const latest = useRef({ selected, onSelect });
+	latest.current = { selected, onSelect };
+
 	const handleDelete = useCallback(
 		(entry: DataT, evt: React.MouseEvent | React.KeyboardEvent) => {
 			evt.stopPropagation(); // don't trigger onClick event on item itself
 
-			let canDelete = true;
 			void (async () => {
+				let canDelete = true;
 				if (entry.canUnselect) {
 					canDelete = await entry.canUnselect(entry, evt);
 				} else if (confirmDelete) {
 					canDelete = await genericDeleteConfirm(evt);
 				}
-				if (canDelete && onSelect) {
-					const selectedOptions = selected.filter(
-						(s) => s.value !== entry.value,
-					);
-					onSelect(selectedOptions);
-				}
+				const current = latest.current;
+				if (!canDelete || !current.onSelect) return;
+				// e.g. a second click on its remove button already removed it
+				if (!current.selected.some((s) => s.value === entry.value)) return;
+				current.onSelect(
+					current.selected.filter((s) => s.value !== entry.value),
+				);
 			})();
 		},
-		[onSelect, selected, genericDeleteConfirm, confirmDelete],
+		[genericDeleteConfirm, confirmDelete],
 	);
 
 	const handleRestore = useCallback(

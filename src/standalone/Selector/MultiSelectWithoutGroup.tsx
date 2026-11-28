@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useMemo } from "react";
+import React, { useCallback, useId, useMemo, useRef } from "react";
 import {
 	Cancel as RemoveIcon,
 	RestoreFromTrash as RestoreIcon,
@@ -216,6 +216,12 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 			: entries;
 	}, [added, removed, selected, sortCompareFn]);
 
+	// The selection and handler of the latest render. A removal that waits for canUnselect
+	// is applied to the selection as it is once that answers and reported to the handler
+	// passed last, so removals that overlap keep each other.
+	const latest = useRef({ selected, onSelect });
+	latest.current = { selected, onSelect };
+
 	const handleDelete = useCallback(
 		async (evt: React.MouseEvent<HTMLButtonElement>) => {
 			evt.stopPropagation();
@@ -239,7 +245,15 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 				return;
 			}
 
-			onSelect(selected.filter((entry) => entry !== entryToDelete));
+			const current = latest.current;
+			if (!current.onSelect) return;
+			// by value, as the click found it: the entries may be new objects by now
+			const value = entryToDelete.value;
+			// e.g. a second click on its remove button already removed it
+			if (!current.selected.some((entry) => entry.value === value)) return;
+			current.onSelect(
+				current.selected.filter((entry) => entry.value !== value),
+			);
 		},
 		[onSelect, selected],
 	);

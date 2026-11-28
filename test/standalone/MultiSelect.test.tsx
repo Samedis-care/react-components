@@ -45,6 +45,14 @@ const flush = async () => {
 	for (let i = 0; i < 10; i++) await act(() => Promise.resolve());
 };
 
+const deferred = <T,>() => {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((res) => {
+		resolve = res;
+	});
+	return { promise, resolve };
+};
+
 const FRUITS: MultiSelectorData[] = [
 	{ value: "apple", label: "Apple" },
 	{ value: "banana", label: "Banana" },
@@ -182,6 +190,98 @@ describe("MultiSelect bugs", () => {
 		rerenderUi(rerender, ui(undefined));
 		expect(entryLabels()).toEqual(["Zeta", "Cherry", "Apple", "Banana"]);
 	});
+
+	it("[ISSUE-3488-ITEM-3] applies two quick removals with async canUnselect to the current selection", async () => {
+		const gates: Record<string, ReturnType<typeof deferred<boolean>>> = {};
+		const withCheck = (entry: MultiSelectorData): MultiSelectorData => ({
+			...entry,
+			canUnselect: (data) => (gates[data.value] = deferred<boolean>()).promise,
+		});
+		const onSel = vi.fn();
+		renderUi(
+			<Host
+				initial={[withCheck(APPLE), withCheck(BANANA), withCheck(CHERRY)]}
+				onSel={onSel}
+			/>,
+		);
+		await flush();
+		fireEvent.click(removeButton("Apple"));
+		fireEvent.click(removeButton("Banana"));
+		await flush();
+		act(() => {
+			gates.apple.resolve(true);
+		});
+		await flush();
+		act(() => {
+			gates.banana.resolve(true);
+		});
+		await flush();
+		expect(values(onSel).at(-1)).toEqual(["cherry"]);
+	});
+
+	it("[ISSUE-3488-ITEM-3] applies a removal to the selection and onSelect of the render in which its canUnselect answers", async () => {
+		const gate = deferred<boolean>();
+		const apple: MultiSelectorData = {
+			...APPLE,
+			canUnselect: () => gate.promise,
+		};
+		const first = vi.fn();
+		const second = vi.fn();
+		const { rerender } = renderUi(
+			<MultiSelect
+				selected={[apple, BANANA]}
+				onSelect={first}
+				onLoad={loadFruits}
+			/>,
+		);
+		await flush();
+		fireEvent.click(removeButton("Apple"));
+		await flush();
+		// meanwhile the app adds an entry and passes another handler
+		rerenderUi(
+			rerender,
+			<MultiSelect
+				selected={[apple, BANANA, CHERRY]}
+				onSelect={second}
+				onLoad={loadFruits}
+			/>,
+		);
+		act(() => {
+			gate.resolve(true);
+		});
+		await flush();
+		expect(first).not.toHaveBeenCalled();
+		expect(values(second)).toEqual([["banana", "cherry"]]);
+	});
+
+	it("[ISSUE-3488-ITEM-3] reports nothing for a removal whose entry left the selection before its canUnselect answered", async () => {
+		const gates: ReturnType<typeof deferred<boolean>>[] = [];
+		const apple: MultiSelectorData = {
+			...APPLE,
+			canUnselect: () => {
+				const gate = deferred<boolean>();
+				gates.push(gate);
+				return gate.promise;
+			},
+		};
+		const onSel = vi.fn();
+		renderUi(<Host initial={[apple, BANANA]} onSel={onSel} />);
+		await flush();
+		// a double click on the remove button asks twice
+		fireEvent.click(removeButton("Apple"));
+		fireEvent.click(removeButton("Apple"));
+		await flush();
+		act(() => {
+			gates[0].resolve(true);
+		});
+		await flush();
+		act(() => {
+			gates[1].resolve(true);
+		});
+		await flush();
+		expect(values(onSel)).toEqual([["banana"]]);
+	});
+
 	it("[ISSUE-3488-ITEM-9] removes an entry through a selectedEntryRenderer built on Chip", async () => {
 		const ChipEntry = (props: MultiSelectEntryProps<MultiSelectorData>) => (
 			<Chip label={props.data.label as string} onDelete={props.handleDelete} />
