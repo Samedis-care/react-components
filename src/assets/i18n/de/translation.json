@@ -156,6 +156,9 @@
 				"pin": "Anheften",
 				"pin-hidden": "Ausgeblendete Spalten können nicht angeheftet werden",
 				"pin-forced": "Diese Spalte ist immer angeheftet",
+				"sort-asc": "Sortierung {{ORDER}}: aufsteigend",
+				"sort-desc": "Sortierung {{ORDER}}: absteigend",
+				"filtered": "Gefiltert",
 				"close": "Schließen"
 			},
 			"custom-filters": {

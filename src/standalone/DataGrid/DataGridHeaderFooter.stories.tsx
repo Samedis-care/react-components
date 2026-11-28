@@ -626,6 +626,127 @@ export const Issue3495Item17SettingsShowFocus: Story = {
 	},
 };
 
+/** ISSUE-3495-ITEM-25: a column hidden by default, sorted and filtered by default */
+const HIDDEN_QUERY_ARGS = {
+	columns: [
+		...COLUMNS,
+		{
+			field: "inspected",
+			headerName: "Date of the last safety inspection",
+			type: "string",
+			filterable: true,
+			sortable: true,
+			hidden: true,
+		},
+	] satisfies IDataGridColumnDef[],
+	loadData: loadPeople,
+	defaultSort: [
+		{ field: "inspected", direction: -1 as const },
+		{ field: "name", direction: 1 as const },
+	],
+	defaultFilter: [
+		{
+			field: "inspected",
+			filter: { type: "contains" as const, value1: "2026", value2: "" },
+		},
+	],
+	classes: { contentOverlayPaper: "story-settings" },
+};
+
+/** ISSUE-3495-ITEM-25: the marks of a settings row lie inside its row header */
+const expectMarksInRowHeader = async (rowHeader: HTMLElement) => {
+	const marks = rowHeader.querySelector<HTMLElement>(
+		'[class*="CcDataGrid-settingsColumnQuery"]',
+	);
+	if (!marks) throw new Error("the row has no marks");
+	await expect(marks).toBeVisible();
+	const cell = rowHeader.getBoundingClientRect();
+	const box = marks.getBoundingClientRect();
+	await expect(box.left).toBeGreaterThanOrEqual(cell.left);
+	await expect(box.right).toBeLessThanOrEqual(cell.right);
+	await expect(box.top).toBeGreaterThanOrEqual(cell.top);
+	await expect(box.bottom).toBeLessThanOrEqual(cell.bottom);
+	// the text read out for a mark is visually hidden in a 1px box inside it
+	const texts = Array.from(marks.querySelectorAll("span")).filter(
+		(element) => getComputedStyle(element).clipPath !== "none",
+	);
+	await expect(texts).toHaveLength(marks.children.length);
+	for (const text of texts)
+		await expect(edgesPast(text, rowHeader)).toEqual([]);
+	return marks;
+};
+
+/**
+ * ISSUE-3495-ITEM-25: the column settings mark the sort (an arrow and its place among
+ * the sorts) and the filter (a funnel) of each column after its name, also of a
+ * hidden one, which keeps sorting and filtering the list; ticking "Visible" leaves
+ * them as they are
+ */
+export const Issue3495Item25SettingsMarkSortAndFilter: Story = {
+	args: HIDDEN_QUERY_ARGS,
+	parameters: {
+		a11y: { test: "error", context: { include: [".story-settings"] } },
+	},
+	play: async ({ canvas }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Columns" }));
+		const inspected = await canvas.findByRole("rowheader", {
+			name: "Date of the last safety inspection Sort 1: descending Filtered",
+		});
+		const marks = await expectMarksInRowHeader(inspected);
+		// on the line of the name, after it
+		const name = within(inspected).getByText(
+			"Date of the last safety inspection",
+		);
+		const nameBox = name.getBoundingClientRect();
+		const marksBox = marks.getBoundingClientRect();
+		await expect(marksBox.left).toBeGreaterThan(nameBox.right);
+		await expect(
+			Math.abs(
+				(marksBox.top + marksBox.bottom) / 2 -
+					(nameBox.top + nameBox.bottom) / 2,
+			),
+		).toBeLessThan(4);
+		await expect(
+			canvas.getByRole("rowheader", { name: "Name Sort 2: ascending" }),
+		).toBeVisible();
+
+		const visible = canvas.getByRole("checkbox", {
+			name: "Visible Date of the last safety inspection",
+		});
+		await expect(visible).toHaveAccessibleDescription(
+			"Sort 1: descending Filtered",
+		);
+		await userEvent.click(visible);
+		await expect(visible).toBeChecked();
+		await expect(inspected).toHaveAccessibleName(
+			"Date of the last safety inspection Sort 1: descending Filtered",
+		);
+	},
+};
+
+/**
+ * ISSUE-3495-ITEM-25: on a 320px phone the marks move below a long column name as a
+ * whole, inside its row header, and nothing makes the page scroll sideways
+ */
+export const Issue3495Item25PhoneSettingsMarksWrap: Story = {
+	args: HIDDEN_QUERY_ARGS,
+	globals: PHONE,
+	play: async ({ canvas }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Columns" }));
+		const inspected = await canvas.findByRole("rowheader", {
+			name: /^Date of the last safety inspection /,
+		});
+		// the panel opens with a transition
+		await waitFor(() => expect(inspected).toBeVisible());
+		const marks = await expectMarksInRowHeader(inspected);
+		// both marks on one line: as tall as one icon
+		await expect(marks.getBoundingClientRect().height).toBeLessThan(30);
+		await expect(pageScrollsSideways()).toBe(false);
+	},
+};
+
 /**
  * ISSUE-3506-ITEM-11: `deleting`, set while a delete request runs: Delete shows its
  * progress in place of its icon, keeps focus but cannot be pressed again, and the

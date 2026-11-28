@@ -162,6 +162,9 @@
 				"pin": "Pin",
 				"pin-hidden": "Hidden columns cannot be pinned",
 				"pin-forced": "This column is always pinned",
+				"sort-asc": "Sort {{ORDER}}: ascending",
+				"sort-desc": "Sort {{ORDER}}: descending",
+				"filtered": "Filtered",
 				"close": "Close"
 			},
 			"custom-filters": {

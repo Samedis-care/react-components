@@ -36,6 +36,7 @@ import DataGrid, {
 	useDataGridColumnsWidthState,
 	useDataGridState,
 } from "../../src/standalone/DataGrid/DataGrid";
+import { dataGridGetQuery } from "../../src/standalone/DataGrid/CallbackUtil";
 import type { IDataGridFilterBarProps } from "../../src/standalone/DataGrid/Header/FilterBar";
 import type { IDataGridExporter } from "../../src/standalone/DataGrid/Header";
 import userEvent from "@testing-library/user-event";
@@ -721,6 +722,155 @@ describe("column settings", () => {
 		reads = 0;
 		for (const value of ["a", "ab", "abc"]) typeSearch(value);
 		expect(reads).toBe(0);
+	});
+
+	const ROLE_FILTER = { type: "contains" as const, value1: "adm", value2: "" };
+	/** what the grid asks loadData for now (without the paging) */
+	const query = () =>
+		dataGridGetQuery(probe!.state, probe!.columnState, undefined);
+	/** the settings row header of a column, as read out: its name and marks */
+	const rowHeaderOf = (headerName: string) =>
+		computeAccessibleName(
+			within(settingsPanel()).getByRole("rowheader", {
+				name: new RegExp(`^${headerName}\\b`),
+			}),
+		);
+	it("[ISSUE-3495-ITEM-25] unticking Visible keeps the column's sort and filter: the grid does not reload, and still asks for the rows sorted and filtered by it", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const loadData = loadSpy();
+		render(
+			<Grid
+				loadData={loadData}
+				defaultSort={[{ field: "name", direction: 1 }]}
+				defaultFilter={[{ field: "name", filter: NAME_FILTER }]}
+			/>,
+		);
+		await idle();
+		const before = query();
+		expect(before.fieldFilter).toEqual({ name: NAME_FILTER });
+		loadData.mockClear();
+
+		openSettings();
+		fireEvent.click(
+			within(settingsPanel()).getByRole("checkbox", { name: "Visible Name" }),
+		);
+		passDebounce();
+		await idle();
+		expect(probe!.state.columnHidden.name).toBe(true);
+		expect(loadData).not.toHaveBeenCalled();
+		expect(query()).toEqual(before);
+	});
+	it.each(["defaultFilter", "overrideFilter"] as const)(
+		"[ISSUE-3495-ITEM-25] ticking Visible of a column hidden by default keeps the filter %s puts on it, without a reload",
+		async (prop) => {
+			vi.useFakeTimers({ shouldAdvanceTime: true });
+			const loadData = loadSpy();
+			const columns = [COLUMNS[0], { ...COLUMNS[1], hidden: true }];
+			const filter = { [prop]: [{ field: "role", filter: ROLE_FILTER }] };
+			render(<Grid loadData={loadData} columns={columns} {...filter} />);
+			await idle();
+			expect(loadData.mock.lastCall![0].fieldFilter).toEqual({
+				role: ROLE_FILTER,
+			});
+			loadData.mockClear();
+
+			openSettings();
+			fireEvent.click(
+				within(settingsPanel()).getByRole("checkbox", {
+					name: "Visible Role",
+				}),
+			);
+			passDebounce();
+			await idle();
+			expect(probe!.state.columnHidden.role).toBe(false);
+			expect(loadData).not.toHaveBeenCalled();
+			expect(query().fieldFilter).toEqual({ role: ROLE_FILTER });
+		},
+	);
+	it("[ISSUE-3495-ITEM-25] the settings mark each column that sorts or filters the list, hidden or not, and follow its sort and filter", async () => {
+		const columns = [COLUMNS[0], { ...COLUMNS[1], hidden: true }];
+		render(
+			<Grid
+				columns={columns}
+				defaultSort={[
+					{ field: "role", direction: -1 },
+					{ field: "name", direction: 1 },
+				]}
+				defaultFilter={[{ field: "role", filter: ROLE_FILTER }]}
+			/>,
+		);
+		await idle();
+		openSettings();
+		expect(rowHeaderOf("Name")).toBe("Name Sort 2: ascending");
+		expect(rowHeaderOf("Role")).toBe("Role Sort 1: descending Filtered");
+
+		// the user sorts by "name" alone and filters it; "role" keeps its filter
+		act(() =>
+			probe!.setColumnState((p) => ({
+				...p,
+				name: { ...p.name, sort: -1, sortOrder: 1, filter: NAME_FILTER },
+				role: { ...p.role, sort: 0, sortOrder: undefined },
+			})),
+		);
+		expect(rowHeaderOf("Name")).toBe("Name Sort 1: descending Filtered");
+		expect(rowHeaderOf("Role")).toBe("Role Filtered");
+
+		// a filter without a value filters nothing, so it is not marked
+		act(() =>
+			probe!.setColumnState((p) => ({
+				...p,
+				role: { ...p.role, filter: { ...ROLE_FILTER, value1: "" } },
+			})),
+		);
+		expect(rowHeaderOf("Role")).toBe("Role");
+	});
+	it("[ISSUE-3495-ITEM-25] the Visible checkbox keeps its name and is described by the marks of its column", async () => {
+		const columns = [COLUMNS[0], { ...COLUMNS[1], hidden: true }];
+		render(
+			<Grid
+				columns={columns}
+				defaultSort={[{ field: "role", direction: 1 }]}
+				defaultFilter={[{ field: "role", filter: ROLE_FILTER }]}
+			/>,
+		);
+		await idle();
+		openSettings();
+		const panel = within(settingsPanel());
+		expect(
+			panel.getByRole("checkbox", { name: "Visible Role" }),
+		).toHaveAccessibleDescription("Sort 1: ascending Filtered");
+		expect(
+			panel.getByRole("checkbox", { name: "Visible Name" }),
+		).not.toHaveAccessibleDescription();
+		// the Pin of the hidden column still says why it cannot be changed
+		expect(
+			panel.getByRole("checkbox", { name: "Pin Role" }),
+		).toHaveAccessibleDescription("Hidden columns cannot be pinned");
+	});
+	it("[ISSUE-3495-ITEM-25] the marks are translated", async () => {
+		await ccI18n.changeLanguage("de");
+		render(
+			<Grid
+				defaultSort={[{ field: "role", direction: -1 }]}
+				defaultFilter={[{ field: "role", filter: ROLE_FILTER }]}
+			/>,
+		);
+		await idle();
+		fireEvent.click(screen.getByRole("button", { name: "Spalten" }));
+		expect(rowHeaderOf("Role")).toBe("Role Sortierung 1: absteigend Gefiltert");
+	});
+	it("[ISSUE-3495-ITEM-25] applies classes.settingsColumnQuery to the marks of a column", async () => {
+		render(
+			<Grid
+				classes={{ settingsColumnQuery: "my-marks" }}
+				defaultSort={[{ field: "role", direction: 1 }]}
+			/>,
+		);
+		await idle();
+		openSettings();
+		const marks = settingsPanel().querySelectorAll(".my-marks");
+		expect(marks).toHaveLength(1);
+		expect(marks[0]).toHaveTextContent("Sort 1: ascending");
 	});
 });
 

@@ -22,6 +22,9 @@ import {
 import useCCTranslations from "../../../utils/useCCTranslations";
 import focusRing from "../../../utils/internal/focusRing";
 import SettingsCheckbox from "./SettingsCheckbox";
+import SettingsColumnQuery, {
+	DataGridSettingsColumnQuery,
+} from "./SettingsColumnQuery";
 import visuallyHidden from "../../../utils/internal/visuallyHidden";
 
 export interface IDataGridSettingsDialogProps extends IDataGridColumnProps {
@@ -47,6 +50,12 @@ export interface IDataGridSettingsDialogProps extends IDataGridColumnProps {
 	 * Is the column hidden? (field -> hidden)
 	 */
 	columnHidden: Record<string, boolean>;
+	/**
+	 * What each column that sorts or filters the list puts on the query,
+	 * hidden or not (field -> query). A column missing here neither sorts nor
+	 * filters.
+	 */
+	columnQuery: Record<string, DataGridSettingsColumnQuery>;
 }
 
 const StyledTable = styled(Table, {
@@ -142,6 +151,8 @@ const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 				<StyledTableBody className={classes?.settingsTableBody}>
 					{columns.map((column: IDataGridColumnDef, index) => {
 						const rowHeaderId = `${id}-row-${index}`;
+						const query = props.columnQuery[column.field];
+						const queryId = `${id}-query-${index}`;
 						const hidden = !!props.columnHidden[column.field];
 						// why the column's pin cannot be changed
 						const pinReasonId = column.forcePin
@@ -157,10 +168,21 @@ const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 								<StyledTableCell
 									component={"th"}
 									scope={"row"}
-									id={rowHeaderId}
 									className={classes?.settingsTableCell}
 								>
-									{column.headerName}
+									{/* the checkboxes are named by the column's name alone */}
+									<span id={rowHeaderId}>{column.headerName}</span>
+									{query && (
+										<>
+											{" "}
+											<SettingsColumnQuery
+												id={queryId}
+												sort={query.sort}
+												sortRank={query.sortRank}
+												filtered={query.filtered}
+											/>
+										</>
+									)}
 								</StyledTableCell>
 								<StyledTableCell className={classes?.settingsTableCell}>
 									<SettingsCheckbox
@@ -168,6 +190,8 @@ const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 										checked={!hidden}
 										onChange={props.toggleColumnVisibility}
 										labelledBy={`${visibleHeaderId} ${rowHeaderId}`}
+										// what the column does to the list, which hiding it keeps
+										describedBy={query ? queryId : undefined}
 									/>
 								</StyledTableCell>
 								<StyledTableCell className={classes?.settingsTableCell}>

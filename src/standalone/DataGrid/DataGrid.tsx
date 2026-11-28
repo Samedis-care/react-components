@@ -645,7 +645,12 @@ export interface IDataGridColumnDef {
 	filterData?:
 		DataGridSetFilterData | DataGridIdFilterData | DataGridCustomFilterData;
 	/**
-	 * Hidden by default?
+	 * Hidden by default? The user shows and hides columns in the column
+	 * settings. Showing or hiding a column leaves the sort and filter as they
+	 * are: a hidden column keeps sorting and filtering the list (a
+	 * defaultSort, defaultFilter or overrideFilter on it included), and the
+	 * column settings mark its sort and filter after its name.
+	 * @default false
 	 */
 	hidden?: boolean;
 	/**
@@ -1574,6 +1579,7 @@ export type DataGridClassKey =
 	| "settingsTableHead"
 	| "settingsTableBody"
 	| "settingsStatus"
+	| "settingsColumnQuery"
 	| "customFilterContainerHeader"
 	| "search";
 

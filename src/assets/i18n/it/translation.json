@@ -164,6 +164,9 @@
 				"pin": "Fissa",
 				"pin-hidden": "Le colonne nascoste non possono essere fissate",
 				"pin-forced": "Questa colonna è sempre fissata",
+				"sort-asc": "Ordinamento {{ORDER}}: crescente",
+				"sort-desc": "Ordinamento {{ORDER}}: decrescente",
+				"filtered": "Filtrata",
 				"close": "Chiudi"
 			},
 			"custom-filters": {

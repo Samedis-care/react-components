@@ -156,6 +156,9 @@
 				"pin": "Pin",
 				"pin-hidden": "Verborgen kolommen kunnen niet worden vastgezet",
 				"pin-forced": "Deze kolom is altijd vastgezet",
+				"sort-asc": "Sortering {{ORDER}}: oplopend",
+				"sort-desc": "Sortering {{ORDER}}: aflopend",
+				"filtered": "Gefilterd",
 				"close": "Sluiten"
 			},
 			"custom-filters": {

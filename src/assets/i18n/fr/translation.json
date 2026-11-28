@@ -158,6 +158,9 @@
 				"pin": "Épingler",
 				"pin-hidden": "Les colonnes masquées ne peuvent pas être épinglées",
 				"pin-forced": "Cette colonne est toujours épinglée",
+				"sort-asc": "Tri {{ORDER}} : croissant",
+				"sort-desc": "Tri {{ORDER}} : décroissant",
+				"filtered": "Filtrée",
 				"close": "Fermer"
 			},
 			"custom-filters": {

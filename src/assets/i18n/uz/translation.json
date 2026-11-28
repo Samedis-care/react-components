@@ -156,7 +156,10 @@
 				"pin": "Mahkamlash",
 				"pin-hidden": "Yashirin ustunlarni mahkamlab bo'lmaydi",
 				"pin-forced": "Bu ustun doim mahkamlangan",
-				"close": "Yopish"
+				"close": "Yopish",
+				"sort-asc": "Saralash {{ORDER}}: o'sish bo'yicha",
+				"sort-desc": "Saralash {{ORDER}}: kamayish bo'yicha",
+				"filtered": "Filtrlangan"
 			},
 			"custom-filters": {
 				"title": "Filtrni tanlash",
