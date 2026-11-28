@@ -36,9 +36,16 @@ import { useCrudDispatchContext } from "../index";
  * `"2024-03-31T00:00:00"`). In UTC+12 local midnight is 12:00 UTC, so there use
  * `new Date(record.Born.slice(0, 10))`, which names the cell's day in every timezone.
  *
- * `undefined` leaves the field out of the record. Every other result, `null`, `""`, `0` and
- * `false` included, is validated in step 3 (Validation & Review) and written in step 4
- * (Import data). Each of the two steps calls the function once per row.
+ * `undefined` leaves the field out of the record: a row that updates a record keeps the
+ * stored value. A row that creates a record is validated with the field empty (its type's
+ * default value: `""` for text, `null` for a nullable type, `[]` for a multi-select), so a
+ * required field refuses the row; the field is still left out of the record written. A field
+ * the create form doesn't show (create visibility disabled) is not validated then. Which
+ * rows create: see CrudImportProps.updateKey.
+ *
+ * Every other result, `null`, `""`, `0` and `false` included, is validated in step 3
+ * (Validation & Review) and written in step 4 (Import data). Each of the two steps calls the
+ * function once per row.
  */
 export type ConversionScriptFn = (record: Record<string, unknown>) => unknown;
 export interface CrudImportProps<M extends ModelUnknown> {
@@ -55,6 +62,12 @@ export interface CrudImportProps<M extends ModelUnknown> {
 	/**
 	 * The field used to determine an ID of an existing record for purpose of updating that existing record
 	 * instead of creating a new record.
+	 * @remarks Without it every row creates a record. With it a row without a value for it
+	 *          (`undefined`, `null` or `""`) creates a record; a row with a value updates the
+	 *          record that has it, and creates one when none does. The review (step 3) doesn't
+	 *          look records up, so it validates the fields such a row has no value for (see
+	 *          ConversionScriptFn) in step 4, once the row creates: a row that lacks a
+	 *          required value fails there and is not written.
 	 */
 	updateKey?: ModelFieldNames<M>;
 	/**

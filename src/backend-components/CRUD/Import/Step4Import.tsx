@@ -1,12 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CrudImporterStepProps } from "./index";
-import convertImportRow from "./convertImportRow";
+import convertImportRow, {
+	getImportCreateValues,
+	isImportCreate,
+} from "./convertImportRow";
 import { Grid, TextField, Typography } from "@mui/material";
 import Model, {
 	useModelMutation,
 } from "../../../backend-integration/Model/Model";
 import ModelVisibilityHidden from "../../../backend-integration/Model/Visibilities/VisibilityHidden";
 import { getValueByDot } from "../../../utils/dotUtils";
+import isObjectEmpty from "../../../utils/isObjectEmpty";
 import sleep from "../../../utils/sleep";
 import useCCTranslations from "../../../utils/useCCTranslations";
 
@@ -88,11 +92,12 @@ export const useImportStep4Logic = (props: CrudImporterStepProps) => {
 
 					let modelRecord: Record<string, unknown> = {};
 					try {
-						modelRecord = convertImportRow(
+						const row = convertImportRow(
 							model,
 							state.conversionScripts,
 							record,
 						);
+						modelRecord = row.record;
 
 						if (updateKey) {
 							const filterKey = model.fields[updateKey].type.stringify(
@@ -117,6 +122,31 @@ export const useImportStep4Logic = (props: CrudImporterStepProps) => {
 								} else if (rows >= 2) {
 									throw new Error("Update key not unique: " + filterKey);
 								}
+							}
+						}
+
+						// the review left the fields without a value of a row with an update key
+						// value unchecked, as it may update; when no record has the value, it
+						// creates one, which must not lack a value the create form requires
+						if (
+							!modelRecord.id &&
+							row.unset.length > 0 &&
+							!isImportCreate(updateKey, modelRecord)
+						) {
+							const errors = await model.validate(
+								getImportCreateValues(model, row),
+								undefined,
+								row.unset,
+							);
+							if (!isObjectEmpty(errors)) {
+								throw new Error(
+									Object.entries(errors)
+										.map(
+											([name, error]) =>
+												model.fields[name].getLabel() + ": " + error,
+										)
+										.join("; "),
+								);
 							}
 						}
 

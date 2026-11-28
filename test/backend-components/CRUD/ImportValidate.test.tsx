@@ -13,13 +13,17 @@ import GenericDataPreview, {
 	GenericDataPreviewProps,
 } from "../../../src/backend-components/CRUD/Import/GenericDataPreview";
 import type { CrudImporterStepProps } from "../../../src/backend-components/CRUD/Import";
-import { ModelDataTypeEnumSelectRenderer } from "../../../src/backend-integration";
+import {
+	ModelDataTypeEnumSelectRenderer,
+	ModelVisibilityDisabled,
+} from "../../../src/backend-integration";
 import { Framework } from "../../../src/framework";
 import { setFrameworkHistory } from "../../../src/framework/History";
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import { LOAD, setupCrudTests } from "./crudFixture";
 import {
 	baseFields,
+	EDIT,
 	extraFields,
 	importModel,
 	initState,
@@ -98,6 +102,72 @@ describe("Step 3: the records it validates", () => {
 		const convert = vi.fn((r: Record<string, unknown>) => r.n);
 		await validateRows([{ n: "Alice" }], { first_name: script(convert) });
 		expect(convert).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3508-ITEM-2] reports a required field whose conversion finds no value (a renamed column)", async () => {
+		const { result } = await validateRows([{ "Name ": "Alice", Count: "1" }], {
+			first_name: script((r) => r.Name),
+			count: script((r) => Number(r.Count)),
+		});
+		expect(result.current.result.records![0][1]).toHaveProperty("first_name");
+		expect(result.current.result.everythingOkay).toBe(false);
+	});
+
+	it("[ISSUE-3508-ITEM-2] validates the optional fields a new row has no value for as a new record has them, and leaves them out of the record", async () => {
+		const validate = vi.fn(() => ({}));
+		// every column but the name is empty in the file: its key is absent
+		const empty = (r: Record<string, unknown>) => r.missing;
+		const { result } = await validateRows(
+			[{ n: "Alice" }],
+			{
+				first_name: script((r) => r.n),
+				email: script(empty),
+				count: script(empty),
+				active: script(empty),
+				born: script(empty),
+				dept: script(empty),
+				tags: script(empty),
+				"contact.email": script(empty),
+			},
+			{ validate },
+		);
+		const [record, validation] = result.current.result.records![0];
+		expect(validation).toEqual({});
+		expect(record).toEqual({ first_name: "Alice" });
+		expect(validate).toHaveBeenCalledWith({ first_name: "Alice" });
+		expect(result.current.result.everythingOkay).toBe(true);
+	});
+
+	it("[ISSUE-3508-ITEM-2] keeps the stored value of a field a row with an update key value has no value for, and reports it on a row without one", async () => {
+		const { result } = await validateRows(
+			[{ "Name ": "Alice", m: "a@x.de" }, { "Name ": "Bob" }],
+			{ first_name: script((r) => r.Name), email: script((r) => r.m) },
+			{ updateKey: "email" },
+		);
+		expect(
+			result.current.result.recordsNormalized.map((r) => r.validation_errors),
+		).toEqual(["-", "First Name: The First Name field is required"]);
+		expect(result.current.result.everythingOkay).toBe(false);
+	});
+
+	it("[ISSUE-3508-ITEM-2] does not require a field the create form does not show on a new row without a value for it", async () => {
+		const fields = baseFields();
+		const { result } = await validateRows(
+			[{ n: "Alice" }],
+			{ first_name: script((r) => r.n), code: script((r) => r.Code) },
+			{},
+			importModel(new MockConnector([]), {
+				...fields,
+				// required once the record exists, set by the backend on create
+				code: {
+					...fields.first_name,
+					getLabel: () => "Code",
+					visibility: { ...EDIT, create: ModelVisibilityDisabled },
+				},
+			}),
+		);
+		expect(result.current.result.records![0][1]).toEqual({});
+		expect(result.current.result.everythingOkay).toBe(true);
 	});
 });
 

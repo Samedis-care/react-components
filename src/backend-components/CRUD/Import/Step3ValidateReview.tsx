@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo } from "react";
 import { CrudImporterStepProps } from "./index";
 import GenericDataPreview from "./GenericDataPreview";
-import convertImportRow from "./convertImportRow";
+import convertImportRow, {
+	getImportCreateValues,
+	isImportCreate,
+} from "./convertImportRow";
 import isObjectEmpty from "../../../utils/isObjectEmpty";
 import useAsyncMemo from "../../../utils/useAsyncMemo";
 import useCCTranslations from "../../../utils/useCCTranslations";
@@ -10,7 +13,7 @@ import { Loader } from "../../../standalone";
 type RecordT = [Record<string, unknown>, Record<string, string>, Error | null];
 
 export const useImportStep3Logic = (props: CrudImporterStepProps) => {
-	const { model, state, setState, validate } = props;
+	const { model, state, setState, validate, updateKey } = props;
 
 	const { t } = useCCTranslations();
 
@@ -22,12 +25,19 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 					// the record step 4 writes; a row whose conversion throws shows the row
 					let modelRecord: Record<string, unknown> | null = null;
 					try {
-						modelRecord = convertImportRow(
+						const row = convertImportRow(
 							model,
 							state.conversionScripts,
 							record,
 						);
-						const validation = await model.validate(modelRecord);
+						modelRecord = row.record;
+						// a row that creates a record has its fields without a value validated
+						// empty; a row that may update keeps their stored values
+						const validation = await model.validate(
+							isImportCreate(updateKey, row.record)
+								? getImportCreateValues(model, row)
+								: row.record,
+						);
 						return [
 							modelRecord,
 							validate
@@ -40,7 +50,7 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 					}
 				}),
 			),
-		[model, state.conversionScripts, state.data],
+		[model, state.conversionScripts, state.data, updateKey],
 	);
 
 	const recordsNormalized = useMemo(

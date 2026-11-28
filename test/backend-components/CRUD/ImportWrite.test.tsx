@@ -280,3 +280,38 @@ describe("Step 4: the run", () => {
 		expect(screen.getByText("In queue: 0")).toBeInTheDocument();
 	});
 });
+
+describe("Step 4: the update key", () => {
+	it("[ISSUE-3508-ITEM-2] does not create a record without a required value for a row whose update key value no record has, and updates one without it", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const connector = new KeyConnector([
+			{ id: "1", first_name: "Old", email: "a@x.de" },
+		]);
+		const create = vi.spyOn(connector, "create");
+		const update = vi.spyOn(connector, "update");
+		// the name column is "Name " in the file: the conversion finds no value
+		const { result } = await importRows(
+			connector,
+			[
+				{ "Name ": "Alice", m: "a@x.de" },
+				{ "Name ": "Cleo", m: "c@x.de" },
+			],
+			{ first_name: script((r) => r.Name), email: script((r) => r.m) },
+			{ updateKey: "email" },
+		);
+		// the stored name stays
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(update.mock.calls[0][0]).toEqual({ id: "1", email: "a@x.de" });
+		expect(create).not.toHaveBeenCalled();
+		expect(result.current.result.counters).toEqual({
+			todo: 0,
+			success: 1,
+			failed: 1,
+		});
+		expect(JSON.parse(result.current.result.lastError)).toEqual({
+			error: "Error: First Name: The First Name field is required",
+			destRecord: { email: "c@x.de" },
+			sourceRecord: { "Name ": "Cleo", m: "c@x.de" },
+		});
+	});
+});
