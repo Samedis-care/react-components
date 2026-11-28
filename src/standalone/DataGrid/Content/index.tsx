@@ -315,6 +315,9 @@ const Content = (props: IDataGridContentProps) => {
 						styleBottomLeftGrid={styleBottomLeftGrid}
 						styleBottomRightGrid={STYLE_BOTTOM_RIGHT}
 						noContentRenderer={noContentRenderer}
+						// the placeholder has its own status (the Loader's, the empty
+						// message's) and alert, and the Clear filters button outside them
+						disableNoContentStatus
 						label={t("standalone.data-grid.content.grid-label")}
 						globalScrollListener={globalScrollListener}
 					>

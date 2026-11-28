@@ -76,7 +76,32 @@ export interface MultiGridProps {
 	 * data rows) without scrolling, instead of falling to the page.
 	 */
 	children: (props: CellComponentProps) => React.ReactElement;
+	/**
+	 * Rendered without props in place of the scrolling pane while there are no
+	 * data rows (`rowCount <= fixedRowCount`), e.g. for the loading, error and
+	 * "no data" states. It is rendered as a component type, so a new function
+	 * remounts it: define it at module level or memoize it.
+	 *
+	 * It is rendered into a polite status region (`role="status"`) that is in
+	 * the grid all along, empty while there are data rows, so screen readers
+	 * announce the placeholder when it appears (e.g. a filter that matches
+	 * nothing removes the last data row) and each time it changes (e.g. from
+	 * "Loading…" to "No data"). A placeholder that is there when the grid
+	 * mounts is part of the page as it loads and is not announced. A
+	 * placeholder with a control in it (its label would be read as part of the
+	 * message) or a live region of its own needs `disableNoContentStatus`.
+	 */
 	noContentRenderer: React.ComponentType;
+	/**
+	 * Renders the `noContentRenderer` placeholder into a plain element instead
+	 * of a status region. Set it when the placeholder announces its states
+	 * itself, with live regions of its own (`role="status"` or `"alert"`, a
+	 * `Loader`), or holds a control, such as a "Clear filters" button: nested
+	 * live regions are read twice, and a control's label would be read as part
+	 * of the message. DataGrid sets it.
+	 * @default false
+	 */
+	disableNoContentStatus?: boolean;
 	/**
 	 * Accessible name for the scrolling pane, which is a tab stop
 	 * (arrow keys, page up/down and home/end scroll it once focused)
@@ -216,6 +241,7 @@ const MultiGrid = (inProps: MultiGridProps) => {
 		styleBottomRightGrid,
 		children: CellRenderer,
 		noContentRenderer: NoContentRenderer,
+		disableNoContentStatus,
 		label,
 		globalScrollListener,
 	} = props;
@@ -539,7 +565,7 @@ const MultiGrid = (inProps: MultiGridProps) => {
 				cellProps={{}}
 			/>
 			{/* bottom right */}
-			{bottomRightRendered ? (
+			{bottomRightRendered && (
 				<BottomRightVariableSizeGrid
 					gridRef={handleBottomRightGridRef}
 					columnWidth={(index) => columnWidth(index + fixedColumnCount)}
@@ -564,20 +590,28 @@ const MultiGrid = (inProps: MultiGridProps) => {
 					cellComponent={CellRendererBottomRight}
 					cellProps={{}}
 				/>
-			) : (
-				<div
-					style={{
-						...styleBottomRightGrid,
-						position: "absolute",
-						top: fixedHeight,
-						left: fixedWidth,
-						width: width - fixedWidth,
-						height: height - fixedHeight,
-					}}
-				>
-					<NoContentRenderer />
-				</div>
 			)}
+			{/* The placeholder takes the scrolling pane's place while there are no
+			    data rows. It is the same element all along, empty and without a box
+			    while there are data rows, so screen readers know the status region
+			    before the placeholder appears in it. */}
+			<div
+				role={disableNoContentStatus ? undefined : "status"}
+				style={
+					bottomRightRendered
+						? undefined
+						: {
+								...styleBottomRightGrid,
+								position: "absolute",
+								top: fixedHeight,
+								left: fixedWidth,
+								width: width - fixedWidth,
+								height: height - fixedHeight,
+							}
+				}
+			>
+				{!bottomRightRendered && <NoContentRenderer />}
+			</div>
 			{/* last, so it is painted above the panes and follows the tab stop */}
 			<FocusRing style={bottomRightRendered ? bottomRightBox : topRightBox} />
 		</Root>

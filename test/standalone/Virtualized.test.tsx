@@ -411,3 +411,41 @@ describe("MultiGrid ARIA structure", () => {
 		expect(getByTestId("cell-1-0")).toHaveAttribute("role", "gridcell");
 	});
 });
+
+describe("MultiGrid no-content placeholder", () => {
+	it("[ISSUE-3472-ITEM-18] renders the placeholder into a status region that stays in the page, empty, while there are data rows", () => {
+		const { getByRole, getByTestId, rerender } = render(
+			<MultiGrid {...props()} />,
+		);
+		const status = getByRole("status");
+		expect(status).toBeEmptyDOMElement();
+
+		// the last data row goes: the placeholder appears in the region the
+		// page had all along, and nothing but the placeholder is in it
+		rerender(<MultiGrid {...props({ rowCount: 1 })} />);
+		expect(getByRole("status")).toBe(status);
+		expect(status).toContainElement(getByTestId("no-content"));
+		expect(status).toHaveTextContent(/^No content$/);
+
+		rerender(<MultiGrid {...props()} />);
+		expect(getByRole("status")).toBe(status);
+		expect(status).toBeEmptyDOMElement();
+	});
+
+	it("[ISSUE-3472-ITEM-18] with disableNoContentStatus renders the placeholder into a plain element, and a change of it takes effect", () => {
+		const { getByRole, queryByRole, getByTestId, rerender } = render(
+			<MultiGrid {...props({ rowCount: 1, disableNoContentStatus: true })} />,
+		);
+		const placeholder = getByTestId("no-content");
+		expect(queryByRole("status")).toBeNull();
+
+		rerender(<MultiGrid {...props({ rowCount: 1 })} />);
+		expect(getByRole("status")).toContainElement(placeholder);
+
+		rerender(
+			<MultiGrid {...props({ rowCount: 1, disableNoContentStatus: true })} />,
+		);
+		expect(queryByRole("status")).toBeNull();
+		expect(getByTestId("no-content")).toBe(placeholder);
+	});
+});

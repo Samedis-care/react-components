@@ -832,3 +832,62 @@ export const Issue3472Item15GridTakesNoFocusOnceLeft: StoryObj<
 		await expect(document.body).toHaveFocus();
 	},
 };
+
+/**
+ * Without data rows the placeholder is a status message: it is rendered into a
+ * status region, which screen readers announce when the placeholder appears in
+ * it and when it changes.
+ */
+export const Issue3472Item18EmptyStateIsAnnounced: StoryObj<typeof MultiGrid> =
+	{
+		render: () => <GridBox {...NO_ROWS_PROPS} />,
+		parameters: { a11y: GRID_A11Y },
+		play: async ({ canvas }) => {
+			await expect(canvas.getByRole("status")).toHaveTextContent("No content");
+		},
+	};
+
+/** the demo grid, whose data rows a button removes as a filter does that matches nothing */
+const GridWithRowsThatGo = () => {
+	const [rowCount, setRowCount] = useState(ROW_COUNT);
+	const removeRows = useCallback(() => setRowCount(FIXED_ROWS), []);
+	return (
+		<Box>
+			<button type={"button"} onClick={removeRows}>
+				Remove the rows
+			</button>
+			<GridBox {...GRID_PROPS} rowCount={rowCount} />
+		</Box>
+	);
+};
+
+/**
+ * The status region is in the page before the placeholder: empty while there
+ * are data rows, where it takes no room from the cells. When the last data row
+ * goes, the placeholder appears in that region, so screen readers announce it.
+ */
+export const Issue3472Item18EmptyStateIsAnnouncedWhenTheRowsGo: StoryObj<
+	typeof MultiGrid
+> = {
+	render: () => <GridWithRowsThatGo />,
+	parameters: { a11y: GRID_A11Y },
+	play: async ({ canvas }) => {
+		const pane = canvas.getByRole("grid", { name: GRID_LABEL });
+		const status = canvas.getByRole("status");
+		await expect(status).toBeEmptyDOMElement();
+		// a click in the middle of the scrolling pane reaches the pane's cells
+		const box = pane.getBoundingClientRect();
+		await expect(pane).toContainElement(
+			document.elementFromPoint(
+				box.left + box.width / 2,
+				box.top + box.height / 2,
+			) as HTMLElement | null,
+		);
+
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Remove the rows" }),
+		);
+		await waitFor(() => expect(status).toHaveTextContent(/^No content$/));
+		await expect(canvas.getByRole("status")).toBe(status);
+	},
+};
