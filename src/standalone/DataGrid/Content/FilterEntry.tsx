@@ -235,6 +235,9 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 		checked: boolean,
 	) => {
 		filterType = checked ? "notInSet" : "inSet";
+		// the empty entry inverts too: empty <-> notEmpty, OR empty <-> AND notEmpty
+		// (the id filter has no empty entry)
+		if (props.valueType === "enum") handleNullEnum();
 		updateParent();
 	};
 	const onFilterValueChange = (event: React.ChangeEvent<HTMLInputElement>) => {

@@ -40,6 +40,7 @@ import {
 } from "../../src/standalone/DataGrid";
 import GridMultiSelectFilter from "../../src/standalone/DataGrid/GridMultiSelectFilter";
 import GridMultiSelectFilterBackend from "../../src/standalone/DataGrid/GridMultiSelectFilterBackend";
+import filterSortPaginate from "../../src/utils/filterSortPaginate";
 
 // The grid body (MultiGrid) reports its rendered rows into the state; without
 // it the tests own the grid state, and only the header, filter bar and panel
@@ -440,6 +441,12 @@ const ENUM6: DataGridSetFilterData = [
 	{ value: "e", getLabelText: () => "E" },
 ];
 
+const invertBox = () =>
+	screen
+		.getByText("Show all except…")
+		.closest("li")!
+		.querySelector<HTMLInputElement>("input")!;
+
 describe("FilterEntry: enum", () => {
 	it("[ISSUE-3494-ITEM-2] unticking None after A, B and None leaves no empty condition", () => {
 		renderEntry({ valueType: "enum", valueData: ENUM3 });
@@ -479,6 +486,82 @@ describe("FilterEntry: enum", () => {
 		fireEvent.click(box(MAGIC));
 		expect(last).toMatchObject({ type: "notInSet", value1: "a,b" });
 		expect(last!.nextFilter).toBeUndefined();
+	});
+	it("[ISSUE-3494-ITEM-3] inverting a selection of only None excludes the empty rows (notEmpty)", () => {
+		renderEntry({ valueType: "enum", valueData: ENUM3 });
+		fireEvent.click(box(MAGIC));
+		fireEvent.click(invertBox());
+		expect(last?.type).toBe("notEmpty");
+	});
+	it("[ISSUE-3494-ITEM-3] inverting A and None gives notInSet AND notEmpty", () => {
+		renderEntry({ valueType: "enum", valueData: ENUM3 });
+		fireEvent.click(box("a"));
+		fireEvent.click(box(MAGIC));
+		fireEvent.click(invertBox());
+		expect(last).toMatchObject({
+			type: "notInSet",
+			nextFilterType: "and",
+			nextFilter: { type: "notEmpty" },
+		});
+	});
+	it("[ISSUE-3494-ITEM-3] undoing the inversion of A and None gives inSet OR empty again", () => {
+		renderEntry({
+			valueType: "enum",
+			valueData: ENUM3,
+			initial: {
+				type: "notInSet",
+				value1: `a,${MAGIC}`,
+				value2: "",
+				nextFilterType: "and",
+				nextFilter: { type: "notEmpty", value1: "notEmpty", value2: "" },
+			},
+		});
+		fireEvent.click(invertBox());
+		expect(last).toMatchObject({
+			type: "inSet",
+			value1: `a,${MAGIC}`,
+			nextFilterType: "or",
+			nextFilter: { type: "empty", value1: "empty" },
+		});
+		expect(invertBox().checked).toBe(false);
+		expect(box("a").checked).toBe(true);
+		expect(box(MAGIC).checked).toBe(true);
+	});
+	it("[ISSUE-3494-ITEM-3] inverting only None and back gives empty again, the box stays ticked", () => {
+		renderEntry({ valueType: "enum", valueData: ENUM3 });
+		fireEvent.click(box(MAGIC));
+		fireEvent.click(invertBox());
+		expect(last).toMatchObject({ type: "notEmpty", value1: MAGIC });
+		expect(invertBox().checked).toBe(true);
+		expect(box(MAGIC).checked).toBe(true);
+		fireEvent.click(invertBox());
+		expect(last).toMatchObject({ type: "empty", value1: MAGIC });
+		expect(last!.nextFilter).toBeUndefined();
+		expect(invertBox().checked).toBe(false);
+		expect(box(MAGIC).checked).toBe(true);
+	});
+	it("[ISSUE-3494-ITEM-3] Show all except… with None ticked hides the rows without a value", () => {
+		const shown = () =>
+			filterSortPaginate(
+				["", "a", "b"].map((f, index) => ({ id: index.toString(), f })),
+				{
+					page: 1,
+					rows: 100,
+					quickFilter: "",
+					additionalFilters: {},
+					fieldFilter: { f: last! },
+					sort: [],
+				},
+				[{ field: "f", headerName: "F", type: "enum" }],
+			)[0].map((row) => row.f as string);
+		renderEntry({ valueType: "enum", valueData: ENUM3 });
+		fireEvent.click(box(MAGIC));
+		fireEvent.click(invertBox());
+		expect(shown()).toEqual(["a", "b"]);
+		fireEvent.click(box("a"));
+		expect(shown()).toEqual(["b"]);
+		fireEvent.click(invertBox());
+		expect(shown()).toEqual(["", "a"]);
 	});
 	it("[ISSUE-3494-ITEM-16] every checkbox of the list is named by its text", () => {
 		renderEntry({ valueType: "enum", valueData: ENUM6 });
