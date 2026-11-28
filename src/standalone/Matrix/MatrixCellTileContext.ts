@@ -12,7 +12,18 @@ export type MatrixCellTileClassKey =
 	| "corner"
 	| "overflow";
 
-export interface MatrixCellTileProps {
+/**
+ * Props of MatrixCellTile
+ * @typeParam TItem The type of the entries: MatrixTileItem, or an app's own
+ * type that extends it, e.g. with the record an entry stands for. items,
+ * onItemClick and renderItem share it, so the callbacks get the app's
+ * entries back with their own fields, typed. MatrixCellTile infers it from
+ * items; an empty array literal (`items={[]}`) infers `never`, so a handler
+ * next to one names its parameter's type.
+ */
+export interface MatrixCellTileProps<
+	TItem extends MatrixTileItem = MatrixTileItem,
+> {
 	/**
 	 * The entries in this cell. At most the first two are drawn — a cell is too
 	 * small for more, and a third entry would be unreadable.
@@ -25,8 +36,12 @@ export interface MatrixCellTileProps {
 	 * is ringed when one of them is highlighted. They cannot be clicked or dragged in the tile: to offer
 	 * that, or to show them differently, collapse them yourself and pass at
 	 * most two.
+	 *
+	 * An entry may carry fields of its own beyond MatrixTileItem's (see
+	 * TItem): the tile ignores them, and hands onItemClick and renderItem the
+	 * very objects passed here.
 	 */
-	items: MatrixTileItem[];
+	items: TItem[];
 	/**
 	 * How two entries share the cell: side by side (split) or as a diagonally
 	 * cut single box (diagonal).
@@ -65,18 +80,20 @@ export interface MatrixCellTileProps {
 	 */
 	placeholder?: React.ReactNode;
 	/**
-	 * Called with the clicked entry. In the diagonal layout the pair reports
-	 * the first entry, since the halves are not separate targets.
+	 * Called with the clicked entry: the object passed in items, with any
+	 * fields of its own. In the diagonal layout the pair reports the first
+	 * entry, since the halves are not separate targets.
 	 */
-	onItemClick?: (item: MatrixTileItem) => void;
+	onItemClick?: (item: TItem) => void;
 	/**
 	 * Wraps every rendered entry, so each one can become a drag handle without
 	 * this component knowing anything about drag & drop. A diagonal pair is one
-	 * box, so it is wrapped once, with its first entry (see pairLayout).
+	 * box, so it is wrapped once, with its first entry (see pairLayout). Called
+	 * with the entry as passed in items, and the node to wrap.
 	 * @remarks The wrapper must not clip the node (no overflow: hidden): a
 	 * clickable entry draws its focus ring just outside itself.
 	 */
-	renderItem?: (item: MatrixTileItem, node: React.ReactNode) => React.ReactNode;
+	renderItem?: (item: TItem, node: React.ReactNode) => React.ReactNode;
 	/**
 	 * CSS class to apply to root
 	 */
@@ -97,7 +114,11 @@ export interface MatrixCellTileProps {
  * of the point.
  */
 export interface MatrixCellTileContextValue {
-	/** see MatrixCellTileProps.onItemClick */
+	/**
+	 * see MatrixCellTileProps.onItemClick. Typed for any entry: the context is
+	 * not generic, and an entry calls it only with the item it was given,
+	 * which is one of the tile's items.
+	 */
 	onItemClick?: (item: MatrixTileItem) => void;
 	/** see MatrixCellTileProps.classes */
 	classes?: MatrixCellTileProps["classes"];

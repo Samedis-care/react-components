@@ -56,7 +56,9 @@ export const MatrixTilePlaceholder = styled("div", {
 	boxSizing: "border-box",
 }));
 
-const MatrixCellTile = (inProps: MatrixCellTileProps) => {
+const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
+	inProps: MatrixCellTileProps<TItem>,
+) => {
 	const props = useThemeProps({ props: inProps, name: "CcMatrixCellTile" });
 	const {
 		items,
@@ -72,7 +74,7 @@ const MatrixCellTile = (inProps: MatrixCellTileProps) => {
 	// A plain function on purpose: this is called while rendering, never passed
 	// to a memoized child, so a useCallback around it would buy nothing.
 	const wrap = (
-		item: MatrixTileItemData,
+		item: TItem,
 		node: React.ReactNode,
 		ringed = !!item.highlighted,
 	) => {
@@ -120,7 +122,11 @@ const MatrixCellTile = (inProps: MatrixCellTileProps) => {
 	// Only what an entry reads, so a consumer mapping its items fresh on every
 	// render (the normal case) does not invalidate this and re-render them.
 	const context = useMemo<MatrixCellTileContextValue>(
-		() => ({ onItemClick, classes }),
+		() => ({
+			// typed for any entry, see MatrixCellTileContextValue.onItemClick
+			onItemClick: onItemClick as MatrixCellTileContextValue["onItemClick"],
+			classes,
+		}),
 		[onItemClick, classes],
 	);
 
@@ -140,4 +146,7 @@ const MatrixCellTile = (inProps: MatrixCellTileProps) => {
 	);
 };
 
-export default React.memo(MatrixCellTile);
+// React.memo drops the generic parameter (its typing collapses TItem to
+// MatrixTileItem), so the memoized component is cast back to the generic
+// signature. Behaviour is unchanged, only the type survives.
+export default React.memo(MatrixCellTile) as typeof MatrixCellTile;

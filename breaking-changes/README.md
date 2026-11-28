@@ -75,6 +75,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [A message dialog breaks long words and wraps its buttons onto more rows](2026-11-28-message-dialogs-reflow-on-phones.md) | behavior |
 | 2026-11-28 | [DateTimeInput's touch Clear reports null, and the Clear button needs a handler](2026-11-28-date-time-input-touch-clear-reports-null.md) | behavior |
 | 2026-11-28 | [HowToBox's frame gets the `className` of `CcGroupBox`'s `defaultProps`](2026-11-28-how-to-box-frame-gets-group-box-class-name.md) | behavior, theme |
+| 2026-11-28 | [MatrixCellTile is generic in its item type](2026-11-28-matrix-cell-tile-generic-item-type.md) | type |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |
