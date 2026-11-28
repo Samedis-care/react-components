@@ -5,9 +5,11 @@ import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
 import {
 	Box,
 	Button,
+	createTheme,
 	Dialog,
 	DialogContent,
 	TextField,
+	ThemeProvider,
 	Typography,
 } from "@mui/material";
 import {
@@ -1402,6 +1404,12 @@ export const Issue3492Item1SearchKeepsControlledSelection: Story = {
 const headerOf = (root: HTMLElement, field: string) =>
 	root.querySelector<HTMLElement>(`[class~="column-header-${field}"]`)!;
 
+/** The scrolling pane: the grid's one tab stop */
+const scrollingPane = (root: HTMLElement) =>
+	Array.from(root.querySelectorAll<HTMLElement>('[role="grid"]')).find(
+		(grid) => grid.tabIndex === 0,
+	)!;
+
 const LONG_VALUE = "A very long value that needs quite a lot of room to show";
 const AUTO_FIT_COLUMNS: IDataGridColumnDef[] = [
 	{
@@ -1435,6 +1443,151 @@ const columnWidth = (root: HTMLElement, field: string) =>
 		headerOf(root, field).closest<HTMLElement>(".CcDataGrid-headerCell")!.style
 			.width,
 	);
+
+/**
+ * ISSUE-3493-ITEM-4: the columns fill the grid exactly, so nothing scrolls
+ * sideways: the empty filler column at the end is left with 0px, and it takes
+ * 0px, without the padding and border of a data cell
+ */
+export const Issue3493Item4ColumnsThatFitDoNotScrollSideways: Story = {
+	args: { columns: COLUMNS, loadData: makeLoadData() },
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const pane = scrollingPane(canvasElement);
+		const columnsWidth = () =>
+			COLUMNS.reduce(
+				(sum, column) => sum + columnWidth(canvasElement, column.field),
+				0,
+			);
+		// the first render has shared out the free width: the columns fill the
+		// scrolling pane, and the filler is left with 0px
+		await waitFor(() =>
+			expect(Math.abs(columnsWidth() - pane.clientWidth)).toBeLessThan(1),
+		);
+		await expect(pane.scrollWidth - pane.clientWidth).toBe(0);
+	},
+};
+
+/**
+ * Waits for the first render's share-out of the free width: the columns (COLUMNS)
+ * fill the scrolling pane, and the filler is left with 0px
+ */
+const columnsFill = (root: HTMLElement, pane: HTMLElement) =>
+	waitFor(() =>
+		expect(
+			Math.abs(
+				COLUMNS.reduce(
+					(sum, column) => sum + columnWidth(root, column.field),
+					0,
+				) - pane.clientWidth,
+			),
+		).toBeLessThan(1),
+	);
+
+/** The classes of the stories that drag a resize handle */
+const RESIZE_CLASSES = { columnHeaderResizer: "story-resizer" };
+
+/**
+ * ISSUE-3493-ITEM-4: a column narrowed by 10px leaves a 10px filler at the end
+ * of the rows, narrower than a cell's padding. The rows still end at the
+ * grid's edge, and so does the header.
+ */
+export const Issue3493Item4NarrowedColumnDoesNotScrollSideways: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: makeLoadData(),
+		classes: RESIZE_CLASSES,
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const pane = scrollingPane(canvasElement);
+		const header = headerOf(canvasElement, "role").closest<HTMLElement>(
+			'[role="grid"]',
+		)!;
+		await columnsFill(canvasElement, pane);
+		const before = columnWidth(canvasElement, "role");
+		const resizer = headerOf(canvasElement, "role").querySelector<HTMLElement>(
+			".story-resizer",
+		)!;
+		const { left, top } = resizer.getBoundingClientRect();
+		await userEvent.pointer([
+			{
+				keys: "[MouseLeft>]",
+				target: resizer,
+				coords: { clientX: left, clientY: top },
+			},
+			{ coords: { clientX: left - 10, clientY: top } },
+			{ keys: "[/MouseLeft]" },
+		]);
+		await waitFor(() =>
+			expect(columnWidth(canvasElement, "role")).toBe(before - 10),
+		);
+		await expect(pane.scrollWidth - pane.clientWidth).toBe(0);
+		await expect(header.scrollWidth - header.clientWidth).toBe(0);
+	},
+};
+
+/**
+ * ISSUE-3493-ITEM-4: without rows the header is the grid's scrolling pane; its
+ * columns fill it, so it doesn't scroll sideways either
+ */
+export const Issue3493Item4EmptyGridDoesNotScrollSideways: Story = {
+	args: { columns: COLUMNS, loadData: makeLoadData([]) },
+	play: async ({ canvas, canvasElement }) => {
+		await expect(
+			await canvas.findByText("The list does not contain any data."),
+		).toBeVisible();
+		const pane = scrollingPane(canvasElement);
+		await expect(pane).toContainElement(headerOf(canvasElement, "role"));
+		await columnsFill(canvasElement, pane);
+		await expect(pane.scrollWidth - pane.clientWidth).toBe(0);
+	},
+};
+
+/** A theme that pads the data and header cells and gives them side borders */
+const PADDED_CELLS_THEME = createTheme({
+	components: {
+		CcDataGrid: {
+			styleOverrides: {
+				cell: {
+					"&.CcDataGrid-dataCell": {
+						padding: 8,
+						borderWidth: "0 2px 1px 2px",
+					},
+					"&.CcDataGrid-headerCell": {
+						padding: "0 8px",
+						borderWidth: "0 2px",
+					},
+				},
+			},
+		},
+	},
+});
+const withPaddedCells = (Story: React.ComponentType) => (
+	<ThemeProvider theme={PADDED_CELLS_THEME}>
+		<Story />
+	</ThemeProvider>
+);
+
+/**
+ * ISSUE-3493-ITEM-4: a theme's padding and side borders of the data and header
+ * cells don't widen the filler: columns that fill the grid still don't scroll
+ * it sideways, and the header ends where the rows do
+ */
+export const Issue3493Item4ThemedCellsDoNotWidenTheFiller: Story = {
+	args: { columns: COLUMNS, loadData: makeLoadData() },
+	decorators: [withPaddedCells],
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const pane = scrollingPane(canvasElement);
+		const header = headerOf(canvasElement, "role").closest<HTMLElement>(
+			'[role="grid"]',
+		)!;
+		await columnsFill(canvasElement, pane);
+		await expect(pane.scrollWidth - pane.clientWidth).toBe(0);
+		await expect(header.scrollWidth - header.clientWidth).toBe(0);
+	},
+};
 
 /**
  * ISSUE-3493-ITEM-5: a double click on a resize handle fits the column to its

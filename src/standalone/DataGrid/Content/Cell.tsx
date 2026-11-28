@@ -79,6 +79,9 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 
 	const column: IDataGridColumnDef | undefined =
 		columns[columnIndex - (disableSelection ? 0 : 1)];
+	// the empty column after the last one, which takes the width the columns
+	// leave (see Content)
+	const isFiller = columnIndex === columns.length + (disableSelection ? 0 : 1);
 
 	// the label of the row's checkbox, for a control in one of the row's cells; only
 	// computed once a cell asks for it (useRowLabel)
@@ -95,8 +98,8 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 	let content: React.ReactNode = null;
 	if (rowIndex === 0 && columnIndex === 0 && !disableSelection) {
 		if (enableSelectAll) content = <SelectAllHeader />;
-	} else if (columnIndex === columns.length + (disableSelection ? 0 : 1)) {
-		content = <React.Fragment />; // remaining width filler
+	} else if (isFiller) {
+		content = <React.Fragment />;
 	} else if (rowIndex === 0) {
 		// header
 		content = <ColumnHeader column={column} />;
@@ -166,6 +169,7 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 						? "CcDataGrid-rowEven"
 						: "CcDataGrid-rowOdd"),
 				props.rowIndex !== 0 && column && `column-${column.field}`,
+				isFiller && "CcDataGrid-fillerCell",
 				(hover == rowIndex ||
 					isSelected(
 						state.selectAll,

@@ -1377,6 +1377,14 @@ export const DataGridColumnHeaderContentWrapper: React.ComponentType<
 	},
 }));
 
+/**
+ * Theme slot `cell`: every cell of the grid's body, header cells included.
+ * State classes: `CcDataGrid-headerCell` (the header row),
+ * `CcDataGrid-dataCell` (the other rows), `CcDataGrid-rowEven` /
+ * `CcDataGrid-rowOdd`, `CcDataGrid-dataCellSelected` (a hovered or selected
+ * row) and `CcDataGrid-fillerCell` (the empty column after the last one, which
+ * takes the width the columns leave).
+ */
 export const DataGridCell: React.ComponentType<
 	React.HTMLAttributes<HTMLDivElement>
 > = styled("div", { name: "CcDataGrid", slot: "cell" })(({ theme }) => ({
@@ -1405,6 +1413,16 @@ export const DataGridCell: React.ComponentType<
 		backgroundColor: theme.palette.action.hover,
 		color: theme.palette.getContrastText(theme.palette.background.paper),
 	},
+	// the filler is exactly as wide as the width it is given, 0px included, so
+	// columns that fill the grid don't scroll it sideways: no padding and no
+	// left or right border, also over a theme's data or header cell styles. It
+	// keeps the row's background and bottom border
+	"&.CcDataGrid-dataCell.CcDataGrid-fillerCell, &.CcDataGrid-headerCell.CcDataGrid-fillerCell":
+		{
+			padding: 0,
+			borderLeftWidth: 0,
+			borderRightWidth: 0,
+		},
 }));
 
 export const DataGridColumnHeaderFilterPopup = styled(Grid, {

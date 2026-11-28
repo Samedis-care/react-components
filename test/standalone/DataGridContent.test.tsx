@@ -888,6 +888,52 @@ describe("Cell: ARIA structure", () => {
 	});
 });
 
+describe("Cell: the filler column", () => {
+	/** the classes a theme styles a row's cells by */
+	const rowClasses = (cell: HTMLElement) =>
+		[
+			"probe-cell",
+			"CcDataGrid-dataCell",
+			"CcDataGrid-headerCell",
+			"CcDataGrid-rowEven",
+			"CcDataGrid-rowOdd",
+			"CcDataGrid-dataCellSelected",
+		].filter((name) => cell.classList.contains(name));
+
+	it("[ISSUE-3493-ITEM-4] the empty column after the last one is marked as the filler and styled as its row, so a theme's row styles reach the grid's edge", async () => {
+		const { container } = render(<Grid />);
+		await screen.findByText("Alice");
+		await sized();
+		const fillers = Array.from(
+			container.querySelectorAll<HTMLElement>(".CcDataGrid-fillerCell"),
+		);
+		// one in the header row and one in each of the three data rows
+		expect(fillers).toHaveLength(4);
+		for (const filler of fillers) {
+			expect(filler).toBeEmptyDOMElement();
+			expect(filler).not.toHaveAttribute("data-field");
+		}
+		const headerFiller = fillers.find((filler) =>
+			filler.classList.contains("CcDataGrid-headerCell"),
+		)!;
+		expect(rowClasses(headerFiller)).toEqual([
+			"probe-cell",
+			"CcDataGrid-headerCell",
+		]);
+
+		fireEvent.click(rowCheckbox(container, "Bob")!);
+		for (const name of ["Alice", "Bob"]) {
+			const cells = rowCells(container, name);
+			const filler = cells[cells.length - 1];
+			expect(filler).toHaveClass("CcDataGrid-fillerCell");
+			expect(rowClasses(filler)).toEqual(rowClasses(cellOf(container, name)));
+		}
+		expect(rowClasses(rowCells(container, "Bob").at(-1)!)).toContain(
+			"CcDataGrid-dataCellSelected",
+		);
+	});
+});
+
 describe("Cell: content that updates its row (DataGridUpdateRowContext)", () => {
 	/** A control in a cell that renames its row, as a saved inline edit does */
 	const Rename = (props: { id: string }) => {
