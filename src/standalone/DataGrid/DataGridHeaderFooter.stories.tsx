@@ -267,8 +267,8 @@ const FAILING: IDataGridExporter<unknown> = {
 
 /**
  * ISSUE-3495-ITEM-14: by keyboard, a failed export keeps focus on its entry,
- * Enter on the failed entry turns it back to idle with focus on it, and Escape
- * still closes the menu
+ * Enter on the failed entry requests the export again (ISSUE-3495-ITEM-27) with
+ * focus on it, and Escape still closes the menu
  */
 export const Issue3495Item14FailedExportKeepsFocus: Story = {
 	args: {
@@ -290,7 +290,10 @@ export const Issue3495Item14FailedExportKeepsFocus: Story = {
 		await expect(entry).toHaveAccessibleName("Export failed");
 		await expect(entry).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
-		await expect(entry).toHaveAccessibleName("Excel");
+		await expect(entry).toHaveAccessibleName("Exporting…");
+		await expect(entry).toHaveFocus();
+		await waitFor(() => expect(args.onError).toHaveBeenCalledTimes(2));
+		await expect(entry).toHaveAccessibleName("Export failed");
 		await expect(entry).toHaveFocus();
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(button).toHaveFocus());
@@ -325,6 +328,88 @@ export const Issue3495Item14DownloadByKeyboard: Story = {
 		await expect(onDownload).toHaveBeenCalledWith("file.xlsx", undefined);
 		await expect(entry).toHaveAccessibleName("Excel");
 		await expect(entry).toHaveFocus();
+	},
+};
+
+/** How often FAILS_ONCE was asked for an export (reset before each story) */
+let failsOnceRequests = 0;
+
+/**
+ * An exporter whose first request fails after 100ms, with a reason longer than
+ * its labels; the next ones succeed
+ */
+const FAILS_ONCE: IDataGridExporter<unknown> = {
+	...EXCEL,
+	id: "fails-once",
+	onRequest: () => {
+		const first = failsOnceRequests++ === 0;
+		return new Promise((resolve, reject) =>
+			setTimeout(
+				() =>
+					first
+						? reject(new Error("The export service did not answer."))
+						: resolve("file.xlsx"),
+				100,
+			),
+		);
+	},
+};
+
+/**
+ * ISSUE-3495-ITEM-27: a failed export says why below its label, which describes
+ * the entry and wraps at the menu's width, and Enter on it requests the export
+ * again
+ */
+export const Issue3495Item27FailedExportSaysWhyAndRetries: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadPeople,
+		exporters: [FAILS_ONCE],
+		onError: fn(),
+	},
+	beforeEach: () => {
+		failsOnceRequests = 0;
+	},
+	parameters: {
+		a11y: { test: "error", context: { include: ["[role=menu]"] } },
+	},
+	play: async ({ args, canvas }) => {
+		const body = within(document.body);
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		canvas.getByRole("button", { name: "Export" }).focus();
+		await userEvent.keyboard("{Enter}");
+		const entry = await body.findByRole("menuitem", { name: "Excel" });
+		await waitFor(() => expect(entry).toHaveFocus());
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(entry).toHaveAccessibleName("Export failed"));
+		await expect(args.onError).toHaveBeenCalledOnce();
+		await expect(entry).toHaveAccessibleDescription(
+			"The export service did not answer.",
+		);
+		const reason = document.getElementById(
+			entry.getAttribute("aria-describedby")!,
+		)!;
+		await expect(entry).toContainElement(reason);
+		await expect(reason).toBeVisible();
+		// it wraps rather than widening the menu, which keeps its position
+		await expect(reason.getBoundingClientRect().height).toBeGreaterThan(
+			1.5 * parseFloat(getComputedStyle(reason).lineHeight),
+		);
+		// the icon stays beside the label, at the top of the entry
+		const label = document.getElementById(
+			entry.getAttribute("aria-labelledby")!,
+		)!;
+		const icon = entry.querySelector("svg")!;
+		await expect(
+			Math.abs(
+				icon.getBoundingClientRect().top - label.getBoundingClientRect().top,
+			),
+		).toBeLessThanOrEqual(1);
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(entry).toHaveAccessibleName("Download"));
+		await expect(entry).toHaveFocus();
+		await expect(entry).not.toHaveAttribute("aria-describedby");
+		await expect(reason).not.toBeInTheDocument();
 	},
 };
 

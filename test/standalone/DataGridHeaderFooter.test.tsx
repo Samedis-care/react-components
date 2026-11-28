@@ -1098,11 +1098,12 @@ describe("export", () => {
 	it("[ISSUE-3495-ITEM-15] an export that fails after the menu was closed is announced, and the status empties once the failed entry is clicked", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const request = deferred<unknown>();
-		render(
-			<Grid
-				exporters={[makeExporter({ onRequest: vi.fn(() => request.promise) })]}
-			/>,
-		);
+		// the click on the failed entry requests it again (ISSUE-3495-ITEM-27)
+		const onRequest = vi
+			.fn<IDataGridExporter<unknown>["onRequest"]>()
+			.mockReturnValueOnce(request.promise)
+			.mockReturnValue(new Promise(() => {}));
+		render(<Grid exporters={[makeExporter({ onRequest })]} />);
 		await idle();
 		await openMenu("Export", "Excel");
 		await screen.findByRole("menuitem", { name: "Working" });
@@ -1115,18 +1116,342 @@ describe("export", () => {
 			request.reject(new Error("export failed"));
 			await request.promise.catch(() => {});
 		});
-		expect(regions.map((region) => region.textContent)).toContain("Failed");
+		// the error label and the error's message (ISSUE-3495-ITEM-27)
+		expect(regions.map((region) => region.textContent)).toContain(
+			"Failed export failed",
+		);
 		await openMenu("Export", "Failed");
 		expect(
-			await screen.findByRole("menuitem", { name: "Excel" }),
+			await screen.findByRole("menuitem", { name: "Working" }),
 		).toBeInTheDocument();
 		// the status outside the menu, and the one inside the open menu
-		expect(regions.map((region) => region.textContent)).not.toContain("Failed");
+		expect(
+			regions.some((region) => region.textContent?.includes("Failed")),
+		).toBe(false);
 		expect(
 			screen
 				.getAllByRole("status")
 				.some((region) => region.textContent?.includes("Failed")),
 		).toBe(false);
+	});
+
+	/** requests the export and closes the menu once the entry shows `label` */
+	const exportUntil = async (label: string) => {
+		await openMenu("Export", "Excel");
+		await screen.findByRole("menuitem", { name: label });
+		fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+		await waitFor(() =>
+			expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+		);
+	};
+
+	/** what the export menu's status regions say */
+	const statusTexts = () =>
+		screen.getAllByRole("status").map((region) => region.textContent);
+
+	it("[ISSUE-3495-ITEM-27] a ready export goes back to idle once the search changes, and a click then requests the export of the new search", async () => {
+		const exporter = makeExporter();
+		render(<Grid exporters={[exporter]} />);
+		await idle();
+		await exportUntil("Ready");
+		typeSearch("bob");
+		expect(statusTexts()).not.toContain("Ready");
+		await openMenu("Export", "Excel");
+		await screen.findByRole("menuitem", { name: "Ready" });
+		expect(
+			vi.mocked(exporter.onRequest).mock.calls.map((call) => call[0]),
+		).toEqual(["", "bob"]);
+		expect(exporter.onDownload).not.toHaveBeenCalled();
+	});
+
+	it.each<[string, () => void]>([
+		[
+			"a column filter",
+			() =>
+				probe!.setColumnState((p) => ({
+					...p,
+					name: { ...p.name, filter: NAME_FILTER },
+				})),
+		],
+		[
+			"the sort",
+			() =>
+				probe!.setColumnState((p) => ({
+					...p,
+					role: { ...p.role, sort: -1, sortOrder: 0 },
+				})),
+		],
+		[
+			"the filter bar's custom data",
+			() => probe!.setState((p) => ({ ...p, customData: { role: "user" } })),
+		],
+		[
+			"the shown columns",
+			() =>
+				probe!.setState((p) => ({
+					...p,
+					columnHidden: { ...p.columnHidden, role: true },
+				})),
+		],
+		[
+			"the pinned columns",
+			// the first column: the order stays, onRequest gets it locked
+			() =>
+				probe!.setState((p) => ({
+					...p,
+					columnPinned: { ...p.columnPinned, name: true },
+				})),
+		],
+	])(
+		"[ISSUE-3495-ITEM-27] a ready export goes back to idle once %s changes",
+		async (_change, change) => {
+			const exporter = makeExporter();
+			render(<Grid exporters={[exporter]} />);
+			await idle();
+			await exportUntil("Ready");
+			act(change);
+			await openMenu("Export");
+			expect(
+				await screen.findByRole("menuitem", { name: "Excel" }),
+			).toBeInTheDocument();
+		},
+	);
+
+	it("[ISSUE-3495-ITEM-27] a ready export stays ready while the grid shows the same query: after a Refresh, a forceRefreshToken reload, and with new definitions of the same columns", async () => {
+		const exporter = makeExporter();
+		const loadData = loadSpy();
+		const { rerender } = render(
+			<Grid exporters={[exporter]} loadData={loadData} />,
+		);
+		await idle();
+		await exportUntil("Ready");
+		await openMenu("Reset", "Refresh");
+		await idle();
+		const loads = loadData.mock.calls.length;
+		rerender(
+			<Grid
+				exporters={[exporter]}
+				loadData={loadData}
+				forceRefreshToken={"reload"}
+				columns={COLUMNS.map((column) => ({ ...column }))}
+			/>,
+		);
+		// past the reload's debounce
+		await waitFor(
+			() => expect(loadData.mock.calls.length).toBeGreaterThan(loads),
+			{
+				timeout: 3000,
+			},
+		);
+		await idle();
+		await openMenu("Export");
+		expect(
+			await screen.findByRole("menuitem", { name: "Ready" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3495-ITEM-27] a dropped export stays dropped when the search changes back", async () => {
+		render(<Grid exporters={[makeExporter()]} />);
+		await idle();
+		await exportUntil("Ready");
+		typeSearch("bob");
+		typeSearch("");
+		await openMenu("Export");
+		expect(
+			await screen.findByRole("menuitem", { name: "Excel" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3495-ITEM-27] an export whose search changes while it runs is dropped: the entry is idle at once, and its result neither turns it ready nor downloads", async () => {
+		const request = deferred<unknown>();
+		const exporter = makeExporter({
+			onRequest: vi.fn(() => request.promise),
+			autoDownload: true,
+		});
+		render(<Grid exporters={[exporter]} />);
+		await idle();
+		await exportUntil("Working");
+		typeSearch("bob");
+		await act(async () => {
+			request.resolve({ file: 1 });
+			await request.promise;
+		});
+		expect(exporter.onDownload).not.toHaveBeenCalled();
+		expect(statusTexts()).not.toContain("Ready");
+		await openMenu("Export");
+		expect(
+			await screen.findByRole("menuitem", { name: "Excel" }),
+		).toBeInTheDocument();
+	});
+
+	it.each<[string, (first: ReturnType<typeof deferred<unknown>>) => void]>([
+		["result", (first) => first.resolve({ file: "all" })],
+		["failure", (first) => first.reject(new Error("Server down"))],
+	])(
+		"[ISSUE-3495-ITEM-27] the %s of a dropped export does not replace the export requested after it",
+		async (_outcome, settleFirst) => {
+			vi.spyOn(console, "error").mockImplementation(() => {});
+			const first = deferred<unknown>();
+			const second = deferred<unknown>();
+			const onRequest = vi
+				.fn<IDataGridExporter<unknown>["onRequest"]>()
+				.mockReturnValueOnce(first.promise)
+				.mockReturnValueOnce(second.promise);
+			const onDownload = vi.fn();
+			render(<Grid exporters={[makeExporter({ onRequest, onDownload })]} />);
+			await idle();
+			await exportUntil("Working");
+			typeSearch("bob");
+			await exportUntil("Working");
+			await act(async () => {
+				settleFirst(first);
+				await first.promise.catch(() => {});
+			});
+			await openMenu("Export");
+			expect(
+				await screen.findByRole("menuitem", { name: "Working" }),
+			).toBeInTheDocument();
+			await act(async () => {
+				second.resolve({ file: "bob" });
+				await second.promise;
+			});
+			fireEvent.click(await screen.findByRole("menuitem", { name: "Ready" }));
+			expect(onDownload).toHaveBeenCalledExactlyOnceWith(
+				{ file: "bob" },
+				undefined,
+			);
+		},
+	);
+
+	it("[ISSUE-3495-ITEM-27] the failure of an export dropped while it runs is reported, but not shown", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const error = new Error("Server down");
+		const onError = vi.fn();
+		const request = deferred<unknown>();
+		render(
+			<Grid
+				exporters={[makeExporter({ onRequest: vi.fn(() => request.promise) })]}
+				onError={onError}
+			/>,
+		);
+		await idle();
+		await exportUntil("Working");
+		typeSearch("bob");
+		await act(async () => {
+			request.reject(error);
+			await request.promise.catch(() => {});
+		});
+		expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+		expect(statusTexts().some((text) => text?.includes("Failed"))).toBe(false);
+		await openMenu("Export");
+		expect(
+			await screen.findByRole("menuitem", { name: "Excel" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3495-ITEM-27] a failed export says why: the error's message describes the entry and is announced with the error label", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const error = new Error("Server down");
+		const onError = vi.fn();
+		render(
+			<Grid
+				exporters={[
+					makeExporter({ onRequest: vi.fn(() => Promise.reject(error)) }),
+				]}
+				onError={onError}
+			/>,
+		);
+		await idle();
+		await openMenu("Export", "Excel");
+		const failed = await screen.findByRole("menuitem", { name: "Failed" });
+		expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+		expect(failed).toHaveAccessibleDescription("Server down");
+		// shown below the label, not only to assistive technology
+		expect(
+			within(failed)
+				.getAllByText("Server down")
+				.some((element) => !element.closest("[role=status]")),
+		).toBe(true);
+		// the status inside the menu and the one beside it (hidden while the
+		// menu is open)
+		const announced = screen
+			.getAllByRole("status", { hidden: true })
+			.filter((region) => region.textContent?.includes("Failed"));
+		expect(announced).toHaveLength(2);
+		for (const region of announced)
+			expect(region).toHaveTextContent("Failed Server down");
+	});
+
+	it.each<[string, unknown]>([
+		["an error without a message", new Error("")],
+		["a value that is no error", undefined],
+	])(
+		"[ISSUE-3495-ITEM-27] a failed export whose request rejects with %s shows the error label alone",
+		async (_kind, reason) => {
+			vi.spyOn(console, "error").mockImplementation(() => {});
+			render(
+				<Grid
+					exporters={[
+						makeExporter({
+							onRequest: vi.fn(() =>
+								// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test
+								Promise.reject(reason),
+							),
+						}),
+					]}
+				/>,
+			);
+			await idle();
+			await openMenu("Export", "Excel");
+			const failed = await screen.findByRole("menuitem", { name: "Failed" });
+			expect(failed).not.toHaveAttribute("aria-describedby");
+			// the label, and the label in the status inside the entry
+			expect(failed).toHaveTextContent(/^FailedFailed$/);
+			expect(
+				screen
+					.getAllByRole("status", { hidden: true })
+					.map((region) => region.textContent)
+					.filter(Boolean),
+			).toEqual(["Failed", "Failed"]);
+		},
+	);
+
+	it("[ISSUE-3495-ITEM-27] an export whose onRequest throws at once shows the failure", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const onError = vi.fn();
+		const onRequest = vi.fn(() => {
+			throw new Error("Bad query");
+		});
+		render(
+			<Grid exporters={[makeExporter({ onRequest })]} onError={onError} />,
+		);
+		await idle();
+		await openMenu("Export", "Excel");
+		const failed = await screen.findByRole("menuitem", { name: "Failed" });
+		expect(failed).toHaveAccessibleDescription("Bad query");
+		expect(onError).toHaveBeenCalledOnce();
+	});
+
+	it("[ISSUE-3495-ITEM-27] a click on a failed export requests it again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const onRequest = vi
+			.fn<IDataGridExporter<unknown>["onRequest"]>()
+			.mockRejectedValueOnce(new Error("Server down"))
+			.mockResolvedValueOnce({ file: 2 });
+		const onDownload = vi.fn();
+		render(<Grid exporters={[makeExporter({ onRequest, onDownload })]} />);
+		await idle();
+		await openMenu("Export", "Excel");
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Failed" }));
+		const ready = await screen.findByRole("menuitem", { name: "Ready" });
+		expect(onRequest).toHaveBeenCalledTimes(2);
+		expect(onRequest.mock.calls[1]).toEqual(onRequest.mock.calls[0]);
+		expect(ready).not.toHaveAttribute("aria-describedby");
+		expect(statusTexts().some((text) => text?.includes("Server down"))).toBe(
+			false,
+		);
+		fireEvent.click(ready);
+		expect(onDownload).toHaveBeenCalledExactlyOnceWith({ file: 2 }, undefined);
 	});
 });
 

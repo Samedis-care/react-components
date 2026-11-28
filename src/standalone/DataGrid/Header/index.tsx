@@ -54,6 +54,13 @@ export interface IDataGridHeaderProps {
  * When the user clicks on the ready export onDownload will be called with
  * the data from the return value of onRequest. The methods are separated
  * due to popup blocker issues.
+ *
+ * What an entry holds is for the query the grid shows: once the search, a
+ * column filter, the sort, the custom data or the shown columns (their order,
+ * pinned or not) change, a running request is dropped (its result is ignored;
+ * a failure still goes to DataGridProps.onError) and a ready or failed entry
+ * shows getLabel again, so a click requests the export of the new query.
+ * Closing the export menu and a reload keep it.
  */
 export interface IDataGridExporter<T> {
 	/**
@@ -84,9 +91,11 @@ export interface IDataGridExporter<T> {
 	 */
 	getReadyLabel: () => string;
 	/**
-	 * The label of the export menu entry if an error occurs in onRequest. A
-	 * polite status region announces it once the export failed, also while the
-	 * export menu is closed.
+	 * The label of the export menu entry if an error occurs in onRequest. Below
+	 * it the entry shows the error's message, if it has one, which also
+	 * describes the entry (aria-describedby). A polite status region announces
+	 * the label and the message once the export failed, also while the export
+	 * menu is closed. A click on the failed entry requests the export again.
 	 */
 	getErrorLabel: () => string;
 	/**
@@ -96,6 +105,8 @@ export interface IDataGridExporter<T> {
 	 * @param fieldFilter Field specific filters
 	 * @param sort The sort settings
 	 * @param column The currently visible columns in correct order
+	 * @returns The data onDownload gets. Reject with an error whose message is
+	 *          meant for the user: the failed entry shows it (see getErrorLabel)
 	 */
 	onRequest: (
 		quickFilter: string,
