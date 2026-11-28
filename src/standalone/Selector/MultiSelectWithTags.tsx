@@ -97,6 +97,8 @@ export type MultiSelectWithTagsProps<
 	loadDataOptions: BaseSelectorLoadHandler<DataT>;
 	/**
 	 * Search callback which is called to load available group entries
+	 * @remarks Called with the search text and the switch state (`displaySwitch`), like
+	 * `loadDataOptions`: toggling the switch loads the options of both fields again.
 	 */
 	loadGroupOptions: BaseSelectorLoadHandler<GroupT>;
 	/**
@@ -232,6 +234,10 @@ const MultiSelectWithTags = <
 		() => rootRef.current?.ownerDocument.getElementById(groupFieldId) ?? null,
 		[groupFieldId],
 	);
+	// autoFocus applies when the control mounts: the group field remounts later (its
+	// refreshToken, after a group pick or a switch toggle) and must not take focus then
+	const [groupAutoFocus, setGroupAutoFocus] = useState(!!autoFocus);
+	useEffect(() => setGroupAutoFocus(false), []);
 
 	// remove selected groups if an item has been unselected
 	useEffect(() => {
@@ -380,7 +386,9 @@ const MultiSelectWithTags = <
 				autocompleteId={groupFieldId}
 				selected={null}
 				onSelect={handleGroupSelect}
-				refreshToken={selectedGroups.length.toString()}
+				// the switch filters the group options too, so toggling it reloads them, as it
+				// reloads the data field's
+				refreshToken={`${selectedGroups.length} ${switchValue}`}
 				onLoad={loadGroupOptionsAndProcess}
 				disabled={disabled}
 				disableSearch={loadingGroupRecords}
@@ -392,7 +400,7 @@ const MultiSelectWithTags = <
 				forceQuery={forceQuery}
 				startTypingToSearchText={startTypingToSearchText}
 				lru={lruGroup}
-				autoFocus={autoFocus}
+				autoFocus={groupAutoFocus}
 			/>
 			<Box sx={{ pt: 3 }}>
 				<MultiSelectWithoutGroup<DataT>

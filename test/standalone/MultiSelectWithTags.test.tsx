@@ -66,6 +66,8 @@ const GROUPS: BaseSelectorData[] = [
 const groupEntries = (group: BaseSelectorData) =>
 	group.value === "g-red" ? [APPLE, CHERRY] : [BANANA];
 
+const optionTexts = () =>
+	screen.queryAllByRole("option").map((option) => option.textContent ?? "");
 const values = (spy: { mock: { calls: unknown[][] } }) =>
 	spy.mock.calls.map((call) =>
 		(call[0] as MultiSelectorData[]).map((entry) => entry.value),
@@ -191,6 +193,69 @@ describe("MultiSelectWithTags bugs", () => {
 		await flush();
 		expect(groupField()).toBeDisabled();
 		expect(dataField()).toBeDisabled();
+	});
+	it("[ISSUE-3488-ITEM-12] reloads the group options when the switch is toggled", async () => {
+		const loadGroupOptions = vi.fn<BaseSelectorLoadHandler<BaseSelectorData>>(
+			(_query, switchValue) => ({
+				options: switchValue ? GROUPS : GROUPS.slice(0, 1),
+			}),
+		);
+		const { container } = renderUi(
+			<Host
+				displaySwitch
+				switchLabel="Show all groups"
+				loadGroupOptions={loadGroupOptions}
+			/>,
+		);
+		await flush();
+		const checkbox = container.querySelector("input[type=checkbox]");
+		if (!checkbox) throw new Error("no switch");
+		fireEvent.click(checkbox);
+		await flush();
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Red fruits", "Yellow fruits"]);
+	});
+	it("[ISSUE-3488-ITEM-12] reloads the group options without the switch's filter when the switch is hidden", async () => {
+		const loadGroupOptions = vi.fn<BaseSelectorLoadHandler<BaseSelectorData>>(
+			(_query, switchValue) => ({
+				options: switchValue ? GROUPS : GROUPS.slice(0, 1),
+			}),
+		);
+		const ui = (show: boolean) => (
+			<ThemeProvider theme={createTheme()}>
+				<Host
+					{...(show
+						? { displaySwitch: true as const, switchLabel: "Show all groups" }
+						: { displaySwitch: false as const })}
+					loadGroupOptions={loadGroupOptions}
+				/>
+			</ThemeProvider>
+		);
+		const { rerender } = render(ui(true));
+		await flush();
+		fireEvent.click(screen.getByRole("switch", { name: "Show all groups" }));
+		await flush();
+		expect(loadGroupOptions).toHaveBeenLastCalledWith("", true);
+
+		rerender(ui(false));
+		await flush();
+
+		expect(loadGroupOptions).toHaveBeenLastCalledWith("", false);
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Red fruits"]);
+	});
+	it("[ISSUE-3488-ITEM-12] with autoFocus, focuses the group field at mount and leaves focus on the switch when it is toggled", async () => {
+		renderUi(<Host autoFocus displaySwitch switchLabel="Show all groups" />);
+		await flush();
+		expect(groupField()).toHaveFocus();
+
+		const toggle = screen.getByRole("switch", { name: "Show all groups" });
+		act(() => toggle.focus());
+		fireEvent.click(toggle);
+		await flush();
+
+		expect(toggle).toBeChecked();
+		expect(toggle).toHaveFocus();
 	});
 	it("[ISSUE-3488-ITEM-27] marks the control busy while a group loads", async () => {
 		const gate = deferred<MultiSelectorData[]>();
