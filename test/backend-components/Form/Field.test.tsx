@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
-import { act } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import FormField, {
 	FormFieldContextType,
 	useFormFieldContext,
 } from "../../../src/backend-components/Form/Field";
 import {
 	ModelDataTypeStringRendererMUI,
+	ModelFieldDefinitionUnknown,
 	ModelRenderParams,
 } from "../../../src/backend-integration";
 import {
@@ -75,5 +76,43 @@ describe("FormField: FormFieldContext", () => {
 			value: "Edited",
 			initialValue: "C1",
 		});
+	});
+});
+
+describe("FormField: overrides", () => {
+	it("[ISSUE-3501-ITEM-24] a function override that changes its argument does not change the model", async () => {
+		const model = makeModel();
+		const mutate = (original: ModelFieldDefinitionUnknown) => {
+			original.getLabel = () => "Company name";
+			return original;
+		};
+		const sink: Sink = {};
+		mountForm(
+			model,
+			capture(sink, () => <FormField name={"title"} overrides={mutate} />),
+		);
+		await loaded(sink);
+		expect(screen.getByLabelText(/Company name/)).toBeTruthy();
+		expect(model.fields.title.getLabel()).toBe("Title");
+	});
+
+	it("[ISSUE-3501-ITEM-24] a FormField rendered after one whose function override changes its argument keeps the model's label", async () => {
+		const mutate = (original: ModelFieldDefinitionUnknown) => {
+			original.getLabel = () => "Company name";
+			return original;
+		};
+		const sink: Sink = {};
+		mountForm(
+			makeModel(),
+			capture(sink, () => (
+				<>
+					<FormField name={"title"} overrides={mutate} />
+					<FormField name={"title"} />
+				</>
+			)),
+		);
+		await loaded(sink);
+		expect(screen.getAllByLabelText(/Company name/)).toHaveLength(1);
+		expect(screen.getAllByLabelText(/Title/)).toHaveLength(1);
 	});
 });
