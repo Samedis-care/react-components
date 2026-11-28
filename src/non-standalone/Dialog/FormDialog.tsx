@@ -11,7 +11,7 @@ import { IDialogConfigForm } from "./Types";
 import useRefState from "../../utils/useRefState";
 import { dialogButtonClose } from "./dialogButtonClose";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
-import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import ReflowDialog from "../../utils/internal/ReflowDialog";
 import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import { useReportButtonError } from "./useReportButtonError";
 
@@ -54,7 +54,7 @@ const FormDialogRaw = (props: IDialogConfigForm) => {
 	);
 
 	return (
-		<ForcedColorsEdgeDialog
+		<ReflowDialog
 			open={true}
 			onClose={removeDialog}
 			aria-labelledby={titleId}
@@ -112,7 +112,7 @@ const FormDialogRaw = (props: IDialogConfigForm) => {
 					</FocusRingButton>
 				))}
 			</DialogActions>
-		</ForcedColorsEdgeDialog>
+		</ReflowDialog>
 	);
 };
 
@@ -140,6 +140,11 @@ const FormDialogRaw = (props: IDialogConfigForm) => {
  * scroll, the area is a tab stop before the inputs, so keyboard users can scroll it with the
  * arrow, page, Home and End keys, and a region named by the title. Content that fits adds no
  * tab stop.
+ *
+ * In a narrow dialog (a phone, or a window zoomed to 400%) a word longer than its line (a
+ * URL, a long compound word) breaks in the title, the message and the button labels, and
+ * buttons that do not fit in one row wrap onto further rows. The inputs keep their own
+ * layout.
  *
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,

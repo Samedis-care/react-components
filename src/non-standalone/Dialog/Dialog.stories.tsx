@@ -7,9 +7,11 @@ import {
 	Button,
 	createTheme,
 	Dialog,
+	dialogActionsClasses,
 	DialogContent,
 	dialogContentClasses,
 	DialogContentText,
+	dialogTitleClasses,
 	getContrastRatio,
 	IconButton,
 	Paper,
@@ -1889,6 +1891,205 @@ export const Issue3497Item34UntitledDialogDoesNotScroll: StoryObj<DialogTitleArg
 			}).toEqual({ lineBelowControls: true, paperScrolls: false });
 		},
 	};
+
+// ─── Navigation ──────────────────────────────────────────────────────────────
+
+export const Issue3497Item23NoSidewaysScrollOnPhone: StoryObj = {
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-23: at 320px a long unbroken word in the message (a URL in an error) and three long button labels (an app's TOTP result texts in German) make the dialog content and the action row scroll sideways.",
+			},
+		},
+	},
+	render: () => (
+		<Opener
+			label="Open"
+			dialog={
+				<InfoDialog
+					title="Fehler"
+					message="GET https://api.example.com/api/v4/tenants/5f8d0a1b2c3d4e5f6a7b8c9d/documents/5f8d0a1b2c3d4e5f6a7b8c9e/versions/latest/download failed"
+					buttons={[
+						{ text: "Download", dontClose: true },
+						{ text: "In die Zwischenablage kopieren", dontClose: true },
+						{ text: "Schließen", autoFocus: true },
+					]}
+				/>
+			}
+		/>
+	),
+	play: async ({ canvas }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Open" }));
+		const dialog = await page().findByRole("dialog", { name: "Fehler" });
+		const overflow = (selector: string) => {
+			const el = dialog.querySelector<HTMLElement>(selector);
+			if (!el) return "missing";
+			return el.scrollWidth > el.clientWidth
+				? `${el.scrollWidth} > ${el.clientWidth}`
+				: "fits";
+		};
+		await expect({
+			content: overflow(".MuiDialogContent-root"),
+			actions: overflow(".MuiDialogActions-root"),
+		}).toEqual({ content: "fits", actions: "fits" });
+	},
+};
+
+const URL_MESSAGE =
+	"GET https://api.example.com/api/v4/tenants/5f8d0a1b2c3d4e5f6a7b8c9d/documents/5f8d0a1b2c3d4e5f6a7b8c9e/versions/latest/download failed";
+
+/**
+ * Dialogs of each kind with a long word in the title and a URL in the
+ * message, which ISSUE-3497-ITEM-23 reflows at 320px
+ */
+const phoneDialogs = [
+	{
+		opener: "Open error",
+		title: "Hochfrequenzchirurgiegerät",
+		dialog: (
+			<ErrorDialog
+				title="Hochfrequenzchirurgiegerät"
+				message={URL_MESSAGE}
+				buttons={[
+					{ text: "Download", dontClose: true },
+					{ text: "In die Zwischenablage kopieren", dontClose: true },
+					{ text: "Schließen", autoFocus: true },
+				]}
+			/>
+		),
+	},
+	{
+		opener: "Open input",
+		title: "Gerätebezeichnungsänderung",
+		dialog: (
+			<InputDialog
+				title="Gerätebezeichnungsänderung"
+				message={URL_MESSAGE}
+				textButtonYes="Umbenennen"
+				textButtonNo="Abbrechen"
+				textFieldLabel="Name"
+				textFieldValidator={validateName}
+				handlerButtonYes={noop}
+				handlerButtonNo={noop}
+			/>
+		),
+	},
+	{
+		opener: "Open form",
+		title: "Wartungsprotokolldateiexport",
+		dialog: (
+			<FormDialog
+				title="Wartungsprotokolldateiexport"
+				message={URL_MESSAGE}
+				inputs={<TextField label="Dateiname" fullWidth />}
+				buttons={[
+					{ text: "Exportieren", autoFocus: true },
+					{ text: "Abbrechen", color: "secondary" },
+				]}
+			/>
+		),
+	},
+];
+
+const PhoneDialogOpeners = () => (
+	<Stack spacing={1}>
+		{phoneDialogs.map((entry) => (
+			<Opener key={entry.opener} label={entry.opener} dialog={entry.dialog} />
+		))}
+	</Stack>
+);
+
+/** "fits", or the width of the content of `element` over its own */
+const sidewaysOf = (element: Element | null) => {
+	if (!element) return "missing";
+	return element.scrollWidth > element.clientWidth
+		? `${element.scrollWidth} > ${element.clientWidth}`
+		: "fits";
+};
+
+/** The number of lines the label of `button` takes */
+const labelLinesOf = (button: Element) => {
+	const range = document.createRange();
+	let lines = 0;
+	for (const node of Array.from(button.childNodes)) {
+		if (node.nodeType !== Node.TEXT_NODE) continue;
+		range.selectNodeContents(node);
+		lines += range.getClientRects().length;
+	}
+	return lines;
+};
+
+/**
+ * The number of rows `buttons` take: a button below the bottom of the one
+ * before it starts a row
+ */
+const rowsOf = (buttons: HTMLElement[]) =>
+	buttons.filter(
+		(button, index) =>
+			index === 0 ||
+			button.offsetTop >=
+				buttons[index - 1].offsetTop + buttons[index - 1].offsetHeight,
+	).length;
+
+export const Issue3497Item23EveryDialogReflowsOnPhone: StoryObj = {
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-23: at 320px a word longer than the line breaks in the title and in the message of ErrorDialog (and so of InfoDialog and ConfirmDialog), InputDialog and FormDialog, and buttons that do not fit in one row wrap onto further rows, so nothing in the dialog scrolls sideways. A one-word label keeps its line.",
+			},
+		},
+	},
+	render: () => <PhoneDialogOpeners />,
+	play: async ({ canvas, userEvent: user }) => {
+		const layouts: Record<string, Record<string, string>> = {};
+		let buttonRows = 0;
+		const labelLines: Record<string, number> = {};
+		for (const { opener, title } of phoneDialogs) {
+			await user.click(canvas.getByRole("button", { name: opener }));
+			const dialog = await page().findByRole("dialog", { name: title });
+			await waitFor(() => expect(dialog).toBeVisible());
+			const actions = dialog.querySelector(`.${dialogActionsClasses.root}`);
+			layouts[title] = {
+				dialog: sidewaysOf(dialog),
+				title: sidewaysOf(dialog.querySelector(`.${dialogTitleClasses.root}`)),
+				message: sidewaysOf(
+					dialog.querySelector(`.${dialogContentClasses.root}`),
+				),
+				buttons: sidewaysOf(actions),
+			};
+			if (title === phoneDialogs[0].title && actions) {
+				const buttons = within(actions as HTMLElement).getAllByRole("button");
+				buttonRows = rowsOf(buttons);
+				for (const button of buttons)
+					labelLines[button.textContent ?? ""] = labelLinesOf(button);
+			}
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		}
+		const fits = {
+			dialog: "fits",
+			title: "fits",
+			message: "fits",
+			buttons: "fits",
+		};
+		await expect(layouts, "what scrolls sideways at 320px").toEqual({
+			Hochfrequenzchirurgiegerät: fits,
+			Gerätebezeichnungsänderung: fits,
+			Wartungsprotokolldateiexport: fits,
+		});
+		await expect(buttonRows, "rows of the error's buttons").toBeGreaterThan(1);
+		await expect(
+			{ Download: labelLines.Download, Schließen: labelLines["Schließen"] },
+			"lines of the one-word labels",
+		).toEqual({ Download: 1, Schließen: 1 });
+	},
+};
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
 
