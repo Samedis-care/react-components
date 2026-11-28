@@ -27,6 +27,7 @@ import {
 	MaterialMenuItem,
 } from "./MenuItem";
 import type { IMenuItemDefinition, MenuItemComponent } from "./Menu";
+import type { MenuItemMaterialProps } from "./MenuItem/Material";
 import { createMemoryHistory } from "history";
 import HistoryRouter from "../Routes/HistoryRouter";
 import Routes from "../Routes/Routes";
@@ -849,6 +850,70 @@ export const Issue3479Item17MaterialActiveEntryBar: Story = {
 				part(inactive).getBoundingClientRect().left,
 				0,
 			);
+	},
+};
+
+type MaterialTypographyStory = StoryObj<
+	Pick<MenuItemMaterialProps, "typographyProps">
+>;
+
+export const Issue3479Item9MaterialTypographyProps: MaterialTypographyStory = {
+	args: { typographyProps: { variant: "body2" } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-9: `typographyProps` style the titles of `MaterialMenuItem`, here `body2` (change it in the controls; the theme's `components.CcMenuItemMaterial.defaultProps` work the same way). The titles stay spans whatever the variant, and the active entry keeps its medium-weight title.",
+			},
+		},
+	},
+	render: (args) => (
+		<Paper sx={lightSurface}>
+			<NavWrapper>
+				<MaterialMenuItem
+					title="Active"
+					icon={DashboardIcon}
+					expandable={false}
+					active={true}
+					onClick={noop}
+					onAuxClick={noop}
+					depth={0}
+					typographyProps={args.typographyProps}
+				/>
+				<MaterialMenuItem
+					title="Inactive"
+					icon={SettingsIcon}
+					expandable={false}
+					active={false}
+					onClick={noop}
+					onAuxClick={noop}
+					depth={0}
+					typographyProps={args.typographyProps}
+				/>
+			</NavWrapper>
+		</Paper>
+	),
+	play: async ({ canvas }) => {
+		const titleOf = (name: string) =>
+			canvas
+				.getByRole("button", { name })
+				.querySelector<HTMLElement>(".MuiListItemText-primary")!;
+		const active = titleOf("Active");
+		const inactive = titleOf("Inactive");
+
+		// body2 of the default theme: 14px instead of body1's 16px
+		await expect(getComputedStyle(active).fontSize).toBe("14px");
+		await expect(getComputedStyle(inactive).fontSize).toBe("14px");
+		// the active entry's medium weight wins over body2's regular weight
+		await expect(
+			Number(getComputedStyle(active).fontWeight),
+		).toBeGreaterThanOrEqual(500);
+		await expect(Number(getComputedStyle(inactive).fontWeight)).toBeLessThan(
+			500,
+		);
+		// a variant styles the title; it does not pick the element
+		await expect(active.tagName).toBe("SPAN");
 	},
 };
 

@@ -200,6 +200,110 @@ describe("MenuBase: accessibility", () => {
 	});
 });
 
+describe("renderers", () => {
+	const base = {
+		title: "T",
+		onClick: () => undefined,
+		onAuxClick: () => undefined,
+		depth: 0,
+	};
+
+	it("[ISSUE-3479-ITEM-9] MaterialMenuItem applies typographyProps to the title", () => {
+		renderUi(
+			<List>
+				<MaterialMenuItem
+					{...base}
+					expandable={false}
+					typographyProps={{ variant: "h4" }}
+				/>
+			</List>,
+		);
+		expect(screen.getByText("T")).toHaveClass("MuiTypography-h4");
+	});
+
+	it("[ISSUE-3479-ITEM-9] MaterialMenuItem takes typographyProps from the theme's CcMenuItemMaterial defaultProps; the prop wins", () => {
+		const themed = createTheme({
+			components: {
+				CcMenuItemMaterial: {
+					defaultProps: { typographyProps: { variant: "h6" } },
+				},
+			},
+		});
+		renderUi(
+			<List>
+				<MaterialMenuItem {...base} title="A" expandable={false} />
+				<MaterialMenuItem
+					{...base}
+					title="B"
+					expandable={false}
+					typographyProps={{ variant: "caption" }}
+				/>
+			</List>,
+			themed,
+		);
+		expect(screen.getByText("A")).toHaveClass("MuiTypography-h6");
+		expect(screen.getByText("B")).toHaveClass("MuiTypography-caption");
+		expect(screen.getByText("B")).not.toHaveClass("MuiTypography-h6");
+	});
+
+	it("[ISSUE-3479-ITEM-9] MaterialMenuItem keeps the title a span with a heading variant, unless typographyProps set the component", () => {
+		renderUi(
+			<List>
+				<MaterialMenuItem
+					{...base}
+					title="A"
+					expandable={false}
+					typographyProps={{ variant: "h6" }}
+				/>
+				<MaterialMenuItem
+					{...base}
+					title="B"
+					expandable={false}
+					typographyProps={{ variant: "h6", component: "div" }}
+				/>
+			</List>,
+		);
+		// a heading variant styles the title; the entries add no headings
+		expect(screen.queryByRole("heading")).toBeNull();
+		expect(screen.getByText("A").tagName).toBe("SPAN");
+		expect(screen.getByText("B").tagName).toBe("DIV");
+	});
+
+	it("[ISSUE-3479-ITEM-9] MaterialMenuItem keeps the active entry's title class with a className in typographyProps", () => {
+		renderUi(
+			<List>
+				<MaterialMenuItem
+					{...base}
+					expandable={false}
+					active
+					typographyProps={{ variant: "h4", className: "app-title" }}
+				/>
+			</List>,
+		);
+		// the active entry's medium-weight title is styled through this class
+		expect(screen.getByText("T")).toHaveClass(
+			"MuiListItemText-primary",
+			"app-title",
+		);
+	});
+
+	it("[ISSUE-3479-ITEM-9] MaterialMenuItem without typographyProps keeps ListItemText's title: body1, body2 in a dense list", () => {
+		renderUi(
+			<>
+				<List>
+					<MaterialMenuItem {...base} title="A" expandable={false} />
+				</List>
+				<List dense>
+					<MaterialMenuItem {...base} title="B" expandable={false} />
+				</List>
+			</>,
+		);
+		expect(screen.getByText("A")).toHaveClass("MuiTypography-body1");
+		expect(screen.getByText("A").tagName).toBe("SPAN");
+		expect(screen.getByText("B")).toHaveClass("MuiTypography-body2");
+	});
+});
+
 describe("MenuBase: focus when the focused entry is removed", () => {
 	const without = (title: string) => defs({ [title]: { shouldRender: false } });
 

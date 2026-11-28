@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { MenuItemProps } from "../../Menu";
 import {
 	ListItemButton,
@@ -53,12 +53,39 @@ const StyledListItem = styled(ListItemButton, {
  */
 export type MenuItemMaterialClassKey = "root";
 
+/**
+ * Extra props of MaterialMenuItem, also settable for every entry through
+ * `components.CcMenuItemMaterial.defaultProps`
+ */
 export interface MenuItemMaterialProps {
+	/**
+	 * Props of the title's Typography (ListItemText's `primary` slot), e.g.
+	 * `{ variant: "body2" }` for a denser menu. A prop replaces the theme's
+	 * `defaultProps` value as a whole, it is not merged with it.
+	 *
+	 * The title stays a `<span>` whatever the `variant`, so a heading variant
+	 * styles the title without making the entry a heading; set `component` to
+	 * render another element. The active entry keeps its medium-weight title.
+	 *
+	 * Default: none, the title has ListItemText's default look (`body1`, `body2`
+	 * in a dense List).
+	 */
 	typographyProps?: TypographyProps;
 }
 
 const MenuItemMaterial = (inProps: MenuItemProps & MenuItemMaterialProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcMenuItemMaterial" });
+
+	const { typographyProps } = props;
+	const titleSlotProps = useMemo(
+		() => ({
+			primary: {
+				...typographyProps,
+				component: typographyProps?.component ?? "span",
+			},
+		}),
+		[typographyProps],
+	);
 
 	const Icon = props.icon;
 	return (
@@ -70,7 +97,7 @@ const MenuItemMaterial = (inProps: MenuItemProps & MenuItemMaterialProps) => {
 			selected={props.active}
 		>
 			<ListItemIcon>{Icon && <Icon />}</ListItemIcon>
-			<ListItemText primary={props.title} />
+			<ListItemText primary={props.title} slotProps={titleSlotProps} />
 			{props.expandable && (props.expanded ? <ExpandLess /> : <ExpandMore />)}
 		</StyledListItem>
 	);
