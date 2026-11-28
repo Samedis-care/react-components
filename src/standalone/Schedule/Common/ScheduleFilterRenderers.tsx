@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
 	ScheduleFilterDefinitionSelect,
 	ScheduleFilterDefinitionSwitch,
@@ -41,9 +41,21 @@ const StyledSelect = styled("select", {
 	},
 }));
 
+const StyledSelectLabel = styled("label", {
+	name: "CcScheduleFilterRendererSelect",
+	slot: "label",
+})(({ theme }) => ({
+	...theme.typography.caption,
+	display: "block",
+	color: theme.palette.text.secondary,
+	"&.Cc-scrollable": {
+		color: theme.palette.primary.contrastText,
+	},
+}));
+
 interface ScheduleFilterRendererSelectProps extends Pick<
 	ScheduleFilterDefinitionSelect,
-	"type" | "options"
+	"type" | "label" | "options"
 > {
 	/**
 	 * The name of the filter
@@ -66,21 +78,29 @@ interface ScheduleFilterRendererSelectProps extends Pick<
 const ScheduleFilterRendererSelect = (
 	props: ScheduleFilterRendererSelectProps,
 ) => {
+	const id = useId();
+	const className = combineClassNames([
+		props.inline === "scrollable" && "Cc-scrollable",
+	]);
 	return (
-		<StyledSelect
-			value={props.value}
-			name={props.name}
-			onChange={props.onChange}
-			className={combineClassNames([
-				props.inline === "scrollable" && "Cc-scrollable",
-			])}
-		>
-			{Object.entries(props.options).map(([value, label]) => (
-				<option value={value} key={value}>
-					{label}
-				</option>
-			))}
-		</StyledSelect>
+		<>
+			<StyledSelectLabel htmlFor={id} className={className}>
+				{props.label}
+			</StyledSelectLabel>
+			<StyledSelect
+				id={id}
+				value={props.value}
+				name={props.name}
+				onChange={props.onChange}
+				className={className}
+			>
+				{Object.entries(props.options).map(([value, label]) => (
+					<option value={value} key={value}>
+						{label}
+					</option>
+				))}
+			</StyledSelect>
+		</>
 	);
 };
 

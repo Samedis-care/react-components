@@ -59,6 +59,22 @@ const setNow = (date: Date) => {
 // Wed 2026-10-14 12:00 local
 const WED = new Date(2026, 9, 14, 12);
 
+const makeFilters = () => ({
+	status: {
+		type: "select" as const,
+		label: "Status",
+		options: { all: "All", open: "Open", done: "Done" },
+		defaultValue: "open",
+		onChange: vi.fn(),
+	},
+	mine: {
+		type: "checkbox" as const,
+		label: "Only mine",
+		defaultValue: true,
+		onChange: vi.fn(),
+	},
+});
+
 beforeAll(async () => {
 	await ccI18n.changeLanguage("en");
 });
@@ -540,5 +556,84 @@ describe("accessibility", () => {
 		click(/^Today/);
 		await flush();
 		expect(container.querySelectorAll("[aria-current='date']")).toHaveLength(1);
+	});
+
+	it("[ISSUE-3477-ITEM-20] the select filter has an accessible name", async () => {
+		render(<WeekView loadData={() => week("w")} filters={makeFilters()} />);
+		await flush();
+		expect(screen.getByRole("combobox")).toHaveAccessibleName(/\S/);
+	});
+
+	it("[ISSUE-3477-ITEM-20] the select filter is named by its label, a visible <label> on the page", async () => {
+		render(<WeekView loadData={() => week("w")} filters={makeFilters()} />);
+		await flush();
+		const select = screen.getByRole("combobox", { name: "Status" });
+		const label = screen.getByText("Status");
+		expect(label.tagName).toBe("LABEL");
+		expect((label as HTMLLabelElement).control).toBe(select);
+		expect(select).not.toHaveAttribute("aria-label");
+	});
+
+	it("[ISSUE-3477-ITEM-20] the select filter in the settings menu is named by its label", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				filters={{
+					mine: makeFilters().mine,
+					highlights: {
+						type: "checkbox",
+						label: "Highlights",
+						defaultValue: false,
+					},
+					status: makeFilters().status,
+				}}
+			/>,
+		);
+		await flush();
+		// the first filter stays in the header, the select is in the menu
+		expect(screen.queryByRole("combobox")).toBeNull();
+		click("Filter settings");
+		expect(await screen.findByRole("combobox", { name: "Status" })).toHaveValue(
+			"open",
+		);
+	});
+
+	it("[ISSUE-3477-ITEM-20] two select filters are each named by their own label", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				filters={{
+					status: makeFilters().status,
+					kind: {
+						type: "select",
+						label: "Kind",
+						options: { any: "Any", inspection: "Inspection" },
+						defaultValue: "any",
+					},
+				}}
+			/>,
+		);
+		await flush();
+		expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue(
+			"open",
+		);
+		expect(screen.getByRole("combobox", { name: "Kind" })).toHaveValue("any");
+	});
+
+	it("[ISSUE-3477-ITEM-20] a changed label renders without a remount", async () => {
+		const filters = makeFilters();
+		const { rerender } = render(
+			<WeekView loadData={() => week("w")} filters={filters} />,
+		);
+		await flush();
+		const select = screen.getByRole("combobox", { name: "Status" });
+		rerender(
+			<WeekView
+				loadData={() => week("w")}
+				filters={{ ...filters, status: { ...filters.status, label: "State" } }}
+			/>,
+		);
+		await flush();
+		expect(screen.getByRole("combobox", { name: "State" })).toBe(select);
 	});
 });

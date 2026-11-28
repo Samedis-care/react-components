@@ -450,6 +450,44 @@ describe("header filters and actions", () => {
 		// the focus stays on the filter
 		expect(box).toHaveFocus();
 	});
+
+	const STATUS: ScheduleFilterDefinition = {
+		type: "select",
+		label: "Status",
+		options: { all: "All", done: "Done" },
+		defaultValue: "done",
+	};
+
+	it("[ISSUE-3477-ITEM-20] the select filter in the header bar is named by its label", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => week("w" + o)}
+				filters={{ status: STATUS }}
+			/>,
+		);
+		await advance(400);
+		const select = screen.getByRole("combobox", { name: "Status" });
+		expect(select).toHaveValue("done");
+		expect(screen.getByText("Status").tagName).toBe("LABEL");
+	});
+
+	it("[ISSUE-3477-ITEM-20] the select filter in the settings menu is named by its label", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => week("w" + o)}
+				filters={{ status: STATUS, f: ONE_CHECKBOX.f }}
+			/>,
+		);
+		await advance(400);
+		expect(screen.queryByRole("combobox")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Filter settings" }));
+		await advance(400);
+		expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue(
+			"done",
+		);
+	});
 });
 
 describe("language change", () => {

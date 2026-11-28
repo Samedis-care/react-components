@@ -266,6 +266,7 @@ const ScrollableWithFilterWrapper = () => {
 				filters={{
 					category: {
 						type: "select",
+						label: "Category",
 						options: { all: "All", work: "Work", personal: "Personal" },
 						defaultValue: "all",
 					},

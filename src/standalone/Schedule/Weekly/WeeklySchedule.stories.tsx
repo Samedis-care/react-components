@@ -438,3 +438,41 @@ export const Issue3477Item28TodayColumnIsNotMarkedByColorOnly: Story = {
 		}
 	},
 };
+
+/** a select and a checkbox filter, both shown in the header next to one action */
+const STATUS_AND_MINE_FILTERS: Record<string, ScheduleFilterDefinition> = {
+	status: {
+		type: "select",
+		label: "Status",
+		options: { all: "All", open: "Open", done: "Done" },
+		defaultValue: "all",
+	},
+	mine: { type: "checkbox", label: "Only mine", defaultValue: false },
+};
+
+export const Issue3477Item20SelectFilterHasName: Story = {
+	args: { filters: STATUS_AND_MINE_FILTERS },
+	parameters: {
+		a11y: {
+			test: "error",
+			options: { runOnly: { type: "rule", values: ["select-name"] } },
+		},
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-20: the select filter has no label and no accessible name (axe `select-name`), and its definition has no field for one.",
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("Team standup 09:00");
+		await expect(canvas.getByRole("combobox")).toBeVisible();
+		// ISSUE-3477-ITEM-20: the label is on screen, above the select it names
+		const select = canvas.getByRole("combobox", { name: "Status" });
+		const label = canvas.getByText("Status");
+		await expect(label).toBeVisible();
+		await expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			select.getBoundingClientRect().top + 1,
+		);
+	},
+};

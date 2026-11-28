@@ -69,13 +69,15 @@ describe("LoadWeekCallback contract", () => {
 });
 
 describe("ScheduleFilterDefinition contract", () => {
-	it("select filter has type, options, and defaultValue", () => {
+	it("select filter has type, label, options, and defaultValue", () => {
 		const filter = {
 			type: "select" as const,
+			label: "Category",
 			options: { all: "All", work: "Work" },
 			defaultValue: "all",
 		};
 		expect(filter.type).toBe("select");
+		expect(filter.label).toBe("Category");
 		expect(Object.keys(filter.options)).toContain("all");
 		expect(filter.defaultValue).toBe("all");
 	});
