@@ -1010,6 +1010,168 @@ describe("Toast: severity", () => {
 	});
 });
 
+describe("Toast: focus", () => {
+	/**
+	 * A page with a Save button that shows a toast and a Name field, the toast
+	 * controlled as an app does: onClose closes it
+	 * @param autoHideDuration The toast's autoHideDuration
+	 * @returns onClose, close: the app closes the toast, and removeSave: the app
+	 * removes the Save button
+	 */
+	const renderSavePage = (autoHideDuration: number | null = null) => {
+		const onClose = vi.fn();
+		const app: { close?: () => void; removeSave?: () => void } = {};
+		const SavePage = () => {
+			const [open, setOpen] = useState(false);
+			const [saveShown, setSaveShown] = useState(true);
+			const show = useCallback(() => setOpen(true), []);
+			const close = useCallback(() => setOpen(false), []);
+			const removeSave = useCallback(() => setSaveShown(false), []);
+			const handleClose = useCallback(() => {
+				onClose();
+				setOpen(false);
+			}, []);
+			app.close = close;
+			app.removeSave = removeSave;
+			return (
+				<ThemeProvider theme={theme}>
+					{saveShown && <button onClick={show}>Save</button>}
+					<input aria-label={"Name"} />
+					<Toast
+						open={open}
+						severity={"success"}
+						message={"Device saved."}
+						autoHideDuration={autoHideDuration}
+						onClose={handleClose}
+					/>
+				</ThemeProvider>
+			);
+		};
+		render(<SavePage />);
+		return {
+			onClose,
+			close: () =>
+				act(() => {
+					app.close?.();
+				}),
+			removeSave: () =>
+				act(() => {
+					app.removeSave?.();
+				}),
+		};
+	};
+
+	/** Focuses Save, shows the toast and moves focus from Save to its close button */
+	const saveAndFocusToast = () => {
+		const save = screen.getByRole("button", { name: "Save" });
+		act(() => save.focus());
+		fireEvent.click(save);
+		nextFrames();
+		const close = within(screen.getByRole("status")).getByRole("button", {
+			name: "Close",
+		});
+		act(() => close.focus());
+		expect(close).toHaveFocus();
+		return { save, close };
+	};
+
+	it("[ISSUE-3470-ITEM-17] focus in a toast the app closes goes back to where it came from as the toast starts to close", () => {
+		vi.useFakeTimers();
+		const { close } = renderSavePage();
+		const { save } = saveAndFocusToast();
+		close();
+		expect(save).toHaveFocus();
+		advance(EXIT_MS + 300);
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(save).toHaveFocus();
+	});
+
+	it("[ISSUE-3470-ITEM-17] a toast closed with its close button calls onClose once, also after the time its timer would have taken", () => {
+		vi.useFakeTimers();
+		const { onClose } = renderSavePage(400);
+		const { save, close } = saveAndFocusToast();
+		fireEvent.click(close);
+		expect(save).toHaveFocus();
+		// focus leaving the toast does not start its timer again
+		advance(2000);
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("[ISSUE-3470-ITEM-17] focus that goes into the toast while it closes goes back to where it came from once the toast has closed", () => {
+		vi.useFakeTimers();
+		const { close } = renderSavePage();
+		const { save, close: closeButton } = saveAndFocusToast();
+		close();
+		expect(save).toHaveFocus();
+		// e.g. a click aimed at the close button during the close animation
+		advance(50);
+		act(() => closeButton.focus());
+		expect(closeButton).toHaveFocus();
+		advance(EXIT_MS + 300);
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(save).toHaveFocus();
+	});
+
+	it("[ISSUE-3470-ITEM-17] a toast that closes while focus is elsewhere leaves focus where it is", () => {
+		vi.useFakeTimers();
+		const { close } = renderSavePage();
+		saveAndFocusToast();
+		const name = screen.getByRole("textbox", { name: "Name" });
+		act(() => name.focus());
+		close();
+		advance(EXIT_MS + 300);
+		expect(name).toHaveFocus();
+	});
+
+	it("[ISSUE-3470-ITEM-17] focus in a closing toast whose element it came from is gone is left to the page", () => {
+		vi.useFakeTimers();
+		const { close, removeSave } = renderSavePage();
+		const { save } = saveAndFocusToast();
+		removeSave();
+		expect(save).not.toBeInTheDocument();
+		close();
+		advance(EXIT_MS + 300);
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	it("[ISSUE-3470-ITEM-17] focus in a context toast that another one replaces goes back to where it came from", () => {
+		vi.useFakeTimers();
+		const actions: { current?: ToastContextType } = {};
+		const SavePage = () => {
+			actions.current = useToastContext();
+			return <button>Save</button>;
+		};
+		render(
+			<ThemeProvider theme={theme}>
+				<ToastContextProvider>
+					<SavePage />
+				</ToastContextProvider>
+			</ThemeProvider>,
+		);
+		const show = (message: string) =>
+			act(() => {
+				actions.current?.[0]({ message, autoHideDuration: null });
+			});
+		const save = screen.getByRole("button", { name: "Save" });
+		act(() => save.focus());
+		show("Device saved.");
+		nextFrames();
+		act(() =>
+			within(screen.getByRole("status"))
+				.getByRole("button", { name: "Close" })
+				.focus(),
+		);
+
+		show("Label printed.");
+		expect(save).toHaveFocus();
+		advance(EXIT_MS + 300);
+		expect(screen.getByRole("status")).toHaveTextContent("Label printed.");
+		expect(save).toHaveFocus();
+	});
+});
+
 /** The skeleton lines in element */
 const skeletonLines = (element: Element | null) =>
 	Array.from(element?.querySelectorAll(`.${skeletonClasses.root}`) ?? []);

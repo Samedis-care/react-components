@@ -18,6 +18,7 @@ import {
 	useTheme,
 	useThemeProps,
 } from "@mui/material";
+import { useForkRef } from "@mui/material/utils";
 import combineClassNames from "../../utils/combineClassNames";
 import focusRing from "../../utils/internal/focusRing";
 import readableFill from "../../utils/internal/readableFill";
@@ -27,7 +28,8 @@ import useCCTranslations from "../../utils/useCCTranslations";
 
 export interface ToastProps {
 	/**
-	 * Is the toast shown?
+	 * Is the toast shown? Turning false while focus is in the toast moves focus
+	 * back to where it came from (see Toast)
 	 */
 	open: boolean;
 	/**
@@ -288,9 +290,13 @@ const ToastRaw = (inProps: ToastProps) => {
 			// Escape whose default was prevented, and a dialog or menu stops
 			// the Escape that closes it before it gets there
 			if (reason === "clickaway") return;
+			// the Snackbar starts its timer again when focus or the pointer
+			// leaves it, also after it has closed (focus in the toast leaves it
+			// as it closes, see returnFocus): a closed toast does not time out
+			if (reason === "timeout" && !open) return;
 			onClose();
 		},
-		[onClose],
+		[onClose, open],
 	);
 
 	const handleKeyDown = useCallback(
@@ -304,6 +310,39 @@ const ToastRaw = (inProps: ToastProps) => {
 		[onClose],
 	);
 
+	const alertRef = useRef<HTMLDivElement | null>(null);
+	const handleAlertRef = useForkRef(alertRef, regionRef);
+	// the element that had focus before focus moved into the toast
+	const returnFocusRef = useRef<HTMLElement | SVGElement | null>(null);
+
+	const handleFocus = useCallback((evt: React.FocusEvent<HTMLDivElement>) => {
+		const from = evt.relatedTarget;
+		// focus coming back from another window, or from nowhere (the page),
+		// keeps the element it came from before
+		if (
+			(from instanceof HTMLElement || from instanceof SVGElement) &&
+			!evt.currentTarget.contains(from)
+		) {
+			returnFocusRef.current = from;
+		}
+	}, []);
+
+	// focus in the closing toast goes back to where it came from: left in the
+	// toast, it falls to the page when the toast leaves it. If that element is
+	// gone, it stays and falls to the page all the same
+	const returnFocus = useCallback(() => {
+		const alert = alertRef.current;
+		const target = returnFocusRef.current;
+		if (!alert || !target?.isConnected) return;
+		if (!alert.contains(alert.ownerDocument.activeElement)) return;
+		target.focus();
+	}, []);
+
+	// as soon as the toast starts to close, as MUI's dialogs and menus do
+	useEffect(() => {
+		if (!open) returnFocus();
+	}, [open, returnFocus]);
+
 	const onExitedRef = useRef(onExited);
 	onExitedRef.current = onExited;
 	// the toast has been in the page (its close transition calls onExited), or
@@ -314,8 +353,12 @@ const ToastRaw = (inProps: ToastProps) => {
 		exitHandledRef.current = true;
 	}, []);
 	const handleExited = useCallback(() => {
+		// focus that went into the toast while it was closing
+		returnFocus();
+		// the next toast in these elements starts afresh
+		returnFocusRef.current = null;
 		onExitedRef.current?.();
-	}, []);
+	}, [returnFocus]);
 
 	// rendered closed without having been in the page (e.g. closed in the
 	// update that opened it), the Snackbar renders nothing and runs no close
@@ -347,12 +390,13 @@ const ToastRaw = (inProps: ToastProps) => {
 				className={combineClassNames([className, classes?.root])}
 			>
 				<ToastAlert
-					ref={regionRef}
+					ref={handleAlertRef}
 					severity={severity}
 					variant={variant}
 					role={role}
 					closeText={t("standalone.toast.close")}
 					onClose={onClose}
+					onFocus={handleFocus}
 					onKeyDown={handleKeyDown}
 					className={classes?.alert}
 				>
@@ -390,5 +434,13 @@ const ToastRaw = (inProps: ToastProps) => {
  * sighted users tell the severity by the icon and the color. The toast's
  * `textContent` therefore starts with it ("Error: Not saved."); `getByText`
  * still finds the message by its own text.
+ *
+ * When the toast starts to close while keyboard focus is in it (its close
+ * button, Escape, the app, or a toast replacing it through the ToastContext),
+ * focus goes back to the element that had it before it went into the toast,
+ * as MUI's dialogs do, instead of falling to the page with the toast. Focus
+ * that goes in while the toast closes goes back once it has closed. Focus
+ * elsewhere stays where it is; if the element focus came from is gone or
+ * cannot take focus, focus falls to the page.
  */
 export const Toast = React.memo(ToastRaw);

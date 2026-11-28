@@ -921,3 +921,62 @@ export const Issue3470Item16SeverityIsReadOutWithTitle: Story = {
 	render: (args) => <AllSeverities onClose={args.onClose} />,
 	play: expectSeverityOnlyReadOut,
 };
+
+const FocusReturnDemo = (props: Pick<ToastProps, "onClose" | "onExited">) => {
+	const { onClose, onExited } = props;
+	const [open, setOpen] = useState(false);
+	const save = useCallback(() => setOpen(true), []);
+	const close = useCallback(() => {
+		setOpen(false);
+		onClose();
+	}, [onClose]);
+	return (
+		<>
+			<Button variant={"contained"} onClick={save}>
+				Save
+			</Button>
+			<Toast
+				open={open}
+				severity={"success"}
+				message={"Saved."}
+				autoHideDuration={null}
+				onClose={close}
+				onExited={onExited}
+			/>
+		</>
+	);
+};
+
+export const Issue3470Item17FocusReturnsAfterClose: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3470-ITEM-17: a keyboard user tabs from Save to the toast and closes it with Enter. When the toast is gone, focus is on the page (`document.body`): the next Tab starts at the top of the document. Expected: focus goes back to where it was before the toast, here Save.",
+			},
+		},
+	},
+	render: (args) => (
+		<FocusReturnDemo onClose={args.onClose} onExited={args.onExited} />
+	),
+	play: async ({ args, canvas, userEvent }) => {
+		const save = canvas.getByRole("button", { name: "Save" });
+		await userEvent.click(save);
+		const toast = await body.findByRole("status");
+		await userEvent.tab();
+		await expect(
+			within(toast).getByRole("button", { name: "Close" }),
+		).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await expect(args.onClose).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(args.onExited).toHaveBeenCalledTimes(1));
+		await waitFor(() =>
+			expect(document.querySelector(".MuiSnackbar-root")).toBeNull(),
+		);
+		const focused = document.activeElement;
+		await expect(
+			focused === document.body ? "the page (body)" : focused?.textContent,
+			"focused after the toast closed",
+		).toBe("Save");
+	},
+};
