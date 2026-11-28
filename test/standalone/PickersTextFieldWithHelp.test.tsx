@@ -68,4 +68,20 @@ describe("PickersTextFieldWithHelp", () => {
 			expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
 		});
 	});
+
+	describe("classes", () => {
+		it("[ISSUE-3482-ITEM-16] applies the classes prop of the text field", async () => {
+			const { container } = wrap(
+				<DateInput
+					label="Day"
+					value={DAY}
+					onChange={noop}
+					slotProps={{ textField: { classes: { root: "day-root" } } }}
+				/>,
+			);
+			await screen.findByRole("button", { name: /choose date/i });
+			const root = container.querySelector(".MuiPickersTextField-root");
+			expect(root).toHaveClass("day-root");
+		});
+	});
 });

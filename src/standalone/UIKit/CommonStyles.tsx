@@ -46,11 +46,15 @@ const inputStyles = ({ theme }: { theme: Theme }) => ({
 export const UiKitInput: React.ComponentType<UiKitInputProps> = styled(Input, {
 	name: "CcUiKitInput",
 	slot: "root",
+	// Input applies `classes`, which a root slot would keep back
+	shouldForwardProp: wrapperRootShouldForwardProp,
 })<UiKitInputProps>(inputStyles);
 export const UiKitInputOutlined: React.ComponentType<UiKitInputOutlinedProps> =
 	styled(OutlinedInput, {
 		name: "CcUiKitInputOutlined",
 		slot: "root",
+		// OutlinedInput applies `classes`, which a root slot would keep back
+		shouldForwardProp: wrapperRootShouldForwardProp,
 	})<UiKitInputOutlinedProps>(inputStyles);
 export const UiKitTextField: React.ComponentType<UiKitTextFieldProps> = styled(
 	TextField,
@@ -68,6 +72,8 @@ export const UiKitPickersTextField: React.ComponentType<UiKitPickersTextFieldPro
 	styled(PickersTextField, {
 		name: "CcUiKitPickersTextField",
 		slot: "root",
+		// PickersTextField applies `classes`, which a root slot would keep back
+		shouldForwardProp: wrapperRootShouldForwardProp,
 	})<UiKitPickersTextFieldProps>(({ theme }) => ({
 		"& .MuiInput-root": inputStyles({ theme }),
 	}));

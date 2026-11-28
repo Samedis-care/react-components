@@ -28,6 +28,10 @@ import CenteredTypography from "../../src/standalone/UIKit/CenteredTypography";
 import Checkbox from "../../src/standalone/UIKit/Checkbox";
 import ComponentWithLabel from "../../src/standalone/UIKit/ComponentWithLabel";
 import { TextFieldCC } from "../../src/standalone/UIKit/MuiFieldState";
+import {
+	UiKitInput,
+	UiKitInputOutlined,
+} from "../../src/standalone/UIKit/CommonStyles";
 import DecimalInputField from "../../src/standalone/UIKit/InputControls/DecimalInputField";
 import CurrencyInput from "../../src/standalone/UIKit/InputControls/CurrencyInput";
 import IntegerInputField from "../../src/standalone/UIKit/InputControls/IntegerInputField";
@@ -1156,6 +1160,82 @@ describe("UIKit", () => {
 			} finally {
 				vi.useRealTimers();
 			}
+		});
+	});
+	describe("classes prop", () => {
+		it("[ISSUE-3482-ITEM-16] applies the classes prop", () => {
+			const { container } = wrap(
+				<>
+					<Checkbox
+						checked
+						readOnly
+						classes={{ root: "box-root", checked: "box-checked" }}
+					/>
+					<UiKitInput classes={{ input: "field-input" }} />
+				</>,
+			);
+			expect(container.querySelector(".box-root")).not.toBeNull();
+			expect(container.querySelector(".box-checked")).not.toBeNull();
+			expect(container.querySelector("input.field-input")).not.toBeNull();
+		});
+
+		it("[ISSUE-3482-ITEM-16] applies the classes prop of UiKitInputOutlined", () => {
+			const { container } = wrap(
+				<UiKitInputOutlined
+					disabled
+					classes={{
+						root: "outlined-root",
+						disabled: "outlined-disabled",
+						input: "outlined-input",
+						notchedOutline: "outlined-notch",
+					}}
+				/>,
+			);
+			const root = container.querySelector(".MuiOutlinedInput-root");
+			expect(root).toHaveClass("outlined-root", "outlined-disabled");
+			expect(container.querySelector("input")).toHaveClass("outlined-input");
+			expect(
+				container.querySelector(".MuiOutlinedInput-notchedOutline"),
+			).toHaveClass("outlined-notch");
+		});
+
+		it("[ISSUE-3482-ITEM-16] passes FormControlLabel's classes on to it with a plain label", () => {
+			const { container } = wrap(
+				<ComponentWithLabel
+					control={<Checkbox />}
+					label={"Show archived"}
+					disabled
+					classes={{
+						root: "label-root",
+						disabled: "label-disabled",
+						label: "label-text",
+					}}
+				/>,
+			);
+			const root = container.querySelector("label")!;
+			expect(root).toHaveClass("label-root", "label-disabled");
+			const text = root.querySelector(".MuiFormControlLabel-label");
+			expect(text).toHaveTextContent("Show archived");
+			expect(text).toHaveClass("label-text", "label-disabled");
+		});
+
+		it("[ISSUE-3482-ITEM-16] puts classes.label on the caption of labelText only, and classes.root on the label", () => {
+			const { container } = wrap(
+				<ComponentWithLabel
+					control={<Checkbox />}
+					labelText={"Show archived"}
+					classes={{ root: "caption-root", label: "caption-text" }}
+				/>,
+			);
+			const root = container.querySelector("label")!;
+			expect(root).toHaveClass("caption-root");
+			// the caption Typography inside FormControlLabel's label Typography
+			const caption = root.querySelector(
+				".MuiTypography-root .MuiTypography-root",
+			);
+			expect(caption).toHaveTextContent("Show archived");
+			expect(caption).toHaveClass("caption-text");
+			expect(container.querySelectorAll(".caption-text")).toHaveLength(1);
 		});
 	});
 	describe("MuiFieldState (withMuiFieldState HOC)", () => {

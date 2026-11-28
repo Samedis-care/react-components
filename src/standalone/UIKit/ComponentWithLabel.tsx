@@ -7,7 +7,7 @@ import {
 	TypographyProps,
 	useThemeProps,
 } from "@mui/material";
-import combineClassNames from "../../utils/combineClassNames";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
 export interface ComponentWithLabelProps extends Omit<
 	FormControlLabelProps,
@@ -36,7 +36,10 @@ export interface ComponentWithLabelProps extends Omit<
 	 */
 	className?: string;
 	/**
-	 * Custom styles
+	 * Class names added to the slots: `root`, the `<label>`, and `label`, the
+	 * caption shown for `labelText`. Given a `label` instead of `labelText`,
+	 * ComponentWithLabel takes MUI's `FormControlLabelProps`, and `classes`
+	 * takes FormControlLabel's keys (`label`, `disabled`, `asterisk`, …).
 	 */
 	classes?: Partial<Record<ComponentWithLabelClassKey, string>>;
 	/**
@@ -54,6 +57,8 @@ export interface ComponentWithLabelProps extends Omit<
 const StyledFormControlLabel = styled(FormControlLabel, {
 	name: "CcComponentWithLabel",
 	slot: "root",
+	// FormControlLabel applies `classes`, which a root slot would keep back
+	shouldForwardProp: wrapperRootShouldForwardProp,
 })({});
 
 const Label = styled(Typography, {
@@ -143,6 +148,10 @@ const ComponentWithLabel = (
 			// eslint-disable-next-line prefer-const
 			...propsCopy
 		} = props;
+		// `label` is the caption's; FormControlLabel would put it on the
+		// Typography it wraps the caption in as well
+		const { label: labelClassName, ...formControlLabelClasses } =
+			propsCopy.classes ?? {};
 		const labelPlacement = props.labelPlacement || "end";
 		labelVariant = labelVariant ?? "caption";
 		labelDisplay = labelDisplay ?? "block";
@@ -159,19 +168,18 @@ const ComponentWithLabel = (
 				variant={labelVariant}
 				sx={{ display: labelDisplay }}
 				align={labelAlign}
-				className={propsCopy.classes?.label}
+				className={labelClassName}
 			>
 				{labelText}
 			</Label>
 		);
-		props = { ...propsCopy, label: "" };
+		props = { ...propsCopy, classes: formControlLabelClasses, label: "" };
 	} else {
 		label = props.label;
 	}
 	return (
 		<StyledFormControlLabel
 			{...props}
-			className={combineClassNames([props.className, props.classes?.root])}
 			label={label}
 			onClick={onClick && handleClick}
 		/>
