@@ -167,6 +167,34 @@ describe("PageTitle on a page", () => {
 		expect(ref.current).toBe(element);
 	});
 
+	it("[ISSUE-3482-ITEM-43] applies the classes prop to its heading", () => {
+		render(
+			<PageTitle classes={{ root: "t-root", h1: "t-h1", h2: "t-h2" }}>
+				Title
+			</PageTitle>,
+		);
+		const heading = screen.getByRole("heading", { level: 1, name: "Title" });
+		expect(heading).toHaveClass("t-root", "t-h1");
+		expect(heading).not.toHaveClass("t-h2");
+	});
+
+	it("[ISSUE-3482-ITEM-43] applies the classes of the theme's default props (CcPageTitle)", () => {
+		const theme = createTheme({
+			components: {
+				CcPageTitle: {
+					defaultProps: { classes: { root: "theme-root", h1: "theme-h1" } },
+				},
+			},
+		});
+		render(
+			<ThemeProvider theme={theme}>
+				<PageTitle>Title</PageTitle>
+			</ThemeProvider>,
+		);
+		const heading = screen.getByRole("heading", { level: 1, name: "Title" });
+		expect(heading).toHaveClass("theme-root", "theme-h1");
+	});
+
 	it("[ISSUE-3475-ITEM-23] takes its default props from the theme (CcPageTitle)", () => {
 		const theme = createTheme({
 			components: { CcPageTitle: { defaultProps: { variant: "h3" } } },

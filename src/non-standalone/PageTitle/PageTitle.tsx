@@ -9,6 +9,7 @@ import { useForkRef } from "@mui/material/utils";
 import useSetFormDialogTitle from "../../backend-components/Form/useSetFormDialogTitle";
 import usePageTitle from "../../standalone/Routes/usePageTitle";
 import usePageHeading from "../../standalone/Routes/usePageHeading";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
 export interface PageTitleProps extends TypographyProps {
 	/**
@@ -35,6 +36,8 @@ export interface PageTitleProps extends TypographyProps {
 const PageTitleRoot = styled(Typography, {
 	name: "CcPageTitle",
 	slot: "root",
+	// Typography applies `classes`, which a root slot would keep back
+	shouldForwardProp: wrapperRootShouldForwardProp,
 })({});
 
 export type PageTitleClassKey = "root";
