@@ -1585,6 +1585,96 @@ export const Issue3489Item22ClassicGreysOutAndPointsOnlyWhereItApplies: StoryObj
 		},
 	};
 
+export const Issue3489Item23FileIconScalesWithPreviewSize: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3489-ITEM-23: `previewSize={64}` sets only the height of the file icon's box. The icon keeps MUI's 24px width, so the glyph stays small with blank space under it, while image previews do grow.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 480 }}>
+			<ControlledUpload
+				label="Attachments"
+				previewSize={64}
+				initial={[storedFile("contract.pdf", "application/pdf")]}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const icon = canvasElement.querySelector<SVGElement>(
+			'[class*="CcFile-iconWrapper"] svg',
+		)!;
+		const rect = icon.getBoundingClientRect();
+		// the glyphs are 384x512: at 64px high they are 48px wide
+		await expect(
+			rect.width,
+			`icon box ${rect.width}x${rect.height}`,
+		).toBeGreaterThanOrEqual(48);
+	},
+};
+
+/**
+ * A file icon is a square of the preview size in every variant, as an MUI icon with that
+ * `fontSize` is, also the default icon of an unknown type. At 24px, the modern variant's
+ * size, it stays 24 x 24.
+ */
+export const Issue3489Item23FileIconIsSquareInEveryVariant: StoryObj = {
+	parameters: { a11y: { test: "error" } },
+	render: () => (
+		<div style={{ width: 480 }}>
+			{(
+				[
+					["list", 40],
+					["compact-list", 40],
+					["icon-only", 40],
+					["list", 24],
+				] as const
+			).map(([variant, size]) => (
+				<div key={variant + size} data-group={`${variant} ${size}`}>
+					<FilePreview
+						name="contract.pdf"
+						mimeType="application/pdf"
+						downloadLink="https://example.com/contract.pdf"
+						size={size}
+						disabled={false}
+						variant={variant}
+					/>
+					<FilePreview
+						name="data.bin"
+						mimeType="application/octet-stream"
+						downloadLink="https://example.com/data.bin"
+						size={size}
+						disabled={false}
+						variant={variant}
+					/>
+				</div>
+			))}
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const sizes = Array.from(
+			canvasElement.querySelectorAll<HTMLElement>("[data-group]"),
+		).map((group) => ({
+			group: group.dataset.group,
+			icons: Array.from(
+				group.querySelectorAll<SVGElement>('[class*="CcFile-iconWrapper"] svg'),
+			).map((icon) => {
+				const rect = icon.getBoundingClientRect();
+				return `${rect.width}x${rect.height}`;
+			}),
+		}));
+		await expect(sizes).toEqual([
+			{ group: "list 40", icons: ["40x40", "40x40"] },
+			{ group: "compact-list 40", icons: ["40x40", "40x40"] },
+			{ group: "icon-only 40", icons: ["40x40", "40x40"] },
+			{ group: "list 24", icons: ["24x24", "24x24"] },
+		]);
+	},
+};
+
 /**
  * A custom variant as an app writes one: its own upload button and the files as a compact
  * list, keyed by name (a picked file has no id). useFileActionButtonFocus gives it the

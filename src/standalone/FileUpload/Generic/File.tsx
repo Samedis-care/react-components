@@ -102,6 +102,10 @@ export interface FileProps {
 	actionButtonRef?: React.Ref<HTMLButtonElement>;
 	/**
 	 * The size of the preview
+	 * @remarks In px. A file icon is scaled to it, a square of this size like an MUI icon
+	 *          with this `fontSize`; an image preview is this high, at its own aspect ratio.
+	 *          In the box variant it is also the width of the file; in the others also the
+	 *          line height of the name.
 	 */
 	size: number;
 	/**
@@ -680,6 +684,8 @@ const File = (inProps: FileProps) => {
 		() => ({ [SIZE_VAR]: `${props.size}px` }) as React.CSSProperties,
 		[props.size],
 	);
+	// scales the file icon as an MUI icon's fontSize does: its box is 1em square
+	const fileIconStyle = useMemo(() => ({ fontSize: props.size }), [props.size]);
 
 	const FileIcon = getFileIconOrDefault(props.name, props.mimeType);
 	const previewSrc = useObjectUrl(props.preview);
@@ -767,7 +773,7 @@ const File = (inProps: FileProps) => {
 						style={{ height: props.size }}
 					/>
 				) : (
-					<FileIcon onClick={iconClick} style={{ height: props.size }} />
+					<FileIcon onClick={iconClick} style={fileIconStyle} />
 				)}
 			</IconWrapperComp>
 		);

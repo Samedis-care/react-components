@@ -94,6 +94,10 @@ export interface FileUploadProps {
 	convertImagesTo?: string;
 	/**
 	 * Properties for preview
+	 * @remarks The size in px of each file's icon or image preview (FileProps.size),
+	 *          required, no default. A file icon is scaled to a square of this size, an
+	 *          image preview is this high. In the classic variant it is also the width of
+	 *          a file, and the name is truncated to it.
 	 */
 	previewSize: number;
 	/**
