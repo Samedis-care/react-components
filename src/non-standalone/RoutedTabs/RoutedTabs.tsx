@@ -352,9 +352,15 @@ const getTabValueWarning = (
  * stays visible there. The theme sets default props under
  * `CcRoutedTabs.defaultProps` and styles it under `CcRoutedTabs` (`root` is
  * the Tabs root).
+ * A `ref` gets the Tabs root, the `div` around the scroll buttons and the
+ * tablist, as on MUI's `Tabs`.
  * @param inProps The props
+ * @param ref The ref of the Tabs root
  */
-const RoutedTabs = (inProps: RoutedTabsProps) => {
+const RoutedTabs = React.forwardRef(function RoutedTabs(
+	inProps: RoutedTabsProps,
+	ref: React.ForwardedRef<HTMLDivElement>,
+) {
 	const props = useThemeProps({ props: inProps, name: "CcRoutedTabs" });
 	const {
 		linkTabsToPanels = true,
@@ -420,6 +426,7 @@ const RoutedTabs = (inProps: RoutedTabsProps) => {
 	return (
 		<RoutedTabsRoot
 			{...tabsProps}
+			ref={ref}
 			className={combineClassNames([
 				className,
 				centered && "CcRoutedTabs-centered",
@@ -436,6 +443,6 @@ const RoutedTabs = (inProps: RoutedTabsProps) => {
 			{withTabProps(entries, url, linkTabsToPanels)}
 		</RoutedTabsRoot>
 	);
-};
+});
 
 export default React.memo(RoutedTabs);

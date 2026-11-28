@@ -532,6 +532,21 @@ describe("RoutedTabs: bugs", () => {
 		expect(screen.getByText("MAIN PANEL")).toBeInTheDocument();
 	});
 
+	it("[ISSUE-3500-ITEM-15] RoutedTabs forwards its ref on React 18 too: it is memo(forwardRef(...))", () => {
+		const inner = (RoutedTabs as unknown as { type: { $$typeof: symbol } })
+			.type;
+		expect(inner.$$typeof).toBe(Symbol.for("react.forward_ref"));
+	});
+
+	it("[ISSUE-3500-ITEM-15] the ref reaches the Tabs root, which holds the tablist, without a React error", () => {
+		const ref = React.createRef<HTMLDivElement>();
+		renderAt(mem("/settings"), <Demo tabsProps={{ ref }} />);
+		const tablist = screen.getByRole("tablist", { name: "Settings" });
+		expect(ref.current).toHaveClass("MuiTabs-root");
+		expect(ref.current).toContainElement(tablist);
+		expect(errSpy).not.toHaveBeenCalled();
+	});
+
 	it("[ISSUE-3475-ITEM-16] the panel wrapper shows a tab's panel also when the default tab's entry is listed first", () => {
 		const DefaultFirst = () => {
 			const tab = useRoutedTabPanel();
