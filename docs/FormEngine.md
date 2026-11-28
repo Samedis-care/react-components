@@ -591,6 +591,12 @@ it after its dot. A label rendered as a child of `FormControlCC` or
 but not the text: render it as `labelWithDirtyText(label, dirty)`, as the library's
 checkbox, switch, radio and select renderers do.
 
+Both belong to a label. A control without one shows neither the dot nor the text, as a MUI
+field without a label shows no required asterisk. Inputs that together make up one field,
+such as the entries of a list or the cells of a table row, are marked once, at the label of
+the field they belong to: give their `GroupBox` `dirty`, or render a heading of your own as
+`labelWithDirtyMarker(label, dirty)`.
+
 #### Marking fields yourself
 
 Where the application knows better than the diff does, wrap the fields in a

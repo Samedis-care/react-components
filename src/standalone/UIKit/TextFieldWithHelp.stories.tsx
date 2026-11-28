@@ -14,6 +14,7 @@ import {
 import { CacheProvider } from "@emotion/react";
 import createCache from "@emotion/cache";
 import TextFieldWithHelp from "./TextFieldWithHelp";
+import GroupBox from "../GroupBox";
 import readableTextColor from "../../utils/internal/readableTextColor";
 import DateInput from "./InputControls/DateInput";
 import MuiPickerUtils from "../../framework/MuiPickerUtils";
@@ -59,7 +60,7 @@ const meta: Meta<typeof TextFieldWithHelp> = {
 		},
 		dirty: {
 			description:
-				"Marks a modified field with a dot after its label and data-cc-dirty on the root",
+				"Marks a modified field with a dot after its label (none without a label) and data-cc-dirty on the root",
 			control: "boolean",
 		},
 	},
@@ -278,6 +279,92 @@ export const Issue3474Item26DirtyStateInTheName: Story = {
 const palette = createTheme().palette;
 
 const WARNING = hexToRgb(palette.warning.main);
+
+const INFO = hexToRgb(palette.info.main);
+
+/**
+ * How many dirty dots an element draws: shown elements or pseudo elements of its own
+ * or of its descendants, filled in palette.info.main
+ */
+const dirtyDotsIn = (root: Element) =>
+	[root, ...Array.from(root.querySelectorAll("*"))].flatMap((element) =>
+		[null, "::before", "::after"].filter((pseudo) => {
+			const style = getComputedStyle(element, pseudo);
+			return (
+				style.backgroundColor === INFO &&
+				style.display !== "none" &&
+				(pseudo === null || style.content !== "none")
+			);
+		}),
+	).length;
+
+export const Issue3483Item25FieldWithoutLabelUnmarked: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'ISSUE-3483-ITEM-25: the dirty marker belongs to a label, so a modified field without one shows neither the dot nor the "(modified)" text, as a MUI field without a label shows no required asterisk. Inputs that together make up one field, as the entries of the list below, are marked once at that field\'s label: here the title of their frame, a GroupBox with dirty.',
+			},
+		},
+	},
+	render: (args) => (
+		<Box sx={{ width: 260, display: "grid", gap: 4 }}>
+			<TextFieldWithHelp
+				{...args}
+				variant="outlined"
+				dirty
+				label="Serial"
+				value="A-1042"
+			/>
+			<TextFieldWithHelp
+				{...args}
+				variant="outlined"
+				dirty
+				label={undefined}
+				value="A-1042"
+				slotProps={{ htmlInput: { "aria-label": "Serial number" } }}
+			/>
+			<GroupBox label="Versions" dirty>
+				<TextFieldWithHelp
+					{...args}
+					dirty
+					label={undefined}
+					value="1.0.2"
+					slotProps={{ htmlInput: { "aria-label": "Version 1" } }}
+				/>
+				<TextFieldWithHelp
+					{...args}
+					dirty
+					label={undefined}
+					value="2.4.0"
+					slotProps={{ htmlInput: { "aria-label": "Version 2" } }}
+				/>
+			</GroupBox>
+		</Box>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const rootOf = (input: HTMLElement) =>
+			input.closest<HTMLElement>("[data-cc-dirty='true']")!;
+		// a labelled field next to them shows the dot and says it in its name
+		const labelled = canvas.getByRole("textbox", { name: "Serial (modified)" });
+		await expect(dirtyDotsIn(rootOf(labelled))).toBe(1);
+
+		// a field without a label: neither the dot nor the text
+		const unlabelled = [
+			canvas.getByRole("textbox", { name: "Serial number" }),
+			canvas.getByRole("textbox", { name: "Version 1" }),
+			canvas.getByRole("textbox", { name: "Version 2" }),
+		];
+		for (const input of unlabelled) {
+			await expect(dirtyDotsIn(rootOf(input))).toBe(0);
+		}
+
+		// the entries of a list are marked once, at their frame's title
+		const group = canvas.getByRole("group", { name: "Versions (modified)" });
+		await expect(dirtyDotsIn(group.querySelector("legend")!)).toBe(1);
+		await expect(dirtyDotsIn(canvasElement)).toBe(2);
+	},
+};
 
 export const Issue3483Item17WarningFieldShowsFocus: Story = {
 	parameters: {
