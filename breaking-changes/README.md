@@ -33,6 +33,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [SignalPortlet fills its parent, so the cards of a row are equally tall with their footers at the bottom](2026-11-28-signal-portlet-fills-its-parent.md) | behavior, theme |
 | 2026-11-28 | [A message dialog's message is a tab stop and a named region while it scrolls](2026-11-28-dialog-long-message-is-a-tab-stop.md) | behavior |
 | 2026-11-28 | [Every view switch of a CRUD gives the record page a fresh Form, and every refreshGrid reloads the grid](2026-11-28-crud-every-view-switch-fresh-form.md) | behavior |
+| 2026-11-28 | [The theme's `CcPortalLayoutMenu` defaultProps take `closeMenu` instead of `toggleMenu`](2026-11-28-portal-layout-menu-close-menu.md) | type |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |
