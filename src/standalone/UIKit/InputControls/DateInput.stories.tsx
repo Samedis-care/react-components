@@ -271,3 +271,42 @@ export const Issue3485Item25NamedByAriaLabel: StoryObj = {
 		).toHaveAccessibleName("Due date");
 	},
 };
+
+export const Issue3483Item9InfoButton: StoryObj<{
+	openInfo: Mock<() => void>;
+	onChange: Mock<(value: Date | null) => void>;
+}> = {
+	name: "ISSUE-3483-ITEM-9: openInfo shows the info button",
+	args: { openInfo: fn(), onChange: fn() },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3483-ITEM-9: `openInfo` shows a "More information" button after the calendar button and calls `openInfo` when it is clicked, as in DateTimeInput.',
+			},
+		},
+	},
+	render: (args) => (
+		<DateInput
+			label="Date"
+			value={STORED}
+			onChange={args.onChange}
+			openInfo={args.openInfo}
+		/>
+	),
+	play: async ({ args, canvas, userEvent }) => {
+		const open = canvas.getByRole("button", { name: /choose date/i });
+		const info = canvas.getByRole("button", { name: "More information" });
+		// in the field's one adornment, after the calendar button
+		await expect(info.closest(".MuiInputAdornment-root")).toBe(
+			open.closest(".MuiInputAdornment-root"),
+		);
+		await expect(open.compareDocumentPosition(info)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+
+		await userEvent.click(info);
+		await expect(args.openInfo).toHaveBeenCalledTimes(1);
+	},
+};

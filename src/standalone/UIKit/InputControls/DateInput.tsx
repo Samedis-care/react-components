@@ -45,6 +45,14 @@ export interface DateInputProps extends Omit<
 	 */
 	hideDisabledIcon?: boolean;
 	/**
+	 * Shows an info button ("More information") after the calendar button and
+	 * calls this when it is clicked, e.g. to open a dialog that explains the
+	 * field. Takes the place of `slotProps.textField.openInfo`, which is used
+	 * while this is undefined. A text field passed as `slots.textField` gets it
+	 * as its `openInfo` prop. Default: none, so the field has no info button.
+	 */
+	openInfo?: PickersTextFieldWithHelpProps["openInfo"];
+	/**
 	 * The accessible name of the input, for one without a visible `label`,
 	 * such as the translated purpose of the date ("From", "To"). It names the
 	 * field (its `role="group"`, which a screen reader announces when focus
@@ -263,8 +271,9 @@ const useDayCallback = <T,>(
  * `onMonthChange`, `onYearChange` and `dayOfWeekFormatter`. `slots`,
  * `slotProps` and `viewRenderers` are MUI's and see `Moment`s;
  * `slots.textField` defaults to the components-care text field
- * (`PickersTextFieldWithHelp`, with the Clear button on touch devices and the
- * label always above the field), and one passed by the consumer replaces it.
+ * (`PickersTextFieldWithHelp`, with the Clear button on touch devices, the
+ * info button of `openInfo` and the label always above the field), and one
+ * passed by the consumer replaces it.
  * There is no `defaultValue`: the input is always controlled. There is no
  * `timezone` either: the field shows and reports the stored calendar day in
  * every timezone, also when the theme sets one for the date pickers (the
@@ -278,6 +287,7 @@ const DateInput = (
 		value,
 		onChange,
 		hideDisabledIcon,
+		openInfo,
 		required,
 		error,
 		fullWidth,
@@ -394,9 +404,12 @@ const DateInput = (
 							? { customHandleClear: () => handleChange(null) }
 							: {}),
 						...textFieldSlotPropsProp,
-						// only where the caller gave one, so a helper text passed through
-						// slotProps.textField is not overwritten with undefined
+						// only where the caller gave one, so a helper text or an openInfo
+						// passed through slotProps.textField is not overwritten with
+						// undefined, and a text field swapped in for ours is not handed an
+						// openInfo it would pass on to the DOM
 						...(helperText === undefined ? {} : { helperText }),
+						...(openInfo === undefined ? {} : { openInfo }),
 					};
 				},
 			}}

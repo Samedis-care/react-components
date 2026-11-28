@@ -36,6 +36,71 @@ const DAY = new Date("2026-08-01T12:00:00.000Z");
 const noop = () => {};
 
 describe("PickersTextFieldWithHelp", () => {
+	describe("adornment", () => {
+		it("[ISSUE-3483-ITEM-9] shows the info button DateInput's openInfo asks for", async () => {
+			wrap(
+				<DateInput label="Day" value={null} onChange={noop} openInfo={noop} />,
+			);
+			await screen.findByRole("button", { name: /choose date/i });
+			expect(
+				screen.queryByRole("button", { name: "More information" }),
+			).not.toBeNull();
+		});
+
+		it("[ISSUE-3483-ITEM-9] calls DateInput's openInfo once per click on the info button", async () => {
+			const openInfo = vi.fn();
+			wrap(
+				<DateInput
+					label="Day"
+					value={null}
+					onChange={noop}
+					openInfo={openInfo}
+				/>,
+			);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "More information" }),
+			);
+			expect(openInfo).toHaveBeenCalledTimes(1);
+		});
+
+		it("[ISSUE-3483-ITEM-9] keeps the openInfo of slotProps.textField while DateInput's own is unset", async () => {
+			const slotOpenInfo = vi.fn();
+			wrap(
+				<DateInput
+					label="Day"
+					value={null}
+					onChange={noop}
+					// @ts-expect-error MUI's type of the text field slot does not know the components-care field's openInfo
+					slotProps={{ textField: { openInfo: slotOpenInfo } }}
+				/>,
+			);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "More information" }),
+			);
+			expect(slotOpenInfo).toHaveBeenCalledTimes(1);
+		});
+
+		it("[ISSUE-3483-ITEM-9] calls DateInput's openInfo, not the one of slotProps.textField, when both are set", async () => {
+			const openInfo = vi.fn();
+			const slotOpenInfo = vi.fn();
+			wrap(
+				<DateInput
+					label="Day"
+					value={null}
+					onChange={noop}
+					openInfo={openInfo}
+					// @ts-expect-error MUI's type of the text field slot does not know the components-care field's openInfo
+					slotProps={{ textField: { openInfo: slotOpenInfo } }}
+				/>,
+			);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "More information" }),
+			);
+			expect(openInfo).toHaveBeenCalledTimes(1);
+			expect(slotOpenInfo).not.toHaveBeenCalled();
+		});
+	});
+
 	describe("touch Clear in DateInput", () => {
 		it("[ISSUE-3483-ITEM-2] shows no Clear while the date is read-only", async () => {
 			const onChange = vi.fn();
