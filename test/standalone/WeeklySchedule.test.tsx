@@ -37,6 +37,7 @@ const waitForGone = async (query: () => Element | null) => {
 /** the 7 day columns in DOM order (portals such as the menu are outside container) */
 const columns = (container: HTMLElement) =>
 	Array.from(container.querySelectorAll<HTMLElement>(".MuiPaper-root"));
+const textOf = (el: Element) => el.textContent ?? "";
 
 const click = (name: string | RegExp) =>
 	fireEvent.click(screen.getByRole("button", { name }));
@@ -579,6 +580,60 @@ describe("accessibility", () => {
 		expect(
 			screen.getByRole("button", { name: "Woche 43 2026, Woche auswählen" }),
 		).toHaveTextContent(/^Woche 43 2026$/);
+	});
+
+	it("[ISSUE-3477-ITEM-18] the hidden picker field adds no tab stops", async () => {
+		setNow(WED);
+		const { container } = render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		const tabbable = Array.from(
+			container.querySelectorAll<HTMLElement>(
+				"a[href], button, input, select, textarea, [tabindex], [contenteditable='true']",
+			),
+		).filter((el) => el.tabIndex >= 0 && !el.hasAttribute("disabled"));
+		const prev = screen.getByRole("button", { name: "Previous week" });
+		const next = screen.getByRole("button", { name: "Next week" });
+		// between the two arrows only the week trigger (ISSUE-3477-ITEM-17) may be a tab stop
+		const between = tabbable
+			.slice(tabbable.indexOf(prev) + 1, tabbable.indexOf(next))
+			.filter((el) => !textOf(el).includes("Week 42 2026"));
+		expect(between.map((el) => el.outerHTML.slice(0, 80))).toEqual([]);
+	});
+
+	it("[ISSUE-3477-ITEM-18] the hidden picker field puts no format text into the page", async () => {
+		const { container } = render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		expect(textOf(container)).not.toContain("II RRRR");
+	});
+
+	it("[ISSUE-3477-ITEM-18] the week button points to the open week picker, which it names", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		const trigger = screen.getByRole("button", {
+			name: "Week 42 2026, choose week",
+		});
+		expect(trigger).not.toHaveAttribute("aria-controls");
+		fireEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog");
+		expect(trigger).toHaveAttribute("aria-controls", dialog.id);
+		expect(dialog).toHaveAccessibleName("Week 42 2026, choose week");
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		await waitForGone(() => screen.queryByRole("dialog"));
+		expect(trigger).not.toHaveAttribute("aria-controls");
+	});
+
+	it("[ISSUE-3477-ITEM-18] the calendar is in the page only while the week picker is open", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		expect(screen.queryByRole("grid")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /Week 42 2026/ }));
+		const dialog = await screen.findByRole("dialog");
+		expect(within(dialog).getByRole("grid")).toBeInTheDocument();
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		await waitForGone(() => screen.queryByRole("dialog"));
+		expect(screen.queryByRole("grid")).toBeNull();
 	});
 
 	it("[ISSUE-3477-ITEM-28] today's column is marked as the current date", async () => {

@@ -154,7 +154,7 @@ const meta: Meta<WeeklyScheduleStoryProps> = {
 		classes: {
 			control: false,
 			description:
-				"Classes for the slots `todayBtn`, `filterWrapper`, `week` and `picker`. Day columns and entries are styled through the theme (`CcWeekViewDay`, `CcDayContents`).",
+				"Classes for the slots `todayBtn`, `filterWrapper` and `week`. Day columns and entries are styled through the theme (`CcWeekViewDay`, `CcDayContents`).",
 		},
 		onEntryClick: {
 			control: false,
@@ -407,6 +407,37 @@ export const Issue3477Item17WeekButtonByKeyboard: Story = {
 		const paper = dialog.querySelector(".MuiPaper-root");
 		if (!paper) throw new Error("no picker paper");
 		await waitFor(() => expect(getComputedStyle(paper).opacity).toBe("1"));
+	},
+};
+
+export const Issue3477Item18TabGoesFromWeekButtonToNextWeek: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3477-ITEM-18: the week picker has no field of its own, so Tab goes from the week button straight to "Next week" and Shift+Tab straight back; nothing of the picker is in the page while it is closed.',
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("Team standup 09:00");
+		const prev = canvas.getByRole("button", { name: "Previous week" });
+		const weekBtn = canvas.getByRole("button", {
+			name: /^Week \d+ \d{4}, choose week$/,
+		});
+		const next = canvas.getByRole("button", { name: "Next week" });
+		prev.focus();
+		await userEvent.tab();
+		await expect(weekBtn).toHaveFocus();
+		await userEvent.tab();
+		await expect(next).toHaveFocus();
+		await userEvent.tab({ shift: true });
+		await expect(weekBtn).toHaveFocus();
+		await userEvent.tab({ shift: true });
+		await expect(prev).toHaveFocus();
+		await expect(canvasElement.querySelector("input")).toBeNull();
+		await expect(canvasElement.textContent).not.toMatch(/II RRRR/);
 	},
 };
 

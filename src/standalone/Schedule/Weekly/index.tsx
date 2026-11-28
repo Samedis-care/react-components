@@ -26,13 +26,19 @@ import {
 	ArrowForwardIos,
 	Settings as SettingsIcon,
 } from "@mui/icons-material";
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
+import {
+	DatePicker,
+	DatePickerSlotProps,
+	DatePickerSlots,
+	LocalizationProvider,
+} from "@mui/x-date-pickers";
 import { ToDateLocaleStringOptions } from "../../../constants";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import useCurrentLocale from "../../../utils/useCurrentLocale";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import ScheduleFilterRenderer from "../Common/ScheduleFilterRenderers";
 import focusRing from "../../../utils/internal/focusRing";
+import NoPickerField from "./NoPickerField";
 
 export interface WeekViewProps {
 	/**
@@ -114,15 +120,11 @@ const Week = styled(Button, { name: "CcWeekView", slot: "week" })(
 	}),
 );
 
-const Picker = styled("div", { name: "CcWeekView", slot: "picker" })({
-	opacity: 0,
-	position: "absolute",
-	pointerEvents: "none",
-	marginTop: -64,
-});
-
 export type WeekViewClassKey =
-	"root" | "todayBtn" | "loadWrapper" | "filterWrapper" | "week" | "picker";
+	"root" | "todayBtn" | "loadWrapper" | "filterWrapper" | "week";
+
+// the week button opens the week picker: the picker has no field of its own
+const weekPickerSlots: DatePickerSlots = { field: NoPickerField };
 
 // the settings popup opens below the gear, where MUI's Menu opened it
 const settingsAnchorOrigin: PopoverOrigin = {
@@ -173,7 +175,8 @@ const WeekView = (inProps: WeekViewProps) => {
 	 */
 	const [loadError, setLoadError] = useState<Error | null>(null);
 	/**
-	 * If the date picker is open
+	 * The week button while the week picker is open (the anchor of its
+	 * popup), else null
 	 */
 	const [datePickerAnchorEl, setDatePickerAnchorEl] =
 		useState<HTMLElement | null>(null);
@@ -269,6 +272,23 @@ const WeekView = (inProps: WeekViewProps) => {
 		setDatePickerAnchorEl(null);
 	}, []);
 
+	const weekBtnId = useId();
+	const weekPickerId = useId();
+	// the week picker's popup (a popper; on touch devices MUI's modal dialog)
+	// is anchored to the week button, named by it, and has the id that the
+	// button's aria-controls points to
+	const weekPickerSlotProps = useMemo(
+		(): DatePickerSlotProps => ({
+			popper: {
+				id: weekPickerId,
+				anchorEl: datePickerAnchorEl,
+				"aria-labelledby": weekBtnId,
+			},
+			mobilePaper: { id: weekPickerId, "aria-labelledby": weekBtnId },
+		}),
+		[datePickerAnchorEl, weekBtnId, weekPickerId],
+	);
+
 	// `language` is not read here: it is listed so that a language change
 	// loads the shown week again
 	useEffect(() => {
@@ -359,6 +379,7 @@ const WeekView = (inProps: WeekViewProps) => {
 								<ArrowBackIos />
 							</IconButton>
 							<Week
+								id={weekBtnId}
 								color="inherit"
 								onClick={openDatePicker}
 								className={classes?.week}
@@ -367,24 +388,23 @@ const WeekView = (inProps: WeekViewProps) => {
 								})}
 								aria-haspopup="dialog"
 								aria-expanded={datePickerOpen}
+								aria-controls={datePickerOpen ? weekPickerId : undefined}
 							>
 								{weekLabel}
 							</Week>
-							<Picker className={classes?.picker}>
-								<LocalizationProvider
-									dateAdapter={AdapterMoment}
-									adapterLocale={locale}
-								>
-									<DatePicker
-										format={"II RRRR"}
-										open={datePickerOpen}
-										label={t("standalone.schedule.week")}
-										value={nowNormalized().add(weekOffset, "week")}
-										onChange={setWeek}
-										onClose={closeDatePicker}
-									/>
-								</LocalizationProvider>
-							</Picker>
+							<LocalizationProvider
+								dateAdapter={AdapterMoment}
+								adapterLocale={locale}
+							>
+								<DatePicker
+									open={datePickerOpen}
+									value={shownWeek}
+									onChange={setWeek}
+									onClose={closeDatePicker}
+									slots={weekPickerSlots}
+									slotProps={weekPickerSlotProps}
+								/>
+							</LocalizationProvider>
 							<IconButton
 								onClick={nextWeek}
 								size="large"
