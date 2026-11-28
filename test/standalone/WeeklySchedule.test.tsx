@@ -25,6 +25,15 @@ const flush = async () => {
 	});
 };
 
+const waitForGone = async (query: () => Element | null) => {
+	for (let i = 0; i < 100 && query(); i++) {
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 20));
+		});
+	}
+	expect(query()).toBeNull();
+};
+
 /** the 7 day columns in DOM order (portals such as the menu are outside container) */
 const columns = (container: HTMLElement) =>
 	Array.from(container.querySelectorAll<HTMLElement>(".MuiPaper-root"));
@@ -67,16 +76,18 @@ afterEach(async () => {
 
 describe("header layout of filters and actions", () => {
 	/**
-	 * the action button inline in the header, or else inside the settings menu.
-	 * Inline is looked up while the menu is closed: an open menu hides the rest
-	 * of the page from AT (aria-hidden), so getByRole would not see it then.
+	 * the action button inline in the header, or else inside the settings popup.
+	 * Inline is looked up while the popup is closed: the open popup hides the
+	 * rest of the page from AT (aria-hidden), so getByRole would not see it then.
 	 */
 	const findAction = async (name: string) => {
 		const inline = screen.queryByRole("button", { name });
 		if (inline) return inline;
 		click("Filter settings");
-		const menu = await screen.findByRole("menu");
-		return within(menu).getByRole("button", { name });
+		const popup = await screen.findByRole("dialog", {
+			name: "Filter settings",
+		});
+		return within(popup).getByRole("button", { name });
 	};
 
 	it("[ISSUE-3477-ITEM-1] with the settings menu, the first action is still reachable", async () => {
@@ -126,8 +137,10 @@ describe("header layout of filters and actions", () => {
 		);
 		await flush();
 		click("Filter settings");
-		const menu = await screen.findByRole("menu");
-		expect(within(menu).queryByRole("separator")).toBeNull();
+		const popup = await screen.findByRole("dialog", {
+			name: "Filter settings",
+		});
+		expect(within(popup).queryByRole("separator")).toBeNull();
 	});
 
 	it("[ISSUE-3477-ITEM-1] 2 filters and 2 actions: the menu lists filter 2, a divider, then both actions in order", async () => {
@@ -146,9 +159,11 @@ describe("header layout of filters and actions", () => {
 		);
 		await flush();
 		click("Filter settings");
-		const menu = await screen.findByRole("menu");
+		const popup = await screen.findByRole("dialog", {
+			name: "Filter settings",
+		});
 		const order = Array.from(
-			menu.querySelectorAll("input, hr, button"),
+			popup.querySelectorAll("input, hr, button"),
 			(el) =>
 				el.tagName === "HR"
 					? "divider"
@@ -174,11 +189,13 @@ describe("header layout of filters and actions", () => {
 		);
 		await flush();
 		click("Filter settings");
-		const menu = await screen.findByRole("menu");
-		expect(within(menu).queryByRole("separator")).toBeNull();
-		expect(within(menu).queryByRole("checkbox")).toBeNull();
+		const popup = await screen.findByRole("dialog", {
+			name: "Filter settings",
+		});
+		expect(within(popup).queryByRole("separator")).toBeNull();
+		expect(within(popup).queryByRole("checkbox")).toBeNull();
 		expect(
-			within(menu)
+			within(popup)
 				.getAllByRole("button")
 				.map((b) => b.textContent),
 		).toEqual(["First action", "Second action"]);
@@ -352,6 +369,155 @@ describe("entries", () => {
 });
 
 describe("accessibility", () => {
+	it("[ISSUE-3477-ITEM-16] the settings trigger tells AT that it opens a popup and whether it is open", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				actions={[
+					{ id: "a", label: "First", onClick: vi.fn() },
+					{ id: "b", label: "Second", onClick: vi.fn() },
+				]}
+			/>,
+		);
+		await flush();
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		expect(gear).toHaveAttribute("aria-haspopup");
+		expect(gear).toHaveAttribute("aria-expanded", "false");
+		fireEvent.click(gear);
+		// the popup's role is up to the fix (dialog, group or menu)
+		await screen.findByRole("button", { name: "Second" });
+		expect(gear).toHaveAttribute("aria-expanded", "true");
+	});
+
+	it("[ISSUE-3477-ITEM-16] Tab inside the settings popup moves on instead of closing it", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				filters={{
+					a: { type: "checkbox", label: "Alpha", defaultValue: false },
+					b: { type: "checkbox", label: "Beta", defaultValue: false },
+					c: { type: "checkbox", label: "Gamma", defaultValue: false },
+				}}
+			/>,
+		);
+		await flush();
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		// the popup's role is up to the fix (a non-menu popup per ISSUE-3477-ITEM-16)
+		const beta = await screen.findByRole("checkbox", { name: "Beta" });
+		const popup = beta.closest<HTMLElement>(".MuiPaper-root")!;
+		beta.focus();
+		fireEvent.keyDown(beta, { key: "Tab" });
+		await flush();
+		expect(gear).not.toHaveFocus();
+		expect(popup.contains(document.activeElement)).toBe(true);
+	});
+
+	it("[ISSUE-3477-ITEM-16] the settings popup is a dialog named by the gear, which points to it while it is open", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				filters={{
+					a: { type: "checkbox", label: "Alpha", defaultValue: false },
+					b: { type: "checkbox", label: "Beta", defaultValue: false },
+				}}
+				actions={[
+					{ id: "a", label: "First", onClick: vi.fn() },
+					{ id: "b", label: "Second", onClick: vi.fn() },
+				]}
+			/>,
+		);
+		await flush();
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		expect(gear).toHaveAttribute("aria-haspopup", "dialog");
+		expect(gear).not.toHaveAttribute("aria-controls");
+		fireEvent.click(gear);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Filter settings",
+		});
+		expect(dialog).toHaveAttribute("aria-modal", "true");
+		expect(gear).toHaveAttribute("aria-controls", dialog.id);
+		expect(screen.queryByRole("menu")).toBeNull();
+		expect(
+			within(dialog).getByRole("checkbox", { name: "Beta" }),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByRole("button", { name: "Second" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3477-ITEM-16] the settings popup puts the focus on its first control", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				filters={{
+					a: { type: "checkbox", label: "Alpha", defaultValue: false },
+					b: {
+						type: "select",
+						options: { x: "X", y: "Y" },
+						defaultValue: "x",
+					},
+					c: { type: "checkbox", label: "Gamma", defaultValue: false },
+				}}
+			/>,
+		);
+		await flush();
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Filter settings",
+		});
+		expect(within(dialog).getByRole("combobox")).toHaveFocus();
+	});
+
+	it("[ISSUE-3477-ITEM-16] with only actions in it, the first enabled action of the settings popup takes the focus", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				filters={{
+					a: { type: "checkbox", label: "Alpha", defaultValue: false },
+				}}
+				actions={[
+					{ id: "p", label: "Print", onClick: vi.fn(), disabled: true },
+					{ id: "a", label: "First", onClick: vi.fn() },
+					{ id: "b", label: "Second", onClick: vi.fn() },
+				]}
+			/>,
+		);
+		await flush();
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Filter settings",
+		});
+		expect(within(dialog).getByRole("button", { name: "First" })).toHaveFocus();
+	});
+
+	it("[ISSUE-3477-ITEM-16] Escape closes the settings popup and returns focus to the gear", async () => {
+		render(
+			<WeekView
+				loadData={() => week("w")}
+				actions={[
+					{ id: "a", label: "First", onClick: vi.fn() },
+					{ id: "b", label: "Second", onClick: vi.fn() },
+				]}
+			/>,
+		);
+		await flush();
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		await screen.findByRole("dialog", { name: "Filter settings" });
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		await waitForGone(() => screen.queryByRole("dialog"));
+		expect(gear).toHaveFocus();
+		expect(gear).toHaveAttribute("aria-expanded", "false");
+		expect(gear).not.toHaveAttribute("aria-controls");
+	});
+
 	it("[ISSUE-3477-ITEM-28] today's column is marked as the current date", async () => {
 		setNow(WED);
 		const { container } = render(<WeekView loadData={() => week("w")} />);

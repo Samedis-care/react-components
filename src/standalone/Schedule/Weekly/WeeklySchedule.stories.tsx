@@ -1,11 +1,11 @@
 import React, { useCallback } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 /* eslint-disable import/no-unresolved */
-import { expect, fn } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 /* eslint-enable import/no-unresolved */
 import WeeklySchedule from "./index";
 import type { WeekViewProps } from "./index";
-import type { IDayData } from "../Common/DayContents";
+import type { IDayData, ScheduleFilterDefinition } from "../Common/DayContents";
 
 // ─── Sample data ──────────────────────────────────────────────────────────────
 
@@ -70,6 +70,16 @@ const loadSampleWeek = (
 			})),
 	);
 
+const MANY_FILTERS: Record<string, ScheduleFilterDefinition> = {
+	mine: { type: "checkbox", label: "Only mine", defaultValue: false },
+	highlights: { type: "checkbox", label: "Highlights", defaultValue: false },
+	status: {
+		type: "select",
+		options: { all: "All", open: "Open", done: "Done" },
+		defaultValue: "all",
+	},
+};
+
 // ─── Story harness ────────────────────────────────────────────────────────────
 
 interface WeeklyScheduleStoryProps extends WeekViewProps {
@@ -129,12 +139,12 @@ const meta: Meta<WeeklyScheduleStoryProps> = {
 		filters: {
 			control: false,
 			description:
-				"Filters by name. The first renders left of the week navigation; the second right of the first action; with more than two filters or more than one action, all but the first move into a settings menu. `defaultValue` is read on mount only.",
+				"Filters by name. The first renders left of the week navigation; the second right of the first action; with more than two filters or more than one action, all but the first move into a settings popup behind the gear button, a dialog that takes the focus on its first control and closes on Escape. `defaultValue` is read on mount only.",
 		},
 		actions: {
 			control: false,
 			description:
-				"Header buttons. The first renders inline on the right while there is at most one action and at most two filters; otherwise the settings menu lists them.",
+				"Header buttons. The first renders inline on the right while there is at most one action and at most two filters; otherwise the settings popup lists them, after the filters.",
 		},
 		className: {
 			control: "text",
@@ -230,6 +240,125 @@ export const Issue3477Item4LongWordsKeepColumnWidths: Story = {
 		);
 		await expect(widths).toHaveLength(7);
 		for (const width of widths) await expect(width).toBeCloseTo(widths[0], 0);
+	},
+};
+
+export const Issue3477Item16SettingsMenuHasItems: Story = {
+	args: {
+		filters: MANY_FILTERS,
+		actions: [
+			{ id: "subscribe", label: "Subscribe", onClick: fn() },
+			{ id: "export", label: "Export", onClick: fn() },
+		],
+	},
+	parameters: {
+		a11y: {
+			test: "error",
+			options: {
+				runOnly: { type: "rule", values: ["aria-required-children"] },
+			},
+		},
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-16: the settings menu is a `role=menu` that holds checkboxes, a select and buttons but no menu items (axe `aria-required-children`); keyboard users cannot move through it.",
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("Team standup 09:00");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Filter settings" }),
+		);
+		const popup = await within(document.body).findByText("Highlights");
+		// axe runs after play: leave the popup open and fully shown
+		await waitFor(() =>
+			expect(getComputedStyle(popup.closest(".MuiPaper-root")!).opacity).toBe(
+				"1",
+			),
+		);
+	},
+};
+
+export const Issue3477Item16SettingsPopupByKeyboard: Story = {
+	args: {
+		filters: MANY_FILTERS,
+		actions: [
+			{ id: "subscribe", label: "Subscribe", onClick: fn() },
+			{ id: "export", label: "Export", onClick: fn() },
+		],
+	},
+	parameters: {
+		a11y: {
+			test: "error",
+			config: {
+				rules: [
+					// the select filter has no accessible name until ISSUE-3477-ITEM-20
+					// is fixed (the shared filter renderer)
+					{ id: "select-name", enabled: false },
+				],
+			},
+		},
+		docs: {
+			description: {
+				story:
+					'ISSUE-3477-ITEM-16: Enter on the gear opens the settings popup, a dialog named "Filter settings", with the focus on its first control. Tab and Shift+Tab move between its controls and wrap around inside it, Space checks the checkbox, Escape closes it and puts the focus back on the gear.',
+			},
+		},
+	},
+	play: async ({ canvas, args }) => {
+		await canvas.findByText("Team standup 09:00");
+		const gear = canvas.getByRole("button", { name: "Filter settings" });
+		await expect(gear).toHaveAttribute("aria-haspopup", "dialog");
+		await expect(gear).toHaveAttribute("aria-expanded", "false");
+		gear.focus();
+		await userEvent.keyboard("{Enter}");
+		const dialog = await within(document.body).findByRole("dialog", {
+			name: "Filter settings",
+		});
+		await expect(gear).toHaveAttribute("aria-expanded", "true");
+		await expect(gear).toHaveAttribute("aria-controls", dialog.id);
+		const highlights = within(dialog).getByRole("checkbox", {
+			name: "Highlights",
+		});
+		await waitFor(() => expect(highlights).toHaveFocus());
+		await userEvent.keyboard(" ");
+		await waitFor(() =>
+			expect(args.loadData).toHaveBeenLastCalledWith(0, {
+				mine: false,
+				highlights: true,
+				status: "all",
+			}),
+		);
+		await expect(highlights).toHaveFocus();
+		await userEvent.tab();
+		await expect(within(dialog).getByRole("combobox")).toHaveFocus();
+		await userEvent.tab();
+		const subscribe = within(dialog).getByRole("button", {
+			name: "Subscribe",
+		});
+		await expect(subscribe).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await expect(args.actions?.[0].onClick).toHaveBeenCalledTimes(1);
+		await userEvent.tab();
+		const exportBtn = within(dialog).getByRole("button", { name: "Export" });
+		await expect(exportBtn).toHaveFocus();
+		// the focus stays inside: Tab on the last control goes to the first
+		await userEvent.tab();
+		await expect(highlights).toHaveFocus();
+		await userEvent.tab({ shift: true });
+		await expect(exportBtn).toHaveFocus();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(within(document.body).queryByRole("dialog")).toBeNull(),
+		);
+		await expect(gear).toHaveFocus();
+		await expect(gear).toHaveAttribute("aria-expanded", "false");
+		await expect(gear).not.toHaveAttribute("aria-controls");
+		// axe runs after play: leave the popup open and fully shown
+		await userEvent.keyboard("{Enter}");
+		const reopened = await within(document.body).findByRole("dialog");
+		await waitFor(() => expect(getComputedStyle(reopened).opacity).toBe("1"));
 	},
 };
 

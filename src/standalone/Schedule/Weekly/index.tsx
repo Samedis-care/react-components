@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
 import WeekViewDay from "./WeekViewDay";
 import moment, { Moment } from "moment";
 import {
@@ -8,7 +8,9 @@ import {
 	Divider,
 	Grid,
 	IconButton,
-	Menu,
+	Popover,
+	PopoverOrigin,
+	PopoverProps,
 	styled,
 	Typography,
 	useThemeProps,
@@ -47,14 +49,20 @@ export interface WeekViewProps {
 	) => IDayData[][] | Promise<IDayData[][]>;
 
 	/**
-	 * Optional filter
+	 * Optional filters by name. The first renders left of the week navigation,
+	 * the second on the right, after the inline action. With more than two
+	 * filters or more than one action, all filters but the first are in the
+	 * settings popup behind the gear button ("Filter settings"): a dialog that
+	 * takes the focus on its first control, keeps Tab and Shift+Tab inside,
+	 * and closes on Escape or a click outside, which puts the focus back on
+	 * the gear.
 	 */
 	filters?: Record<string, ScheduleFilterDefinition>;
 	/**
 	 * Buttons in the header. With at most one action and at most two filters,
 	 * the action renders inline on the right; otherwise all actions are listed,
-	 * in order, in the settings menu (gear button), after the filters it holds.
-	 * Default: no actions.
+	 * in order, in the settings popup (see `filters`), after the filters it
+	 * holds. Default: no actions.
 	 */
 	actions?: ScheduleAction[];
 	/**
@@ -103,6 +111,29 @@ const Picker = styled("div", { name: "CcWeekView", slot: "picker" })({
 
 export type WeekViewClassKey =
 	"root" | "todayBtn" | "loadWrapper" | "filterWrapper" | "week" | "picker";
+
+// the settings popup opens below the gear, where MUI's Menu opened it
+const settingsAnchorOrigin: PopoverOrigin = {
+	vertical: "bottom",
+	horizontal: "left",
+};
+const settingsTransformOrigin: PopoverOrigin = {
+	vertical: "top",
+	horizontal: "left",
+};
+
+/**
+ * Moves the focus to the first control of the settings popup as it opens:
+ * MUI's focus trap would focus the popup itself, which shows no focus.
+ * @param popup The popup's paper
+ */
+const focusFirstSettingsControl = (popup: HTMLElement) => {
+	popup
+		.querySelector<HTMLElement>(
+			"select:not(:disabled), input:not(:disabled), button:not(:disabled)",
+		)
+		?.focus();
+};
 
 const EMPTY_FILTERS: Record<string, ScheduleFilterDefinition> = {};
 const NO_ACTIONS: ScheduleAction[] = [];
@@ -184,6 +215,24 @@ const WeekView = (inProps: WeekViewProps) => {
 	const closeFiltersMenu = useCallback(() => {
 		setFilterSettingsAnchorEl(null);
 	}, []);
+	const filterSettingsOpen = filterSettingsAnchorEl != null;
+	const filterSettingsBtnId = useId();
+	const filterSettingsPopupId = useId();
+	// the settings popup is a modal dialog (focus trap, the page behind is
+	// hidden from assistive technology) named by the gear that opens it, and
+	// not a menu: it holds form controls and buttons, no menu items
+	const filterSettingsSlotProps = useMemo(
+		(): PopoverProps["slotProps"] => ({
+			paper: {
+				id: filterSettingsPopupId,
+				role: "dialog",
+				"aria-modal": true,
+				"aria-labelledby": filterSettingsBtnId,
+			},
+			transition: { onEntering: focusFirstSettingsControl },
+		}),
+		[filterSettingsBtnId, filterSettingsPopupId],
+	);
 
 	const today = useCallback(() => {
 		setWeekOffset(0);
@@ -330,17 +379,27 @@ const WeekView = (inProps: WeekViewProps) => {
 								{filterCount > 2 || actions.length > 1 ? (
 									<>
 										<IconButton
+											id={filterSettingsBtnId}
 											onClick={openFilterSettings}
 											aria-label={t("standalone.schedule.filter-settings")}
+											aria-haspopup="dialog"
+											aria-expanded={filterSettingsOpen}
+											aria-controls={
+												filterSettingsOpen ? filterSettingsPopupId : undefined
+											}
 										>
 											<SettingsIcon />
 										</IconButton>
-										<Menu
-											open={filterSettingsAnchorEl != null}
+										<Popover
+											open={filterSettingsOpen}
 											anchorEl={filterSettingsAnchorEl}
 											onClose={closeFiltersMenu}
+											anchorOrigin={settingsAnchorOrigin}
+											transformOrigin={settingsTransformOrigin}
+											slotProps={filterSettingsSlotProps}
 										>
-											<Box sx={{ p: 1 }}>
+											{/* the padding of MUI's Menu list and of the box in it */}
+											<Box sx={{ px: 1, py: 2 }}>
 												<Grid container spacing={1}>
 													{Object.entries(filters).map(
 														([name, filter], idx) =>
@@ -377,7 +436,7 @@ const WeekView = (inProps: WeekViewProps) => {
 													))}
 												</Grid>
 											</Box>
-										</Menu>
+										</Popover>
 									</>
 								) : (
 									<Grid
