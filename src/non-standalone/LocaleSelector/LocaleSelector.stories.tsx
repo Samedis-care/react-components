@@ -173,7 +173,7 @@ export const Issue3499Item3SearchBoxIsNamed: Story = {
 		await expect(status).toHaveTextContent(/^Results: 220$/);
 		await userEvent.type(input, "xyz");
 		await expect(status).toHaveTextContent(
-			/^No locales match your search query$/,
+			/^No country or language matches your search$/,
 		);
 	},
 };
@@ -928,6 +928,116 @@ export const Issue3499Item15EscapeClearsSearchFirst: Story = {
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
 		await expect(args.onClose).toHaveBeenCalledTimes(2);
+	},
+};
+
+// ─── The empty list ──────────────────────────────────────────────────────────
+
+/** offers no row (module level: a stable reference) */
+const NO_LOCALES: string[] = [];
+
+/**
+ * The message that takes the place of the rows (`no-matches` or `no-languages`);
+ * the visually hidden status region says the same text
+ */
+const emptyListMessage = (dialog: HTMLElement, key: string) => {
+	const text = ccI18n.t(`non-standalone.language-switcher.${key}`);
+	return waitFor(
+		() => {
+			const message = within(dialog)
+				.getAllByText(text)
+				.find((element) => element.getAttribute("role") !== "status");
+			if (!message) throw new Error(`no message "${text}"`);
+			return message;
+		},
+		{ timeout: 10000 },
+	);
+};
+
+/**
+ * Checks that the message has the search box's side padding: its content box spans
+ * the search box's width, and its text starts at the search box's start edge and
+ * stays inside it
+ */
+const expectInSearchBoxColumn = async (
+	dialog: HTMLElement,
+	message: HTMLElement,
+) => {
+	const field = within(dialog)
+		.getByRole("textbox")
+		.closest<HTMLElement>(".MuiOutlinedInput-root");
+	if (!field) throw new Error("no search box");
+	const box = field.getBoundingClientRect();
+	const rect = message.getBoundingClientRect();
+	const style = getComputedStyle(message);
+	await expect(rect.left + parseFloat(style.paddingLeft)).toBeCloseTo(
+		box.left,
+		0,
+	);
+	await expect(rect.right - parseFloat(style.paddingRight)).toBeCloseTo(
+		box.right,
+		0,
+	);
+	const range = document.createRange();
+	range.selectNodeContents(message);
+	const lines = Array.from(range.getClientRects());
+	await expect(lines.length).toBeGreaterThan(0);
+	for (const line of lines) {
+		await expect(line.left).toBeGreaterThanOrEqual(box.left - 0.5);
+		await expect(line.right).toBeLessThanOrEqual(box.right + 0.5);
+	}
+	await expect(lines[0].left).toBeCloseTo(box.left, 0);
+};
+
+export const Issue3499Item16NoMatchMessageHasSidePadding: Story = {
+	args: { supportedLocales: APP_LANGUAGES },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3499-ITEM-16: a search that matches no row says "No country or language matches your search", in the secondary text color and with the search box\'s side padding, as MUI\'s Autocomplete shows its "No options". It said "No locales match your search query" (German switched to "Sie"), from one edge of the dialog to the other.',
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await reset();
+		const dialog = await openDialog(canvasElement);
+		await userEvent.type(within(dialog).getByRole("textbox"), "xyz");
+		const message = await emptyListMessage(dialog, "no-matches");
+		await expect(message).toHaveTextContent(
+			/^No country or language matches your search$/,
+		);
+		await expect(getComputedStyle(message).color).toBe(
+			createTheme().palette.text.secondary,
+		);
+		await expectInSearchBoxColumn(dialog, message);
+	},
+};
+
+export const Issue3499Item16EmptyListMessageOnPhone: Story = {
+	args: { supportedLocales: NO_LOCALES },
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3499-ITEM-16: at 320px, supportedLocales that match no row (`[]` here) leave the list saying "No languages available", with the search box\'s side padding. It said "No locales match your search query" while the search box was empty.',
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await reset();
+		await userEvent.click(opener(canvasElement));
+		const dialog = await page().findByRole("dialog");
+		const message = await emptyListMessage(dialog, "no-languages");
+		await expect(message).toHaveTextContent(/^No languages available$/);
+		await expect(within(dialog).getByRole("textbox")).toHaveValue("");
+		await expectInSearchBoxColumn(dialog, message);
+		await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
 	},
 };
 

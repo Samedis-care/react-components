@@ -78,8 +78,9 @@ const StyledLocaleSelectorDialogContent = styled(LocaleSelectorDialogContent, {
  * - `contentWrapper`: the MUI DialogContent (no side padding)
  * - `content`: the Grid that holds the search box and the list
  *
- * The list, its no-match message and the rows are styled through the theme only:
- * `components.CcLocaleSelectorDialogContent` and `components.CcLocaleSelectorEntry`.
+ * The list, the message that replaces its rows when there are none, and the rows are
+ * styled through the theme only: `components.CcLocaleSelectorDialogContent` and
+ * `components.CcLocaleSelectorEntry`.
  */
 export type LocaleSelectorDialogClassKey =
 	"root" | "paper" | "title" | "contentWrapper" | "content";
@@ -107,9 +108,9 @@ export interface LocaleSelectorDialogCommonProps {
 	 * ru, fr, de, it, es, uz, en, nl) and the official country/language pairs of
 	 * `assets/data/country-languages.json` can appear, so `"pt"` or `"en-DE"` add
 	 * nothing. Entries that match nothing are dropped silently; when nothing matches
-	 * at all, the list is empty. The order of the entries is not used (see
-	 * {@link LocaleSelectorDialog} for the row order). A readonly array (`as const`)
-	 * works too.
+	 * at all, the list has no rows and says "No languages available". The order of
+	 * the entries is not used (see {@link LocaleSelectorDialog} for the row order). A
+	 * readonly array (`as const`) works too.
 	 *
 	 * `[]` offers nothing, and so does a missing value (e.g. from JavaScript).
 	 */
@@ -198,7 +199,11 @@ const hasTexts = (locale: string) => {
  * selected option; a row in view at the top leaves the list as it is. Keyboard focus
  * stays on the dialog, the list only scrolls. A search box filters the rows by their
  * names and locale code, ignoring case; every change of the query shows the matches
- * from the top of the list.
+ * from the top of the list. A query that matches no row leaves the list saying "No
+ * country or language matches your search", as MUI's Autocomplete says "No options"
+ * (in the secondary text color, with the search box's side padding); a list that
+ * `supportedLocales` leaves without rows says "No languages available" instead. The
+ * status region states the same text.
  *
  * Keyboard: the list is a listbox named by the dialog's title, its rows are options,
  * and it is one tab stop, as in MUI's Select menu. Tab reaches its active row: the

@@ -1,4 +1,6 @@
 import React from "react";
+import fs from "node:fs";
+import path from "node:path";
 import {
 	describe,
 	it,
@@ -132,8 +134,12 @@ const searchInput = () => {
 	if (!input) throw new Error("no search input");
 	return input;
 };
+/** what the list says when the search matches none of its rows */
 const noLocalesText = () =>
-	ccI18n.t("non-standalone.language-switcher.no-locales");
+	ccI18n.t("non-standalone.language-switcher.no-matches");
+/** what the list says when supportedLocales leaves it without a row */
+const noLanguagesText = () =>
+	ccI18n.t("non-standalone.language-switcher.no-languages");
 /**
  * The dialog's search status. The dialog has two status regions: the search's, which
  * always has a text, and the busy overlay's, which is empty until a locale is picked
@@ -564,7 +570,7 @@ describe("LocaleSelectorDialog", () => {
 			// @ts-expect-error supportedLocales is required
 			open(<LocaleSelectorDialog />);
 			await waitFor(() =>
-				expect(searchStatus()).toHaveTextContent(noLocalesText()),
+				expect(searchStatus()).toHaveTextContent(noLanguagesText()),
 			);
 			expect(rows()).toHaveLength(0);
 		});
@@ -1231,6 +1237,126 @@ describe("LocaleSelectorDialog", () => {
 			await waitFor(() => expect(dialogEls()).toHaveLength(0));
 			await flush();
 			expect(onClose).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe("empty list", () => {
+		/** the messages with the text in the dialog, other than its status region */
+		const messagesOf = (text: string) =>
+			within(screen.getByRole("dialog"))
+				.queryAllByText(text)
+				.filter((element) => element.getAttribute("role") !== "status");
+
+		it("[ISSUE-3499-ITEM-16] a search that matches no row says that no country or language matches it, and so does the status", async () => {
+			mount();
+			open(<LocaleSelectorDialog supportedLocales={DE} />);
+			await waitRows();
+			await search("xyz");
+			expect(rows()).toHaveLength(0);
+			expect(messagesOf(noLocalesText())).toHaveLength(1);
+			expect(searchStatus()).toHaveTextContent(noLocalesText());
+			expect(messagesOf(noLanguagesText())).toHaveLength(0);
+		});
+
+		it.each([[[]], [["pt-BR"]], [["en-DE"]]])(
+			"[ISSUE-3499-ITEM-16] supportedLocales %j offers no row: the list says that no language is available, not that a search matches nothing",
+			async (entries: string[]) => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={entries} />);
+				await waitFor(() =>
+					expect(messagesOf(noLanguagesText())).toHaveLength(1),
+				);
+				expect(searchInput()).toHaveValue("");
+				expect(rows()).toHaveLength(0);
+				expect(searchStatus()).toHaveTextContent(noLanguagesText());
+				expect(
+					within(screen.getByRole("dialog")).queryAllByText(noLocalesText()),
+				).toHaveLength(0);
+			},
+		);
+
+		it("[ISSUE-3499-ITEM-16] a list without rows keeps saying that no language is available while a query is typed", async () => {
+			mount();
+			open(<LocaleSelectorDialog supportedLocales={[]} />);
+			await waitFor(() =>
+				expect(messagesOf(noLanguagesText())).toHaveLength(1),
+			);
+			await search("de");
+			expect(messagesOf(noLanguagesText())).toHaveLength(1);
+			expect(searchStatus()).toHaveTextContent(noLanguagesText());
+			expect(
+				within(screen.getByRole("dialog")).queryAllByText(noLocalesText()),
+			).toHaveLength(0);
+		});
+
+		const i18nDir = path.resolve(__dirname, "../../src/assets/i18n");
+		/** the dialog's texts in each locale folder, as [locale, texts] */
+		const switcherTexts = () =>
+			fs
+				.readdirSync(i18nDir, { withFileTypes: true })
+				.filter((entry) => entry.isDirectory())
+				.map((entry) => {
+					const translation = JSON.parse(
+						fs.readFileSync(
+							path.join(i18nDir, entry.name, "translation.json"),
+							"utf8",
+						),
+					) as {
+						"non-standalone": {
+							"language-switcher": Record<string, string | undefined>;
+						};
+					};
+					return [
+						entry.name,
+						translation["non-standalone"]["language-switcher"],
+					] as const;
+				});
+
+		it("[ISSUE-3499-ITEM-16] every locale has both texts, and they differ", () => {
+			const locales = switcherTexts();
+			// precondition: the locale folders were found
+			expect(locales.length).toBeGreaterThanOrEqual(8);
+			const gaps = locales.flatMap(([lang, texts]) => [
+				...["no-matches", "no-languages"]
+					.filter((key) => !texts[key]?.trim())
+					.map((key) => `${lang}: ${key}`),
+				...(texts["no-matches"] === texts["no-languages"]
+					? [`${lang}: the same text`]
+					: []),
+			]);
+			expect(gaps).toEqual([]);
+		});
+
+		it("[ISSUE-3499-ITEM-16] the texts speak of countries and languages, not of locales or regional settings", () => {
+			// the technical words for a locale that the earlier texts used
+			const jargon: Record<string, RegExp> = {
+				en: /locale/i,
+				de: /gebietsschema/i,
+				fr: /param[eè]tres? r[eé]giona/i,
+				it: /impostazion[ei] local[ei]/i,
+				nl: /locatie/i,
+				ru: /региональн/i,
+				uz: /mahalliy/i,
+			};
+			const found = switcherTexts().flatMap(([lang, texts]) =>
+				Object.entries(texts)
+					.filter(([, text]) => text && jargon[lang]?.test(text))
+					.map(([key]) => `${lang}: ${key}`),
+			);
+			expect(found).toEqual([]);
+		});
+
+		it("[ISSUE-3499-ITEM-16] the German texts address the user as du, as the dialog's title does", () => {
+			const de = Object.fromEntries(switcherTexts()).de;
+			// precondition: the title says du
+			expect(de.title).toMatch(/^Wähle /);
+			const formal = Object.entries(de)
+				.filter(
+					([, text]) =>
+						text && /\b(Sie|Ihr|Ihre|Ihrer|Ihren|Ihrem|Ihres)\b/.test(text),
+				)
+				.map(([key]) => key);
+			expect(formal).toEqual([]);
 		});
 	});
 });

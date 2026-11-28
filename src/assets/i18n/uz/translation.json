@@ -339,7 +339,8 @@
 		"language-switcher": {
 			"load-error": "Tilni yuklab bo'lmadi. Internet aloqangizni tekshiring, sahifani qayta yuklang va yana urinib ko'ring.",
 			"title": "Mamlakatingizni va tilingizni tanlang",
-			"no-locales": "Sizning qidiruv so'rovingizga hech qanday mahalliy til mos kelmaydi",
+			"no-matches": "Qidiruvingizga mos mamlakat yoki til topilmadi",
+			"no-languages": "Mavjud tillar yo'q",
 			"results": "Natijalar: {{COUNT}}"
 		}
 	},

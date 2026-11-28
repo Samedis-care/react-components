@@ -341,7 +341,8 @@
 		"language-switcher": {
 			"load-error": "No se ha podido cargar el idioma. Compruebe su conexión a Internet, vuelva a cargar la página e inténtelo de nuevo.",
 			"title": "Seleccione su país e idioma",
-			"no-locales": "Ningún idioma coincide con su búsqueda",
+			"no-matches": "Ningún país ni idioma coincide con su búsqueda",
+			"no-languages": "No hay idiomas disponibles",
 			"results": "Resultados: {{COUNT}}"
 		}
 	},

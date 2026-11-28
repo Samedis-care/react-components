@@ -91,15 +91,17 @@ const LocaleList = styled(Grid, {
 	},
 }));
 
+// looks like MUI's Autocomplete "No options": the secondary text color, and the
+// search box's side padding (the dialog content has none)
 const NoLocalesMessage = styled("div", {
 	name: "CcLocaleSelectorDialogContent",
 	slot: "noLocalesMessage",
-})({
-	textAlign: "center",
-	width: "100%",
-});
+})(({ theme }) => ({
+	color: theme.palette.text.secondary,
+	padding: theme.spacing(1.75, 2),
+}));
 
-// states the number of rows the search leaves, or that none match (a live
+// states the number of rows the search leaves, or why there is none (a live
 // region must exist before its text changes, so it is always rendered)
 const SearchStatus = styled("div", {
 	name: "CcLocaleSelectorDialogContent",
@@ -112,9 +114,11 @@ const SearchStatus = styled("div", {
  * - `localeList`: the area below the search box that holds the rows. It also
  *   draws the list's keyboard focus ring (`& [role="listbox"]:focus-visible`),
  *   shown while the list holds focus for a row that is scrolled out of view
- * - `noLocalesMessage`: the message that replaces the rows when none match
+ * - `noLocalesMessage`: the message that replaces the rows when there are none:
+ *   that no country or language matches the search, or, when `supportedLocales`
+ *   leaves the list without a row, that no language is available
  * - `searchStatus`: the visually hidden status region (`role="status"`) that
- *   states the number of rows, or that none match the search
+ *   states the number of rows, or the message that replaces them
  */
 export type LocaleSelectorDialogContentClassKey =
 	"localeList" | "noLocalesMessage" | "searchStatus";
@@ -467,6 +471,13 @@ const LocaleSelectorDialogContent = (
 		[filteredData, activeIndex, switching, moveTo],
 	);
 
+	// what replaces the rows when there are none: a list without rows before any
+	// search (supportedLocales matches nothing) has nothing to search in
+	const emptyListText =
+		data.length === 0
+			? t("non-standalone.language-switcher.no-languages")
+			: t("non-standalone.language-switcher.no-matches");
+
 	const searchLabel = t("standalone.data-grid.header.search");
 	const searchSlotProps = useMemo(
 		() => ({
@@ -489,7 +500,7 @@ const LocaleSelectorDialogContent = (
 					/>
 					<SearchStatus role={"status"}>
 						{filteredData.length === 0
-							? t("non-standalone.language-switcher.no-locales")
+							? emptyListText
 							: t("non-standalone.language-switcher.results", {
 									COUNT: filteredData.length,
 								})}
@@ -499,9 +510,7 @@ const LocaleSelectorDialogContent = (
 			<LocaleList size={12}>
 				<FormLoaderOverlay visible={switching} />
 				{filteredData.length === 0 ? (
-					<NoLocalesMessage>
-						{t("non-standalone.language-switcher.no-locales")}
-					</NoLocalesMessage>
+					<NoLocalesMessage>{emptyListText}</NoLocalesMessage>
 				) : (
 					<ListFocusKeeperContext.Provider value={focusKeeper}>
 						<List
