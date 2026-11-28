@@ -246,6 +246,35 @@ describe("PortalLayout: bugs", () => {
 		expect(probe()).toBe("true/false");
 	});
 
+	it("[ISSUE-3479-ITEM-4] without headerContent the mobile menu can still be opened", () => {
+		renderLayout({ collapseMenu: true, headerContent: null });
+		expect(burger()).toBeInTheDocument();
+	});
+	it("[ISSUE-3479-ITEM-4] without headerContent the header holds only the burger, which opens the drawer", async () => {
+		renderLayout({ collapseMenu: true, headerContent: null });
+		const banner = screen.getByRole("banner");
+		expect(banner).toHaveClass("MuiAppBar-root");
+		expect(document.getElementById("hdr")).toContainElement(banner);
+		expect(within(banner).getAllByRole("button")).toEqual([burger()]);
+		expect(banner).toHaveTextContent(/^$/);
+		await openDrawer();
+		expect(burger()).toHaveAttribute("aria-expanded", "true");
+		expect(probe()).toBe("true/true");
+	});
+	it("[ISSUE-3479-ITEM-4] without headerContent there is no header on desktop or without a menu", () => {
+		stubViewport(1200);
+		const { rerenderLayout } = renderLayout({ headerContent: null });
+		expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+		resizeTo(600);
+		expect(screen.getByRole("banner")).toContainElement(burger());
+		resizeTo(1200);
+		expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+		resizeTo(600);
+		rerenderLayout({ menuContent: null });
+		expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+		expect(document.getElementById("hdr")).toBeEmptyDOMElement();
+	});
+
 	it("[ISSUE-3479-ITEM-11] the open drawer has a close button that closes it and returns focus to the burger", async () => {
 		renderLayout({ collapseMenu: true });
 		await openDrawer();

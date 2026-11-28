@@ -50,6 +50,11 @@ interface PortalLayoutNoTopLeft {
 interface PortalLayoutPropsBase {
 	/**
 	 * Content displayed inside the header
+	 *
+	 * The header is an MUI AppBar, the page's banner landmark. In mobile view
+	 * with `menuContent`, its Toolbar starts with the burger button, then this
+	 * content. Falsy: no header, except in mobile view with `menuContent`, where
+	 * the header holds only the burger, so the menu can still be opened.
 	 */
 	headerContent: React.ReactNode;
 	/**
@@ -308,6 +313,9 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 	// closes, never toggles: a second click on the close button or the backdrop
 	// while the drawer slides out keeps it closed
 	const closeMenu = useCallback(() => setMenuOpen(false), [setMenuOpen]);
+	// the burger opens the drawer, so in mobile view with a menu the header is
+	// rendered for it also without headerContent
+	const showBurger = mobile && !!menuContent;
 
 	const portalContext = useMemo(
 		() => ({
@@ -324,11 +332,11 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 				<RenderLayoutTopLeft>{props.topLeft}</RenderLayoutTopLeft>
 			)}
 			<RenderLayoutHeader id={props.headerId}>
-				{headerContent && (
+				{(!!headerContent || showBurger) && (
 					<Header
 						contents={headerContent}
 						toggleMenu={toggleMenu}
-						mobile={mobile && !!menuContent}
+						mobile={showBurger}
 						drawerId={drawerId}
 						customClasses={props.customClasses?.header}
 					/>
@@ -417,7 +425,8 @@ const PortalLayout = (inProps: PortalLayoutProps) => {
  *
  * Below `collapseBreakpoint`, with `collapseMenu`, or while
  * `mobileViewCondition` matches, the menu moves into a drawer that a burger
- * button in the header opens. Descendants read the mode and the drawer state
- * with {@link usePortalLayoutContext}.
+ * button in the header opens; the header is then rendered for the burger also
+ * without `headerContent`. Descendants read the mode and the drawer state with
+ * {@link usePortalLayoutContext}.
  */
 export default React.memo(PortalLayout);

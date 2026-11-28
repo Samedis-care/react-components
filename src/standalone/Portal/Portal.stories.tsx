@@ -1826,3 +1826,42 @@ export const Issue3475Item20NavigationScrollsMainPaneToTop: Story = {
 		).toBe(true);
 	},
 };
+
+export const Issue3479Item4PhoneWithoutHeaderContent: LayoutStory = {
+	globals: MOBILE,
+	parameters: {
+		a11y: A11Y_OPEN_DRAWER_EXCEPTION,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-4: an app without a title bar (`headerContent={null}`) on a phone. The header holds only the burger, which opens the menu.",
+			},
+		},
+	},
+	render: (args) => (
+		<div style={fullHeight}>
+			<PortalLayout
+				{...args}
+				variant="no-top-left"
+				headerContent={null}
+				menuContent={menu()}
+				content={<div style={{ padding: 16 }}>Content</div>}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const banner = within(canvasElement).getByRole("banner");
+		await expect(within(banner).getAllByRole("button")).toEqual([
+			burgerIn(canvasElement),
+		]);
+		const box = burgerIn(canvasElement).getBoundingClientRect();
+		await expect(box.top).toBeGreaterThanOrEqual(0);
+		await expect(box.bottom).toBeLessThanOrEqual(
+			banner.getBoundingClientRect().bottom,
+		);
+		await openDrawer(canvasElement);
+		await expect(
+			within(drawerPaper()).getByRole("button", { name: "Dashboard" }),
+		).toBeVisible();
+	},
+};

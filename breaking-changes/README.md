@@ -36,6 +36,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [A message dialog's message is a tab stop and a named region while it scrolls](2026-11-28-dialog-long-message-is-a-tab-stop.md) | behavior |
 | 2026-11-28 | [A CRUD checks the permission of the view it opens: a record needs read or edit, "new" needs new](2026-11-28-crud-view-permissions.md) | behavior |
 | 2026-11-28 | [Every view switch of a CRUD gives the record page a fresh Form, and every refreshGrid reloads the grid](2026-11-28-crud-every-view-switch-fresh-form.md) | behavior |
+| 2026-11-28 | [PortalLayout's mobile view has a header with the burger also without `headerContent`](2026-11-28-portal-layout-burger-without-header-content.md) | behavior |
 | 2026-11-28 | [The theme's `CcPortalLayoutMenu` defaultProps take `closeMenu` instead of `toggleMenu`](2026-11-28-portal-layout-menu-close-menu.md) | type |
 | 2026-11-28 | [A loading ActionButton hides its label under the spinner](2026-11-28-action-button-loading-hides-label.md) | behavior |
 | 2026-11-28 | [ActionButton's outlined and text variants look like MUI's](2026-11-28-action-button-outlined-and-text-variants.md) | behavior |
