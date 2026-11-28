@@ -197,13 +197,22 @@ const Field = (props: FieldProps): React.ReactElement => {
 
 	const relationModel = useFieldRelationModel(fieldDef);
 
-	const cacheKey = useMemo(
-		() => new Object(),
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-		(fieldDef.type.settings?.updateHooks ?? []).map((key) =>
-			getValueByDot(key, values),
-		),
-	);
+	// the values of the fields the type's updateHooks name, as one dependency of the memo
+	// below that stays the same array while they don't change: an override may switch to a
+	// type with another number of hooks, and the memo's dependency list must keep its size
+	const updateHooks = type.settings?.updateHooks;
+	const prevHookedValues = useRef<unknown[]>([]);
+	const hookedValues = useMemo(() => {
+		const result = (updateHooks ?? []).map((key) => getValueByDot(key, values));
+		const prev = prevHookedValues.current;
+		if (
+			result.length === prev.length &&
+			result.every((entry, idx) => Object.is(entry, prev[idx]))
+		) {
+			return prev;
+		}
+		return (prevHookedValues.current = result);
+	}, [updateHooks, values]);
 
 	return useMemo(
 		() => {
@@ -259,7 +268,7 @@ const Field = (props: FieldProps): React.ReactElement => {
 			relationModel,
 			relationData,
 			readOnly,
-			cacheKey, // check for important values changes
+			hookedValues, // check for important values changes
 		],
 	);
 };

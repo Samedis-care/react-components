@@ -1,14 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import React from "react";
 import { act, screen } from "@testing-library/react";
 import FormField, {
 	FormFieldContextType,
 	useFormFieldContext,
 } from "../../../src/backend-components/Form/Field";
+import { useFormContext } from "../../../src/backend-components/Form/Form";
 import {
+	ModelDataType,
 	ModelDataTypeStringRendererMUI,
 	ModelFieldDefinitionUnknown,
 	ModelRenderParams,
+	ModelUnknown,
 } from "../../../src/backend-integration";
 import {
 	capture,
@@ -36,6 +39,13 @@ const recordingType = () => {
 	return { type, renders };
 };
 
+/**
+ * Makes the type render the field again when one of the given fields changes
+ */
+const setUpdateHooks = (type: ModelDataType<string>, updateHooks: string[]) => {
+	type.settings = { updateHooks };
+};
+
 describe("FormField: render params", () => {
 	it("[ISSUE-3501-ITEM-22] initialValue of a dot-notation field is its server value", async () => {
 		const { type, renders } = recordingType();
@@ -48,6 +58,85 @@ describe("FormField: render params", () => {
 		const last = renders[renders.length - 1];
 		expect(last.value).toBe("C1");
 		expect(last.initialValue).toBe("C1");
+	});
+});
+
+describe("FormField: updateHooks", () => {
+	it("[ISSUE-3501-ITEM-33] switching the overriding type to one with more updateHooks does not break the field's memo", async () => {
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		const oneHook = new ModelDataTypeStringRendererMUI();
+		setUpdateHooks(oneHook, ["reason"]);
+		const twoHooks = new ModelDataTypeStringRendererMUI();
+		setUpdateHooks(twoHooks, ["reason", "note"]);
+		const sink: Sink = {};
+		let setWide: (wide: boolean) => void = () => {};
+		const Content = () => {
+			sink.ctx = useFormContext<ModelUnknown>();
+			const [wide, set] = React.useState(false);
+			setWide = set;
+			const overrides = React.useMemo(
+				() => ({ type: wide ? twoHooks : oneHook }),
+				[wide],
+			);
+			return <FormField name={"title"} overrides={overrides} />;
+		};
+		mountForm(makeModel(), Content);
+		await loaded(sink);
+		act(() => setWide(true));
+		await settle();
+		expect(
+			errors.mock.calls.filter((call) =>
+				String(call[0]).includes("changed size between renders"),
+			),
+		).toEqual([]);
+	});
+
+	it("[ISSUE-3501-ITEM-33] after the overriding type switched to one with more updateHooks, a change of the added hook's field renders the field again", async () => {
+		// React's warning about the memo's dependency list, logged before the fix
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const oneHook = new ModelDataTypeStringRendererMUI();
+		setUpdateHooks(oneHook, ["reason"]);
+		const { type: twoHooks, renders } = recordingType();
+		setUpdateHooks(twoHooks, ["reason", "note"]);
+		const sink: Sink = {};
+		let setWide: (wide: boolean) => void = () => {};
+		const Content = () => {
+			sink.ctx = useFormContext<ModelUnknown>();
+			const [wide, set] = React.useState(false);
+			setWide = set;
+			const overrides = React.useMemo(
+				() => ({ type: wide ? twoHooks : oneHook }),
+				[wide],
+			);
+			return <FormField name={"title"} overrides={overrides} />;
+		};
+		mountForm(makeModel(), Content);
+		await loaded(sink);
+		act(() => setWide(true));
+		await settle();
+		expect(renders.length).toBeGreaterThan(0);
+		act(() => sink.ctx!.setFieldValue("note", "Changed"));
+		await settle();
+		expect(renders[renders.length - 1].values.note).toBe("Changed");
+	});
+
+	it("[ISSUE-3501-ITEM-33] a change of a field the type does not hook leaves the field as it is", async () => {
+		const { type, renders } = recordingType();
+		setUpdateHooks(type, ["reason"]);
+		const sink: Sink = {};
+		mountForm(
+			makeModel({ title: { type } }),
+			capture(sink, () => <FormField name={"title"} />),
+		);
+		await loaded(sink);
+		const before = renders.length;
+		act(() => sink.ctx!.setFieldValue("note", "Changed"));
+		await settle();
+		expect(renders).toHaveLength(before);
+		act(() => sink.ctx!.setFieldValue("reason", "Changed"));
+		await settle();
+		expect(renders.length).toBeGreaterThan(before);
+		expect(renders[renders.length - 1].values.reason).toBe("Changed");
 	});
 });
 
