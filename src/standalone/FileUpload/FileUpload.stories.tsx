@@ -979,6 +979,23 @@ export const DirtyMarkerOnGroupBoxLabels: StoryObj = {
 // FileUploadGeneric: keyboard, change states, theming and bug stories
 // ---------------------------------------------------------------------------
 
+const storedFile = (
+	name: string,
+	type: string,
+	extra?: Partial<FileData<FileMeta>>,
+): FileData<FileMeta> => ({
+	file: { name, type, downloadLink: "https://example.com/" + name },
+	canBeUploaded: false,
+	delete: false,
+	...extra,
+});
+
+const pickedFile = (name: string, type: string): FileData => ({
+	file: new File(["x"], name, { type }),
+	canBeUploaded: true,
+	delete: false,
+});
+
 /**
  * FileUploadGeneric holding its value in state, as a form does
  */
@@ -1487,6 +1504,86 @@ export const Issue3489Item9ChangeStateIsText: StoryObj = {
 		}
 	},
 };
+
+export const Issue3489Item22ClassicGreysOutRemovedFiles: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3489-ITEM-22: in the classic (box) layout a removed file's icon stays at full opacity (the list layout dims it to 0.5), and a clickable icon shows no pointer cursor.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 480 }}>
+			<ControlledUpload
+				label="Attachments"
+				initial={[
+					storedFile("kept.pdf", "application/pdf"),
+					storedFile("gone.pdf", "application/pdf", { delete: true }),
+				]}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const [kept, gone] = Array.from(
+			canvasElement.querySelectorAll<HTMLElement>(
+				'[class*="CcFile-iconWrapper"]',
+			),
+		);
+		await expect({
+			removedOpacity: Number(getComputedStyle(gone).opacity),
+			openableCursor: getComputedStyle(kept.querySelector("svg")!).cursor,
+		}).toEqual({ removedOpacity: 0.5, openableCursor: "pointer" });
+	},
+};
+
+/**
+ * In the classic (box) layout only a removed file is greyed out, not its restore button
+ * over the icon. The pointer shows over an icon that opens its file, not over the icon of
+ * a picked file (it has no link yet) nor beside an icon, where a click opens nothing.
+ */
+export const Issue3489Item22ClassicGreysOutAndPointsOnlyWhereItApplies: StoryObj =
+	{
+		parameters: { a11y: { test: "error" } },
+		render: () => (
+			<div style={{ width: 480 }}>
+				<ControlledUpload
+					label="Attachments"
+					initial={[
+						storedFile("kept.pdf", "application/pdf"),
+						storedFile("gone.pdf", "application/pdf", { delete: true }),
+						pickedFile("new.txt", "text/plain"),
+					]}
+				/>
+			</div>
+		),
+		play: async ({ canvas, canvasElement }) => {
+			const [kept, , picked] = Array.from(
+				canvasElement.querySelectorAll<HTMLElement>(
+					'[class*="CcFile-iconWrapper"]',
+				),
+			);
+			// how opaque an element is drawn: its opacity times its ancestors'
+			const drawnOpacity = (el: Element) => {
+				let opacity = 1;
+				for (let e: Element | null = el; e; e = e.parentElement)
+					opacity *= Number(getComputedStyle(e).opacity);
+				return opacity;
+			};
+			await expect({
+				kept: drawnOpacity(kept),
+				picked: drawnOpacity(picked),
+				restore: drawnOpacity(
+					canvas.getByRole("button", { name: "Restore gone.pdf" }),
+				),
+			}).toEqual({ kept: 1, picked: 1, restore: 1 });
+			await expect({
+				pickedIcon: getComputedStyle(picked.querySelector("svg")!).cursor,
+				besideIcon: getComputedStyle(kept).cursor,
+			}).toEqual({ pickedIcon: "auto", besideIcon: "auto" });
+		},
+	};
 
 /**
  * A custom variant as an app writes one: its own upload button and the files as a compact

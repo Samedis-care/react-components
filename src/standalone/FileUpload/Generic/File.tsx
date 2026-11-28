@@ -110,6 +110,9 @@ export interface FileProps {
 	preview?: string | Blob;
 	/**
 	 * Display grayed-out (marked as deleted)
+	 * @remarks Greys out the icon or image preview (at half opacity) in every variant and
+	 *          hides the remove button. The name stays as it is: a removed file's name is
+	 *          marked through changeState.
 	 */
 	disabled: boolean;
 	/**
@@ -252,6 +255,13 @@ const IconWrapperList = styled("div", {
 	},
 }));
 
+/**
+ * The icon or image preview of the box variant (iconWrapperList in the others)
+ * @remarks Greyed out while the file is disabled (`Mui-disabled`), as iconWrapperList is.
+ *          While a click on the icon or preview opens the file (`Mui-active`), that icon or
+ *          preview shows the pointer cursor; the rest of the wrapper, which is as wide as
+ *          the box, does not, since a click there opens nothing.
+ */
 const IconWrapper = styled("div", {
 	name: "CcFile",
 	slot: "iconWrapper",
@@ -260,6 +270,12 @@ const IconWrapper = styled("div", {
 	height: "auto",
 	marginTop: 16,
 	objectFit: "contain",
+	"&.Mui-disabled": {
+		opacity: 0.5,
+	},
+	"&.Mui-active > *": {
+		cursor: "pointer",
+	},
 });
 
 /**
