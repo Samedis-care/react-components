@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import {
 	act,
 	cleanup,
@@ -115,6 +123,23 @@ beforeAll(async () => {
 			if (i >= 0) observers.splice(i, 1);
 		}
 	} as never;
+});
+
+/** Is it the filter bar's container, which the bar measures? */
+const isFilterBarBox = (element: Element) =>
+	!!element.firstElementChild?.classList.contains(
+		"components-care-data-grid-filter-bar",
+	);
+
+// jsdom lays nothing out, so the filter bar's container would be 0px wide
+// without a layout box, as if hidden: give it a box, so it is a shown bar 0px
+// wide (a hidden one keeps its mode)
+beforeEach(() => {
+	vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (
+		this: Element,
+	) {
+		return { length: isFilterBarBox(this) ? 1 : 0 } as DOMRectList;
+	});
 });
 
 afterEach(() => {
@@ -1521,6 +1546,54 @@ describe("FilterBar: the default of enableFilterDialogWidth", () => {
 				enableFilterDialogMediaQuery="(max-width: 899.95px)"
 			/>,
 		);
+		await filterButton();
+		expect(barSelectors()).toHaveLength(0);
+	});
+});
+
+describe("FilterBar: a hidden bar keeps its mode", () => {
+	/** Is neither the element nor an ancestor display: none? */
+	const isShown = (element: Element | null): boolean =>
+		!element ||
+		(getComputedStyle(element).display !== "none" &&
+			isShown(element.parentElement));
+
+	it("[ISSUE-3494-ITEM-5] the column settings hide the bar, which keeps its filters mounted; a shown bar the header leaves 0px is the Filter button", async () => {
+		let width = 600;
+		// the bar's container has a width and a layout box while it is shown,
+		// as in a browser
+		vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(
+			function (this: Element) {
+				return isFilterBarBox(this) && isShown(this) ? width : 0;
+			},
+		);
+		vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (
+			this: Element,
+		) {
+			return {
+				length: isFilterBarBox(this) && isShown(this) ? 1 : 0,
+			} as DOMRectList;
+		});
+		const resize = () => act(() => observers.forEach((observer) => observer()));
+		render(<Grid enableFilterDialogWidth={500} />);
+		await flush();
+		const [selector] = barSelectors();
+		expect(selector).toBeTruthy();
+		// the column settings hide the bar, which measures 0px then (no media
+		// query matches here, so the header has Columns under More options)
+		fireEvent.click(screen.getByRole("button", { name: "More options" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Columns" }));
+		resize();
+		await flush();
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		resize();
+		await flush();
+		// the same selector: the bar was not mounted again
+		expect(barSelectors()).toHaveLength(1);
+		expect(barSelectors()[0]).toBe(selector);
+		// shown, but the header leaves the bar no room
+		width = 0;
+		resize();
 		await filterButton();
 		expect(barSelectors()).toHaveLength(0);
 	});

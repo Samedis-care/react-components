@@ -22,7 +22,10 @@ export interface IDataGridHeaderProps {
 	 * The filter bar's minimum width in px: while the space for the filterBar in
 	 * the header is narrower, the header shows a button instead that opens the
 	 * filterBar in a panel over the rows (inDialog true). 0 shows the bar at any
-	 * width.
+	 * width. The space is measured while the header is shown: while it is
+	 * hidden (the column settings or the panel are open, or the grid is
+	 * display: none, e.g. in an inactive tab), the header keeps the bar or the
+	 * button, so the filterBar stays mounted and an open panel stays open.
 	 * @default 600 (the helpers take a third of the bar each, so each one is
 	 * about 190px wide)
 	 */

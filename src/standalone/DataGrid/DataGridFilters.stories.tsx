@@ -20,7 +20,7 @@ import type {
 } from "./DataGrid";
 
 // ─── Sample data ────────────────────────────────────────────────────────────
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import type { IDataGridFilterBarProps } from "./Header/FilterBar";
 import type { BaseSelectorData, MultiSelectorData } from "../Selector";
 import { Framework } from "../../framework";
@@ -987,6 +987,166 @@ export const Issue3494Item32FilterPanelOnAPhone: Story = {
 		await userEvent.click(show);
 		await waitFor(() => expect(panel).not.toBeVisible());
 		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+	},
+};
+
+const barEvents: string[] = [];
+/** Logs when the bar mounts and unmounts */
+const CountingBar = (props: IDataGridFilterBarProps) => {
+	const { inDialog } = props;
+	useEffect(() => {
+		barEvents.push(`mount:${String(inDialog)}`);
+		return () => {
+			barEvents.push(`unmount:${String(inDialog)}`);
+		};
+	}, [inDialog]);
+	return <StatusKindsBar {...props} />;
+};
+
+/**
+ * ISSUE-3494-ITEM-5: the bar is wide enough (enableFilterDialogWidth 200 at 1200px).
+ * Opening the column settings hides the bar; hidden, it measures 0px wide and
+ * switches to the panel mode, so its filters unmount, and closing the
+ * settings mounts them again.
+ */
+export const Issue3494Item5ColumnSettingsKeepTheFilterBar: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: CountingBar,
+		enableFilterDialogWidth: 200,
+	},
+	play: async ({ canvas }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")).toHaveLength(2),
+		);
+		const before = [...barEvents];
+		await userEvent.click(canvas.getByRole("button", { name: "Columns" }));
+		await userEvent.click(await canvas.findByRole("button", { name: "Close" }));
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")).toHaveLength(2),
+		);
+		await expect(barEvents).toEqual(before);
+	},
+};
+
+/** Waits two frames, so that the resize observers have reported a new layout */
+const nextFrames = () =>
+	new Promise<void>((resolve) =>
+		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+	);
+
+/**
+ * A grid in a tab that stays mounted while another tab is shown. Hidden
+ * (display: none), its filter bar measures 0px, which says nothing about the
+ * room the header has for it, so the bar keeps the mode it mounted with.
+ * Shown, the header has the room, and the bar's filters were mounted once.
+ */
+export const Issue3494Item5HiddenGridKeepsTheFilterBar: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: CountingBar,
+	},
+	decorators: [
+		(Story) => (
+			<Box className="story-hidden-tab" sx={{ display: "none", height: 1 }}>
+				<Story />
+			</Box>
+		),
+	],
+	beforeEach: () => {
+		barEvents.length = 0;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await waitFor(() => expect(barEvents).toContain("mount:false"));
+		await nextFrames();
+		// the app shows the tab
+		canvasElement.querySelector<HTMLElement>(
+			".story-hidden-tab",
+		)!.style.display = "block";
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")).toHaveLength(2),
+		);
+		await expect(barEvents).toEqual(["mount:false"]);
+	},
+};
+
+/**
+ * A grid in a 420px box: the search and the header buttons take the header's
+ * width and leave the filter bar 0px. The bar is shown but has no room, so
+ * it is the "Filter" button, as below enableFilterDialogWidth.
+ */
+export const Issue3494Item5BarWithoutRoomIsTheFilterButton: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: StatusKindsBar,
+	},
+	decorators: [
+		(Story) => (
+			<Box sx={{ width: 420, height: 1 }}>
+				<Story />
+			</Box>
+		),
+	],
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const bar = canvasElement.querySelector<HTMLElement>(
+			".components-care-data-grid-filter-bar",
+		);
+		if (!bar) throw new Error("no filter bar");
+		// the container the bar measures has no room
+		await expect(bar.parentElement!.clientWidth).toBe(0);
+		await expect(
+			await within(bar).findByRole("button", { name: "Filter selection" }),
+		).toBeVisible();
+		await expect(within(bar).queryAllByRole("combobox")).toHaveLength(0);
+	},
+};
+
+/**
+ * A grid that gets wider while its filter panel is open. The panel takes the
+ * header's place, so the bar is hidden and cannot measure its room: the
+ * panel stays open. "Show results" closes it, and the header, which has the
+ * room now, shows the bar's filters.
+ */
+export const Issue3494Item5PanelStaysOpenWhileTheGridWidens: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: StatusKindsBar,
+		classes: { contentOverlayPaper: "story-filter-panel" },
+	},
+	decorators: [
+		(Story) => (
+			<Box className="story-grid-box" sx={{ width: 420, height: 1 }}>
+				<Story />
+			</Box>
+		),
+	],
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const panel = await openPanel(canvasElement);
+		await waitFor(() => expect(panel).toBeVisible());
+		// the window gets wider
+		canvasElement.querySelector<HTMLElement>(".story-grid-box")!.style.width =
+			"100%";
+		await nextFrames();
+		await expect(panel).toBeVisible();
+		await userEvent.click(
+			within(panel).getByRole("button", { name: "Show results" }),
+		);
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")).toHaveLength(2),
+		);
+		await expect(
+			canvasElement.querySelector(
+				".components-care-data-grid-filter-bar .MuiButton-root",
+			),
+		).toBeNull();
 	},
 };
 

@@ -42,6 +42,17 @@ export interface IDataGridFilterBarProps {
  */
 const DEFAULT_FILTER_DIALOG_WIDTH = 600;
 
+/**
+ * Has the bar's container no layout box, because it or an ancestor is
+ * `display: none` (the header while the column settings or the filter panel
+ * are open, a grid in an inactive tab that stays mounted)? It measures 0px
+ * then, which says nothing about the room the header has for the bar. A
+ * container that has a box but is 0px wide, because the header leaves the
+ * bar no room, is measured as usual.
+ */
+const hasNoLayoutBox = (container: HTMLElement): boolean =>
+	container.clientWidth === 0 && container.getClientRects().length === 0;
+
 const FilterBar = () => {
 	const props = useDataGridProps();
 	const { filterBar } = props;
@@ -59,7 +70,9 @@ const FilterBar = () => {
 		if (!enableFilterDialogWidth) return;
 		const resizeHandler = () => {
 			const container = filterBarContainer.current;
-			if (!container) return;
+			// a hidden bar keeps its mode: switching would remount the app's
+			// filters, and it measures again once it is shown
+			if (!container || hasNoLayoutBox(container)) return;
 			const showDialog = container.clientWidth < enableFilterDialogWidth;
 			if (showDialog !== enableDialogWidthRef.current) {
 				enableDialogWidthRef.current = showDialog;
