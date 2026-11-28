@@ -305,6 +305,24 @@ describe("MultiSelect bugs", () => {
 		expect(values(onSel).at(-1)).toEqual(["apple"]);
 	});
 
+	it("[ISSUE-3488-ITEM-5] adds different free text when getIdOfData gives free text no id, and the same text once", async () => {
+		// records carry their id in a field of their own, free text has none
+		const idOf = (data: MultiSelectorData) =>
+			(data as MultiSelectorData & { id?: string }).id as string;
+		const onSel = vi.fn();
+		renderUi(<Host freeSolo getIdOfData={idOf} onSel={onSel} />);
+		await flush();
+		for (const text of ["Kiwi", "Pear", "Kiwi"]) {
+			await open();
+			fireEvent.change(combobox(), { target: { value: text } });
+			await flush();
+			fireEvent.keyDown(combobox(), { key: "Enter" });
+			await flush();
+		}
+		expect(values(onSel).at(-1)).toEqual(["Kiwi", "Pear"]);
+		expect(entryLabels()).toEqual(["Kiwi", "Pear"]);
+	});
+
 	it("[ISSUE-3488-ITEM-9] removes an entry through a selectedEntryRenderer built on Chip", async () => {
 		const ChipEntry = (props: MultiSelectEntryProps<MultiSelectorData>) => (
 			<Chip label={props.data.label as string} onDelete={props.handleDelete} />

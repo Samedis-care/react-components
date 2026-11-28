@@ -10,6 +10,7 @@
 
 A pick of an entry whose id (`getIdOfData`, by default its `value`) is already in `selected`
 calls no `onSelect`. It used to report `selected` with the entry appended a second time.
+Free text (`freeSolo`) is compared by its `value` instead, as `getIdOfData` may give it no id.
 
 An entry can be picked again while the options have not reloaded since its first pick (the
 backend selectors debounce their loads), and with `freeSolo` the same text can be entered
