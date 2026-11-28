@@ -99,31 +99,39 @@ const StyledButton = styled(Button, {
 	skipVariantsResolver: false,
 })<{ ownerState: ActionButtonOwnerState }>(({
 	theme,
+	variant,
 	ownerState: { small, color },
 }) => {
 	const { primary } = theme.palette;
 	const primaryFill = readableFill(primary.main, primary.contrastText);
+	// ActionButton's own fills only paint a contained button: outlined and text
+	// look like MUI's. Gated here, not by a nested `.MuiButton-contained`
+	// selector: emotion emits nested rules after all plain declarations, so the
+	// resting fill and text would then beat a backgroundColor or color from the
+	// theme, styled() or sx
+	const contained = variant === "contained";
+	const ownFill = contained && !color;
 	return {
-		backgroundColor: color ? undefined : primaryFill,
-		color: color ? undefined : primary.contrastText,
+		backgroundColor: ownFill ? primaryFill : undefined,
+		color: ownFill ? primary.contrastText : undefined,
 		textTransform: "unset",
 		// the icon of a small button sits in its middle, also when fullWidth
 		// stretches it
 		justifyContent: small ? "center" : "flex-start",
 		"&:hover": {
-			backgroundColor: color
-				? undefined
-				: readableFill(
+			backgroundColor: ownFill
+				? readableFill(
 						`rgba(${combineColors(
 							primaryFill,
 							theme.palette.action.hover,
 						).join()})`,
 						primary.contrastText,
-					),
+					)
+				: undefined,
 		},
 		...(color && readableColorFills(theme)),
 		"&.Mui-disabled": {
-			backgroundColor: theme.palette.action.disabled,
+			backgroundColor: contained ? theme.palette.action.disabled : undefined,
 		},
 		// outside the button: drawn on its own fill, the ring would not show
 		"&.Mui-focusVisible": focusRing(theme, 2),
@@ -137,9 +145,6 @@ const StyledButton = styled(Button, {
 		},
 		"&.MuiButton-outlined": {
 			borderRadius: theme.shape.borderRadius,
-			"&.Mui-disabled": {
-				color: theme.palette.background.paper,
-			},
 			paddingLeft: small ? theme.spacing(3) : undefined,
 			paddingRight: small ? theme.spacing(3) : undefined,
 		},
@@ -192,11 +197,22 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
 	 */
 	children: React.ReactNode;
 	/**
+	 * The look of the button. `"contained"` is ActionButton's own: filled, in
+	 * `palette.primary` or `color`, as described on ActionButton.
+	 * `"outlined"` and `"text"` look like MUI's `Button` in that variant: no
+	 * fill of their own, the label (and the outline) in the `main` of
+	 * `palette.primary` or `color`, and MUI's disabled look. An explicit
+	 * `undefined` gives `"contained"` too.
+	 * @default "contained"
+	 */
+	variant?: ButtonProps["variant"];
+	/**
 	 * The palette color the button is painted in, a custom palette color
-	 * included: as on MUI's `Button`, the fill is its `main`, the text its
-	 * `contrastText` and the hover fill its `dark`. A fill on which
-	 * `contrastText` has less than 4.5:1 is darkened (behind dark text:
-	 * lightened) just enough, in its own hue. This, or
+	 * included, as on MUI's `Button`: on a contained button the fill is its
+	 * `main`, the text its `contrastText` and the hover fill its `dark`; on an
+	 * outlined or text button the label and the outline are its `main`. A
+	 * contained fill on which `contrastText` has less than 4.5:1 is darkened
+	 * (behind dark text: lightened) just enough, in its own hue. This, or
 	 * `components.CcActionButton.defaultProps.color` in the theme, is how an
 	 * ActionButton is recolored: overriding only `backgroundColor` keeps
 	 * primary's text color and hover.
@@ -207,7 +223,9 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
 
 /**
  * The main call to action of a form or page: a contained MUI `Button` without
- * elevation, full width by default.
+ * elevation, full width by default. With `variant="outlined"` or `"text"` it
+ * is MUI's outlined or text `Button` instead, in `palette.primary` or
+ * `color`; the fills and the disabled look below are the contained button's.
  *
  * Without `color` it is painted in `palette.primary`. Recolor it with `color`,
  * or for every ActionButton with `components.CcActionButton.defaultProps.color`
@@ -227,11 +245,18 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
  */
 const ActionButton = (inProps: ActionButtonProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcActionButton" });
-	const { icon, fullWidth, small, children, ...otherProps } = props;
+	const {
+		icon,
+		fullWidth,
+		small,
+		children,
+		variant = "contained",
+		...otherProps
+	} = props;
 
 	const renderButton = (): React.ReactElement => (
 		<StyledButton
-			variant={"contained"}
+			variant={variant}
 			disableElevation={true}
 			fullWidth={fullWidth ?? !small}
 			startIcon={icon}

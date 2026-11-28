@@ -234,6 +234,26 @@ describe("UIKit", () => {
 				),
 			).toBe(true);
 		});
+		it("[ISSUE-3482-ITEM-21] renders the contained button for an explicit variant={undefined}", () => {
+			wrap(<ActionButton variant={undefined}>Save</ActionButton>);
+			expect(screen.getByRole("button")).toHaveClass("MuiButton-contained");
+		});
+		it("[ISSUE-3482-ITEM-21] takes the variant from the theme's defaultProps, without a fill of its own", () => {
+			wrap(
+				<ActionButton>Save</ActionButton>,
+				themeWith({
+					CcActionButton: { defaultProps: { variant: "outlined" } },
+				}),
+			);
+			const button = screen.getByRole("button");
+			expect(button).toHaveClass("MuiButton-outlined");
+			expect(
+				isColor(
+					applied(button, "background-color"),
+					theme.palette.primary.main,
+				),
+			).toBe(false);
+		});
 	});
 	describe("SubActionButton", () => {
 		it("renders with text", () => {

@@ -747,6 +747,172 @@ export const Issue3482Item20SmallIconCentredInEveryState: ActionButtonStory = {
 	},
 };
 
+export const Issue3482Item21OutlinedAndTextVariants: ActionButtonStory = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'ISSUE-3482-ITEM-21: `variant="outlined"` and `variant="text"` have no fill of their own, as on MUI\'s Button.',
+			},
+		},
+	},
+	render: (args) => (
+		<Box sx={{ display: "flex", gap: 2 }}>
+			<ActionButton
+				variant={"outlined"}
+				fullWidth={false}
+				onClick={args.onClick}
+			>
+				Outlined
+			</ActionButton>
+			<ActionButton variant={"text"} fullWidth={false} onClick={args.onClick}>
+				Text
+			</ActionButton>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		for (const name of ["Outlined", "Text"]) {
+			await expect(
+				getComputedStyle(canvas.getByRole("button", { name })).backgroundColor,
+				`the ${name} button is painted like a contained one`,
+			).toBe("rgba(0, 0, 0, 0)");
+		}
+	},
+};
+
+// the variants and states Issue3482Item21VariantsLookLikeMui compares
+const LOOK_ROWS = (["outlined", "text"] as const).flatMap((variant) =>
+	([undefined, "secondary"] as const).flatMap((color) =>
+		[false, true].map((disabled) => ({ variant, color, disabled })),
+	),
+);
+const lookRowName = ({
+	variant,
+	color,
+	disabled,
+}: (typeof LOOK_ROWS)[number]) =>
+	[variant, color ?? "no color", disabled && "disabled"]
+		.filter(Boolean)
+		.join(", ");
+
+/** The fill, text and border of a button */
+const looksOf = (element: HTMLElement) => {
+	const style = getComputedStyle(element);
+	return {
+		backgroundColor: style.backgroundColor,
+		color: style.color,
+		border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`,
+	};
+};
+
+/** The fill, text and border of a button under the pointer */
+const hoverLooksOf = (element: HTMLElement) => {
+	// MUI's transition would report the look it starts from
+	element.style.transition = "none";
+	element.classList.add(FORCED_HOVER);
+	const hover = looksOf(element);
+	element.classList.remove(FORCED_HOVER);
+	looksOf(element); // back at rest before the transition returns
+	element.style.transition = "";
+	return hover;
+};
+
+export const Issue3482Item21VariantsLookLikeMui: ActionButtonStory = {
+	parameters: {
+		layout: "padded",
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-21: an outlined or text ActionButton (left of each pair) looks like MUI's Button in that variant (right), at rest, under the pointer and disabled, without and with `color`: no fill of its own, the label in the palette color, and an outlined one's border in it.",
+			},
+		},
+	},
+	render: (args) => (
+		<Box
+			sx={{
+				display: "grid",
+				gridTemplateColumns: "repeat(2, max-content)",
+				gap: 2,
+			}}
+		>
+			{LOOK_ROWS.map((row) => (
+				<Box
+					key={lookRowName(row)}
+					data-testid={lookRowName(row)}
+					sx={{ display: "flex", gap: 1 }}
+				>
+					<ActionButton {...row} fullWidth={false} onClick={args.onClick}>
+						ActionButton
+					</ActionButton>
+					<Button {...row} disableElevation onClick={args.onClick}>
+						Button
+					</Button>
+				</Box>
+			))}
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		forceHoverRules();
+		for (const row of LOOK_ROWS) {
+			const name = lookRowName(row);
+			const pair = within(canvas.getByTestId(name));
+			const action = pair.getByRole("button", { name: "ActionButton" });
+			const mui = pair.getByRole("button", { name: "Button" });
+			await expect(looksOf(action), `${name} at rest`).toEqual(looksOf(mui));
+			// a disabled button gets no pointer events, so it is never hovered
+			if (!row.disabled)
+				await expect(hoverLooksOf(action), `${name} under the pointer`).toEqual(
+					hoverLooksOf(mui),
+				);
+		}
+	},
+};
+
+// a theme that paints the fill of every ActionButton itself
+const GREEN_ACTION_BUTTONS = createTheme({
+	components: {
+		CcActionButton: {
+			styleOverrides: { button: { backgroundColor: "rgb(0, 128, 0)" } },
+		},
+	},
+});
+
+export const Issue3482Item21OwnFillStillWins: ActionButtonStory = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-21: a `backgroundColor` set for a contained ActionButton in the theme's `CcActionButton.styleOverrides.button` (left) or in `sx` (right) still replaces its fill.",
+			},
+		},
+	},
+	render: (args) => (
+		<Box sx={{ display: "flex", gap: 2 }}>
+			<ThemeProvider theme={GREEN_ACTION_BUTTONS}>
+				<ActionButton fullWidth={false} onClick={args.onClick}>
+					Theme
+				</ActionButton>
+			</ThemeProvider>
+			<ActionButton
+				fullWidth={false}
+				sx={{ backgroundColor: "rgb(0, 128, 0)" }}
+				onClick={args.onClick}
+			>
+				Sx
+			</ActionButton>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		for (const name of ["Theme", "Sx"])
+			await expect(
+				getComputedStyle(canvas.getByRole("button", { name })).backgroundColor,
+				`the fill ${name} sets`,
+			).toBe("rgb(0, 128, 0)");
+	},
+};
+
 export const SubActionButtonDefault: ActionButtonStory = {
 	render: () => (
 		<SubActionButton icon={<HomeIcon />} onClick={() => {}}>
