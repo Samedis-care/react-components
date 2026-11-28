@@ -14,7 +14,7 @@ import SignalPortlet, {
 	SignalPortletProps,
 } from "../../src/standalone/SignalPortlet";
 import HistoryRouter from "../../src/standalone/Routes/HistoryRouter";
-import ccI18n from "../../src/i18n";
+import ccI18n, { langs } from "../../src/i18n";
 import timestampToAge from "../../src/utils/timestampToAge";
 
 // The component-level tests. SignalPortlet.test.ts next to this file mocks the
@@ -22,6 +22,8 @@ import timestampToAge from "../../src/utils/timestampToAge";
 // real translations, is tested here.
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 const theme = createTheme();
 
@@ -478,5 +480,59 @@ describe("SignalPortlet: accessibility", () => {
 			"LI",
 		]);
 		expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+	});
+});
+
+describe("SignalPortlet: translations", () => {
+	it("[ISSUE-3469-ITEM-10] does not capitalize the age in the middle of the footer label", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 9, 18, 12, 0, 0));
+		const { rerenderP } = renderP({
+			title: "T",
+			items: [],
+			updatedAt: Date.now() - 30_000,
+		});
+		const en = ageLabel()?.textContent;
+		await act(async () => {
+			await ccI18n.changeLanguage("de");
+		});
+		rerenderP({ title: "T", items: [], updatedAt: Date.now() - 3 * HOUR });
+		const de = screen.getByText(/^Letzte Aktualisierung: /).textContent;
+		expect([en, de]).toEqual([
+			"Last refresh: 30 seconds ago",
+			"Letzte Aktualisierung: vor 3 Stunden",
+		]);
+	});
+
+	it("[ISSUE-3469-ITEM-10] starts the age in lower case after the label's colon, in every locale and at every age", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 9, 18, 12, 0, 0));
+		await ccI18n.loadLanguages(langs);
+		const props = (age: number): SignalPortletProps => ({
+			title: "T",
+			items: [],
+			updatedAt: Date.now() - age,
+			classes: { lastUpdatedAt: "age" },
+		});
+		const { container, rerenderP } = renderP(props(0));
+		for (const lng of langs) {
+			await act(async () => {
+				await ccI18n.changeLanguage(lng);
+			});
+			const [before] = String(
+				ccI18n.getResource(
+					lng,
+					"translation",
+					"standalone.signal-portlet.last-updated",
+				),
+			).split("{{AGE}}");
+			for (const age of [0, 30_000, 5 * MINUTE, 3 * HOUR, 2 * DAY]) {
+				rerenderP(props(age));
+				const text = container.querySelector(".age")?.textContent ?? "";
+				expect(text.startsWith(before), `${lng} ${text}`).toBe(true);
+				const first = text.charAt(before.length);
+				expect(first, `${lng} ${text}`).toBe(first.toLocaleLowerCase(lng));
+			}
+		}
 	});
 });
