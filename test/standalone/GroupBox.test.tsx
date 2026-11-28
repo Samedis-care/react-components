@@ -1,9 +1,10 @@
 import React from "react";
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import { ThemeProvider, createTheme, Theme } from "@mui/material";
+import { ThemeProvider, createTheme, hexToRgb, Theme } from "@mui/material";
 import GroupBox from "../../src/standalone/GroupBox";
 import { labelWithDirtyMarker } from "../../src/standalone/UIKit/MuiFieldState";
+import readableTextColor from "../../src/utils/internal/readableTextColor";
 import ccI18n, { langs } from "../../src/i18n";
 
 afterEach(cleanup);
@@ -691,6 +692,196 @@ describe("GroupBox", () => {
 						),
 				);
 				expect(missing, "locales without the text").toEqual([]);
+			});
+		});
+
+		describe("[ISSUE-3462-ITEM-13] error and warning", () => {
+			/** a palette colour as getComputedStyle reports it */
+			const rgb = (color: string) =>
+				color.startsWith("#") ? hexToRgb(color) : color;
+			const ERROR = rgb(theme.palette.error.main);
+			const WARNING = rgb(theme.palette.warning.main);
+			const WARNING_TEXT = rgb(
+				readableTextColor(theme, theme.palette.warning.main),
+			);
+
+			/** the border colour of each side, which must all be the same */
+			const borderOf = (fieldset: HTMLElement) => {
+				const style = getComputedStyle(fieldset);
+				const sides = [
+					style.borderTopColor,
+					style.borderRightColor,
+					style.borderBottomColor,
+					style.borderLeftColor,
+				];
+				expect(new Set(sides).size).toBe(1);
+				return sides[0];
+			};
+			const legendColorOf = (fieldset: HTMLElement) =>
+				getComputedStyle(fieldset.querySelector("legend")!).color;
+
+			it("[ISSUE-3462-ITEM-13] a frame in error draws its border and title in the error colour, as an outlined MUI field in error does, and gets the Mui-error class", () => {
+				const { container } = renderGroupBox(
+					<>
+						<GroupBox label="Plain" />
+						<GroupBox label="Files" error />
+					</>,
+				);
+				const [plain, files] = Array.from(
+					container.querySelectorAll("fieldset"),
+				);
+				expect(borderOf(plain)).toBe("rgb(211, 211, 211)");
+				expect(legendColorOf(plain)).not.toBe(ERROR);
+				expect(plain).not.toHaveClass("Mui-error");
+				expect(borderOf(files)).toBe(ERROR);
+				expect(legendColorOf(files)).toBe(ERROR);
+				expect(files).toHaveClass("Mui-error");
+				expect(files).not.toHaveClass("CcGroupBox-warning");
+				// a colour, not a state of the group: nothing reaches the DOM as an attribute
+				expect(files).not.toHaveAttribute("error");
+				expect(files).not.toHaveAttribute("aria-invalid");
+			});
+
+			it("[ISSUE-3462-ITEM-13] a frame with a warning draws its border in the warning colour and its title in the warning's text colour, and error wins over warning", () => {
+				// MUI's default orange is too light for text on white
+				expect(WARNING_TEXT).not.toBe(WARNING);
+				const { container } = renderGroupBox(
+					<>
+						<GroupBox label="Files" warning />
+						<GroupBox label="Both" warning error />
+					</>,
+				);
+				const [warned, both] = Array.from(
+					container.querySelectorAll("fieldset"),
+				);
+				expect(borderOf(warned)).toBe(WARNING);
+				expect(legendColorOf(warned)).toBe(WARNING_TEXT);
+				expect(warned).toHaveClass("CcGroupBox-warning");
+				expect(warned).not.toHaveClass("Mui-error");
+				expect(borderOf(both)).toBe(ERROR);
+				expect(legendColorOf(both)).toBe(ERROR);
+			});
+
+			it("[ISSUE-3462-ITEM-13] the asterisk of a required frame in error takes the error colour, and the dirty dot keeps its own", async () => {
+				await waitForCcI18n();
+				const { container } = renderGroupBox(
+					<GroupBox label="Files" required dirty error />,
+				);
+				const legend = container.querySelector("legend")!;
+				expect(
+					getComputedStyle(legend.querySelector(".CcGroupBox-asterisk")!).color,
+				).toBe(ERROR);
+				const dot = legend.querySelector(
+					"[aria-hidden='true']:not(.CcGroupBox-asterisk)",
+				)!;
+				expect(getComputedStyle(dot).backgroundColor).toBe(
+					rgb(theme.palette.info.main),
+				);
+			});
+
+			it("[ISSUE-3462-ITEM-13] follows error and warning changing after mount", () => {
+				const { container, rerender } = renderGroupBox(
+					<GroupBox label="Files" />,
+				);
+				const frame = fieldsetOf(container);
+				const update = (props: { error?: boolean; warning?: boolean }) =>
+					rerender(
+						<ThemeProvider theme={theme}>
+							<GroupBox label="Files" {...props} />
+						</ThemeProvider>,
+					);
+				update({ error: true });
+				expect(borderOf(frame)).toBe(ERROR);
+				update({ warning: true });
+				expect(borderOf(frame)).toBe(WARNING);
+				expect(frame).not.toHaveClass("Mui-error");
+				update({});
+				expect(borderOf(frame)).toBe("rgb(211, 211, 211)");
+				expect(frame).not.toHaveClass("CcGroupBox-warning");
+			});
+
+			it("[ISSUE-3462-ITEM-13] the state colours outweigh a theme's frame and title colours, and a root override restyles them through the state class", () => {
+				const themed = createTheme({
+					components: {
+						CcGroupBox: {
+							styleOverrides: {
+								root: {
+									borderColor: "rgb(0, 0, 255)",
+									"&.CcGroupBox-warning": { borderStyle: "dashed" },
+								},
+								legend: { color: "rgb(0, 128, 0)" },
+							},
+						},
+					},
+				});
+				const { container } = renderGroupBox(
+					<>
+						<GroupBox label="Plain" />
+						<GroupBox label="Error" error />
+						<GroupBox label="Warning" warning />
+					</>,
+					themed,
+				);
+				const [plain, error, warned] = Array.from(
+					container.querySelectorAll("fieldset"),
+				);
+				expect(borderOf(plain)).toBe("rgb(0, 0, 255)");
+				expect(legendColorOf(plain)).toBe("rgb(0, 128, 0)");
+				expect(borderOf(error)).toBe(ERROR);
+				expect(legendColorOf(error)).toBe(ERROR);
+				expect(borderOf(warned)).toBe(WARNING);
+				expect(legendColorOf(warned)).toBe(WARNING_TEXT);
+				expect(getComputedStyle(warned).borderTopStyle).toBe("dashed");
+				expect(getComputedStyle(plain).borderTopStyle).toBe("solid");
+			});
+
+			it("[ISSUE-3462-ITEM-13] theme variants match error and warning, false when not set", () => {
+				const themed = createTheme({
+					components: {
+						CcGroupBox: {
+							variants: [
+								{
+									props: { error: true },
+									style: { outlineStyle: "dotted" },
+								},
+								{
+									props: { error: false },
+									style: { borderTopStyle: "dashed" },
+								},
+								{
+									props: { warning: true },
+									style: { borderBottomStyle: "double" },
+								},
+								{
+									props: { warning: false },
+									style: { borderLeftStyle: "groove" },
+								},
+							],
+						},
+					},
+				});
+				const { container } = renderGroupBox(
+					<>
+						<GroupBox label="Plain" />
+						<GroupBox label="Error" error />
+						<GroupBox label="Warning" warning />
+					</>,
+					themed,
+				);
+				const [plain, error, warned] = Array.from(
+					container.querySelectorAll("fieldset"),
+				);
+				expect(getComputedStyle(plain).outlineStyle).not.toBe("dotted");
+				expect(getComputedStyle(plain).borderTopStyle).toBe("dashed");
+				expect(getComputedStyle(plain).borderLeftStyle).toBe("groove");
+				expect(getComputedStyle(error).outlineStyle).toBe("dotted");
+				expect(getComputedStyle(error).borderTopStyle).toBe("solid");
+				expect(getComputedStyle(warned).borderBottomStyle).toBe("double");
+				expect(getComputedStyle(warned).borderLeftStyle).toBe("solid");
+				for (const fieldset of [plain, error, warned]) {
+					expect(fieldset).not.toHaveAttribute("error");
+					expect(fieldset).not.toHaveAttribute("warning");
+				}
 			});
 		});
 	});

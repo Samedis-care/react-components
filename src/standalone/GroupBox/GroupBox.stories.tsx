@@ -27,6 +27,8 @@ const meta: Meta<typeof GroupBox> = {
 		smallLabel: false,
 		required: false,
 		dirty: false,
+		error: false,
+		warning: false,
 	},
 };
 export default meta;
@@ -100,13 +102,17 @@ export const DescribedByErrorText: Story = {
 		docs: {
 			description: {
 				story:
-					"A framed form control ties the error shown below the frame to its group with `aria-describedby`, so a screen reader reads it when focus enters the group.",
+					"A framed form control in error draws its frame in the error colour and ties the error shown below the frame to its group with `aria-describedby`, so a screen reader reads it when focus enters the group.",
 			},
 		},
 	},
 	render: () => (
 		<div style={{ width: 400 }}>
-			<GroupBox label={"Attachments"} aria-describedby={"attachments-error"}>
+			<GroupBox
+				label={"Attachments"}
+				error
+				aria-describedby={"attachments-error"}
+			>
 				<Button variant={"contained"}>Upload</Button>
 			</GroupBox>
 			<FormHelperTextCC id={"attachments-error"} error>
@@ -600,5 +606,90 @@ export const Issue3462Item12EqualHeightInFlexGridItems: Story = {
 		await expectNear(short.bottom, tall.bottom);
 		await expectNear(short.bottom, item.bottom);
 		await expectNear(short.width, item.width);
+	},
+};
+
+/**
+ * An outlined field and a frame with the same state, the message below each
+ */
+const StatePair = (props: { state: "error" | "warning" }) => {
+	const { state } = props;
+	const error = state === "error";
+	const warning = state === "warning";
+	const message = error ? "At least one file is required" : "No invoice yet";
+	return (
+		<div style={{ display: "grid", gap: 16 }} data-testid={state}>
+			<TextFieldCC
+				label={"Title"}
+				error={error}
+				warning={warning}
+				helperText={error ? "Title is required" : "Title is short"}
+				fullWidth
+			/>
+			<div>
+				<GroupBox
+					label={"Attachments"}
+					required
+					error={error}
+					warning={warning}
+					aria-describedby={`attachments-${state}`}
+				>
+					<Button variant={"contained"}>Upload</Button>
+				</GroupBox>
+				<FormHelperTextCC
+					id={`attachments-${state}`}
+					error={error}
+					warning={warning}
+				>
+					{message}
+				</FormHelperTextCC>
+			</div>
+		</div>
+	);
+};
+
+export const Issue3462Item13ErrorAndWarningLikeOutlinedFields: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3462-ITEM-13: a frame in error or with a warning draws its border and its title in the colours an outlined field draws its outline and label in, with `error` and `warning`. The message goes below the frame, as below the outlined field, and is the group's description.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 400, display: "grid", gap: 32 }}>
+			<StatePair state={"error"} />
+			<StatePair state={"warning"} />
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		for (const state of ["error", "warning"]) {
+			const pair = within(
+				canvasElement.querySelector<HTMLElement>(`[data-testid=${state}]`)!,
+			);
+			const field = pair
+				.getByRole("textbox", { name: "Title" })
+				.closest(".MuiFormControl-root")!;
+			const outline = field.querySelector(".MuiOutlinedInput-notchedOutline")!;
+			const label = field.querySelector("label")!;
+			const group = pair.getByRole("group", { name: "Attachments" });
+			const legend = group.querySelector("legend")!;
+			const frame = getComputedStyle(group);
+			await expect(frame.borderTopColor).toBe(
+				getComputedStyle(outline).borderTopColor,
+			);
+			await expect(frame.borderBottomColor).toBe(frame.borderTopColor);
+			await expect(getComputedStyle(legend).color).toBe(
+				getComputedStyle(label).color,
+			);
+			// the asterisk is part of the title, in its colour
+			await expect(
+				getComputedStyle(legend.querySelector(".CcGroupBox-asterisk")!).color,
+			).toBe(getComputedStyle(label).color);
+			await expect(group).toHaveAccessibleDescription(
+				`Required ${state === "error" ? "At least one file is required" : "No invoice yet"}`,
+			);
+		}
 	},
 };

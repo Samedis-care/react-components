@@ -7,6 +7,7 @@ import FileUpload, {
 	FileData,
 	FileUploadDispatch,
 	FileUploadProps,
+	FileUploadRendererProps,
 } from "../../src/standalone/FileUpload/Generic";
 
 // jsdom does not implement matchMedia, which the Framework's ThemeProvider needs.
@@ -207,5 +208,35 @@ describe("FileUpload — maxFiles", () => {
 			"Maximum amount of allowed files reached",
 		);
 		expect(seen).toEqual([]);
+	});
+});
+
+describe("FileUpload — error and warning", () => {
+	it.each(["classic", "modern"] as const)(
+		"[ISSUE-3462-ITEM-13] the %s variant draws its frame in the error or warning colour, with GroupBox's error and warning",
+		(variant) => {
+			const ui = renderUpload({ label: "Files", variant });
+			const frame = () => ui.container.querySelector("fieldset")!;
+			expect(frame()).not.toHaveClass("Mui-error");
+			expect(frame()).not.toHaveClass("CcGroupBox-warning");
+			ui.rerenderWith({ error: true });
+			expect(frame()).toHaveClass("Mui-error");
+			ui.rerenderWith({ error: false, warning: true });
+			expect(frame()).not.toHaveClass("Mui-error");
+			expect(frame()).toHaveClass("CcGroupBox-warning");
+		},
+	);
+
+	it("[ISSUE-3462-ITEM-13] a custom variant gets error and warning", () => {
+		const seen: FileUploadRendererProps[] = [];
+		const Variant = (props: FileUploadRendererProps) => {
+			seen.push(props);
+			return null;
+		};
+		renderUpload({ variant: Variant, error: true, warning: true });
+		expect(seen.at(-1)).toMatchObject({
+			error: true,
+			warning: true,
+		});
 	});
 });

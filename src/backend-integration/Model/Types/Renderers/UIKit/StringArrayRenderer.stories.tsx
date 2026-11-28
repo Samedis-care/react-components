@@ -35,8 +35,23 @@ const StringListDemo = (props: {
 	 * @default false
 	 */
 	required?: boolean;
+	/**
+	 * The field's error message
+	 * @default null
+	 */
+	errorMsg?: string | null;
+	/**
+	 * The field's warning message
+	 * @default null
+	 */
+	warningMsg?: string | null;
 }) => {
-	const { initial = DEMO_ENTRIES, required = false } = props;
+	const {
+		initial = DEMO_ENTRIES,
+		required = false,
+		errorMsg = null,
+		warningMsg = null,
+	} = props;
 	const [value, setValue] = useState(initial);
 	const renderer = useMemo(() => new RendererStringArray(), []);
 	const handleChange = useCallback(
@@ -47,6 +62,7 @@ const StringListDemo = (props: {
 		field: "colors",
 		id: "colors",
 		messageId: "colors-message",
+		describedBy: errorMsg || warningMsg ? "colors-message" : undefined,
 		value,
 		initialValue: value,
 		label: "Colors",
@@ -63,8 +79,8 @@ const StringListDemo = (props: {
 		},
 		handleChange,
 		handleBlur: noop,
-		errorMsg: null,
-		warningMsg: null,
+		errorMsg,
+		warningMsg,
 		setError: noop,
 		setFieldTouched: noop,
 		setFieldValue: noop,
@@ -155,5 +171,43 @@ export const Issue3462Item20RequiredFrame: StoryObj = {
 		for (const input of canvas.getAllByRole("textbox")) {
 			await expect(input).not.toBeRequired();
 		}
+	},
+};
+
+export const Issue3462Item13ErrorOnFrameMessageBelow: StoryObj = {
+	render: () => (
+		<div style={{ width: 400 }}>
+			<StringListDemo required errorMsg={"Red is not allowed"} />
+		</div>
+	),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3462-ITEM-13: a string list with an error draws its frame and title in the error colour, as the outlined entries inside it, and shows its message below the frame, as a files or image field does. The message is still the group's description.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvas }) => {
+		const group = await canvas.findByRole("group", { name: "Colors" });
+		const message = canvas.getByText("Red is not allowed");
+		await expect(group).not.toContainElement(message);
+		await expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			group.getBoundingClientRect().bottom,
+		);
+		await expect(group).toHaveAccessibleDescription(
+			"Required Red is not allowed",
+		);
+		const entryOutline = canvas
+			.getByRole("textbox", { name: "Colors 1" })
+			.parentElement!.querySelector(".MuiOutlinedInput-notchedOutline")!;
+		const frame = getComputedStyle(group);
+		await expect(frame.borderTopColor).toBe(
+			getComputedStyle(entryOutline).borderTopColor,
+		);
+		await expect(getComputedStyle(group.querySelector("legend")!).color).toBe(
+			getComputedStyle(message).color,
+		);
 	},
 };

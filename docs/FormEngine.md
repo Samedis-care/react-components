@@ -549,6 +549,10 @@ id of the field's control, for a link or a label of your own that points to it; 
 A file upload is a group of controls in a frame: the frame gets the id and the description, so a
 screen reader reads the message when focus enters the field.
 
+A files, image or string list field shows an error or a warning on its frame, as an outlined
+field shows it on its outline: the frame and its title take the colour of the message, which is
+shown below the frame.
+
 Selectors are marked invalid, but not described by the message yet. Date and time fields,
 localized strings, image uploads, the tag selector and the data grid multi select take neither
 the id nor the description yet.

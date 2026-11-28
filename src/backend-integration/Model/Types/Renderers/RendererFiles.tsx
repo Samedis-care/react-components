@@ -16,7 +16,9 @@ import FilesGrid from "./FilesGrid/FilesGrid";
  * @remarks In a form, the field's frame gets the field's id and its message as
  *          description (`aria-describedby`). A required visibility marks the frame
  *          (FileUpload's `required`): an asterisk after the label, and "Required"
- *          before the message in its description.
+ *          before the message in its description. An error or a warning draws the
+ *          frame and its label in the message's colour (FileUpload's `error` and
+ *          `warning`), and the message is shown below the frame.
  *          In a grid cell (overview visibility with `grid`) the files take one
  *          line (FilesGrid): "No files present", the only file's name as a link
  *          to it, or for more files their count ("2 files") as a button that
@@ -63,6 +65,8 @@ class RendererFiles extends TypeFiles {
 							label={label}
 							dirty={dirty}
 							required={visibility.required}
+							error={!!errorMsg}
+							warning={!!warningMsg}
 							files={value}
 							readOnly={visibility.readOnly}
 							onChange={(files) => {

@@ -186,3 +186,20 @@ describe("ImageSelector — picking an image", () => {
 		expect(ui.onChange.mock.calls[1][1]).toBe(me);
 	});
 });
+
+describe("ImageSelector — error and warning", () => {
+	it.each(["normal", "modern"] as const)(
+		"[ISSUE-3462-ITEM-13] the %s variant draws its frame in the error or warning colour, with GroupBox's error and warning",
+		(variant) => {
+			const ui = renderSel({ variant });
+			const frame = () => ui.container.querySelector("fieldset")!;
+			expect(frame()).not.toHaveClass("Mui-error");
+			expect(frame()).not.toHaveClass("CcGroupBox-warning");
+			ui.update({ error: true });
+			expect(frame()).toHaveClass("Mui-error");
+			ui.update({ error: false, warning: true });
+			expect(frame()).not.toHaveClass("Mui-error");
+			expect(frame()).toHaveClass("CcGroupBox-warning");
+		},
+	);
+});

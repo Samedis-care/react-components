@@ -118,6 +118,12 @@ element as its `aria-describedby`, and render the error or warning message in an
 needs `aria-invalid`. All three are undefined where there is no form behind the control. See
 [Describing a field](../../../../../docs/FormEngine.md#describing-a-field).
 
+A control in a frame (`GroupBox`) shows the message's state on the frame, as an outlined MUI
+field shows it on its outline: pass `error={!!errorMsg}` and `warning={!!warningMsg}` to the
+`GroupBox` (or to `FileUpload` and `ImageSelector`, which hand them to their frame), give it
+`id` and `describedBy`, and render the message below the frame, after the `GroupBox`, not
+inside it.
+
 The label must name the control. A MUI `TextField` and a `<label>` around or `for` an input
 do that on their own. A control the label cannot point at, such as MUI's `Select`, whose
 combobox is a `div`, points at the label instead: give the label the id `` `${id}-label` `` and

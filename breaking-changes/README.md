@@ -80,6 +80,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [An export entry follows the grid's query, and a failed export says why and tries again](2026-11-28-data-grid-export-follows-query-and-retries.md) | behavior |
 | 2026-11-28 | [A disabled InlineSwitch's thumb has the shadow of MUI's Switch thumb](2026-11-28-inline-switch-disabled-thumb-shadow.md) | behavior |
 | 2026-11-28 | [A hidden DataGrid column keeps its sort and filter, and the column settings mark them](2026-11-28-data-grid-hidden-column-keeps-sort-and-filter.md) | behavior |
+| 2026-11-28 | [Framed fields (files, image, string list) show an error or a warning on their frame, with the message below it](2026-11-28-framed-fields-show-error-and-warning.md) | behavior |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |

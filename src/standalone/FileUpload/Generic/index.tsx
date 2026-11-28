@@ -187,6 +187,26 @@ export interface FileUploadProps {
 	 */
 	required?: boolean;
 	/**
+	 * Is the field in error?
+	 * @remarks Draws the frame and its label in the error colour, with GroupBox's
+	 *          `error`, as an outlined MUI field in error. A colour only: show the
+	 *          message as text too, below the frame, and tie it to the frame with
+	 *          `slotProps.root["aria-describedby"]`. Set by the form engine while the
+	 *          field has an error message. A custom variant gets it as well.
+	 * @default false
+	 */
+	error?: boolean;
+	/**
+	 * Is there a warning on the field?
+	 * @remarks Draws the frame and its label in the warning colour, with GroupBox's
+	 *          `warning`, and yields to `error` where both are set. Like `error`, a
+	 *          colour only: show the warning as text too, below the frame. Set by the
+	 *          form engine while the field has a warning message. A custom variant gets
+	 *          it as well.
+	 * @default false
+	 */
+	warning?: boolean;
+	/**
 	 * Is the field busy, e.g. writing its changes?
 	 * @remarks Sets `aria-busy` on the field. While it is false, the `aria-busy` of
 	 *          `slotProps.root` applies. A custom variant gets it as well.
@@ -571,6 +591,8 @@ const FileUpload = (
 		label,
 		dirty,
 		required,
+		error,
+		warning,
 		busy,
 		slotProps,
 		smallLabel,
@@ -965,6 +987,8 @@ const FileUpload = (
 				smallLabel={smallLabel}
 				required={required}
 				dirty={dirty}
+				error={error}
+				warning={warning}
 				className={combineClassNames([
 					className,
 					classes?.root,
@@ -1076,6 +1100,8 @@ const FileUpload = (
 				smallLabel={smallLabel}
 				required={required}
 				dirty={dirty}
+				error={error}
+				warning={warning}
 				className={combineClassNames([
 					className,
 					classes?.root,
