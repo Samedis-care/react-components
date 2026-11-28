@@ -74,7 +74,9 @@ export type MultiSelectWithoutGroupProps<DataT extends MultiSelectorData> =
 		 */
 		loadDataOptions: BaseSelectorLoadHandler<DataT>;
 		/**
-		 * Optional callback for customizing the unique identifier of data
+		 * Optional callback for customizing the unique identifier of data. The search field
+		 * uses it as well: it leaves the selected and removed entries and `filterIds` out of
+		 * its options by it, and stores it in the LRU (`lru`).
 		 * @param data The data struct
 		 * @returns A unique ID extracted from data
 		 * @default returns data.value
@@ -295,18 +297,14 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 			const result = await loadDataOptions(query, !!switchValue);
 			return {
 				...result,
-				options: result.options.map((entry) => {
-					const id = getId(entry);
-					if (selectedIds.includes(id))
-						return { ...entry, isDisabled: true, selected: true };
-					// a removed entry comes back through its restore button; hidden here by this
-					// field's ids, as the search field compares filterIds by value
-					if (removedIds.includes(id)) return { ...entry, hidden: true };
-					return entry;
-				}),
+				options: result.options.map((entry) =>
+					selectedIds.includes(getId(entry))
+						? { ...entry, isDisabled: true, selected: true }
+						: entry,
+				),
 			};
 		},
-		[getId, loadDataOptions, removedIds, selectedIds, switchValue],
+		[getId, loadDataOptions, selectedIds, switchValue],
 	);
 
 	return (
@@ -316,6 +314,9 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 				autocompleteId={fieldId}
 				onLoad={onLoad}
 				disabled={disabled}
+				enableIcons={enableIcons}
+				// the ids of combinedFilterIds, and the ones the LRU stores
+				getIdOfData={getId}
 				selected={null}
 				onSelect={multiSelectHandler}
 				refreshToken={

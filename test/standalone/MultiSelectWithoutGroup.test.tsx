@@ -53,7 +53,10 @@ const FRUITS: MultiSelectorData[] = [
 ];
 const [APPLE, BANANA, CHERRY, ZETA] = FRUITS;
 const loadFruits = selectorLocalLoadHandler(FRUITS);
+const ICON_URL = "https://example.com/apple.png";
 
+const optionTexts = () =>
+	screen.queryAllByRole("option").map((option) => option.textContent ?? "");
 const values = (spy: { mock: { calls: unknown[][] } }) =>
 	spy.mock.calls.map((call) =>
 		(call[0] as MultiSelectorData[]).map((entry) => entry.value),
@@ -360,6 +363,101 @@ describe("MultiSelectWithoutGroup bugs", () => {
 		).not.toBeDisabled();
 		fireEvent.click(screen.getByText("Show inactive"));
 		expect(setSwitchValue).toHaveBeenCalledWith(true);
+	});
+
+	it("[ISSUE-3488-ITEM-7] compares the options with the selection and filterIds by getIdOfData", async () => {
+		// the CrudMultiSelectWithGroups shape: value is a temporary id, getIdOfData the record id
+		const data = FRUITS.map((fruit) => ({
+			...fruit,
+			value: "to-create-" + fruit.value,
+			id: fruit.value,
+		}));
+		const getId = (entry: MultiSelectorData) =>
+			(entry as unknown as { id: string }).id;
+		renderUi(
+			<Host
+				initial={[data[0]]}
+				getIdOfData={getId}
+				filterIds={["banana"]}
+				loadDataOptions={selectorLocalLoadHandler(data)}
+			/>,
+		);
+		await flush();
+		await open();
+		expect(optionTexts()).toEqual(["Cherry", "Zeta"]);
+	});
+
+	it("[ISSUE-3488-ITEM-7] stores getIdOfData of a pick in the LRU", async () => {
+		const data = FRUITS.map((fruit) => ({
+			...fruit,
+			value: "to-create-" + fruit.value,
+			id: fruit.value,
+		}));
+		const getId = (entry: MultiSelectorData) =>
+			(entry as unknown as { id: string }).id;
+		renderUi(
+			<Host
+				getIdOfData={getId}
+				loadDataOptions={selectorLocalLoadHandler(data)}
+				lru={{
+					storageKey: "u30-without-group-lru",
+					count: 5,
+					forceQuery: false,
+					mode: "prepend",
+					loadData: (id) => data.find((entry) => getId(entry) === id),
+				}}
+			/>,
+		);
+		await flush();
+		await open();
+		fireEvent.click(screen.getByRole("option", { name: "Cherry" }));
+		await flush();
+		expect(localStorage.getItem("u30-without-group-lru")).toBe('["cherry"]');
+	});
+
+	it("[ISSUE-3488-ITEM-7] shows the option icons with enableIcons", async () => {
+		renderUi(
+			<Host
+				enableIcons
+				loadDataOptions={selectorLocalLoadHandler(
+					FRUITS.map((fruit) => ({ ...fruit, icon: ICON_URL })),
+				)}
+			/>,
+		);
+		await flush();
+		await open();
+		expect(
+			screen.getByRole("listbox").querySelectorAll(`img[src='${ICON_URL}']`),
+		).toHaveLength(FRUITS.length);
+	});
+
+	it("[ISSUE-3488-ITEM-7] leaves a removed entry out of the options by getIdOfData", async () => {
+		const data = FRUITS.map((fruit) => ({
+			...fruit,
+			value: "to-create-" + fruit.value,
+			id: fruit.value,
+		}));
+		const getId = (entry: MultiSelectorData) =>
+			(entry as unknown as { id: string }).id;
+		renderUi(
+			<Host
+				initial={[data[0]]}
+				removed={[data[2]]}
+				getIdOfData={getId}
+				loadDataOptions={selectorLocalLoadHandler(data)}
+			/>,
+		);
+		await flush();
+		await open();
+		expect(optionTexts()).toEqual(["Banana", "Zeta"]);
+	});
+
+	it("[ISSUE-3488-ITEM-7] keeps the search icon in the field with enableIcons", async () => {
+		const { container } = renderUi(<Host enableIcons />);
+		await flush();
+		expect(
+			container.querySelector(".MuiInput-root [data-testid='SearchIcon']"),
+		).not.toBeNull();
 	});
 });
 
