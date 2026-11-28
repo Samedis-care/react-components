@@ -39,9 +39,14 @@ export interface PortalLayoutMenuProps {
 	 */
 	drawerId?: string;
 	/**
-	 * Callback to toggle the menu open/closed
+	 * Callback to close the menu
+	 *
+	 * Called when the drawer asks to close: Escape, a click on the backdrop, and
+	 * Escape pressed in the items. It must only ever close the menu, never
+	 * toggle it: the backdrop stays clickable while the drawer slides out, so a
+	 * second click (a double click or double tap) calls it again.
 	 */
-	toggleMenu: () => void;
+	closeMenu: () => void;
 	/**
 	 * The menu items
 	 *
@@ -50,7 +55,7 @@ export interface PortalLayoutMenuProps {
 	 * CollapsibleMenu). They are rendered into an element with
 	 * `display: contents` inside the Paper or the drawer's paper, so they lay out
 	 * as the paper's children. Escape pressed in them closes the drawer
-	 * (`toggleMenu`), as on the drawer itself.
+	 * (`closeMenu`), as on the drawer itself.
 	 */
 	items: React.ReactNode;
 	/**
@@ -107,7 +112,7 @@ const PortalLayoutMenu = (inProps: PortalLayoutMenuProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcPortalLayoutMenu" });
 	const {
 		menuOpen,
-		toggleMenu,
+		closeMenu,
 		drawerWidth,
 		className,
 		classes,
@@ -138,9 +143,9 @@ const PortalLayoutMenu = (inProps: PortalLayoutMenuProps) => {
 			// 229: the key ends an IME composition
 			if (evt.key !== "Escape" || evt.keyCode === 229) return;
 			evt.stopPropagation();
-			toggleMenu();
+			closeMenu();
 		},
-		[mobile, menuOpen, toggleMenu],
+		[mobile, menuOpen, closeMenu],
 	);
 
 	const paperProps = useMemo(
@@ -161,7 +166,7 @@ const PortalLayoutMenu = (inProps: PortalLayoutMenuProps) => {
 					variant={"temporary"}
 					anchor={theme.direction === "rtl" ? "right" : "left"}
 					open={menuOpen}
-					onClose={toggleMenu}
+					onClose={closeMenu}
 					slotProps={drawerSlotProps}
 					ModalProps={modalProps}
 					className={combineClassNames([className, classes?.menuDrawer])}

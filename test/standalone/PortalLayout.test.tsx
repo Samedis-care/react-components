@@ -236,6 +236,16 @@ describe("PortalLayout: bugs", () => {
 		}
 	});
 
+	it("[ISSUE-3479-ITEM-3] two clicks on the backdrop leave the drawer closed", async () => {
+		renderLayout({ collapseMenu: true });
+		await openDrawer();
+		const backdrop = document.querySelector(".MuiBackdrop-root")!;
+		// the backdrop stays clickable during the close transition
+		fireEvent.click(backdrop);
+		fireEvent.click(backdrop);
+		expect(probe()).toBe("true/false");
+	});
+
 	it("[ISSUE-3479-ITEM-11] the open drawer has a close button that closes it and returns focus to the burger", async () => {
 		renderLayout({ collapseMenu: true });
 		await openDrawer();

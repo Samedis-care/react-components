@@ -66,7 +66,9 @@ interface PortalLayoutPropsBase {
 	 * (`aria-controls`, an id the layout generates).
 	 * Escape, a click on the backdrop and the drawer's close button ("Close
 	 * menu", `standalone.portal.close-menu`) close it; focus then returns to the
-	 * element that had it before the drawer opened, usually the burger. The
+	 * element that had it before the drawer opened, usually the burger. They
+	 * only ever close it: a second click while the drawer slides out (a double
+	 * click or double tap) leaves it closed; only the burger toggles it. The
 	 * close button is for screen readers and keyboard users: it is visually
 	 * hidden and takes no space, is the first stop of Tab in the drawer, and is
 	 * shown at the top of the drawer, over the content, only while it has
@@ -303,7 +305,8 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 		() => setMenuOpen((prevState) => !prevState),
 		[setMenuOpen],
 	);
-	// closes, never toggles: a second click while the drawer slides out keeps it closed
+	// closes, never toggles: a second click on the close button or the backdrop
+	// while the drawer slides out keeps it closed
 	const closeMenu = useCallback(() => setMenuOpen(false), [setMenuOpen]);
 
 	const portalContext = useMemo(
@@ -336,7 +339,7 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 					<Menu
 						menuOpen={menuOpen}
 						drawerWidth={drawerWidth}
-						toggleMenu={toggleMenu}
+						closeMenu={closeMenu}
 						mobile={mobile}
 						drawerId={drawerId}
 						items={
