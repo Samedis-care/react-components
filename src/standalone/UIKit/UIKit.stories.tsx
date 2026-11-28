@@ -913,6 +913,116 @@ export const Issue3482Item21OwnFillStillWins: ActionButtonStory = {
 	},
 };
 
+/** The glyph of a button's start icon */
+const startIconOf = (button: HTMLElement) => {
+	const icon = button.querySelector(".MuiButton-startIcon svg");
+	if (!icon) throw new Error(`${button.textContent} has no start icon`);
+	return icon;
+};
+
+export const Issue3482Item22LoadingHidesLabel: ActionButtonStory = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-22: while `loading`, the label and the start icon are hidden under the spinner, as on MUI's Button; the spinner is named by the button.",
+			},
+		},
+	},
+	args: {
+		children: "Save changes",
+		icon: <SaveIcon />,
+		loading: true,
+		fullWidth: false,
+	},
+	play: async ({ canvas }) => {
+		const button = canvas.getByRole("button", { name: "Save changes" });
+		await expect(canvas.getByRole("progressbar")).toBeInTheDocument();
+		// MUI hides label and icons under a centred spinner by making them transparent
+		await expect(getComputedStyle(button).color).toBe("rgba(0, 0, 0, 0)");
+		await expect(
+			getComputedStyle(startIconOf(button)).color,
+			"the icon's color",
+		).toBe("rgba(0, 0, 0, 0)");
+		await expect(canvas.getByRole("progressbar")).toHaveAccessibleName(
+			"Save changes",
+		);
+	},
+};
+
+export const Issue3482Item22LoadingInEveryState: ActionButtonStory = {
+	parameters: {
+		layout: "padded",
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-22: while `loading`, the label and the icon are hidden under the centred spinner with `color`, `small`, outlined, and under a theme that fills disabled ActionButtons itself; the button names the spinner. With `loadingPosition` `start` (last) the spinner takes the icon's place beside the label, which keeps the disabled `background.paper`.",
+			},
+		},
+	},
+	render: () => (
+		<Box
+			sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}
+		>
+			<ActionButton
+				loading
+				fullWidth={false}
+				color="error"
+				icon={<DeleteIcon />}
+			>
+				Delete
+			</ActionButton>
+			<ActionButton loading small icon={<CancelIcon />}>
+				Discard
+			</ActionButton>
+			<ActionButton
+				loading
+				variant="outlined"
+				fullWidth={false}
+				icon={<AddIcon />}
+			>
+				Add
+			</ActionButton>
+			<ThemeProvider theme={OWN_DISABLED_FILL}>
+				<ActionButton loading fullWidth={false} icon={<UndoIcon />}>
+					Undo
+				</ActionButton>
+			</ThemeProvider>
+			<ActionButton
+				loading
+				loadingPosition="start"
+				fullWidth={false}
+				icon={<SaveIcon />}
+			>
+				Save
+			</ActionButton>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		for (const name of ["Delete", "Discard", "Add", "Undo", "Save"]) {
+			const button = canvas.getByRole("button", { name });
+			await expect(
+				within(button).getByRole("progressbar"),
+				`${name}'s spinner`,
+			).toHaveAccessibleName(name);
+			if (name === "Save") continue;
+			await expect(getComputedStyle(button).color, `${name}'s label`).toBe(
+				"rgba(0, 0, 0, 0)",
+			);
+			await expect(
+				getComputedStyle(startIconOf(button)).color,
+				`${name}'s icon`,
+			).toBe("rgba(0, 0, 0, 0)");
+		}
+		await expect(
+			getComputedStyle(canvas.getByRole("button", { name: "Save" })).color,
+			"the label beside a spinner at the start",
+		).toBe(computed(palette.background.paper));
+	},
+};
+
 export const SubActionButtonDefault: ActionButtonStory = {
 	render: () => (
 		<SubActionButton icon={<HomeIcon />} onClick={() => {}}>

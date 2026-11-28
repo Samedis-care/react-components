@@ -37,6 +37,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [A CRUD checks the permission of the view it opens: a record needs read or edit, "new" needs new](2026-11-28-crud-view-permissions.md) | behavior |
 | 2026-11-28 | [Every view switch of a CRUD gives the record page a fresh Form, and every refreshGrid reloads the grid](2026-11-28-crud-every-view-switch-fresh-form.md) | behavior |
 | 2026-11-28 | [The theme's `CcPortalLayoutMenu` defaultProps take `closeMenu` instead of `toggleMenu`](2026-11-28-portal-layout-menu-close-menu.md) | type |
+| 2026-11-28 | [A loading ActionButton hides its label under the spinner](2026-11-28-action-button-loading-hides-label.md) | behavior |
 | 2026-11-28 | [ActionButton's outlined and text variants look like MUI's](2026-11-28-action-button-outlined-and-text-variants.md) | behavior |
 | 2026-11-28 | [The badges of a Matrix aggregate row are darkened until their text reaches 4.5:1](2026-11-28-matrix-badge-fill-contrast.md) | behavior |
 | 2026-11-28 | [MaterialMenuItem applies typographyProps to its title](2026-11-28-material-menu-item-typography-props.md) | behavior |

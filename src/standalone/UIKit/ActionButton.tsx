@@ -153,6 +153,12 @@ const StyledButton = styled(Button, {
 			"&.Mui-disabled": {
 				color: theme.palette.background.paper,
 			},
+			// MUI hides the label and icon under its centred loading spinner (a
+			// loading button is disabled) with a rule less specific than the
+			// disabled color above, so the rule is repeated here, after it
+			[`&.${buttonClasses.loadingPositionCenter}`]: {
+				color: "transparent",
+			},
 			paddingLeft: small ? theme.spacing(3) : undefined,
 			paddingRight: small ? theme.spacing(3) : undefined,
 		},
@@ -219,6 +225,16 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
 	 * @default undefined: painted in `palette.primary` by ActionButton itself
 	 */
 	color?: ButtonProps["color"];
+	/**
+	 * Show MUI's loading spinner and disable the button, as on MUI's
+	 * `Button`. With the default `loadingPosition` `"center"` the spinner
+	 * hides the label and the icon; with `"start"` or `"end"` it shows at
+	 * that side of the label, at the start in place of the icon, and the
+	 * label keeps the disabled colors. The label still names the button, and
+	 * the button names the spinner.
+	 * @default null
+	 */
+	loading?: ButtonProps["loading"];
 }
 
 /**
@@ -241,7 +257,8 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
  * Disabled, it is filled with `palette.action.disabled` and its label and
  * icon are `background.paper`, with or without `color`. A theme gives
  * disabled ActionButtons a fill of its own with `&.Mui-disabled` in
- * `styleOverrides.button`.
+ * `styleOverrides.button`. While `loading`, which disables it too, MUI's
+ * spinner hides the label and the icon, as on MUI's `Button`.
  */
 const ActionButton = (inProps: ActionButtonProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcActionButton" });
