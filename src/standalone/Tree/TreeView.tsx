@@ -59,9 +59,29 @@ export interface TreeData {
 	 */
 	hasChildren: boolean;
 	/**
-	 * Mark this entry as focused
+	 * Whether the entry is selected, such as the entry whose details are shown
+	 * next to the tree. Mark one entry at most. TreeView never changes it: the
+	 * app sets it, for example in the entry's `onClick`, which Enter on the
+	 * entry's row calls too.
+	 *
+	 * TreeView sets it as `aria-selected` on the entry's row element
+	 * (`role="treeitem"`): `true` on the selected entry, `false` on an entry
+	 * that can be selected but is not, and nothing where it is left out, for an
+	 * entry that cannot be selected. So in a tree whose entries can be selected,
+	 * set `false` on the others rather than leaving it out, as the WAI-ARIA
+	 * tree pattern asks. In a tree whose renderer has
+	 * {@link TreeViewRenderer.checkableLeaves}, where the leaves' checkboxes
+	 * are the selection, no row gets `aria-selected`: the row of an entry with
+	 * `true` gets `aria-current="true"` instead.
+	 *
+	 * Until the user focuses a row, the row of the first selected entry is the
+	 * tree's tab stop (see {@link TreeViewProps}). The built-in renderers show
+	 * the selected entry with MUI's tint of a selected item and a bold label. A
+	 * custom renderer has to show it itself, with a mark that is not a color
+	 * alone.
+	 * @default undefined (cannot be selected)
 	 */
-	focus?: boolean;
+	selected?: boolean;
 	/**
 	 * Tree view children. May be null to support lazy load
 	 */
@@ -155,9 +175,9 @@ export interface TreeViewRendererProps extends TreeDataForRenderer {
  *
  * TreeView wraps each row in its own `treeitem` element, which carries the
  * entry's level and position among its siblings, the expanded state of an
- * entry with `hasChildren`, and `aria-busy` while the entry's children load
- * (`childrenLoading`). The renderer draws only what is inside that element and
- * must not add tree roles of its own.
+ * entry with `hasChildren`, the entry's `selected` state, and `aria-busy`
+ * while the entry's children load (`childrenLoading`). The renderer draws only
+ * what is inside that element and must not add tree roles of its own.
  *
  * That element is also the row's keyboard focus target, and TreeView handles
  * the tree's keys on it (see {@link TreeViewProps}). So a renderer's own
@@ -182,7 +202,9 @@ export type TreeViewRenderer = React.ComponentType<TreeViewRendererProps> & {
 	 * `hasChildren`) are selected with a checkbox that shows the leaf's
 	 * `expanded` flag, as `TreeViewCheckboxSelectionRenderer` does. TreeView then
 	 * marks the tree `aria-multiselectable` and gives every leaf's `treeitem`
-	 * `aria-checked` with that flag.
+	 * `aria-checked` with that flag. As the WAI-ARIA tree pattern does not mix
+	 * `aria-checked` with `aria-selected`, a `selected` entry's `treeitem` gets
+	 * `aria-current` instead (see {@link TreeData.selected}).
 	 * @default false
 	 */
 	checkableLeaves?: boolean;
@@ -197,9 +219,11 @@ export type TreeViewRendererCallbacks = Pick<
  *
  * The tree is one tab stop, and its keys follow the WAI-ARIA Authoring
  * Practices tree pattern. Only one row is in the Tab order: the row focused
- * last, at first the first row. While that row is scrolled out of the rendered
- * range, the list element takes its place, and Tab into it focuses the row.
- * On a focused row:
+ * last, at first the row of the first `selected` entry (see
+ * {@link TreeData.selected}), or the first row while no entry is selected or
+ * the selected one is under a collapsed entry. While that row is scrolled out
+ * of the rendered range, the list element takes its place, and Tab into it
+ * focuses the row. On a focused row:
  *
  * - ArrowDown and ArrowUp move focus to the next and the previous row, PageDown
  *   and PageUp by the rows in view, Home and End to the first and the last row.
@@ -491,7 +515,8 @@ const RendererWrapper = (props: RowComponentProps<TreeViewContextType>) => {
 	} = props;
 	const entry = itemData[index];
 	const { onToggleExpanded } = rendererProps;
-	const checkable = !!Renderer.checkableLeaves && !entry.hasChildren;
+	const checkableTree = !!Renderer.checkableLeaves;
+	const checkable = checkableTree && !entry.hasChildren;
 
 	const ref = useCallback(
 		(element: HTMLElement | null) => registerRow(index, element),
@@ -530,6 +555,11 @@ const RendererWrapper = (props: RowComponentProps<TreeViewContextType>) => {
 			aria-setsize={entry.siblingCount}
 			aria-expanded={entry.hasChildren ? entry.expanded : undefined}
 			aria-checked={checkable ? entry.expanded : undefined}
+			// a tree shows selection with aria-selected or with aria-checked, never
+			// both (WAI-ARIA tree pattern): where the leaves are checked, the
+			// selected entry is the current one
+			aria-selected={checkableTree ? undefined : entry.selected}
+			aria-current={checkableTree && entry.selected ? true : undefined}
 			// while the entry's children load. The built-in renderers' spinner is
 			// hidden from assistive technology, which learns of the load from this
 			aria-busy={entry.childrenLoading || undefined}
@@ -652,13 +682,18 @@ const TreeView = React.forwardRef(function TreeView(
 	const Renderer: TreeViewRenderer = renderer ?? TreeViewDefaultRenderer;
 
 	// keyboard focus: the row of the active entry is the tree's one tab stop (a
-	// roving tabindex). It is the row focused last, at first the first row.
+	// roving tabindex). It is the row focused last, at first the row of the
+	// selected entry (WAI-ARIA tree pattern), or the first row.
 	const [active, setActive] = useState<{ id: string; index: number } | null>(
 		null,
 	);
 	const activeIndex = useMemo(() => {
 		if (enhancedData.length === 0) return -1;
-		if (active === null) return 0;
+		if (active === null)
+			return Math.max(
+				enhancedData.findIndex((entry) => entry.selected),
+				0,
+			);
 		if (enhancedData[active.index]?.id === active.id) return active.index;
 		const index = enhancedData.findIndex((entry) => entry.id === active.id);
 		// gone (removed, or under a collapsed parent): the row in its place

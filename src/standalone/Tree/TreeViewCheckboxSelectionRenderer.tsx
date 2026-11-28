@@ -6,6 +6,7 @@ import {
 } from "@mui/icons-material";
 import type { TreeViewRenderer, TreeViewRendererProps } from "./TreeView";
 import TreeViewLoadingIndicator from "./TreeViewLoadingIndicator";
+import TreeViewRendererRow from "./TreeViewRendererRow";
 
 const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 	const {
@@ -22,6 +23,7 @@ const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 		onClick,
 		onAuxClick,
 		childrenLoading,
+		selected,
 	} = props;
 
 	const handleExpand = useCallback(
@@ -39,8 +41,9 @@ const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 	const offsetLeft = hasConnector ? 12 : 0;
 
 	return (
-		<Grid
+		<TreeViewRendererRow
 			container
+			className={selected ? "Mui-selected" : undefined}
 			style={{
 				height: 24,
 				marginLeft: offsetLeft,
@@ -115,7 +118,7 @@ const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 					{label}
 				</Typography>
 			</Grid>
-		</Grid>
+		</TreeViewRendererRow>
 	);
 };
 

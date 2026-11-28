@@ -1000,6 +1000,92 @@ describe("TreeView accessibility bugs", () => {
 			consoleError.mockRestore();
 		}
 	});
+
+	it("[ISSUE-3476-ITEM-18] exposes the entry marked selected as selected", () => {
+		render(
+			<TreeView
+				data={[node("a"), node("b", { selected: true })]}
+				onToggleExpanded={vi.fn()}
+				onLoadChildren={vi.fn()}
+			/>,
+		);
+		expect(rowOf("b")).toHaveAttribute("aria-selected", "true");
+		expect(rowOf("a")).not.toHaveAttribute("aria-selected", "true");
+	});
+
+	it("[ISSUE-3476-ITEM-18] marks an entry with selected false as not selected, and one without it as not selectable", () => {
+		render(
+			<TreeView
+				data={node("root", {
+					hasChildren: true,
+					expanded: true,
+					children: [
+						node("chosen", { selected: true }),
+						node("other", { selected: false }),
+						node("plain"),
+					],
+				})}
+				onToggleExpanded={vi.fn()}
+				onLoadChildren={vi.fn()}
+			/>,
+		);
+		expect(screen.getByRole("tree")).not.toHaveAttribute(
+			"aria-multiselectable",
+		);
+		expect(rowOf("chosen")).toHaveAttribute("aria-selected", "true");
+		expect(rowOf("other")).toHaveAttribute("aria-selected", "false");
+		expect(rowOf("plain")).not.toHaveAttribute("aria-selected");
+		expect(rowOf("root")).not.toHaveAttribute("aria-selected");
+		expect(screen.getByRole("treeitem", { selected: true })).toBe(
+			rowOf("chosen"),
+		);
+		// the selected entry is not the current one
+		for (const item of screen.getAllByRole("treeitem"))
+			expect(item).not.toHaveAttribute("aria-current");
+	});
+
+	it("[ISSUE-3476-ITEM-18] marks the selected entry current instead of selected in a tree whose leaves are checked", () => {
+		const tree = node("root", {
+			hasChildren: true,
+			expanded: true,
+			children: [
+				node("folder", {
+					hasChildren: true,
+					expanded: true,
+					selected: false,
+					children: [node("chosen", { selected: true, expanded: true })],
+				}),
+				node("other", { selected: false }),
+			],
+		});
+		const { rerender } = render(
+			<TreeView
+				data={tree}
+				renderer={TreeViewCheckboxSelectionRenderer}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		// the checkboxes are the selection: no aria-selected next to aria-checked
+		for (const item of screen.getAllByRole("treeitem"))
+			expect(item).not.toHaveAttribute("aria-selected");
+		expect(rowOf("chosen")).toHaveAttribute("aria-current", "true");
+		expect(rowOf("chosen")).toHaveAttribute("aria-checked", "true");
+		expect(rowOf("other")).not.toHaveAttribute("aria-current");
+		expect(rowOf("other")).toHaveAttribute("aria-checked", "false");
+		expect(rowOf("folder")).not.toHaveAttribute("aria-current");
+
+		rerender(
+			<TreeView
+				data={tree}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		expect(rowOf("chosen")).toHaveAttribute("aria-selected", "true");
+		expect(rowOf("chosen")).not.toHaveAttribute("aria-current");
+		expect(rowOf("folder")).toHaveAttribute("aria-selected", "false");
+	});
 });
 
 /** Runs fn inside an async act, so the toggle's promise chain settles before the asserts */
@@ -1726,5 +1812,67 @@ describe("TreeView keyboard", () => {
 			/>,
 		);
 		expect(tabStops()).toEqual(["c"]);
+	});
+
+	it("[ISSUE-3476-ITEM-18] starts the tab stop on the selected entry, then keeps it on the row focused last", () => {
+		const tree = (selected: string, expanded = true) =>
+			node("root", {
+				hasChildren: true,
+				expanded: true,
+				children: [
+					node("a", { selected: selected === "a" }),
+					node("folder", {
+						hasChildren: true,
+						expanded,
+						selected: selected === "folder",
+						children: [node("b", { selected: selected === "b" })],
+					}),
+				],
+			});
+		const { rerender } = render(
+			<TreeView
+				data={tree("b")}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		expect(tabStops()).toEqual(["b"]);
+		// the selection moves before the tree got focus: so does the tab stop
+		rerender(
+			<TreeView
+				data={tree("a")}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		expect(tabStops()).toEqual(["a"]);
+		// the selected entry is under a collapsed one: the first row
+		rerender(
+			<TreeView
+				data={tree("b", false)}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		expect(tabStops()).toEqual(["root"]);
+		rerender(
+			<TreeView
+				data={tree("b")}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		expect(tabStops()).toEqual(["b"]);
+		// once a row had focus, the row focused last
+		act(() => rowOf("folder").focus());
+		expect(tabStops()).toEqual(["folder"]);
+		rerender(
+			<TreeView
+				data={tree("a")}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		expect(tabStops()).toEqual(["folder"]);
 	});
 });

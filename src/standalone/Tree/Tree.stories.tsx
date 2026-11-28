@@ -1352,3 +1352,132 @@ export const Issue3476Item17ShowsLoadingStateWithCheckboxes: Story = {
 	},
 	play: playLoadingState,
 };
+
+interface SelectionStoryProps {
+	renderer?: React.ComponentType<TreeViewRendererProps>;
+}
+
+/**
+ * root > src > [main.ts, App.tsx], package.json, with main.ts selected at
+ * first. An entry's onClick selects it: a click on its label, or Enter on its
+ * row
+ */
+const SelectionStory = ({ renderer }: SelectionStoryProps) => {
+	const [expanded, toggle] = useToggleSet(["root", "src"]);
+	const [selectedId, setSelectedId] = useState("main.ts");
+	const handleLoad = useCallback(() => undefined, []);
+	const data = useMemo(() => {
+		// every entry can be selected: the others are selected: false
+		const withSelection = (entry: TreeData): TreeData => ({
+			...entry,
+			selected: entry.id === selectedId,
+			onClick: () => setSelectedId(entry.id),
+			children: entry.children?.map(withSelection),
+		});
+		return withSelection(
+			applyExpanded(
+				folder("root", [
+					folder("src", [leaf("main.ts"), leaf("App.tsx")]),
+					leaf("package.json"),
+				]),
+				expanded,
+			),
+		);
+	}, [expanded, selectedId]);
+	return (
+		<div>
+			<button>Before the tree</button>
+			<Box sx={{ width: 320, height: 200, border: "1px solid #ccc" }}>
+				<TreeView
+					aria-label="Files"
+					data={data}
+					renderer={renderer}
+					onToggleExpanded={toggle}
+					onLoadChildren={handleLoad}
+				/>
+			</Box>
+		</div>
+	);
+};
+
+/**
+ * Checks the selected entry's look and ARIA, the tab stop on it, and that
+ * Enter and a click select another entry. With checkboxes, the selected entry
+ * is the current one, and no row is aria-selected.
+ */
+const playSelection =
+	(checkboxes: boolean): Story["play"] =>
+	async ({ canvas, canvasElement }) => {
+		await canvas.findByText("package.json", {}, { timeout: 5000 });
+		const row = (id: string) => rowById(canvasElement, id);
+		const marked = () =>
+			canvas
+				.getAllByRole("treeitem")
+				.filter((item) =>
+					checkboxes
+						? item.getAttribute("aria-current") === "true"
+						: item.getAttribute("aria-selected") === "true",
+				)
+				.map((item) => item.dataset.id);
+		// MUI's tint of a selected item, and a bold label, so not a color alone
+		const look = (id: string) => [
+			getComputedStyle(row(id).firstElementChild as HTMLElement)
+				.backgroundColor !== "rgba(0, 0, 0, 0)",
+			getComputedStyle(within(row(id)).getByText(id)).fontWeight,
+		];
+		const expectSelected = async (id: string, other: string) => {
+			await waitFor(() => expect(marked()).toEqual([id]));
+			await expect(look(id)).toEqual([true, "700"]);
+			await expect(look(other)).toEqual([false, "400"]);
+		};
+		await expectSelected("main.ts", "App.tsx");
+		if (checkboxes) {
+			for (const item of canvas.getAllByRole("treeitem"))
+				await expect(item).not.toHaveAttribute("aria-selected");
+		} else {
+			await expect(row("App.tsx")).toHaveAttribute("aria-selected", "false");
+		}
+		// the tab stop starts on the selected entry
+		await waitFor(() => expect(tabStopsOf(canvasElement)).toEqual(["main.ts"]));
+		canvas.getByRole("button", { name: "Before the tree" }).focus();
+		await userEvent.tab();
+		await expect(row("main.ts")).toHaveFocus();
+		// Enter calls the entry's onClick, which selects it here
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await expect(row("App.tsx")).toHaveFocus();
+		await expectSelected("App.tsx", "main.ts");
+		await userEvent.click(canvas.getByText("package.json"));
+		await expectSelected("package.json", "App.tsx");
+		if (checkboxes)
+			await expect(
+				canvas.getByRole("checkbox", { name: "package.json" }),
+			).not.toBeChecked();
+	};
+
+export const Issue3476Item18ShowsSelectedEntry: Story = {
+	render: () => <SelectionStory />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-18: the entry with `selected: true` has MUI's tint of a selected item and a bold label, and its row is `aria-selected=\"true\"` (the others, with `selected: false`, are `aria-selected=\"false\"`). Until a row gets focus, the selected entry's row is the tree's tab stop. Here an entry's `onClick` selects it: a click on its label, or Enter on its row.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: playSelection(false),
+};
+
+export const Issue3476Item18ShowsSelectedEntryWithCheckboxes: Story = {
+	render: () => <SelectionStory renderer={TreeViewCheckboxSelectionRenderer} />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-18: `TreeViewCheckboxSelectionRenderer` shows the selected entry the same way. As its checkboxes are the tree's selection (`aria-checked`), the selected entry's row is `aria-current=\"true\"` instead, and no row is `aria-selected`.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: playSelection(true),
+};

@@ -6,6 +6,7 @@ import {
 } from "@mui/icons-material";
 import { TreeViewRendererProps } from "./TreeView";
 import TreeViewLoadingIndicator from "./TreeViewLoadingIndicator";
+import TreeViewRendererRow from "./TreeViewRendererRow";
 
 const TreeViewDefaultRenderer = (props: TreeViewRendererProps) => {
 	const {
@@ -20,6 +21,7 @@ const TreeViewDefaultRenderer = (props: TreeViewRendererProps) => {
 		onClick,
 		onAuxClick,
 		childrenLoading,
+		selected,
 	} = props;
 
 	const handleExpand = useCallback(
@@ -28,8 +30,9 @@ const TreeViewDefaultRenderer = (props: TreeViewRendererProps) => {
 	);
 
 	return (
-		<Grid
+		<TreeViewRendererRow
 			container
+			className={selected ? "Mui-selected" : undefined}
 			style={{
 				height: 24,
 				marginLeft: depth * 48,
@@ -60,7 +63,7 @@ const TreeViewDefaultRenderer = (props: TreeViewRendererProps) => {
 			<Grid key={"label"} onClick={onClick} onAuxClick={onAuxClick} size="grow">
 				<Typography noWrap>{label}</Typography>
 			</Grid>
-		</Grid>
+		</TreeViewRendererRow>
 	);
 };
 

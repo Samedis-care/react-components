@@ -23,6 +23,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-30 | [HowToBox's labels is required and takes no undefined or null](2026-11-30-how-to-box-labels-required.md) | type |
 | 2026-11-28 | [A toast that closes with focus in it gives the focus back](2026-11-28-toast-close-returns-focus.md) | behavior |
 | 2026-11-28 | [MultiGrid's no-content placeholder is a status message](2026-11-28-multi-grid-placeholder-is-a-status.md) | behavior |
+| 2026-11-28 | [TreeData's `focus` flag is now `selected`, and TreeView exposes and shows the selected entry](2026-11-28-tree-data-selected.md) | type, behavior |
 | 2026-11-28 | [TreeView marks an entry busy while its children load, and the built-in renderers show a spinner in place of its chevron](2026-11-28-tree-view-shows-children-loading.md) | behavior |
 | 2026-11-28 | [The DataGrid's filler column takes exactly the width the columns leave, so columns that fit don't scroll sideways](2026-11-28-data-grid-filler-cell-takes-its-width.md) | behavior, theme |
 | 2026-11-28 | [DataGrid texts corrected in French, Russian, Dutch and Uzbek; unused keys removed](2026-11-28-data-grid-texts-corrected.md) | behavior, i18n |
