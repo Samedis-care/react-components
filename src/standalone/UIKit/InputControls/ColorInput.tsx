@@ -9,7 +9,7 @@ import React, {
 import TextFieldWithHelp, {
 	TextFieldWithHelpProps,
 } from "../TextFieldWithHelp";
-import { ChromePicker, ColorResult } from "react-color";
+import { ChromePicker, ColorResult, RGBColor } from "react-color";
 import {
 	IconButton,
 	InputAdornment,
@@ -36,19 +36,29 @@ export type ColorInputProps = TextFieldWithHelpProps &
 	> & {
 		/**
 		 * Called with the new color text: per keystroke with the text as typed,
-		 * per change in the picker with lowercase `#rrggbb`, and with `""` from
-		 * the Clear button on touch devices. The text is not checked, as in
-		 * MUI's TextField: pass `error` and `helperText` for text that is no
-		 * color. A model form's color field (`TypeColor`) does.
+		 * per change in the picker with lowercase `#rrggbb`, or `#rrggbbaa` for
+		 * a color whose alpha is below 1 (set with the picker's alpha slider or
+		 * field, or the value's own), and with `""` from the Clear button on
+		 * touch devices. The text is not checked, as in MUI's TextField: pass
+		 * `error` and `helperText` for text that is no color. A model form's
+		 * color field (`TypeColor`) does.
 		 * @param newColor The new color, or an empty string
 		 */
 		onChange: (newColor: string) => void;
 		/**
-		 * The current color, as text (e.g. `#336699`). `""` or `null` for none,
-		 * which shows an empty field; `undefined` (from untyped data) is treated
-		 * like `null`.
+		 * The current color, as text (e.g. `#336699`, `#33669980`). `""` or
+		 * `null` for none, which shows an empty field; `undefined` (from untyped
+		 * data) is treated like `null`. The picker shows and reports an alpha
+		 * in hundredths, its step: `#33669980` opens it on 0.5.
 		 */
 		value: string | null;
+		/**
+		 * Hides the picker's alpha slider and field, for colors that should be
+		 * opaque. The picker then reports `#rrggbb`, except for a value that
+		 * has an alpha of its own (typed, or stored), which it keeps.
+		 * @default false
+		 */
+		disableAlpha?: boolean;
 		/**
 		 * Called once focus leaves the field: from the input or a button of the
 		 * field to anything outside the field and its open picker. Moving
@@ -98,6 +108,44 @@ const FOCUSABLE = "input, textarea, select, button, a[href], [tabindex]";
 const isInputLocked = (input: HTMLInputElement | null) =>
 	!!input && (input.disabled || input.readOnly);
 
+/** Two lowercase hex digits for a channel from 0 to 255 */
+const hexByte = (channel: number) =>
+	Math.round(channel).toString(16).padStart(2, "0");
+
+/**
+ * The color the picker reports: lowercase `#rrggbb`, and `#rrggbbaa` while its
+ * alpha is below 1. Read from `rgb`, as react-color's `hex` drops the alpha
+ * and calls black at alpha 0 `transparent`.
+ */
+const toReportedColor = ({ rgb }: ColorResult) => {
+	const color = `#${hexByte(rgb.r)}${hexByte(rgb.g)}${hexByte(rgb.b)}`;
+	const alpha = Math.round((rgb.a ?? 1) * 255);
+	return alpha < 255 ? color + hexByte(alpha) : color;
+};
+
+/** `#rgba` or `#rrggbbaa`: a hex color with an alpha */
+const HEX_WITH_ALPHA = /^#(?:[0-9a-f]{4}|[0-9a-f]{8})$/i;
+
+/**
+ * The color the picker shows for the value. A hex alpha comes in 255ths, the
+ * picker's in hundredths: rounded to them, `#33669980`, which the picker
+ * reports for 0.5, shows 0.5 again (not 0.50196…). The picker reads any
+ * other value itself.
+ */
+const toPickerColor = (value: string): string | RGBColor => {
+	if (!HEX_WITH_ALPHA.test(value)) return value;
+	const digits =
+		value.length === 5 ? value.slice(1).replace(/./g, "$&$&") : value.slice(1);
+	const byte = (index: number) =>
+		parseInt(digits.slice(index * 2, index * 2 + 2), 16);
+	return {
+		r: byte(0),
+		g: byte(1),
+		b: byte(2),
+		a: Math.round((byte(3) / 255) * 100) / 100,
+	};
+};
+
 /** On the picker's popover while the keyboard opened it */
 const KEYBOARD_OPENED_CLASS = "CcColorInput-keyboardOpened";
 
@@ -112,11 +160,12 @@ const PickerPopover = styled(Popover)(({ theme }) => ({
 }));
 
 const ColorInput = (props: ColorInputProps) => {
-	const { onChange, onBlur, ...fieldProps } = props;
+	const { onChange, onBlur, disableAlpha, ...fieldProps } = props;
 	const { t } = useCCTranslations();
 	// null and undefined behave like "": the input stays controlled, and the
 	// picker gets a string (react-color throws on null)
 	const value = props.value ?? "";
+	const pickerColor = useMemo(() => toPickerColor(value), [value]);
 	const [pickerAnchor, setPickerAnchor] = useState<HTMLElement | null>(null);
 	const pickerOpen = pickerAnchor != null;
 	// whether the picker was opened without a pointer, from the keyboard: such
@@ -186,7 +235,7 @@ const ColorInput = (props: ColorInputProps) => {
 	};
 
 	const handleColorPickerChange = (color: ColorResult) => {
-		onChange(color.hex);
+		onChange(toReportedColor(color));
 	};
 
 	// the button's own click: the picker hangs below the field, as on a click into it
@@ -330,7 +379,11 @@ const ColorInput = (props: ColorInputProps) => {
 				onClose={closeColorPicker}
 				slotProps={pickerSlotProps}
 			>
-				<ChromePicker color={value} onChange={handleColorPickerChange} />
+				<ChromePicker
+					color={pickerColor}
+					disableAlpha={disableAlpha}
+					onChange={handleColorPickerChange}
+				/>
 			</PickerPopover>
 		</>
 	);
@@ -346,6 +399,8 @@ const ColorInput = (props: ColorInputProps) => {
  * and shows a focus ring when the keyboard opened it. Escape or a
  * click outside closes it, and focus returns to where it was. `onBlur` is
  * called once focus leaves the field, the open picker counting as part of it.
+ * The picker reports `#rrggbb`, and `#rrggbbaa` for a color with an alpha;
+ * `disableAlpha` hides its alpha controls.
  *
  * A read-only field (`readOnly` in `slotProps.input` or `slotProps.htmlInput`)
  * opens no picker either, and its palette button is disabled, as in MUI's date

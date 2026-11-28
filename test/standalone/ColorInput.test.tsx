@@ -80,6 +80,31 @@ const field = () =>
 		hidden: true,
 	});
 const picker = () => document.querySelector<HTMLElement>(".chrome-picker");
+/** The picker's text fields, in DOM order (hex view: just the hex field) */
+const pickerFields = () =>
+	Array.from(picker()?.querySelectorAll<HTMLInputElement>("input") ?? []);
+/** react-color's view toggle (hex / rgb / hsl): the div around its svg */
+const viewToggle = () => picker()?.querySelector("svg")?.parentElement;
+
+/** Clicks into the field as a pointer does: focus first, then the click */
+const clickField = () => {
+	const input = field();
+	act(() => input.focus());
+	fireEvent.mouseDown(input);
+	fireEvent.click(input);
+};
+
+/** Is the element rendered (no display: none on it or an ancestor)? */
+const isDisplayed = (element: HTMLElement) => {
+	for (
+		let node: HTMLElement | null = element;
+		node;
+		node = node.parentElement
+	) {
+		if (getComputedStyle(node).display === "none") return false;
+	}
+	return true;
+};
 
 describe("ColorInput", () => {
 	describe("bugs", () => {
@@ -238,6 +263,124 @@ describe("ColorInput", () => {
 			expect(picker()).toBeNull();
 			fireEvent.click(field());
 			expect(picker()).not.toBeNull();
+		});
+
+		it("[ISSUE-3485-ITEM-10] keeps an alpha entered in the picker, or offers no alpha field", () => {
+			const onChange = vi.fn();
+			wrap(<Host onChange={onChange} />);
+			clickField();
+			// the rgb view lists r, g, b and, while alpha is offered, a fourth field
+			fireEvent.click(viewToggle() as HTMLElement);
+			const alpha = pickerFields().filter(isDisplayed)[3];
+			if (alpha) fireEvent.change(alpha, { target: { value: "0.5" } });
+			const reported = onChange.mock.lastCall?.[0] as string | undefined;
+			// either fix passes: no alpha field, or a report that is not plain opaque #336699
+			expect(
+				alpha === undefined || reported !== "#336699",
+				`alpha field: ${String(!!alpha)}, reported: ${String(reported)}`,
+			).toBe(true);
+		});
+
+		it("[ISSUE-3485-ITEM-10] reports a color with an alpha below 1 as lowercase #rrggbbaa, and an opaque one as #rrggbb", () => {
+			const onChange = vi.fn();
+			wrap(<Host onChange={onChange} />);
+			clickField();
+			fireEvent.click(viewToggle() as HTMLElement);
+			const alpha = () => pickerFields().filter(isDisplayed)[3];
+			fireEvent.change(alpha(), { target: { value: "0.5" } });
+			expect(onChange).toHaveBeenLastCalledWith("#33669980");
+			expect(field()).toHaveValue("#33669980");
+			// the picker stays on the alpha it reported, in its own hundredths
+			expect(alpha()).toHaveValue("0.5");
+			fireEvent.change(alpha(), { target: { value: "1" } });
+			expect(onChange).toHaveBeenLastCalledWith("#336699");
+			expect(field()).toHaveValue("#336699");
+		});
+
+		it("[ISSUE-3485-ITEM-10] reports black at alpha 0 as #00000000, not as transparent", () => {
+			const onChange = vi.fn();
+			wrap(<Host initial="#000000" onChange={onChange} />);
+			clickField();
+			fireEvent.click(viewToggle() as HTMLElement);
+			fireEvent.change(pickerFields().filter(isDisplayed)[3], {
+				target: { value: "0" },
+			});
+			expect(onChange).toHaveBeenLastCalledWith("#00000000");
+		});
+
+		it.each([
+			["#33669980", "0.5", "80"],
+			["#3698", "0.53", "87"],
+			["rgba(51, 102, 153, 0.25)", "0.25", "40"],
+		])(
+			"[ISSUE-3485-ITEM-10] opens the picker on the alpha of %s, and keeps it on a hue change",
+			(initial, shown, reportedAlpha) => {
+				const onChange = vi.fn();
+				wrap(<Host initial={initial} onChange={onChange} />);
+				clickField();
+				// a color with an alpha opens in the rgb view: r, g, b and a
+				expect(
+					pickerFields()
+						.filter(isDisplayed)
+						.map((input) => input.value),
+				).toEqual(["51", "102", "153", shown]);
+				const hue = picker()?.querySelector(".hue-horizontal") as HTMLElement;
+				// jsdom has no layout: any point right of the track's start is its end
+				fireEvent.mouseDown(hue, { clientX: 10 });
+				fireEvent.mouseUp(window);
+				expect(onChange).toHaveBeenCalledTimes(1);
+				const reported = onChange.mock.lastCall?.[0] as string;
+				expect(reported).toMatch(/^#[0-9a-f]{8}$/);
+				expect(reported.slice(1, 7)).not.toBe("336699");
+				expect(reported.slice(7)).toBe(reportedAlpha);
+			},
+		);
+
+		it("[ISSUE-3485-ITEM-10] reports an alpha that rounds to ff as opaque #rrggbb", () => {
+			const onChange = vi.fn();
+			wrap(<Host initial="rgba(51, 102, 153, 0.999)" onChange={onChange} />);
+			clickField();
+			fireEvent.mouseDown(
+				picker()?.querySelector(".hue-horizontal") as HTMLElement,
+				{ clientX: 10 },
+			);
+			fireEvent.mouseUp(window);
+			expect(onChange.mock.lastCall?.[0]).toMatch(/^#[0-9a-f]{6}$/);
+		});
+
+		it("[ISSUE-3485-ITEM-10] hides the picker's alpha slider and field with disableAlpha, and keeps a value's own alpha", () => {
+			const error = vi.spyOn(console, "error");
+			const onChange = vi.fn();
+			const { unmount } = wrap(<Host disableAlpha />);
+			clickField();
+			const alphaSlider = () =>
+				picker()?.querySelector(".hue-horizontal")?.parentElement?.parentElement
+					?.nextElementSibling as HTMLElement;
+			expect(isDisplayed(alphaSlider())).toBe(false);
+			fireEvent.click(viewToggle() as HTMLElement);
+			expect(pickerFields().filter(isDisplayed)).toHaveLength(3);
+			unmount();
+
+			wrap(<Host initial="#33669980" disableAlpha onChange={onChange} />);
+			clickField();
+			fireEvent.mouseDown(
+				picker()?.querySelector(".hue-horizontal") as HTMLElement,
+				{ clientX: 10 },
+			);
+			fireEvent.mouseUp(window);
+			expect(onChange.mock.lastCall?.[0]).toMatch(/^#[0-9a-f]{6}80$/);
+			// the prop stays with the picker, off the field's elements
+			expect(
+				error.mock.calls.filter((call) => /disableAlpha/i.test(String(call))),
+			).toEqual([]);
+		});
+
+		it("[ISSUE-3485-ITEM-10] offers the picker's alpha slider by default", () => {
+			wrap(<Host />);
+			clickField();
+			const alphaSlider = picker()?.querySelector(".hue-horizontal")
+				?.parentElement?.parentElement?.nextElementSibling as HTMLElement;
+			expect(isDisplayed(alphaSlider)).toBe(true);
 		});
 
 		it("[ISSUE-3485-ITEM-11] opens the picker from a named button that says it opens a dialog", async () => {

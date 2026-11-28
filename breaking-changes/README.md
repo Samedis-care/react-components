@@ -66,6 +66,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [The Jumbo menu entries show their own hover look](2026-11-28-jumbo-menu-item-hover.md) | behavior |
 | 2026-11-28 | [Checkbox, ComponentWithLabel, the UiKit inputs and the date fields' text field apply their `classes`](2026-11-28-checkbox-component-with-label-ui-kit-inputs-apply-classes.md) | behavior |
 | 2026-11-28 | [PageTitle applies its `classes`](2026-11-28-page-title-applies-classes.md) | behavior |
+| 2026-11-28 | [ColorInput's picker reports the alpha it shows, as `#rrggbbaa`](2026-11-28-color-input-picker-keeps-alpha.md) | behavior, type |
 | 2026-11-28 | [A read-only ColorInput opens no color picker, and its palette button is disabled](2026-11-28-color-input-read-only-opens-no-picker.md) | behavior |
 | 2026-11-28 | [DateInput's openInfo shows the info button](2026-11-28-date-input-open-info-shows-info-button.md) | behavior |
 | 2026-11-28 | [A message dialog breaks long words and wraps its buttons onto more rows](2026-11-28-message-dialogs-reflow-on-phones.md) | behavior |

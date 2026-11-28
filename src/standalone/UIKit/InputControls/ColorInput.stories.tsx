@@ -57,7 +57,9 @@ const ColorInputWithHelp = function ColorInputWithHelp(props: Props) {
  * open picker is a dialog named after the field; it takes focus, and shows a
  * focus ring when the keyboard opened it. Typed text is
  * reported as typed, on every keystroke; the picker reports lowercase
- * `#rrggbb`. ColorInput checks nothing (a model form's color field does). A
+ * `#rrggbb`, or `#rrggbbaa` for a color with an alpha below 1 (`disableAlpha`
+ * hides the picker's alpha slider and field). ColorInput checks nothing (a
+ * model form's color field does). A
  * blur is reported once focus leaves the field, the open picker counting as
  * part of it. The stories hold the value in
  * state, as a form would; `value` in the controls sets the starting color.
@@ -91,7 +93,12 @@ const meta: Meta<typeof ColorInput> = {
 		},
 		onChange: {
 			description:
-				'(color) per keystroke with the text as typed, per picker change with lowercase "#rrggbb", "" from the touch Clear',
+				'(color) per keystroke with the text as typed, per picker change with lowercase "#rrggbb" or, with an alpha below 1, "#rrggbbaa", "" from the touch Clear',
+		},
+		disableAlpha: {
+			description:
+				"Hides the picker's alpha slider and field; a value's own alpha is kept",
+			control: "boolean",
 		},
 		onBlur: {
 			description:
@@ -260,5 +267,68 @@ export const Issue3485Item9ReadOnlyOpensNoPicker: Story = {
 		await expect(screen.queryByRole("dialog")).toBeNull();
 		await expect(opener).toHaveAttribute("aria-expanded", "false");
 		await expect(args.onChange).not.toHaveBeenCalled();
+	},
+};
+
+export const Issue3485Item10AlphaSliderKeepsAlpha: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3485-ITEM-10: the picker offers an alpha slider and field, but reported the color without the alpha, and the slider jumped back to opaque. Expected: the picker reports lowercase #rrggbbaa for a color with an alpha below 1, and stays on that alpha.",
+			},
+		},
+		a11y: {
+			// the open picker's labels fail text contrast (ISSUE-3485-ITEM-16); every other rule runs
+			config: { rules: [{ id: "color-contrast", enabled: false }] },
+		},
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		const input = canvas.getByRole("textbox", { name: "Color" });
+		await userEvent.click(canvas.getByRole("button", { name: "Choose color" }));
+		const dialog = await screen.findByRole("dialog", { name: "Color" });
+		// the popover grows in: measure the track once it has its full size
+		await waitFor(() =>
+			expect(getComputedStyle(dialog).transform).toMatch(
+				/^(none|matrix\(1, 0, 0, 1,)/,
+			),
+		);
+		// react-color's alpha slider: the track after the hue track, whose last
+		// element takes the press
+		const hue = dialog.querySelector(".hue-horizontal") as HTMLElement;
+		const alphaTrack = hue.parentElement?.parentElement?.nextElementSibling
+			?.firstElementChild?.lastElementChild as HTMLElement;
+		const track = alphaTrack.getBoundingClientRect();
+		await expect(track.width, "a visible alpha slider").toBeGreaterThan(0);
+
+		// a press in the middle of the track: about half opaque. react-color
+		// reads pageX, which user-event sets to 0 unless given
+		const clientX = track.left + track.width / 2;
+		const clientY = track.top + track.height / 2;
+		await userEvent.pointer([
+			{
+				keys: "[MouseLeft>]",
+				target: alphaTrack,
+				coords: {
+					clientX,
+					clientY,
+					pageX: clientX + window.scrollX,
+					pageY: clientY + window.scrollY,
+				},
+			},
+			{ keys: "[/MouseLeft]" },
+		]);
+		await expect(args.onChange).toHaveBeenCalledTimes(1);
+		const reported = (args.onChange as ReturnType<typeof fn>).mock
+			.lastCall?.[0] as string;
+		await expect(reported).toMatch(/^#336699[0-9a-f]{2}$/);
+		const alpha = parseInt(reported.slice(7), 16) / 255;
+		await expect(alpha).toBeGreaterThan(0.4);
+		await expect(alpha).toBeLessThan(0.6);
+		await expect(input).toHaveValue(reported);
+		// the picker stays on that alpha: its rgb view shows it as the fourth field
+		const fields = Array.from(dialog.querySelectorAll("input"));
+		await expect(fields).toHaveLength(4);
+		await expect(Number(fields[3].value)).toBeCloseTo(alpha, 2);
 	},
 };
