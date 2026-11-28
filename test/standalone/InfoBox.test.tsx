@@ -16,7 +16,7 @@ import {
 	Theme,
 	TypographyProps,
 } from "@mui/material";
-import { TaskAlt } from "@mui/icons-material";
+import { ExpandMore, TaskAlt } from "@mui/icons-material";
 import type { SvgIconComponent } from "@mui/icons-material";
 import InfoBox, {
 	InfoBoxClassKey,
@@ -897,6 +897,84 @@ describe("InfoBox", () => {
 			expect(root.style.marginBottom).toBe("20px");
 			fireEvent.keyDown(header("Notice"), { key: "a" });
 			expect(onKeyDown).toHaveBeenCalledTimes(1);
+		});
+
+		it("[ISSUE-3464-ITEM-14] a box the user can toggle shows MUI's ExpandMore chevron after the heading, hidden from assistive technology; a forced box shows none", () => {
+			renderInfoBox(
+				<>
+					<InfoBox
+						heading="Toggle"
+						message="Toggled message"
+						classes={{ expandIcon: "e" }}
+					/>
+					<InfoBox
+						heading="Forced"
+						message="Forced message"
+						alwaysExpanded
+						classes={{ expandIcon: "e" }}
+					/>
+				</>,
+			);
+			const toggle = header("Toggle");
+			// the status icon, then the chevron
+			const icons = toggle.querySelectorAll("svg");
+			expect(icons).toHaveLength(2);
+			const chevron = icons[1];
+			expect(glyphOf(chevron)).toEqual(materialGlyph(ExpandMore));
+			expect(
+				screen.getByText("Toggle").compareDocumentPosition(chevron) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(chevron).toHaveAttribute("aria-hidden", "true");
+			expect(toggle).toHaveAccessibleName("Toggle");
+			// the expandIcon slot holds it
+			expect(toggle.querySelector(".e")).toContainElement(chevron);
+			const forced = staticHeader("Forced");
+			expect(forced.querySelectorAll("svg")).toHaveLength(1);
+			expect(forced.querySelector(".e")).toBeNull();
+		});
+
+		it("[ISSUE-3464-ITEM-14] expandIcon replaces the chevron, and null shows none, also from the theme's defaultProps", () => {
+			renderInfoBox(
+				<>
+					<InfoBox heading="Own icon" message="m1" expandIcon={<TaskAlt />} />
+					<InfoBox
+						heading="No icon"
+						message="m2"
+						expandIcon={null}
+						classes={{ expandIcon: "e" }}
+					/>
+				</>,
+			);
+			renderInfoBox(
+				<InfoBox heading="Themed" message="m3" />,
+				createTheme({
+					components: { CcInfoBox: { defaultProps: { expandIcon: null } } },
+				}),
+			);
+			const own = header("Own icon").querySelectorAll("svg");
+			expect(own).toHaveLength(2);
+			expect(glyphOf(own[1])).toEqual(materialGlyph(TaskAlt));
+			// no chevron, and no empty slot that would take room
+			expect(header("No icon").querySelectorAll("svg")).toHaveLength(1);
+			expect(header("No icon").querySelector(".e")).toBeNull();
+			expect(header("Themed").querySelectorAll("svg")).toHaveLength(1);
+		});
+
+		it("[ISSUE-3464-ITEM-14] the theme's expandIcon override styles the chevron's slot", () => {
+			renderInfoBox(
+				<InfoBox heading="Toggle" message="m" classes={{ expandIcon: "e" }} />,
+				createTheme({
+					components: {
+						CcInfoBox: {
+							styleOverrides: { expandIcon: { marginLeft: "20px" } },
+						},
+					},
+				}),
+			);
+			const slot = header("Toggle").querySelector(".e");
+			if (!(slot instanceof HTMLElement)) throw new Error("slot missing");
+			expect(getComputedStyle(slot).marginLeft).toBe("20px");
 		});
 	});
 });

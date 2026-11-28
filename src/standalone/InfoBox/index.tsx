@@ -1,6 +1,7 @@
 import React, { useCallback, useId, useMemo, useRef } from "react";
 import {
 	ErrorOutlined,
+	ExpandMore,
 	InfoOutlined,
 	ReportProblemOutlined,
 	TaskAlt,
@@ -32,6 +33,9 @@ import visuallyHidden from "../../utils/internal/visuallyHidden";
  * Loader's non-suspending options
  */
 const TRANSLATION_OPTIONS = { i18n: ccI18n, useSuspense: false };
+
+// the chevron of MUI's Accordion, see expandIcon
+const DEFAULT_EXPAND_ICON = <ExpandMore />;
 
 /**
  * The box. MUI's Accordion styles accordions as a group: it rounds only the
@@ -117,6 +121,12 @@ const AccordionSummaryStyled = styled(AccordionSummary, {
 	[`& .${accordionSummaryClasses.content}`]: {
 		minWidth: 0,
 	},
+	// MUI's wrapper around the chevron, which turns it while the box is open,
+	// draws it in the heading's color, which contrasts with the status color,
+	// where MUI's `palette.action.active` would be a grey on it
+	[`& .${accordionSummaryClasses.expandIconWrapper}`]: {
+		color: "inherit",
+	},
 	// A keyboard-focused header keeps its status color, where MUI's
 	// AccordionSummary would replace the background with
 	// `palette.action.focus`, and shows a 2px outline in the text color, 2px
@@ -134,11 +144,12 @@ const AccordionSummaryStyled = styled(AccordionSummary, {
 
 /**
  * The header of a forced box (`alwaysExpanded`): the toggle's look without the
- * button, so it is no tab stop, has no `aria-expanded`, and the heading can be
- * selected and copied. It lays out its content as MUI's `AccordionSummary`
- * and its content wrapper do: 16px at the sides, at least 12px above and
- * below, centered vertically. A `span`, as the box's heading element around
- * it (`headingComponent`) takes phrasing content. It is focusable but no tab
+ * button and its chevron, so it is no tab stop, has no `aria-expanded`, shows
+ * nothing to open, and the heading can be selected and copied. It lays out
+ * its content as MUI's `AccordionSummary` and its content wrapper do (but for
+ * the chevron): 16px at the sides, at least 12px above and below, centered
+ * vertically. A `span`, as the box's heading element around it
+ * (`headingComponent`) takes phrasing content. It is focusable but no tab
  * stop (`tabIndex` -1), so it can take over the keyboard focus from the
  * toggle when the box becomes forced.
  */
@@ -199,6 +210,17 @@ const StatusName = styled("span", {
 	slot: "statusName",
 })(visuallyHidden);
 
+/**
+ * The chevron at the end of the toggle (`expandIcon`), 8px after the heading.
+ * It sits in MUI's `expandIconWrapper`, which turns it while the box is open.
+ */
+const ExpandIcon = styled("span", { name: "CcInfoBox", slot: "expandIcon" })(
+	({ theme }) => ({
+		display: "flex",
+		marginLeft: theme.spacing(1),
+	}),
+);
+
 const SpanIconButton = styled("span", {
 	name: "CcInfoBox",
 	slot: "iconButton",
@@ -250,6 +272,11 @@ const DetailsText = styled("div", { name: "CcInfoBox", slot: "detailsText" })(
  *   every `headingVariant`. It sets `overflow-wrap: anywhere`, so a word
  *   wider than the header breaks inside it
  * - `statusName`: the visually hidden status name read before the heading
+ * - `expandIcon`: the `<span>` around the chevron (`expandIcon`) at the end of
+ *   the toggle, 8px after the heading, in the heading's color. It is in MUI's
+ *   `MuiAccordionSummary-expandIconWrapper`, which turns it by 180° while the
+ *   box is open. A forced box (`alwaysExpanded`) and `expandIcon={null}`
+ *   have none.
  * - `details`: the bordered message panel (`AccordionDetails`). It sets
  *   `white-space: pre-line` and `overflow-wrap: anywhere`, which the message
  *   inherits
@@ -280,6 +307,8 @@ export type InfoBoxClassKey =
 	| "heading"
 	/** The visually hidden status name read before the heading */
 	| "statusName"
+	/** The `<span>` around the chevron at the end of the toggle */
+	| "expandIcon"
 	| "details"
 	| "detailsText";
 
@@ -348,8 +377,10 @@ export interface InfoBoxProps extends InfoBoxHTMLProps {
 	 * collapse it. The header is static then: the heading, still in the box's
 	 * heading element (`headingComponent`), without a toggle button, so it has
 	 * no `aria-expanded`, is no tab stop, its text can be selected and copied,
-	 * and a click on it calls no `onChange`. For a box the user may close,
-	 * pass `expanded` with `onChange`, or `defaultExpanded`, instead.
+	 * and a click on it calls no `onChange`. It shows no chevron
+	 * (`expandIcon`), so it does not look like a box that hides content. For
+	 * a box the user may close, pass `expanded` with `onChange`, or
+	 * `defaultExpanded`, instead.
 	 *
 	 * `false` is the same as not set: the box shows `expanded`, or, without
 	 * it, the user opens and closes it starting at `defaultExpanded`, so a
@@ -389,6 +420,23 @@ export interface InfoBoxProps extends InfoBoxHTMLProps {
 	 * @param expanded The requested expanded state: `true` to open the box
 	 */
 	onChange?: AccordionProps["onChange"];
+	/**
+	 * The icon at the end of the header of a box the user can toggle, like
+	 * MUI AccordionSummary's `expandIcon`: it shows that the header opens and
+	 * closes the box. It points down while the box is closed, and turns by
+	 * 180° to point up while it is open, with the transition of MUI's
+	 * Accordion, which follows the theme's `motion.reducedMotion` (e.g.
+	 * `"system"` drops it when the OS asks for reduced motion). It is drawn
+	 * in the heading's color and hidden from assistive technology, which
+	 * reads the header's `aria-expanded` instead. A forced box
+	 * (`alwaysExpanded`) shows none, as it has nothing to toggle.
+	 *
+	 * Any node: an icon that points down when closed, as MUI's Accordion
+	 * demos use. `null` shows no icon. A theme sets it for every box through
+	 * `components.CcInfoBox.defaultProps.expandIcon`.
+	 * @default <ExpandMore /> (from `@mui/icons-material`)
+	 */
+	expandIcon?: React.ReactNode;
 	/**
 	 * Typography variant of the heading: any variant MUI's `Typography`
 	 * takes, including `"inherit"` and the variants a theme adds through
@@ -520,6 +568,7 @@ const InfoBox = React.forwardRef(function InfoBox(
 		status,
 		headingVariant,
 		headingComponent = "h3",
+		expandIcon = DEFAULT_EXPAND_ICON,
 		className,
 		classes,
 		// the HTML attributes and sx of the root
@@ -602,6 +651,15 @@ const InfoBox = React.forwardRef(function InfoBox(
 		[headingComponent],
 	);
 
+	// the toggle's chevron, see expandIcon; MUI renders a wrapper only for one
+	const expandIconElement = useMemo(
+		() =>
+			expandIcon ? (
+				<ExpandIcon className={classes?.expandIcon}>{expandIcon}</ExpandIcon>
+			) : undefined,
+		[expandIcon, classes?.expandIcon],
+	);
+
 	const headerClassName = combineClassNames([classes?.summary, stateClasses]);
 	const headerContent = (
 		<SummaryRoot className={classes?.summaryRoot}>
@@ -659,6 +717,7 @@ const InfoBox = React.forwardRef(function InfoBox(
 					id={headerId}
 					aria-controls={regionId}
 					className={headerClassName}
+					expandIcon={expandIconElement}
 				>
 					{headerContent}
 				</AccordionSummaryStyled>

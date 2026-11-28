@@ -9,6 +9,7 @@ import {
 	ThemeProvider,
 	Typography,
 } from "@mui/material";
+import { ExpandMore, KeyboardArrowDown } from "@mui/icons-material";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, waitFor } from "storybook/test";
 import InfoBox, { InfoBoxProps } from "./index";
@@ -52,6 +53,16 @@ const meta: Meta<typeof InfoBox> = {
 		headingComponent: {
 			control: "select",
 			options: ["h2", "h3", "h4", "h5", "h6", "div"],
+		},
+		// a React node: the default chevron, another icon, or none
+		expandIcon: {
+			control: "radio",
+			options: ["ExpandMore", "KeyboardArrowDown", "none"],
+			mapping: {
+				ExpandMore: <ExpandMore />,
+				KeyboardArrowDown: <KeyboardArrowDown />,
+				none: null,
+			},
 		},
 	},
 };
@@ -1112,5 +1123,95 @@ export const Issue3464Item13FieldDescribedAndErrorAnnounced: Story = {
 			/^Error: Saving failed\s*The name is taken\.$/,
 		);
 		await expect(save).toHaveFocus();
+	},
+};
+
+/** the turn of an element and its ancestors up to `until`, in degrees */
+const turnOf = (el: Element, until: Element) => {
+	let matrix = new DOMMatrix();
+	for (let node: Element | null = el; node && node !== until;) {
+		const { transform } = getComputedStyle(node);
+		if (transform !== "none")
+			matrix = new DOMMatrix(transform).multiply(matrix);
+		node = node.parentElement;
+	}
+	return Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI);
+};
+
+/** the chevron of a toggle header: its second icon, after the status icon */
+const chevronOf = (header: HTMLElement) => {
+	const chevron = header.querySelectorAll("svg")[1];
+	if (!chevron) throw new Error("chevron missing");
+	return chevron;
+};
+
+export const Issue3464Item14ToggleShowsChevron: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3464-ITEM-14: a box the user can toggle (top two) shows the chevron of MUI's Accordion at its header's end, in the heading's color. It points down while the box is closed and up while it is open. A long heading wraps 8px before it. A forced box (`alwaysExpanded`, bottom) has nothing to toggle and shows none.",
+			},
+		},
+	},
+	render: () => (
+		<Stack spacing={1} style={{ width: 360 }}>
+			<InfoBox
+				heading={"Note on the serial number"}
+				message={"The serial number is on the type plate."}
+			/>
+			<InfoBox
+				status={"error"}
+				heading={
+					"Unreadable serial number SN-47110000000000000000000000000000000"
+				}
+				message={"Message"}
+			/>
+			<InfoBox
+				status={"success"}
+				heading={"Saved"}
+				message={"The device was saved."}
+				alwaysExpanded
+			/>
+		</Stack>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const toggle = canvas.getByRole("button", {
+			name: "Note on the serial number",
+		});
+		const chevron = chevronOf(toggle);
+		const box = toggle.getBoundingClientRect();
+		const rect = chevron.getBoundingClientRect();
+		// at the header's end, 16px inside it, centered in the 48px header
+		await expect(box.height).toBe(48);
+		await expect([rect.width, rect.height]).toEqual([24, 24]);
+		await expect(box.right - rect.right).toBe(16);
+		await expect(rect.top - box.top).toBe(box.bottom - rect.bottom);
+		// the heading's color, which contrasts with the status color
+		await expect(getComputedStyle(chevron).color).toBe(WHITE);
+		await expect(getComputedStyle(toggle).color).toBe(WHITE);
+		// down while closed, up while open
+		await expect(turnOf(chevron, toggle)).toBe(0);
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		await transitionsDone(toggle);
+		await expect(turnOf(chevron, toggle)).toBe(180);
+		// a long heading wraps before the chevron, 8px away from it, also a
+		// word that fills the line (it breaks anywhere)
+		const wrapping = canvas.getByRole("button", { name: /SN-4711/ });
+		const text = textRectOf(
+			elementOf(wrapping.querySelector("[class*=CcInfoBox-heading]")),
+		);
+		await expect(text.height).toBeGreaterThan(20);
+		await expect(
+			chevronOf(wrapping).getBoundingClientRect().left - text.right,
+		).toBeGreaterThanOrEqual(8);
+		// a forced box: the status icon only
+		await expect(
+			canvas
+				.getByRole("heading", { name: "Success: Saved" })
+				.querySelectorAll("svg"),
+		).toHaveLength(1);
 	},
 };
