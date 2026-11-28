@@ -62,12 +62,22 @@ const mk = (id: string): MultiImageImage => ({
 	name: `${id}.png`,
 });
 const png = (name: string) => new File([name], name, { type: "image/png" });
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+const deferred = <T,>() => {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((res) => {
+		resolve = res;
+	});
+	return { promise, resolve };
+};
 const allDialogs = () =>
 	Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
 const pageImg = (container: HTMLElement) =>
 	container.querySelector<HTMLImageElement>(
 		'[class*="CcMultiImage-root"] img',
 	)!;
+const boxOf = (img: Element) =>
+	img.closest<HTMLElement>('[class*="CcImageBox-root"]')!;
 const entries = (dialog: HTMLElement) =>
 	Array.from(
 		dialog.querySelectorAll<HTMLElement>('[class*="CcImageDialogEntry-root"]'),
@@ -367,6 +377,184 @@ describe("MultiImage a11y — bugs", () => {
 		expect(
 			within(dialog).getByRole("button", { name: CLOSE() }),
 		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3491-ITEM-8] focus stays on a control when Next reaches the last image", () => {
+		const { container } = renderPlain({
+			images: [mk("a"), mk("b"), mk("c")],
+			primary: "a",
+			readOnly: true,
+		});
+		fireEvent.click(boxOf(pageImg(container)));
+		const view = screen.getByRole("dialog");
+		const next = within(view).getByRole("button", { name: NEXT() });
+		next.focus();
+		fireEvent.click(next);
+		expect(next).toHaveFocus();
+		fireEvent.click(next);
+		expect(view.querySelector("img")).toHaveAttribute("src", "c.png");
+		// a disabled Next, or the Previous button, may hold it; the page body may not
+		expect(view.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement!.tagName).toBe("BUTTON");
+	});
+
+	it("[ISSUE-3491-ITEM-8] focus stays in the edit dialog, on a control, after removing the last entry", async () => {
+		renderOwner({ initial: [mk("a"), mk("b")] });
+		const dialog = openEdit();
+		const remove = within(entries(dialog)[1]).getByLabelText(REMOVE());
+		remove.focus();
+		fireEvent.click(remove);
+		await act(tick);
+		expect(entries(dialog)).toHaveLength(1);
+		expect(dialog.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement).not.toBe(dialog);
+	});
+
+	it("[ISSUE-3491-ITEM-8] full-screen view: Next at the last image hands the focus to Previous, Previous at the first to Next", () => {
+		const { container } = renderPlain({
+			images: [mk("a"), mk("b"), mk("c")],
+			primary: "b",
+			readOnly: true,
+		});
+		fireEvent.click(boxOf(pageImg(container)));
+		const view = screen.getByRole("dialog");
+		const next = within(view).getByRole("button", { name: NEXT() });
+		next.focus();
+		fireEvent.click(next);
+		expect(view.querySelector("img")).toHaveAttribute("src", "c.png");
+		const prev = within(view).getByRole("button", { name: PREV() });
+		expect(prev).toHaveFocus();
+		fireEvent.click(prev);
+		expect(prev).toHaveFocus();
+		fireEvent.click(prev);
+		expect(view.querySelector("img")).toHaveAttribute("src", "a.png");
+		expect(within(view).getByRole("button", { name: NEXT() })).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-8] page: Next at the last image hands the focus to Previous", () => {
+		const { container } = renderPlain({
+			images: [mk("a"), mk("b")],
+			primary: "a",
+			readOnly: true,
+		});
+		const next = within(container).getByRole("button", { name: NEXT() });
+		next.focus();
+		fireEvent.click(next);
+		expect(pageImg(container)).toHaveAttribute("src", "b.png");
+		expect(next).not.toBeInTheDocument();
+		expect(
+			within(container).getByRole("button", { name: PREV() }),
+		).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-8] once neither Previous nor Next is left, the focus goes to the open button on the page and to Close in the full-screen view", () => {
+		const field = (images: MultiImageImage[]) => (
+			<ThemeProvider theme={theme}>
+				<MultiImage
+					label={"Images"}
+					uploadImage={UPLOAD}
+					captureImage={UPLOAD}
+					images={images}
+					primary={"a"}
+					readOnly
+				/>
+			</ThemeProvider>
+		);
+		const { container, rerender } = render(field([mk("a"), mk("b")]));
+		within(container).getByRole("button", { name: NEXT() }).focus();
+		rerender(field([mk("a")]));
+		expect(
+			within(container).getByRole("button", { name: /a\.png/ }),
+		).toHaveFocus();
+
+		rerender(field([mk("a"), mk("b")]));
+		fireEvent.click(boxOf(pageImg(container)));
+		const view = screen.getByRole("dialog");
+		within(view).getByRole("button", { name: NEXT() }).focus();
+		rerender(field([mk("a")]));
+		expect(within(view).getByRole("button", { name: CLOSE() })).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-8] removing an image hands the focus to the next image's Remove button, after the last image to the previous one's", async () => {
+		renderOwner({ initial: [mk("a"), mk("b"), mk("c")] });
+		const dialog = openEdit();
+		const removeOf = (name: string) =>
+			within(dialog).getByRole("button", { name: `${REMOVE()} ${name}` });
+		removeOf("a.png").focus();
+		fireEvent.click(removeOf("a.png"));
+		await act(tick);
+		expect(entries(dialog)).toHaveLength(2);
+		expect(removeOf("b.png")).toHaveFocus();
+		removeOf("c.png").focus();
+		fireEvent.click(removeOf("c.png"));
+		await act(tick);
+		expect(entries(dialog)).toHaveLength(1);
+		expect(removeOf("b.png")).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-8] a removal confirmed later by onDelete still hands the focus on", async () => {
+		const confirmation = deferred<boolean>();
+		renderOwner({
+			initial: [mk("a"), mk("b")],
+			onDelete: () => confirmation.promise,
+		});
+		const dialog = openEdit();
+		const remove = within(entries(dialog)[1]).getByLabelText(REMOVE());
+		remove.focus();
+		fireEvent.click(remove);
+		await act(tick);
+		expect(entries(dialog)).toHaveLength(2);
+		await act(async () => {
+			confirmation.resolve(true);
+			await tick();
+		});
+		expect(entries(dialog)).toHaveLength(1);
+		expect(
+			within(dialog).getByRole("button", { name: `${REMOVE()} a.png` }),
+		).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-8] once no Remove button is left, the focus goes to the add tile, else to Close", async () => {
+		renderOwner({ initial: [mk("a")] });
+		let dialog = openEdit();
+		within(dialog).getByLabelText(REMOVE()).focus();
+		fireEvent.click(within(dialog).getByLabelText(REMOVE()));
+		await act(tick);
+		expect(entries(dialog)).toHaveLength(0);
+		expect(
+			within(dialog).getByRole("button", {
+				name: t("standalone.file-upload.multi-image.add"),
+			}),
+		).toHaveFocus();
+		cleanup();
+
+		// no add tile once maxImages is reached; a read-only image has no Remove button
+		renderOwner({
+			initial: [{ ...mk("a"), readOnly: true }, mk("b")],
+			maxImages: 1,
+		});
+		dialog = openEdit();
+		within(entries(dialog)[1]).getByLabelText(REMOVE()).focus();
+		fireEvent.click(within(entries(dialog)[1]).getByLabelText(REMOVE()));
+		await act(tick);
+		expect(entries(dialog)).toHaveLength(1);
+		expect(
+			within(dialog).queryByRole("button", {
+				name: t("standalone.file-upload.multi-image.add"),
+			}),
+		).toBeNull();
+		expect(within(dialog).getByRole("button", { name: CLOSE() })).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-8] a removal by mouse, with the focus elsewhere, leaves the focus there", async () => {
+		renderOwner({ initial: [mk("a"), mk("b")] });
+		const dialog = openEdit();
+		const close = within(dialog).getByRole("button", { name: CLOSE() });
+		close.focus();
+		fireEvent.click(within(entries(dialog)[1]).getByLabelText(REMOVE()));
+		await act(tick);
+		expect(entries(dialog)).toHaveLength(1);
+		expect(close).toHaveFocus();
 	});
 
 	it("[ISSUE-3491-ITEM-10] which image is primary is shown by more than colour, and exposed as a state", () => {

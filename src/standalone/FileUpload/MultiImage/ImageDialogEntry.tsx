@@ -65,6 +65,11 @@ export interface ImageDialogEntryProps extends Pick<
 	 */
 	onDelete?: MultiImageProps["onDelete"];
 	/**
+	 * Ref for the Remove button (not rendered for a readOnly image), with which MultiImage
+	 * moves the keyboard focus on when the button goes away with its image
+	 */
+	removeButtonRef?: React.Ref<HTMLButtonElement>;
+	/**
 	 * Custom CSS class to apply to root
 	 */
 	className?: string;
@@ -175,6 +180,7 @@ const ImageDialogEntry = (inProps: ImageDialogEntryProps) => {
 		onImageError,
 		subClasses,
 		onDelete,
+		removeButtonRef,
 		disableRotation,
 		className,
 		classes,
@@ -309,6 +315,7 @@ const ImageDialogEntry = (inProps: ImageDialogEntryProps) => {
 							<ReplaceIcon />
 						</IconButton>
 						<IconButton
+							ref={removeButtonRef}
 							id={removeId}
 							aria-label={t("standalone.file-upload.multi-image.remove")}
 							aria-labelledby={`${removeId} ${nameId}`}

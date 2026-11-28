@@ -33,6 +33,7 @@ import ImageDots, { ImageDotsProps } from "./ImageDots";
 import useImageZoomPan from "../../../utils/useImageZoomPan";
 import useObjectUrl from "../../../utils/useObjectUrl";
 import focusRing from "../../../utils/internal/focusRing";
+import useFileActionButtonFocus from "../Generic/useFileActionButtonFocus";
 
 export interface ImageBoxProps {
 	/**
@@ -493,6 +494,13 @@ const useScrollSwipe = (
 	};
 };
 
+/**
+ * An image with an optional full-screen preview (see onClick) and Previous and Next buttons
+ * (see onPrevImage and onNextImage). A Previous or Next button that goes away while it has
+ * the keyboard focus, as Next does at the last image and Previous at the first, hands the
+ * focus to the other one; with neither left, to the button that opens the full-screen
+ * preview, or in the full-screen preview to Close.
+ */
 const ImageBox = (inProps: ImageBoxProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcImageBox" });
 	const { t } = useCCTranslations();
@@ -512,6 +520,13 @@ const ImageBox = (inProps: ImageBoxProps) => {
 		classes,
 	} = props;
 	const src = useObjectUrl(image);
+	const openButtonRef = useRef<HTMLButtonElement | null>(null);
+	const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+	// Previous (position 0) and Next (1) of the box and of the full-screen preview, each pair
+	// handled as a list of two buttons: the one that goes away with the focus hands it to the
+	// other one, and once neither is left to the open button or Close
+	const getBoxNavButtonRef = useFileActionButtonFocus(openButtonRef);
+	const getFullScreenNavButtonRef = useFileActionButtonFocus(closeButtonRef);
 	const { handleDragOver, handleDrop, dragging } = useDropZone(onFilesDropped);
 	const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -610,6 +625,7 @@ const ImageBox = (inProps: ImageBoxProps) => {
 					{onClick === undefined ? (
 						// its click, also from Enter and Space, reaches the root's handler
 						<OpenButton
+							ref={openButtonRef}
 							aria-label={
 								fileName
 									? t("standalone.file-upload.multi-image.open-full-screen", {
@@ -634,6 +650,7 @@ const ImageBox = (inProps: ImageBoxProps) => {
 				{/* after the image, so they follow it in the tab order and lie over the open button */}
 				{onPrevImage && (
 					<PrevButton
+						ref={getBoxNavButtonRef(0)}
 						onClick={handlePrevImage}
 						className={classes?.prevBtn}
 						size="large"
@@ -644,6 +661,7 @@ const ImageBox = (inProps: ImageBoxProps) => {
 				)}
 				{onNextImage && (
 					<NextButton
+						ref={getBoxNavButtonRef(1)}
 						onClick={handleNextImage}
 						className={classes?.nextBtn}
 						size="large"
@@ -694,6 +712,7 @@ const ImageBox = (inProps: ImageBoxProps) => {
 								</FullScreenZoomContainer>
 							</SwipeListener>
 							<RemoveButton
+								ref={closeButtonRef}
 								onClick={closeDialog}
 								className={classes?.removeBtn}
 								size="large"
@@ -755,6 +774,7 @@ const ImageBox = (inProps: ImageBoxProps) => {
 							</FullScreenToolbar>
 							{onPrevImage && (
 								<PrevButton
+									ref={getFullScreenNavButtonRef(0)}
 									onClick={handlePrevImage}
 									className={classes?.prevBtn}
 									size="large"
@@ -767,6 +787,7 @@ const ImageBox = (inProps: ImageBoxProps) => {
 							)}
 							{onNextImage && (
 								<NextButton
+									ref={getFullScreenNavButtonRef(1)}
 									onClick={handleNextImage}
 									className={classes?.nextBtn}
 									size="large"

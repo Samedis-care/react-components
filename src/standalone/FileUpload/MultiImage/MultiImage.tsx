@@ -27,6 +27,7 @@ import ImageDots from "./ImageDots";
 import combineClassNames from "../../../utils/combineClassNames";
 import getCanImageCapture from "../../../utils/getCanImageCapture";
 import useImageError, { ImageErrorHandler } from "../useImageError";
+import useFileActionButtonFocus from "../Generic/useFileActionButtonFocus";
 
 export interface MultiImageImage {
 	/**
@@ -289,6 +290,13 @@ export const MultiImageNewIdPrefix = "MultiImage-New-";
 // numbers the added images, so that two added in the same millisecond get different ids
 let addedImageCount = 0;
 
+/**
+ * A field of several images: the page shows one at a time (the primary one first) with
+ * Previous and Next, and Edit opens a dialog to add, remove and replace images and to choose
+ * the primary one. When a removal in that dialog takes the focused Remove button away, the
+ * focus moves to the next image's Remove button, after the last image to the previous one's,
+ * and once no Remove button is left to the add tile, else to Close.
+ */
 const MultiImage = (inProps: MultiImageProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcMultiImage" });
 	const {
@@ -348,6 +356,8 @@ const MultiImage = (inProps: MultiImageProps) => {
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [currentImage, setCurrentImage] = useState(getPrimaryImageIndex);
 	const fileUpload = useRef<HTMLInputElement | null>(null);
+	const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+	const addTileRef = useRef<HTMLDivElement | null>(null);
 
 	const openDialog = useCallback((evt: React.MouseEvent) => {
 		// the edit label is an anchor for looks and keyboard focus only. Letting
@@ -375,6 +385,15 @@ const MultiImage = (inProps: MultiImageProps) => {
 				? Math.max(images.length - maxImages, 0)
 				: Number.MAX_SAFE_INTEGER,
 		[maxImages, images],
+	);
+
+	// the edit dialog's add and camera tiles are shown
+	const showAddTiles = !readOnly && remainingFiles > 0;
+	// The Remove button that goes away with its image while it has the focus hands it to the
+	// next image's Remove button, after the last image to the previous one's, and once none
+	// is left to the add tile, else Close: the rule of FileUpload's list of files
+	const getRemoveButtonRef = useFileActionButtonFocus(
+		showAddTiles ? addTileRef : closeButtonRef,
 	);
 
 	const startUpload = useCallback(() => {
@@ -592,6 +611,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 							<Grid container sx={{ justifyContent: "flex-end" }}>
 								<Grid>
 									<IconButton
+										ref={closeButtonRef}
 										onClick={closeDialog}
 										size="large"
 										aria-label={t("standalone.file-upload.close")}
@@ -616,6 +636,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 												changeImages={manipulateImages}
 												changePrimary={changePrimary}
 												onDelete={onDelete}
+												removeButtonRef={getRemoveButtonRef(i)}
 												disableRotation={disableRotation}
 												key={`img-${i}`}
 												classes={subClasses?.imageDialogEntry}
@@ -624,7 +645,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 										))}
 									</DialogImageList>
 								)}
-								{!readOnly && remainingFiles > 0 && (
+								{showAddTiles && (
 									<>
 										<Grid
 											size={{
@@ -634,6 +655,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 											}}
 										>
 											<TileButton
+												ref={addTileRef}
 												// it holds the ImageBox's divs
 												component={"div"}
 												onClick={startUpload}
