@@ -11,6 +11,7 @@ import {
 import useImageZoomPan from "../../../utils/useImageZoomPan";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import combineClassNames from "../../../utils/combineClassNames";
+import overlayButtonStyles from "../overlayButtonStyles";
 
 export interface ImagePreviewDialogProps {
 	/**
@@ -52,7 +53,7 @@ const Root = styled(Dialog, {
 const CloseButton = styled(IconButton, {
 	name: "CcImagePreviewDialog",
 	slot: "closeButton",
-})(({ theme }) => ({
+})(overlayButtonStyles, ({ theme }) => ({
 	position: "absolute",
 	top: theme.spacing(2),
 	right: theme.spacing(2),
@@ -68,46 +69,50 @@ const Toolbar = styled("div", {
 	left: theme.spacing(2),
 	zIndex: 1,
 	display: "flex",
+	// keeps the buttons' backings apart
+	gap: theme.spacing(0.5),
 }));
 
 const RotateButtons = styled("div", {
 	name: "CcImagePreviewDialog",
 	slot: "rotateButtons",
-})({
+})(({ theme }) => ({
 	display: "flex",
-});
+	gap: theme.spacing(0.5),
+}));
 
 const RotateLeftButton = styled(IconButton, {
 	name: "CcImagePreviewDialog",
 	slot: "rotateLeftButton",
-})({});
+})(overlayButtonStyles);
 
 const RotateRightButton = styled(IconButton, {
 	name: "CcImagePreviewDialog",
 	slot: "rotateRightButton",
-})({});
+})(overlayButtonStyles);
 
 const ZoomButtons = styled("div", {
 	name: "CcImagePreviewDialog",
 	slot: "zoomButtons",
-})({
+})(({ theme }) => ({
 	display: "flex",
-});
+	gap: theme.spacing(0.5),
+}));
 
 const ZoomInButton = styled(IconButton, {
 	name: "CcImagePreviewDialog",
 	slot: "zoomInButton",
-})({});
+})(overlayButtonStyles);
 
 const ZoomOutButton = styled(IconButton, {
 	name: "CcImagePreviewDialog",
 	slot: "zoomOutButton",
-})({});
+})(overlayButtonStyles);
 
 const ResetZoomButton = styled(IconButton, {
 	name: "CcImagePreviewDialog",
 	slot: "resetZoomButton",
-})({});
+})(overlayButtonStyles);
 
 /**
  * State class of the container: the image is zoomed in, so dragging pans it
@@ -164,6 +169,10 @@ export type ImagePreviewDialogClassKey =
  * buttons and the keys `+`, `-` and `0`; while zoomed in it pans by dragging and by the
  * arrow keys; and it turns by the rotate buttons. The keys work wherever the focus is in
  * the dialog.
+ *
+ * Close and the toolbar's buttons lie over the image, each on a backing of the theme's
+ * `palette.background.paper` at 70% opacity, so their icons stay visible over a dark photo
+ * as over a light one.
  */
 const ImagePreviewDialog = (inProps: ImagePreviewDialogProps) => {
 	const props = useThemeProps({

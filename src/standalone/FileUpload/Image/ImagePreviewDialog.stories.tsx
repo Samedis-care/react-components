@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { fn, expect, waitFor, within } from "storybook/test";
 import ImagePreviewDialog from "./ImagePreviewDialog";
-import { Button } from "@mui/material";
+import { Button, ThemeProvider, createTheme } from "@mui/material";
 
 // A small checkerboard SVG so zooming is visually meaningful
 const CHECKER_IMAGE =
@@ -525,5 +525,106 @@ export const Issue3490Item8ToolbarFitsAPhone: Story = {
 		await expect(window.innerWidth).toBe(320);
 		await expectToolbarRow(dialog);
 		await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+	},
+};
+
+// fills a 1200×900 viewport, so the buttons sit on the photo
+const DARK_PHOTO =
+	"data:image/svg+xml;base64," +
+	btoa(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#000"/></svg>`,
+	);
+
+type Rgba = { r: number; g: number; b: number; a: number };
+const parseColor = (color: string): Rgba => {
+	const [r, g, b, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+	return { r, g, b, a };
+};
+const over = (fg: Rgba, bg: Rgba): Rgba => ({
+	r: fg.r * fg.a + bg.r * (1 - fg.a),
+	g: fg.g * fg.a + bg.g * (1 - fg.a),
+	b: fg.b * fg.a + bg.b * (1 - fg.a),
+	a: 1,
+});
+const luminance = (c: Rgba) => {
+	const channel = (v: number) => {
+		const s = v / 255;
+		return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+};
+const contrast = (a: Rgba, b: Rgba) => {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * Each of Close and the toolbar's buttons sits on the photo, and its icon over its backing over
+ * a photo of the given colour measures 3:1 or more
+ */
+const expectIconsOverPhoto = async (photoColor: string) => {
+	const { dialog, image } = await getDialogImage();
+	const photo = parseColor(photoColor);
+	const imageBox = image.getBoundingClientRect();
+	for (const name of ["Close", ...TOOLBAR]) {
+		const button = dialog.getByRole("button", { name });
+		const box = button.getBoundingClientRect();
+		// precondition: the button sits on the photo
+		await expect(box.left >= imageBox.left && box.right <= imageBox.right).toBe(
+			true,
+		);
+		const backing = over(
+			parseColor(getComputedStyle(button).backgroundColor),
+			photo,
+		);
+		const icon = over(parseColor(getComputedStyle(button).color), backing);
+		const ratio = contrast(icon, backing);
+		await expect(
+			ratio,
+			`${name}: ${ratio.toFixed(2)}:1`,
+		).toBeGreaterThanOrEqual(3);
+	}
+};
+
+export const Issue3490Item9OverlayButtonsHaveBacking: Story = {
+	args: { open: true, src: DARK_PHOTO },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3490-ITEM-9: Close, the rotate buttons and the zoom buttons are default IconButtons (54% black) with a transparent background, placed over the photo. On a dark photo they measure 1:1 and cannot be found, and on a phone there is no Escape key. Expected: a backing behind the buttons that keeps their icons at 3:1 or more over any photo.",
+			},
+		},
+	},
+	play: async () => {
+		await expectIconsOverPhoto("rgb(0, 0, 0)");
+	},
+};
+
+// fills a 1200×900 viewport, so the buttons sit on the photo
+const LIGHT_PHOTO =
+	"data:image/svg+xml;base64," +
+	btoa(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#fff"/></svg>`,
+	);
+
+const darkTheme = createTheme({ palette: { mode: "dark" } });
+
+/**
+ * In a dark theme the icons are white and the backing is the dark paper, so a white photo is
+ * the hardest case: the icons still measure 3:1 or more over it.
+ */
+export const Issue3490Item9BackingInDarkTheme: Story = {
+	args: { open: true, src: LIGHT_PHOTO },
+	decorators: [
+		(Story) => (
+			<ThemeProvider theme={darkTheme}>
+				<Story />
+			</ThemeProvider>
+		),
+	],
+	parameters: { a11y: { test: "error" } },
+	play: async () => {
+		await expectIconsOverPhoto("rgb(255, 255, 255)");
 	},
 };
