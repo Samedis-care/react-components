@@ -401,7 +401,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 	);
 
 	const processFiles = useCallback(
-		async (files: FileList): Promise<MultiImageImage[]> => {
+		async (files: ArrayLike<File>): Promise<MultiImageImage[]> => {
 			const fileArr = Array.from(files);
 			return (await Promise.all(fileArr.map(processFile))).map(
 				(img, index) => ({
@@ -433,7 +433,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 	);
 
 	const handleUploadViaDrop = useCallback(
-		async (files: FileList) => {
+		async (files: ArrayLike<File>) => {
 			if (!latest.current.onChange) return;
 			let newImages: MultiImageImage[];
 			try {
@@ -471,8 +471,15 @@ const MultiImage = (inProps: MultiImageProps) => {
 
 	const handleUpload = useCallback(
 		(evt: React.ChangeEvent<HTMLInputElement>) => {
-			const files = evt.target.files;
-			if (!files) return;
+			const input = evt.currentTarget;
+			if (!input.files) return;
+			// a copy, because clearing the input can empty its FileList
+			const files = Array.from(input.files);
+			// cleared on every pick, before anything is awaited: browsers fire no change event
+			// for a selection equal to the input's current one, so picking the same photo again
+			// (after removing it, after an error or a change the owner did not apply) would do
+			// nothing
+			input.value = "";
 			void handleUploadViaDrop(files);
 		},
 		[handleUploadViaDrop],

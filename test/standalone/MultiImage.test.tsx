@@ -7,13 +7,16 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
 	within,
 } from "@testing-library/react";
+import userEventLib from "@testing-library/user-event";
 import { ThemeProvider, createTheme, Theme } from "@mui/material";
 import MultiImage, {
 	MultiImageImage,
 	MultiImageProps,
 } from "../../src/standalone/FileUpload/MultiImage/MultiImage";
+import ImageLoadError from "../../src/utils/ImageLoadError";
 import ccI18n from "../../src/i18n";
 
 // jsdom has no canvas, so the image pipeline itself is replaced; what is tested here is
@@ -339,6 +342,102 @@ describe("MultiImage — adding images", () => {
 			await tick();
 		});
 		expect(names(last(log.changes))).toEqual(["x.png", "a.png"]);
+	});
+
+	it("[ISSUE-3491-ITEM-5] clears the input after a pick, so the same file can be picked again", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const user = userEventLib.setup({ applyAccept: false });
+		const onChange = vi.fn();
+		const { container } = renderPlain({ onChange });
+		await act(async () => {
+			await user.upload(fileInput(container), png("IMG_1234.png"));
+		});
+		await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+		// browsers fire no change event for a selection equal to the input's current value
+		expect(fileInput(container).value).toBe("");
+	});
+
+	it("[ISSUE-3491-ITEM-5] every photo of a pick is added, although clearing the input empties its file list", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const { container } = renderPlain({ onChange });
+		const input = fileInput(container);
+		// a FileList that clearing the input empties in place, as Chromium does
+		const selection = [png("a.png"), png("b.png")];
+		Object.defineProperty(input, "files", {
+			configurable: true,
+			get: () => selection,
+		});
+		Object.defineProperty(input, "value", {
+			configurable: true,
+			get: () => (selection.length ? "C:\\fakepath\\a.png" : ""),
+			set: (v: string) => {
+				if (v === "") selection.length = 0;
+			},
+		});
+		await act(async () => {
+			fireEvent.change(input);
+			await tick();
+		});
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(names(onChange.mock.calls[0][1] as MultiImageImage[])).toEqual([
+			"a.png",
+			"b.png",
+		]);
+		expect(input.value).toBe("");
+	});
+
+	it("[ISSUE-3491-ITEM-5] the same photo picked again after removing it is added again", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		// like a browser, user-event fires no change event for a selection equal to the input's
+		const user = userEventLib.setup({ applyAccept: false });
+		const photo = png("IMG_1234.png");
+		const { container, log } = renderOwner({ initial: [] });
+		const pickPhoto = () =>
+			act(async () => {
+				await user.upload(fileInput(container), photo);
+			});
+		await pickPhoto();
+		await waitFor(() => expect(log.changes).toHaveLength(1));
+		const dialog = openEdit();
+		fireEvent.click(removeButtonOf(entries(dialog)[0]));
+		await flush();
+		expect(log.changes).toHaveLength(2);
+		expect(last(log.changes)).toEqual([]);
+		await pickPhoto();
+		await waitFor(() => expect(log.changes).toHaveLength(3));
+		expect(names(last(log.changes))).toEqual(["IMG_1234.png"]);
+		expect(last(log.changes)[0].image).toBe(photo);
+	});
+
+	it("[ISSUE-3491-ITEM-5] the same photo picked again after an error or a change the owner did not apply is processed again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		processImageMock
+			.mockRejectedValueOnce(new ImageLoadError("image/png"))
+			.mockImplementation((file: File) => Promise.resolve(file));
+		// like a browser, user-event fires no change event for a selection equal to the input's
+		const user = userEventLib.setup({ applyAccept: false });
+		const photo = png("IMG_1234.png");
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		// an owner that does not apply onChange: the images stay empty
+		const { container } = renderPlain({ onChange, onError });
+		const pickPhoto = () =>
+			act(async () => {
+				await user.upload(fileInput(container), photo);
+			});
+		// "The image could not be loaded…"
+		await pickPhoto();
+		await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+		expect(onChange).not.toHaveBeenCalled();
+		await pickPhoto();
+		await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+		await pickPhoto();
+		await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+		expect(processImageMock).toHaveBeenCalledTimes(3);
+		const list = onChange.mock.calls[1][1] as MultiImageImage[];
+		expect(names(list)).toEqual(["IMG_1234.png"]);
+		expect(list[0].image).toBe(photo);
 	});
 
 	it("[ISSUE-3491-ITEM-15] two picks that finish in the same millisecond get different ids", async () => {
