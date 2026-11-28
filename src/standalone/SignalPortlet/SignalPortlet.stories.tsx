@@ -595,3 +595,141 @@ export const Issue3473Item16HiddenFullCountStaysInside: Story = {
 		await expect(pageScrollsSideways()).toBe(false);
 	},
 };
+
+// ─── Dashboard rows ───────────────────────────────────────────────────────────
+
+const FLEX_CELL_SX = { display: "flex" };
+
+const SHORT_CARD = {
+	title: "Staff",
+	items: [{ count: 1, text: "Needs review" }],
+	updatedAt: Date.now() - 5 * MINUTE,
+};
+const LONG_CARD = {
+	title: "Inventory",
+	items: [
+		{ count: 3, text: "Incomplete" },
+		{ count: 0, text: "Malfunctions" },
+		{ count: 2, text: "Over deadline" },
+		{ count: 9, text: "Near deadline" },
+	],
+	updatedAt: Date.now() - 5 * MINUTE,
+};
+
+type Rect = { top: number; bottom: number; left: number; right: number };
+const rectOf = (el: Element | null | undefined): Rect => {
+	if (!el) throw new Error("element not found");
+	const { top, bottom, left, right } = el.getBoundingClientRect();
+	return { top, bottom, left, right };
+};
+/** Per cell: the cell's rect, its Paper's rect and the Refresh button's bottom */
+const measureCells = (canvasElement: HTMLElement) =>
+	Array.from(canvasElement.querySelectorAll("[data-cell]")).map((cell) => ({
+		cell: cell.getAttribute("data-cell"),
+		box: rectOf(cell),
+		paper: rectOf(cell.querySelector(".MuiPaper-root")),
+		buttonBottom: rectOf(cell.querySelector("button")).bottom,
+	}));
+
+/**
+ * Two rows of cards in Grid cells: MUI's default cells (top row) and
+ * `display: flex` cells (bottom row)
+ */
+const CardRows = ({ onRefresh }: { onRefresh?: () => void }) => (
+	<Box sx={ROW_SX}>
+		<Grid container spacing={2}>
+			<Grid size={6} data-cell="block short">
+				<SignalPortlet {...SHORT_CARD} onRefresh={onRefresh} />
+			</Grid>
+			<Grid size={6} data-cell="block long">
+				<SignalPortlet {...LONG_CARD} onRefresh={onRefresh} />
+			</Grid>
+			<Grid size={6} sx={FLEX_CELL_SX} data-cell="flex short">
+				<SignalPortlet {...SHORT_CARD} onRefresh={onRefresh} />
+			</Grid>
+			<Grid size={6} sx={FLEX_CELL_SX} data-cell="flex long">
+				<SignalPortlet {...LONG_CARD} onRefresh={onRefresh} />
+			</Grid>
+		</Grid>
+	</Box>
+);
+
+/** Each card's Paper fills its cell, and the footers line up at the bottom */
+const expectCardsFillTheirCells = async (canvasElement: HTMLElement) => {
+	const cells = measureCells(canvasElement);
+	const offsets = cells.map(
+		({ cell, box, paper }) =>
+			`${cell}: ${[
+				paper.top - box.top,
+				box.right - paper.right,
+				box.bottom - paper.bottom,
+				paper.left - box.left,
+			]
+				.map(Math.round)
+				.join(" ")}`,
+	);
+	await expect(
+		offsets,
+		"gap between cell and paper (top right bottom left, px)",
+	).toEqual([
+		"block short: 0 0 0 0",
+		"block long: 0 0 0 0",
+		"flex short: 0 0 0 0",
+		"flex long: 0 0 0 0",
+	]);
+	// the footer is at the bottom of every card, so the Refresh buttons of a
+	// row line up
+	const footerGaps = cells.map(({ box, buttonBottom }) =>
+		Math.round(box.bottom - buttonBottom),
+	);
+	await expect(
+		footerGaps,
+		"gap between Refresh and the bottom of its cell (px)",
+	).toEqual(footerGaps.map(() => footerGaps[0]));
+};
+
+/**
+ * In a row of Grid cells each card fills its cell in both directions, in
+ * MUI's default cells (top row) and in `display: flex` cells (bottom row): the
+ * cards of a row are equally tall and wide, and their footers line up at the
+ * bottom
+ */
+export const Issue3469Item9CardsFillTheirCells: Story = {
+	args: { onRefresh: fn() },
+	parameters: { a11y: { test: "error" } },
+	render: (args) => <CardRows onRefresh={args.onRefresh} />,
+	play: async ({ canvasElement }) => {
+		await expectCardsFillTheirCells(canvasElement);
+	},
+};
+
+// the theme overrides an app used to stretch the card in `display: flex` cells
+const stretchOverridesTheme = createTheme({
+	components: {
+		CcSignalPortlet: {
+			styleOverrides: {
+				root: { display: "flex", flex: 1 },
+				paper: { display: "flex", flexDirection: "column", flex: 1 },
+				innerContainer: { display: "flex", flex: 1 },
+			},
+		},
+	},
+});
+
+/**
+ * A theme that stretches the card through its `styleOverrides` (`root`,
+ * `paper` and `innerContainer` as flex boxes that grow) gets the same layout:
+ * each card fills its cell, and the footers line up at the bottom
+ */
+export const Issue3469Item9StretchOverridesKeepTheLayout: Story = {
+	args: { onRefresh: fn() },
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<ThemeProvider theme={stretchOverridesTheme}>
+			<CardRows onRefresh={args.onRefresh} />
+		</ThemeProvider>
+	),
+	play: async ({ canvasElement }) => {
+		await expectCardsFillTheirCells(canvasElement);
+	},
+};

@@ -63,17 +63,24 @@ export interface SignalPortletProps {
 const SignalPortletRoot = styled("div", {
 	name: "CcSignalPortlet",
 	slot: "root",
-})({});
+})({
+	display: "flex",
+	flexDirection: "column",
+	flexGrow: 1,
+	height: "100%",
+});
 const SignalPortletPaper = styled(Paper, {
 	name: "CcSignalPortlet",
 	slot: "paper",
 })({
-	height: "100%",
+	display: "flex",
+	flexDirection: "column",
+	flexGrow: 1,
 });
 const SignalPortletInnerContainer = styled(Grid, {
 	name: "CcSignalPortlet",
 	slot: "innerContainer",
-})({ height: "100%" });
+})({ flexGrow: 1 });
 const SignalPortletDivider = styled(Grid, {
 	name: "CcSignalPortlet",
 	slot: "divider",
@@ -116,10 +123,14 @@ const SignalPortletLastUpdatedAt = styled("span", {
 /**
  * Slots of SignalPortlet, for its `classes` and for the theme's
  * `components.CcSignalPortlet.styleOverrides`:
- * - `root`: the outer `div`, which also gets `className`
- * - `paper`: the MUI Paper in it
- * - `innerContainer`: the column Grid container in the Paper, with the title,
- *   divider and list at the top and the footer at the bottom
+ * - `root`: the outer `div`, which also gets `className`. It takes the
+ *   parent's height (`height: 100%`), grows into the free space of a flex
+ *   parent (`flex-grow: 1`) and lays out the Paper as a flex column
+ * - `paper`: the MUI Paper in it, which grows to the root's height
+ *   (`flex-grow: 1`) and lays out the inner container as a flex column
+ * - `innerContainer`: the column Grid container in the Paper, which grows to
+ *   the Paper's height (`flex-grow: 1`), with the title, divider and list at
+ *   the top and the footer at the bottom
  * - `titleWrapper`: the Grid item around the title
  * - `title`: the title Typography (`<h5>`)
  * - `divider`: the Grid item around the MUI Divider
@@ -144,6 +155,18 @@ export type SignalPortletClassKey =
 	| "lastUpdatedAt"
 	| "innerContainer";
 
+/**
+ * Dashboard card: a title, a list of counters and an optional footer with the
+ * age of the shown data and a refresh button.
+ *
+ * The card fills its parent: it takes the parent's height and, in a flex
+ * parent, grows into its free space. So in a row of Grid cells, MUI's default
+ * cells or `display: flex` ones, every card is as tall and as wide as its
+ * cell, with the footer at the bottom. In a parent of auto height the card is
+ * as tall as its content. In a flex row whose height is not set, such as a
+ * `Stack direction="row"`, the cards fill the row's width but keep their own
+ * height: put them into Grid cells to make them equally tall.
+ */
 const SignalPortlet = (inProps: SignalPortletProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcSignalPortlet" });
 	const { t } = useCCTranslations();

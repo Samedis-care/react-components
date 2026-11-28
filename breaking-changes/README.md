@@ -30,6 +30,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [ScrollableSchedule's settings popup is a dialog, not a menu](2026-11-28-scrollable-schedule-settings-popup-is-a-dialog.md) | behavior |
 | 2026-11-28 | [DataGrid applies `classes.columnHeaderFilterPopupId` to an id column's filter popup](2026-11-28-data-grid-id-filter-popup-class.md) | behavior |
 | 2026-11-28 | [RoutedTabs forwards its ref on React 18](2026-11-28-routed-tabs-forwards-ref.md) | behavior |
+| 2026-11-28 | [SignalPortlet fills its parent, so the cards of a row are equally tall with their footers at the bottom](2026-11-28-signal-portlet-fills-its-parent.md) | behavior, theme |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |
