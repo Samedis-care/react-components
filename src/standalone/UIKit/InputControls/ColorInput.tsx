@@ -14,6 +14,7 @@ import {
 	IconButton,
 	InputAdornment,
 	InputAdornmentProps,
+	InputBaseComponentProps,
 	InputProps,
 	Popover,
 	popoverClasses,
@@ -23,6 +24,7 @@ import {
 	TextFieldProps,
 } from "@mui/material";
 import { Palette as PaletteIcon } from "@mui/icons-material";
+import { useRefComposer } from "react-ref-composer";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import accessSlotProps from "../../../utils/internal/accessSlotProps";
 import focusRing from "../../../utils/internal/focusRing";
@@ -87,6 +89,15 @@ const OpenPickerButton = styled(IconButton)(({ theme }) => ({
 /** What a press focuses; a press on anything else takes focus to the page */
 const FOCUSABLE = "input, textarea, select, button, a[href], [tabindex]";
 
+/**
+ * Whether the field's input is disabled or read-only, so the picker gives it
+ * no color either. The rendered input tells: `slotProps.input` and
+ * `slotProps.htmlInput` can lock it, also as functions MUI calls with the
+ * field's props.
+ */
+const isInputLocked = (input: HTMLInputElement | null) =>
+	!!input && (input.disabled || input.readOnly);
+
 /** On the picker's popover while the keyboard opened it */
 const KEYBOARD_OPENED_CLASS = "CcColorInput-keyboardOpened";
 
@@ -113,13 +124,17 @@ const ColorInput = (props: ColorInputProps) => {
 	const [pickerFromKeyboard, setPickerFromKeyboard] = useState(false);
 	const fieldRef = useRef<HTMLDivElement>(null);
 	const pickerRef = useRef<HTMLDivElement>(null);
+	const inputRef = useRef<HTMLInputElement>(null);
+	const composeInputRef = useRefComposer<HTMLInputElement>();
 	// the field needs an id the picker can refer to: MUI names its label `${id}-label`
 	const generatedId = useId();
 	const id = props.id ?? generatedId;
 	const openerId = useId();
 	const pickerId = useId();
 	const openColorPicker = (evt: React.MouseEvent<HTMLElement>) => {
-		if (props.disabled) return;
+		// also the click on the palette button while it is disabled, which MUI
+		// lets through to the field below it
+		if (props.disabled || isInputLocked(inputRef.current)) return;
 		setPickerFromKeyboard(evt.detail === 0);
 		setPickerAnchor(evt.currentTarget);
 	};
@@ -145,11 +160,26 @@ const ColorInput = (props: ColorInputProps) => {
 		[callerMouseDown, disabled],
 	);
 
-	// close picker when going read-only
+	// close the picker when the field gets disabled or its input read-only,
+	// checked on the rendered input (see isInputLocked) after new props: the lock
+	// comes from `disabled` or `slotProps`, whose functions MUI calls with the
+	// field's props
+	const closedByLockRef = useRef(false);
 	useEffect(() => {
-		if (!props.disabled) return;
+		if (!pickerOpen || !isInputLocked(inputRef.current)) return;
+		closedByLockRef.current = true;
 		setPickerAnchor(null);
-	}, [props.disabled]);
+	}, [pickerOpen, props]);
+	// MUI gives focus back to where it was when the picker opened; the palette
+	// button, disabled now, cannot take it, while a read-only input can
+	useEffect(() => {
+		if (pickerOpen || !closedByLockRef.current) return;
+		closedByLockRef.current = false;
+		const input = inputRef.current;
+		if (!input || input.disabled) return;
+		if (fieldRef.current?.contains(input.ownerDocument.activeElement)) return;
+		input.focus();
+	}, [pickerOpen]);
 
 	const handleTextFieldChange = (evt: React.ChangeEvent<HTMLInputElement>) => {
 		onChange(evt.target.value);
@@ -182,6 +212,20 @@ const ColorInput = (props: ColorInputProps) => {
 				);
 				const ownEnd = own?.endAdornment;
 				const ownRoot = own?.slotProps?.root;
+				const ownHtmlInput = accessSlotProps(
+					state,
+					callerSlotProps?.htmlInput as
+						| InputBaseComponentProps
+						| ((state: unknown) => InputBaseComponentProps)
+						| undefined,
+				);
+				// the palette button is disabled with the input, as in MUI's pickers
+				const inputLocked = !!(
+					own?.readOnly ||
+					own?.disabled ||
+					ownHtmlInput?.readOnly ||
+					ownHtmlInput?.disabled
+				);
 				const root: InputRootProps = {
 					// names the field in the blur event, for Form's handleBlur
 					"data-name": name,
@@ -213,7 +257,7 @@ const ColorInput = (props: ColorInputProps) => {
 							<OpenPickerButton
 								id={openerId}
 								onClick={handleOpenerClick}
-								disabled={props.disabled}
+								disabled={props.disabled || inputLocked}
 								size="small"
 								aria-label={openerLabel}
 								aria-haspopup="dialog"
@@ -259,6 +303,7 @@ const ColorInput = (props: ColorInputProps) => {
 			<TextFieldWithHelp
 				{...fieldProps}
 				ref={fieldRef}
+				inputRef={composeInputRef(inputRef, props.inputRef)}
 				id={id}
 				value={value}
 				onChange={handleTextFieldChange}
@@ -301,5 +346,12 @@ const ColorInput = (props: ColorInputProps) => {
  * and shows a focus ring when the keyboard opened it. Escape or a
  * click outside closes it, and focus returns to where it was. `onBlur` is
  * called once focus leaves the field, the open picker counting as part of it.
+ *
+ * A read-only field (`readOnly` in `slotProps.input` or `slotProps.htmlInput`)
+ * opens no picker either, and its palette button is disabled, as in MUI's date
+ * pickers; the same goes for an input disabled through those slots. An open
+ * picker closes when the field becomes disabled or read-only. On read-only,
+ * focus goes from the picker to the input, also when the palette button,
+ * disabled now, opened it.
  */
 export default React.memo(ColorInput);

@@ -62,6 +62,9 @@ const ColorInputWithHelp = function ColorInputWithHelp(props: Props) {
  * part of it. The stories hold the value in
  * state, as a form would; `value` in the controls sets the starting color.
  *
+ * A read-only field (`readOnly` in `slotProps.htmlInput` or `slotProps.input`)
+ * opens no picker, and its palette button is disabled.
+ *
  * Apps render TextFieldWithHelp with `variant="standard"` (theme default in SCF
  * and IMF); the stories pass it.
  */
@@ -228,5 +231,34 @@ export const Issue3485Item8InfoButtonOnlyOpensInfo: Story = {
 		await waitFor(() => expect(info).toHaveFocus());
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		await expect(picker()).toBeNull();
+	},
+};
+
+export const Issue3485Item9ReadOnlyOpensNoPicker: Story = {
+	args: {
+		helperText: "Read-only",
+		slotProps: { htmlInput: { readOnly: true } },
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3485-ITEM-9: a read-only field (readOnly in slotProps.htmlInput or slotProps.input) opened the picker on a click, and a color picked in it was reported. Expected: no click in the field opens the picker, and its palette button is disabled, as in MUI's date pickers.",
+			},
+		},
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		const input = canvas.getByRole("textbox", { name: "Color" });
+		const opener = canvas.getByRole("button", { name: "Choose color" });
+		await expect(input).toHaveAttribute("readonly");
+		await expect(opener).toBeDisabled();
+
+		await userEvent.click(input);
+		await expect(input).toHaveFocus();
+		await userEvent.click(canvas.getByText("Color", { selector: "label" }));
+		await userEvent.click(canvas.getByText("Read-only"));
+		await expect(screen.queryByRole("dialog")).toBeNull();
+		await expect(opener).toHaveAttribute("aria-expanded", "false");
+		await expect(args.onChange).not.toHaveBeenCalled();
 	},
 };

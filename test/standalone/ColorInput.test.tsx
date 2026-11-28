@@ -73,6 +73,12 @@ const Host = ({
 	);
 };
 
+/** The field's input; hidden: true, as the open popover hides its siblings */
+const field = () =>
+	screen.getByRole<HTMLInputElement>("textbox", {
+		name: "Color",
+		hidden: true,
+	});
 const picker = () => document.querySelector<HTMLElement>(".chrome-picker");
 
 describe("ColorInput", () => {
@@ -142,6 +148,96 @@ describe("ColorInput", () => {
 			fireEvent.click(screen.getByRole("button", { name: "More information" }));
 			expect(openInfo).toHaveBeenCalledTimes(1);
 			expect(picker()).toBeNull();
+		});
+
+		it("[ISSUE-3485-ITEM-9] opens no picker on a read-only field", () => {
+			const onChange = vi.fn();
+			wrap(
+				<Host
+					onChange={onChange}
+					slotProps={{ htmlInput: { readOnly: true } }}
+				/>,
+			);
+			fireEvent.click(field());
+			expect(picker()).toBeNull();
+			expect(onChange).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			["slotProps.htmlInput.readOnly", { htmlInput: { readOnly: true } }],
+			["slotProps.input.readOnly", { input: { readOnly: true } }],
+			[
+				"a slotProps.htmlInput function",
+				{ htmlInput: () => ({ readOnly: true }) },
+			],
+			["slotProps.htmlInput.disabled", { htmlInput: { disabled: true } }],
+		] satisfies [string, ColorInputProps["slotProps"]][])(
+			"[ISSUE-3485-ITEM-9] disables the picker button, and no click in the field opens the picker, with %s",
+			(_, slotProps) => {
+				wrap(<Host slotProps={slotProps} helperText="A hex code" />);
+				const opener = screen.getByRole("button", { name: "Choose color" });
+				expect(opener).toBeDisabled();
+				// MUI's disabled button lets a click through to the field below it;
+				// neither that click nor one on the helper text moves focus, as in
+				// MUI's TextField
+				fireEvent.click(opener);
+				fireEvent.click(screen.getByText("A hex code"));
+				expect(document.body).toHaveFocus();
+				fireEvent.click(field());
+				fireEvent.click(screen.getByText("Color", { selector: "label" }));
+				expect(picker()).toBeNull();
+			},
+		);
+
+		it("[ISSUE-3485-ITEM-9] closes the picker when the field becomes read-only, gives focus to the input, and opens it again once the field is editable", async () => {
+			const onBlur = vi.fn();
+			const onChange = vi.fn();
+			const readOnly: ColorInputProps["slotProps"] = {
+				htmlInput: { readOnly: true },
+			};
+			const { rerender } = wrap(
+				<ColorInput
+					label="Color"
+					value="#336699"
+					onChange={onChange}
+					onBlur={onBlur}
+				/>,
+			);
+			const opener = screen.getByRole("button", { name: "Choose color" });
+			act(() => opener.focus());
+			fireEvent.click(opener);
+			const hex = picker()?.querySelector("input") as HTMLInputElement;
+			act(() => hex.focus());
+			rerender(
+				<ThemeProvider theme={theme}>
+					<ColorInput
+						label="Color"
+						value="#336699"
+						onChange={onChange}
+						onBlur={onBlur}
+						slotProps={readOnly}
+					/>
+				</ThemeProvider>,
+			);
+			await waitFor(() => expect(picker()).toBeNull());
+			// the palette button it opened from is disabled now
+			expect(field()).toHaveFocus();
+			expect(onBlur).not.toHaveBeenCalled();
+			expect(onChange).not.toHaveBeenCalled();
+
+			rerender(
+				<ThemeProvider theme={theme}>
+					<ColorInput
+						label="Color"
+						value="#336699"
+						onChange={onChange}
+						onBlur={onBlur}
+					/>
+				</ThemeProvider>,
+			);
+			expect(picker()).toBeNull();
+			fireEvent.click(field());
+			expect(picker()).not.toBeNull();
 		});
 
 		it("[ISSUE-3485-ITEM-11] opens the picker from a named button that says it opens a dialog", async () => {
