@@ -389,7 +389,8 @@
 				"color": {
 					"validation-error": "Gelieve een correcte kleur in te voeren, bijvoorbeeld #336699"
 				}
-			}
+			},
+			"validation-failed": "Het veld {{attribute}} kon niet worden gevalideerd"
 		}
 	},
 	"backend-components": {

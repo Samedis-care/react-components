@@ -51,6 +51,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [A FormField's function override gets a copy of the field definition, so changing its argument no longer changes the model](2026-11-28-form-field-function-override-gets-a-copy.md) | behavior |
 | 2026-11-28 | [The classic file layout greys out a removed file's icon, and an icon that opens its file shows the pointer](2026-11-28-file-upload-box-greys-out-removed-files.md) | behavior |
 | 2026-11-28 | [A file's pending change is a text: an "Added" or "Removed" chip with its name](2026-11-28-file-upload-change-state-text.md) | behavior, type |
+| 2026-11-28 | [A field whose validation throws is invalid](2026-11-28-model-validate-throw-invalidates-field.md) | behavior |
 | 2026-11-28 | [Model.canRequestsBeBatched is removed, and a batching model no longer warns about fields disabled in overview](2026-11-28-model-can-requests-be-batched-removed.md) | type, behavior |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |

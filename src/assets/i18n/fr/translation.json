@@ -392,7 +392,8 @@
 				"color": {
 					"validation-error": "Veuillez entrer une couleur valide, par exemple #336699"
 				}
-			}
+			},
+			"validation-failed": "Le champ {{attribute}} n'a pas pu être validé"
 		}
 	},
 	"backend-components": {

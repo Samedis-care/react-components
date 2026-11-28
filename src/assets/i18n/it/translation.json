@@ -392,7 +392,8 @@
 				"color": {
 					"validation-error": "Inserisci un colore valido, ad es. #336699"
 				}
-			}
+			},
+			"validation-failed": "Non è stato possibile convalidare il campo {{attribute}}"
 		}
 	},
 	"backend-components": {

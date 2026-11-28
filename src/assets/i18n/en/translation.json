@@ -389,7 +389,8 @@
 				"color": {
 					"validation-error": "Please enter a valid color, such as #336699"
 				}
-			}
+			},
+			"validation-failed": "The {{attribute}} field could not be validated"
 		}
 	},
 	"backend-components": {

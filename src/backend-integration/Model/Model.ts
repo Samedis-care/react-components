@@ -30,6 +30,7 @@ import RequestBatching from "./RequestBatching";
 import { blobsToDataUris } from "../Connector/bodyFiles";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 import { captureError, CcErrorNames } from "../../framework/ErrorReporting";
+import ccI18n from "../../i18n";
 
 /**
  * Reports a failed load through captureError (see configureErrorReporting), unless its
@@ -57,6 +58,19 @@ const reportUnexpectedError = (
 		extra: { model: modelId },
 	});
 };
+
+/**
+ * The message a validate function threw or rejected with: an Error's message or the string
+ * itself
+ * @param thrown What the validate function threw or rejected with
+ * @returns The message, `null` for an empty one and for any other value
+ */
+const getThrownValidationMessage = (thrown: unknown): string | null =>
+	(thrown instanceof Error
+		? thrown.message
+		: typeof thrown === "string"
+			? thrown
+			: null) || null;
 
 export interface PageVisibility {
 	overview: Visibility;
@@ -121,7 +135,8 @@ export interface ModelFieldDefinition<
 	 * @param field This field
 	 * @remarks A `required` visibility doesn't validate (see Visibility.required): a field
 	 *          that must not be saved empty refuses an empty value here, e.g. with
-	 *          `validatePresence`.
+	 *          `validatePresence`. Throwing or rejecting makes the field invalid too (see
+	 *          Model.validate for its message); return the message instead.
 	 */
 	validate?(
 		value: TypeT,
@@ -1518,8 +1533,12 @@ class Model<
 	 * @remarks An error thrown while validating a field (by its type's or its own validate
 	 *          function, or by its visibility callback) is logged and reported through
 	 *          captureError (see configureErrorReporting, source "Model.validate", with the
-	 *          model and the field as extra). A validate function's error message becomes the
-	 *          field's validation error.
+	 *          model and the field as extra), and the field is never valid then. A validate
+	 *          function that throws or rejects gives the field the thrown Error's message or
+	 *          the thrown string; for anything else (an empty message, another value), and for
+	 *          a throw outside the validate functions, the field gets
+	 *          `backend-integration.model.validation-failed` ("The {{attribute}} field could
+	 *          not be validated", with the field's label).
 	 */
 	public async validate(
 		values: Record<string, unknown>,
@@ -1567,7 +1586,9 @@ class Model<
 							source: "Model.validate",
 							extra: { model: this.modelId, field },
 						});
-						error = (e as Error).message;
+						error =
+							getThrownValidationMessage(e) ??
+							this.getValidationFailedMessage(field);
 					}
 
 					// then apply custom field validation if present
@@ -1585,7 +1606,9 @@ class Model<
 								source: "Model.validate",
 								extra: { model: this.modelId, field },
 							});
-							error = (e as Error).message;
+							error =
+								getThrownValidationMessage(e) ??
+								this.getValidationFailedMessage(field);
 						}
 					}
 
@@ -1602,11 +1625,31 @@ class Model<
 						source: "Model.validate",
 						extra: { model: this.modelId, field },
 					});
+					// not a validate function's message: the generic text
+					errors[field] = this.getValidationFailedMessage(field);
 				}
 			}),
 		);
 
 		return errors;
+	}
+
+	/**
+	 * The validation error of a field whose validation threw no message to show
+	 * @param field The field
+	 * @returns `backend-integration.model.validation-failed` with the field's label, or with
+	 *          its name when getLabel throws
+	 */
+	private getValidationFailedMessage(field: string): string {
+		let attribute = field;
+		try {
+			attribute = this.fieldsByName[field].getLabel();
+		} catch {
+			// the name stands in for a label that can't be read
+		}
+		return ccI18n.t("backend-integration.model.validation-failed", {
+			attribute,
+		});
 	}
 
 	/**

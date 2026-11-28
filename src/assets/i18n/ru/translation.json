@@ -395,7 +395,8 @@
 				"color": {
 					"validation-error": "Пожалуйста, введите действительный цвет, например #336699"
 				}
-			}
+			},
+			"validation-failed": "Не удалось проверить поле {{attribute}}"
 		}
 	},
 	"backend-components": {

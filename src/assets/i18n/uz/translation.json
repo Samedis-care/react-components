@@ -389,7 +389,8 @@
 				"color": {
 					"validation-error": "Iltimos, to'g'ri rangni kiriting, masalan #336699"
 				}
-			}
+			},
+			"validation-failed": "{{attribute}} maydonini tekshirib bo'lmadi"
 		}
 	},
 	"backend-components": {
