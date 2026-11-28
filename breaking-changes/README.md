@@ -34,6 +34,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-28 | [RoutedTabs forwards its ref on React 18](2026-11-28-routed-tabs-forwards-ref.md) | behavior |
 | 2026-11-28 | [SignalPortlet fills its parent, so the cards of a row are equally tall with their footers at the bottom](2026-11-28-signal-portlet-fills-its-parent.md) | behavior, theme |
 | 2026-11-28 | [A message dialog's message is a tab stop and a named region while it scrolls](2026-11-28-dialog-long-message-is-a-tab-stop.md) | behavior |
+| 2026-11-28 | [A CRUD's create form gives newPermissionHint as its read-only reason, not editPermissionHint](2026-11-28-crud-create-form-new-permission-hint.md) | behavior |
 | 2026-11-28 | [A CRUD checks the permission of the view it opens: a record needs read or edit, "new" needs new](2026-11-28-crud-view-permissions.md) | behavior |
 | 2026-11-28 | [Every view switch of a CRUD gives the record page a fresh Form, and every refreshGrid reloads the grid](2026-11-28-crud-every-view-switch-fresh-form.md) | behavior |
 | 2026-11-28 | [PortalLayout's mobile view has a header with the burger also without `headerContent`](2026-11-28-portal-layout-burger-without-header-content.md) | behavior |

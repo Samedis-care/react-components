@@ -122,6 +122,67 @@ describe("the grid's New", () => {
 	});
 });
 
+describe("the record form's read-only reason", () => {
+	const reasonsFor = async (perms: string[], extra: CP) => {
+		renderPlain(
+			crudEl(peopleModel(), { disableRouting: true, ...extra }),
+			perms,
+		);
+		const reasons = await screen.findByTestId("reasons", undefined, LOAD);
+		return JSON.parse(reasons.textContent) as Record<string, unknown>;
+	};
+
+	it("[ISSUE-3507-ITEM-7] gives the create form newPermissionHint as its reason, not editPermissionHint", async () => {
+		expect(
+			await reasonsFor(["crud.read", "crud.edit"], {
+				initialView: "new",
+				newPermissionHint: "NO-NEW",
+				editPermissionHint: "NO-EDIT",
+			}),
+		).toEqual({ permissions: "NO-NEW" });
+	});
+
+	it("[ISSUE-3507-ITEM-7] gives the create form newPermissionHint as its reason also without editPermissionHint", async () => {
+		expect(
+			await reasonsFor(["crud.read", "crud.edit"], {
+				initialView: "new",
+				newPermissionHint: "NO-NEW",
+			}),
+		).toEqual({ permissions: "NO-NEW" });
+	});
+
+	it("[ISSUE-3507-ITEM-7] gives a record editPermissionHint as its reason, not newPermissionHint", async () => {
+		expect(
+			await reasonsFor(["crud.read"], {
+				initialView: "1",
+				newPermissionHint: "NO-NEW",
+				editPermissionHint: "NO-EDIT",
+			}),
+		).toEqual({ permissions: "NO-EDIT" });
+	});
+
+	it("[ISSUE-3507-ITEM-7] gives the record the create form has just saved editPermissionHint as its reason", async () => {
+		renderPlain(
+			crudEl(peopleModel(), {
+				disableRouting: true,
+				initialView: "new",
+				newPermissionHint: "NO-NEW",
+				editPermissionHint: "NO-EDIT",
+			}),
+			["crud.new"],
+		);
+		const reasons = () =>
+			JSON.parse(screen.getByTestId("reasons").textContent) as unknown;
+		await fillCreateForm();
+		expect(reasons()).toEqual({});
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("form-id")).toHaveTextContent("9"),
+		);
+		await waitFor(() => expect(reasons()).toEqual({ permissions: "NO-EDIT" }));
+	});
+});
+
 describe("routed views and the forbidden page", () => {
 	it("[ISSUE-3507-ITEM-6] shows the forbidden page for a record URL to a user who may only create", async () => {
 		const h = createMemoryHistory({ initialEntries: ["/rec/1"] });

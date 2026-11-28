@@ -191,7 +191,10 @@ export interface CrudProps<M extends ModelUnknown> {
 	 */
 	editPermission: Permission;
 	/**
-	 * Hint as to why edit permissions are not granted
+	 * For users without editPermission: the text of a record page's read-only reason
+	 * (Save's tooltip and accessible description), also on the record the create form
+	 * has just saved. Without it the reason has no text, and DefaultFormPage shows only
+	 * Back. The create form uses newPermissionHint instead.
 	 */
 	editPermissionHint?: string;
 	/**
@@ -203,7 +206,10 @@ export interface CrudProps<M extends ModelUnknown> {
 	newPermission: Permission;
 	/**
 	 * For users without newPermission: the grid shows a disabled New with this
-	 * text as its tooltip. Without it they get no New. Users with
+	 * text as its tooltip, and the read-only create form they get without
+	 * forbiddenPage (see newPermission) has it as the text of its read-only reason
+	 * (Save's tooltip and accessible description). Without it they get no New, and
+	 * that reason has no text, so DefaultFormPage shows only Back. Users with
 	 * newPermission never see it.
 	 */
 	newPermissionHint?: string;
@@ -772,10 +778,13 @@ const CRUD = <M extends ModelUnknown>(
 					{...props.formProps}
 					readOnlyReasons={{
 						...props.formProps.readOnlyReasons,
-						...(!hasPermission(
-							perms,
-							id === "new" ? props.newPermission : props.editPermission,
-						) && { permissions: props.editPermissionHint ?? null }),
+						...(id === "new"
+							? !hasPermission(perms, props.newPermission) && {
+									permissions: props.newPermissionHint ?? null,
+								}
+							: !hasPermission(perms, props.editPermission) && {
+									permissions: props.editPermissionHint ?? null,
+								}),
 					}}
 					onSubmit={handleFormSubmit}
 					disableRouting={disableRouting}
