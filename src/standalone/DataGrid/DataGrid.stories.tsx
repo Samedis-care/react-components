@@ -1589,6 +1589,106 @@ export const Issue3493Item4ThemedCellsDoNotWidenTheFiller: Story = {
 	},
 };
 
+/** 14 columns, far wider than a 900px grid: it scrolls them sideways */
+const FOURTEEN_COLUMNS: IDataGridColumnDef[] = Array.from(
+	{ length: 14 },
+	(_, index) => ({
+		field: `column${index + 1}`,
+		headerName: `Column ${index + 1}`,
+		type: "string",
+	}),
+);
+/** 20 rows, more than the grid shows at once: it scrolls them too */
+const loadFourteenColumnRows = ({
+	page,
+	rows,
+}: IDataGridLoadDataParameters): DataGridData => ({
+	rowsTotal: 20,
+	rows: Array.from({ length: 20 }, (_, row) => ({
+		id: `${row + 1}`,
+		...Object.fromEntries(
+			FOURTEEN_COLUMNS.map((column, index) => [
+				column.field,
+				`Row ${row + 1}, column ${index + 1}`,
+			]),
+		),
+	})).slice((page - 1) * rows, page * rows),
+});
+const FOURTEEN_COLUMNS_ARGS = {
+	columns: FOURTEEN_COLUMNS,
+	loadData: loadFourteenColumnRows,
+	// names the search field, so axe checks the grid without its finding there
+	searchPlaceholder: "Search rows",
+};
+/** A 900px wide grid */
+const withNarrowGrid = (Story: React.ComponentType) => (
+	<Box sx={{ width: 900, height: "100%" }}>
+		<Story />
+	</Box>
+);
+/** The page zoomed to 125%, where a 1px border takes 0.8px */
+const withZoom = (Story: React.ComponentType) => (
+	<Box sx={{ zoom: 1.25, height: "80%" }}>
+		<Story />
+	</Box>
+);
+
+/**
+ * ISSUE-3493-ITEM-30: the header and the rows have the same scroll range, so
+ * scrolled fully right, the header follows the rows to their end, and the last
+ * column's header sits over its cells
+ */
+const headerScrollsAsFarAsTheRows: Story["play"] = async ({
+	canvas,
+	canvasElement,
+}) => {
+	await expect(await canvas.findByText("Row 1, column 1")).toBeVisible();
+	const pane = scrollingPane(canvasElement);
+	const header = headerOf(canvasElement, "column1").closest<HTMLElement>(
+		'[role="grid"]',
+	)!;
+	await expect(pane.scrollWidth).toBeGreaterThan(pane.clientWidth);
+
+	// scrolled fully right. The empty filler cell after the last column counts
+	// towards the end only once it is rendered, in the rows and in the header,
+	// so the pane scrolls there a second time
+	const lastRenderedCell = (grid: HTMLElement) =>
+		grid.querySelector('[role="row"]')!.lastElementChild!;
+	pane.scrollTo({ left: pane.scrollWidth });
+	await waitFor(() => expect(lastRenderedCell(pane)).toBeEmptyDOMElement());
+	await waitFor(() => expect(lastRenderedCell(header)).toBeEmptyDOMElement());
+	pane.scrollTo({ left: pane.scrollWidth });
+	await waitFor(() => expect(header.scrollLeft).toBe(pane.scrollLeft));
+	// the header has the rows' viewport and content width
+	await expect(header.clientWidth).toBe(pane.clientWidth);
+	await expect(header.scrollWidth).toBe(pane.scrollWidth);
+	// the last column's header ends where its cells do
+	const lastHeader = headerOf(canvasElement, "column14").closest<HTMLElement>(
+		".CcDataGrid-headerCell",
+	)!;
+	const lastCell = canvas
+		.getByText("Row 1, column 14")
+		.closest<HTMLElement>(".CcDataGrid-dataCell")!;
+	await expect(lastHeader.getBoundingClientRect().right).toBe(
+		lastCell.getBoundingClientRect().right,
+	);
+};
+
+export const Issue3493Item30HeaderScrollsAsFarAsTheRows: Story = {
+	args: FOURTEEN_COLUMNS_ARGS,
+	decorators: [withNarrowGrid],
+	parameters: { a11y: { test: "error" } },
+	play: headerScrollsAsFarAsTheRows,
+};
+
+/** ISSUE-3493-ITEM-30: the same at a zoom of 125% */
+export const Issue3493Item30HeaderScrollsAsFarAsTheRowsZoomed: Story = {
+	args: FOURTEEN_COLUMNS_ARGS,
+	decorators: [withNarrowGrid, withZoom],
+	parameters: { a11y: { test: "error" } },
+	play: headerScrollsAsFarAsTheRows,
+};
+
 /**
  * ISSUE-3493-ITEM-5: a double click on a resize handle fits the column to its
  * header and its widest value. "A rather long column header text" (values
