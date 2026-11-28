@@ -49,6 +49,24 @@ const mountStep1 = () =>
 
 const picked = (file: File): FileData[] => [{ file, canBeUploaded: true }];
 
+/** Parses the sheets through step 1 and resolves with state.data */
+const parse = async (sheets: Parameters<typeof xlsxFile>[0]) => {
+	const { result } = mountStep1();
+	act(() => result.current.result.onChange!(picked(xlsxFile(sheets))));
+	await waitFor(() => expect(result.current.state.files).toHaveLength(1), LOAD);
+	return result.current.state.data;
+};
+
+describe("Step 1: the rows a conversion reads", () => {
+	it("[ISSUE-3508-ITEM-10] reads the workbook's first worksheet also when a later one has a name like a year", async () => {
+		const data = await parse([
+			["Import", [["first_name"], ["Alice"]]],
+			["2024", [["year"], [2024]]],
+		]);
+		expect(data).toEqual([{ first_name: "Alice" }]);
+	});
+});
+
 describe("Step 1: unreadable files", () => {
 	it("[ISSUE-3508-ITEM-9] tells the user when the picked file cannot be read", async () => {
 		// the failed read is an unhandled rejection today: collect it here instead of

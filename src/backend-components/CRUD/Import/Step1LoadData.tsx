@@ -19,8 +19,9 @@ export type ImportStep1Props = CrudImporterStepProps & {
 };
 
 /**
- * Reads the rows of an .xlsx file's first worksheet: one record per row, keyed by the
- * header row's text, every value a string
+ * Reads the rows of an .xlsx file's first worksheet (the first in the workbook's tab order,
+ * whatever the others are named): one record per row, keyed by the header row's text,
+ * every value a string
  * @param file The picked file
  * @returns The rows; rejects when the file cannot be read or SheetJS cannot open it as a
  *          workbook (damaged, password-protected, another format)
@@ -47,8 +48,10 @@ const readRows = (file: File): Promise<Record<string, unknown>[]> =>
 		);
 		reader.readAsArrayBuffer(file);
 	}).then((book) =>
-		Object.values(book.Sheets)
-			.slice(0, 1) // only first
+		// only the first sheet in the workbook's tab order: SheetNames keeps that order,
+		// while Object.values(book.Sheets) lists integer-like names ("2024") first
+		book.SheetNames.slice(0, 1)
+			.map((name) => book.Sheets[name])
 			.map((sheet) => {
 				//remove prerendered values, otherwise dateNF is ignored
 				for (const cellref in sheet) {
