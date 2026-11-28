@@ -1,11 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	Box,
 	Button,
 	Divider,
 	Grid,
 	IconButton,
-	Menu,
+	Popover,
+	PopoverOrigin,
+	PopoverProps,
 	styled,
 	useThemeProps,
 } from "@mui/material";
@@ -69,10 +78,17 @@ export interface ScrollableScheduleProps {
 	/**
 	 * Optional filter. A change calls the filter's `onChange` and starts the
 	 * list over at the current week, as on mount (see LoadWeekCallback).
+	 * A single filter (and no action) renders in the header bar. With two or
+	 * more filters and actions in total, all of them are in the settings popup
+	 * behind the gear button ("Filter settings"): a dialog that takes the focus
+	 * on its first control, keeps Tab and Shift+Tab inside, and closes on
+	 * Escape or a click outside, which puts the focus back on the gear.
 	 */
 	filters?: Record<string, ScheduleFilterDefinition>;
 	/**
-	 * Optional actions
+	 * Optional actions: header buttons. A single action (and no filter)
+	 * renders in the header bar, otherwise all of them are in the settings
+	 * popup, after the filters (see `filters`).
 	 */
 	actions?: ScheduleAction[];
 
@@ -173,6 +189,29 @@ export type ScrollableScheduleClassKey =
 
 const preventAction = (evt: React.MouseEvent) => {
 	evt.stopPropagation();
+};
+
+// the settings popup opens below the gear, where MUI's Menu opened it
+const settingsAnchorOrigin: PopoverOrigin = {
+	vertical: "bottom",
+	horizontal: "left",
+};
+const settingsTransformOrigin: PopoverOrigin = {
+	vertical: "top",
+	horizontal: "left",
+};
+
+/**
+ * Moves the focus to the first control of the settings popup as it opens:
+ * MUI's focus trap would focus the popup itself, which shows no focus.
+ * @param popup The popup's paper
+ */
+const focusFirstSettingsControl = (popup: HTMLElement) => {
+	popup
+		.querySelector<HTMLElement>(
+			"select:not(:disabled), input:not(:disabled), button:not(:disabled)",
+		)
+		?.focus();
 };
 
 const EMPTY_FILTERS: Record<string, ScheduleFilterDefinition> = {};
@@ -310,6 +349,24 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 	const closeFiltersMenu = useCallback(() => {
 		setFilterSettingsAnchorEl(null);
 	}, []);
+	const filterSettingsOpen = filterSettingsAnchorEl != null;
+	const filterSettingsBtnId = useId();
+	const filterSettingsPopupId = useId();
+	// the settings popup is a modal dialog (focus trap, the page behind is
+	// hidden from assistive technology) named by the gear that opens it, and
+	// not a menu: it holds form controls and buttons, no menu items
+	const filterSettingsSlotProps = useMemo(
+		(): PopoverProps["slotProps"] => ({
+			paper: {
+				id: filterSettingsPopupId,
+				role: "dialog",
+				"aria-modal": true,
+				"aria-labelledby": filterSettingsBtnId,
+			},
+			transition: { onEntering: focusFirstSettingsControl },
+		}),
+		[filterSettingsBtnId, filterSettingsPopupId],
+	);
 
 	const filterCount = filters ? Object.keys(filters).length : 0;
 
@@ -360,19 +417,29 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 								{filterCount + actions.length > 1 ? (
 									<>
 										<IconButton
+											id={filterSettingsBtnId}
 											onClick={openFilterSettings}
 											aria-label={t("standalone.schedule.filter-settings")}
+											aria-haspopup="dialog"
+											aria-expanded={filterSettingsOpen}
+											aria-controls={
+												filterSettingsOpen ? filterSettingsPopupId : undefined
+											}
 										>
 											<FilterSettingsIcon
 												className={classes?.filterSettingsBtn}
 											/>
 										</IconButton>
-										<Menu
-											open={filterSettingsAnchorEl != null}
+										<Popover
+											open={filterSettingsOpen}
 											anchorEl={filterSettingsAnchorEl}
 											onClose={closeFiltersMenu}
+											anchorOrigin={settingsAnchorOrigin}
+											transformOrigin={settingsTransformOrigin}
+											slotProps={filterSettingsSlotProps}
 										>
-											<Box sx={{ p: 1 }}>
+											{/* the padding of MUI's Menu list and of the box in it */}
+											<Box sx={{ px: 1, py: 2 }}>
 												<Grid container spacing={1}>
 													{Object.entries(filters).map(([name, filter]) => (
 														<Grid key={"filter-" + name} size={12}>
@@ -406,7 +473,7 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 													))}
 												</Grid>
 											</Box>
-										</Menu>
+										</Popover>
 									</>
 								) : filterCount > 0 ? (
 									(() => {

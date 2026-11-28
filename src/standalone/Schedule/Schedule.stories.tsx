@@ -120,10 +120,20 @@ const loadSampleWeek = (
 			})),
 	);
 
+const STATUS_FILTER: ScheduleFilterDefinition = {
+	type: "select",
+	options: { all: "All", open: "Open", done: "Done" },
+	defaultValue: "all",
+};
 const MINE_FILTER: ScheduleFilterDefinition = {
 	type: "checkbox",
 	label: "Only mine",
 	defaultValue: false,
+};
+/** a status select and a "mine" checkbox, as a dashboard passes them */
+const DASHBOARD_FILTERS: Record<string, ScheduleFilterDefinition> = {
+	status: STATUS_FILTER,
+	mine: MINE_FILTER,
 };
 
 // ─── Story harness ────────────────────────────────────────────────────────────
@@ -202,12 +212,12 @@ const meta: Meta<ScrollableScheduleStoryProps> = {
 		filters: {
 			control: false,
 			description:
-				"Filters by name; their values are passed to `loadWeekCallback`. A single filter (and no action) renders inline in the header bar; with two or more filters and actions in total, all of them are listed in a settings menu. `defaultValue` is read on mount only.",
+				"Filters by name; their values are passed to `loadWeekCallback`. A single filter (and no action) renders inline in the header bar; with two or more filters and actions in total, all of them are listed in a settings popup behind the gear button, a dialog that takes the focus on its first control and closes on Escape. `defaultValue` is read on mount only.",
 		},
 		actions: {
 			control: false,
 			description:
-				"Header buttons: inline if it is the only filter or action, otherwise in the settings menu.",
+				"Header buttons: inline if it is the only filter or action, otherwise in the settings popup, after the filters.",
 		},
 		className: {
 			control: "text",
@@ -542,6 +552,110 @@ export const Issue3478Item2RestartsAtTheCurrentWeek: Story = {
 		const list = () => scrollerOf(canvasElement);
 		await waitFor(() => expect(isFull(list())).toBe(true), { timeout: 3000 });
 		await waitFor(() => expect(weekAtTopOf(list())).toBe(currentWeek));
+	},
+};
+
+export const Issue3478Item11SettingsMenuHasItems: Story = {
+	args: {
+		filters: DASHBOARD_FILTERS,
+		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
+	},
+	parameters: {
+		a11y: {
+			test: "error",
+			options: {
+				runOnly: { type: "rule", values: ["aria-required-children"] },
+			},
+		},
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-11: the settings menu is a `role=menu` that holds a select, a checkbox and buttons but no menu items (axe `aria-required-children`); keyboard users cannot move through it.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Filter settings" }),
+		);
+		const popup = await within(document.body).findByText("Only mine");
+		// axe runs after play: leave the popup open and fully shown
+		await waitFor(() =>
+			expect(getComputedStyle(popup.closest(".MuiPaper-root")!).opacity).toBe(
+				"1",
+			),
+		);
+	},
+};
+
+export const Issue3478Item11SettingsPopupByKeyboard: Story = {
+	args: {
+		filters: DASHBOARD_FILTERS,
+		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
+	},
+	parameters: {
+		a11y: {
+			test: "error",
+			config: {
+				rules: [
+					// the select filter has no accessible name until ISSUE-3477-ITEM-20
+					// is fixed (the shared filter renderer)
+					{ id: "select-name", enabled: false },
+				],
+			},
+		},
+		docs: {
+			description: {
+				story:
+					'ISSUE-3478-ITEM-11: Enter on the gear opens the settings popup, a dialog named "Filter settings", with the focus on its first control. Tab and Shift+Tab move between its controls, Space checks the checkbox, Escape closes it and puts the focus back on the gear.',
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		const gear = canvas.getByRole("button", { name: "Filter settings" });
+		await expect(gear).toHaveAttribute("aria-haspopup", "dialog");
+		gear.focus();
+		await userEvent.keyboard("{Enter}");
+		const dialog = await within(document.body).findByRole("dialog", {
+			name: "Filter settings",
+		});
+		await expect(gear).toHaveAttribute("aria-expanded", "true");
+		await expect(gear).toHaveAttribute("aria-controls", dialog.id);
+		await waitFor(() =>
+			expect(within(dialog).getByRole("combobox")).toHaveFocus(),
+		);
+		await userEvent.tab();
+		const mine = within(dialog).getByRole("checkbox", { name: "Only mine" });
+		await expect(mine).toHaveFocus();
+		await userEvent.keyboard(" ");
+		await waitFor(() =>
+			expect(args.loadWeekCallback).toHaveBeenCalledWith(0, {
+				status: "all",
+				mine: true,
+			}),
+		);
+		await expect(mine).toHaveFocus();
+		await userEvent.tab();
+		const subscribe = within(dialog).getByRole("button", {
+			name: "Subscribe",
+		});
+		await expect(subscribe).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await expect(args.actions?.[0].onClick).toHaveBeenCalledTimes(1);
+		await userEvent.tab({ shift: true });
+		await expect(mine).toHaveFocus();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(within(document.body).queryByRole("dialog")).toBeNull(),
+		);
+		await expect(gear).toHaveFocus();
+		await expect(gear).toHaveAttribute("aria-expanded", "false");
+		// axe runs after play: leave the popup open and fully shown
+		await userEvent.keyboard("{Enter}");
+		const reopened = await within(document.body).findByRole("dialog");
+		await waitFor(() => expect(getComputedStyle(reopened).opacity).toBe("1"));
 	},
 };
 

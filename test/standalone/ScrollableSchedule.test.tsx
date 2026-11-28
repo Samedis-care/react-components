@@ -24,6 +24,7 @@ import ScrollableSchedule from "../../src/standalone/Schedule/Scrollable";
 import type { LoadWeekCallback } from "../../src/standalone/Schedule/Scrollable";
 import type {
 	IDayData,
+	ScheduleAction,
 	ScheduleFilterDefinition,
 } from "../../src/standalone/Schedule/Common/DayContents";
 
@@ -223,6 +224,18 @@ const todayRow = (container: HTMLElement) =>
 const ONE_CHECKBOX: Record<string, ScheduleFilterDefinition> = {
 	f: { type: "checkbox", label: "F", defaultValue: true },
 };
+/** status select + "my own" checkbox + subscribe action, as a dashboard passes them */
+const DASHBOARD_FILTERS: Record<string, ScheduleFilterDefinition> = {
+	status: {
+		type: "select",
+		options: { all_open: "All open", all: "All" },
+		defaultValue: "all_open",
+	},
+	my_own: { type: "checkbox", label: "Only my events", defaultValue: true },
+};
+const dashboardActions = (): ScheduleAction[] => [
+	{ id: "subscribe", label: "Subscribe", onClick: vi.fn() },
+];
 
 /** catches render errors so a crash is observable instead of an unhandled error */
 class Boundary extends React.Component<
@@ -753,6 +766,138 @@ describe("loading results", () => {
 });
 
 describe("accessibility", () => {
+	it("[ISSUE-3478-ITEM-11] the settings trigger tells AT that it opens a popup and whether it is open", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={() => week("w")}
+				filters={DASHBOARD_FILTERS}
+				actions={dashboardActions()}
+			/>,
+		);
+		await advance(400);
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		expect(gear).toHaveAttribute("aria-haspopup");
+		expect(gear).toHaveAttribute("aria-expanded", "false");
+		fireEvent.click(gear);
+		await advance(400);
+		// the popup's role is up to the fix (dialog, group or menu)
+		expect(screen.getByRole("button", { name: "Subscribe" })).toBeVisible();
+		expect(gear).toHaveAttribute("aria-expanded", "true");
+	});
+
+	it("[ISSUE-3478-ITEM-11] Tab inside the settings popup moves on instead of closing it", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={() => week("w")}
+				filters={DASHBOARD_FILTERS}
+				actions={dashboardActions()}
+			/>,
+		);
+		await advance(400);
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		await advance(400);
+		const mine = screen.getByRole("checkbox", { name: "Only my events" });
+		const popup = mine.closest<HTMLElement>(".MuiPaper-root")!;
+		mine.focus();
+		fireEvent.keyDown(mine, { key: "Tab" });
+		await advance(400);
+		expect(gear).not.toHaveFocus();
+		expect(popup.contains(document.activeElement)).toBe(true);
+	});
+
+	it("[ISSUE-3478-ITEM-11] the settings popup is a dialog named by the gear, which points to it while it is open", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={() => week("w")}
+				filters={DASHBOARD_FILTERS}
+				actions={dashboardActions()}
+			/>,
+		);
+		await advance(400);
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		expect(gear).toHaveAttribute("aria-haspopup", "dialog");
+		expect(gear).not.toHaveAttribute("aria-controls");
+		fireEvent.click(gear);
+		await advance(400);
+		const dialog = screen.getByRole("dialog", { name: "Filter settings" });
+		expect(dialog).toHaveAttribute("aria-modal", "true");
+		expect(gear).toHaveAttribute("aria-controls", dialog.id);
+		expect(screen.queryByRole("menu")).toBeNull();
+		expect(
+			within(dialog).getByRole("checkbox", { name: "Only my events" }),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByRole("button", { name: "Subscribe" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3478-ITEM-11] the settings popup puts the focus on its first control", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={() => week("w")}
+				filters={DASHBOARD_FILTERS}
+				actions={dashboardActions()}
+			/>,
+		);
+		await advance(400);
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		await advance(400);
+		const dialog = screen.getByRole("dialog", { name: "Filter settings" });
+		expect(within(dialog).getByRole("combobox")).toHaveFocus();
+	});
+
+	it("[ISSUE-3478-ITEM-11] without filters, the first enabled action of the settings popup takes the focus", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={() => week("w")}
+				actions={[
+					{ id: "print", label: "Print", onClick: vi.fn(), disabled: true },
+					...dashboardActions(),
+				]}
+			/>,
+		);
+		await advance(400);
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		await advance(400);
+		const dialog = screen.getByRole("dialog", { name: "Filter settings" });
+		expect(
+			within(dialog).getByRole("button", { name: "Subscribe" }),
+		).toHaveFocus();
+	});
+
+	it("[ISSUE-3478-ITEM-11] Escape closes the settings popup and returns focus to the gear", async () => {
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={() => week("w")}
+				filters={DASHBOARD_FILTERS}
+				actions={dashboardActions()}
+			/>,
+		);
+		await advance(400);
+		const gear = screen.getByRole("button", { name: "Filter settings" });
+		gear.focus();
+		fireEvent.click(gear);
+		await advance(400);
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		await advance(400);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(gear).toHaveFocus();
+		expect(gear).toHaveAttribute("aria-expanded", "false");
+		expect(gear).not.toHaveAttribute("aria-controls");
+	});
+
 	it("[ISSUE-3478-ITEM-16] a failed week keeps its week label and announces the error", async () => {
 		const { container } = render(
 			<ScrollableSchedule
