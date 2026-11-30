@@ -762,8 +762,7 @@ describe("GroupBox", () => {
 				expect(legendColorOf(both)).toBe(ERROR);
 			});
 
-			it("[ISSUE-3462-ITEM-13] the asterisk of a required frame in error takes the error colour, and the dirty dot keeps its own", async () => {
-				await waitForCcI18n();
+			it("[ISSUE-3462-ITEM-13] the asterisk of a required frame in error takes the error colour, and the dirty dot keeps its own", () => {
 				const { container } = renderGroupBox(
 					<GroupBox label="Files" required dirty error />,
 				);
