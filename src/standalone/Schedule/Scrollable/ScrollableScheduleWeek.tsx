@@ -250,6 +250,8 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 		const now = moment();
 		for (let day = 0; data && day < 7; ++day) {
 			const dayMoment = firstDay.clone().add(day, "days");
+			// the week is indexed by JS weekday, [0] = Sunday, in every locale
+			const dayData = data[dayMoment.day()];
 
 			if (
 				dayMoment.dayOfYear() === now.dayOfYear() &&
@@ -258,7 +260,7 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 				dayItems.push(
 					<ScrollableScheduleDay
 						key={day}
-						data={data[day]}
+						data={dayData}
 						ref={this.props.setTodayElement}
 						moment={dayMoment}
 						today
@@ -268,7 +270,7 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 				dayItems.push(
 					<ScrollableScheduleDay
 						key={`${day}`}
-						data={data[day]}
+						data={dayData}
 						moment={dayMoment}
 					/>,
 				);

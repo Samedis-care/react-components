@@ -50,6 +50,12 @@ export interface WeekViewProps {
 	 * earlier call that arrives later is ignored.
 	 * @param weekOffset The offset to the current week
 	 * @param filter The selected filter(s)
+	 * @returns The week's entries, directly or as a promise: 7 arrays indexed
+	 * by JS weekday (`Date.getDay()`, moment's `day()`), [0] = Sunday … [6] =
+	 * Saturday, whatever the first day of the locale's week is (the order
+	 * ScrollableSchedule's `loadWeekCallback` returns); each array holds that
+	 * day's entries. The columns show the locale's week, so in a locale whose
+	 * week starts on Monday [1] is the first column and [0] the last.
 	 */
 	loadData: (
 		weekOffset: number,
@@ -167,7 +173,8 @@ const WeekView = (inProps: WeekViewProps) => {
 	const [weekOffset, setWeekOffset] = useState<number>(0);
 	/**
 	 * The day contents data for this week
-	 * Format: IDayData[weekday starting Monday][n]
+	 * Format: IDayData[JS weekday, 0 = Sunday][n], whatever the first day of
+	 * the locale's week is
 	 */
 	const [data, setData] = useState<IDayData[][] | null>(null);
 	/**

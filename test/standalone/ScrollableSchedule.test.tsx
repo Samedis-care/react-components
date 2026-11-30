@@ -22,6 +22,7 @@ import moment from "moment";
 import ccI18n from "../../src/i18n";
 import ScrollableSchedule from "../../src/standalone/Schedule/Scrollable";
 import type { LoadWeekCallback } from "../../src/standalone/Schedule/Scrollable";
+import WeekView from "../../src/standalone/Schedule/Weekly";
 import type {
 	IDayData,
 	ScheduleAction,
@@ -1196,8 +1197,8 @@ describe("accessibility", () => {
 		expect(
 			screen.getByRole("heading", { name: "Woche 42, 12 Okt. - 18 Okt. 2026" }),
 		).toBeInTheDocument();
-		// the week starts on Monday in de: [2] is Wednesday
-		const entry = screen.getByRole("button", { name: "w0-idx2" });
+		// the result is indexed by JS weekday in every locale: [3] is Wednesday
+		const entry = screen.getByRole("button", { name: "w0-idx3" });
 		expect(entry.closest("[role=group]")).toHaveAccessibleName(
 			"Mittwoch, 14. Oktober 2026",
 		);
@@ -1244,6 +1245,77 @@ describe("accessibility", () => {
 			parseFloat(getComputedStyle(r).paddingLeft);
 		expect(rows.map(inset)).toEqual(rows.map(() => 8));
 	});
+});
+
+describe("[ISSUE-3477-ITEM-6] day order", () => {
+	it("[ISSUE-3477-ITEM-6] de: data[0] (Sunday) lands in Sunday's row, as in WeeklySchedule", async () => {
+		moment.locale("de");
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => week("w" + o)}
+			/>,
+		);
+		await advance(400);
+		// week 0's rows, from its Monday on (week -1 is loaded above it)
+		const rows = dayRows(container);
+		const monday = rows.findIndex(
+			(row) => computeAccessibleName(row) === "Montag, 12. Oktober 2026",
+		);
+		expect(monday).toBeGreaterThanOrEqual(0);
+		const days = rows.slice(monday, monday + 7);
+		expect(days.map((row) => computeAccessibleName(row))).toEqual([
+			"Montag, 12. Oktober 2026",
+			"Dienstag, 13. Oktober 2026",
+			"Mittwoch, 14. Oktober 2026",
+			"Donnerstag, 15. Oktober 2026",
+			"Freitag, 16. Oktober 2026",
+			"Samstag, 17. Oktober 2026",
+			"Sonntag, 18. Oktober 2026",
+		]);
+		expect(days.map(entriesOf)).toEqual([
+			["w0-idx1"],
+			["w0-idx2"],
+			["w0-idx3"],
+			["w0-idx4"],
+			["w0-idx5"],
+			["w0-idx6"],
+			["w0-idx0"],
+		]);
+	});
+	it.each(["en", "de"])(
+		"[ISSUE-3477-ITEM-6] %s: WeeklySchedule and ScrollableSchedule show one result's entries on the same weekdays",
+		async (locale) => {
+			moment.locale(locale);
+			const load: LoadWeekCallback = (o) => week("w" + o);
+			const weekly = render(<WeekView loadData={load} />).container;
+			const scrollable = render(
+				<ScrollableSchedule wrapperClass={SCROLLER} loadWeekCallback={load} />,
+			).container;
+			await advance(400);
+			// weekday name -> entries of week 0
+			const inWeekly = Object.fromEntries(
+				Array.from(weekly.querySelectorAll<HTMLElement>(".MuiPaper-root")).map(
+					(column) => [
+						column.querySelector(".CcWeekViewDay-weekday")!.textContent,
+						entriesOf(column),
+					],
+				),
+			);
+			const inScrollable = Object.fromEntries(
+				dayRows(scrollable)
+					.filter((row) => entriesOf(row).every((e) => e?.startsWith("w0-")))
+					.map((row) => [
+						computeAccessibleName(row).split(",")[0],
+						entriesOf(row),
+					]),
+			);
+			expect(Object.keys(inWeekly)).toHaveLength(7);
+			expect(inScrollable).toEqual(inWeekly);
+			// [0] is Sunday's in both
+			expect(inWeekly[moment().day(0).format("dddd")]).toEqual(["w0-idx0"]);
+		},
+	);
 });
 
 describe("scroll container", () => {

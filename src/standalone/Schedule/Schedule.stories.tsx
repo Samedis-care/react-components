@@ -11,8 +11,11 @@ import type { WeekViewProps } from "./Weekly";
 
 // ─── Sample data helpers ─────────────────────────────────────────────────────
 
+/** one week, indexed by JS weekday as both schedules read it: [0] = Sunday */
 const SAMPLE_DAY_DATA: IDayData[][] = [
-	// Monday
+	// [0] Sunday
+	[],
+	// [1] Monday
 	[
 		{ id: "1", title: "Team standup 09:00" },
 		{
@@ -21,20 +24,18 @@ const SAMPLE_DAY_DATA: IDayData[][] = [
 			onClick: () => alert("Sprint planning clicked"),
 		},
 	],
-	// Tuesday
+	// [2] Tuesday
 	[{ id: "3", title: "Design review 14:00" }],
-	// Wednesday
+	// [3] Wednesday
 	[
 		{ id: "4", title: "Backend sync 11:00" },
 		{ id: "5", title: "1:1 with manager 15:00" },
 	],
-	// Thursday
+	// [4] Thursday
 	[{ id: "6", title: "Demo prep 13:00" }],
-	// Friday
+	// [5] Friday
 	[{ id: "7", title: "Weekly retrospective 16:00" }],
-	// Saturday
-	[],
-	// Sunday
+	// [6] Saturday
 	[],
 ];
 
@@ -50,10 +51,10 @@ const loadWeekDataForWeeklySchedule: WeekViewProps["loadData"] = async () => {
 };
 
 /**
- * One week of entries in the order loadWeekCallback returns them. The stories
- * run in English, where the week starts on Sunday, so [0] is Sunday's row and
- * [6] Saturday's (ScrollableSchedule reads [0] as the first day of the
- * locale's week).
+ * One week of entries in the order loadWeekCallback returns them: indexed by
+ * JS weekday, [0] = Sunday … [6] = Saturday, whatever the first day of the
+ * locale's week is. ScrollableSchedule picks each row's entries by its date's
+ * weekday.
  */
 const SAMPLE_WEEK: {
 	id: string;
@@ -208,7 +209,7 @@ const meta: Meta<ScrollableScheduleStoryProps> = {
 		loadWeekCallback: {
 			control: false,
 			description:
-				"`(weekOffset, filters) => IDayData[][] | Promise<IDayData[][]>`. Called once per week as it is added: on open for week 0, 1, … until the list is full, then for -1, -2, … at the top and the following weeks at the bottom; again after a filter or language change, which starts the list over as on open. Returns 7 arrays, [0] = the first day of the locale's week. A rejection shows an alert in place of the week's rows that names the week, with the error's `message` (or the string rejected with) and a Retry button. A result that is not exactly 7 arrays (fewer, more, `null`) fails the week the same way, with an error that says what it got.",
+				"`(weekOffset, filters) => IDayData[][] | Promise<IDayData[][]>`. Called once per week as it is added: on open for week 0, 1, … until the list is full, then for -1, -2, … at the top and the following weeks at the bottom; again after a filter or language change, which starts the list over as on open. Returns 7 arrays indexed by JS weekday: [0] = Sunday … [6] = Saturday, in every locale, as WeeklySchedule's `loadData`. A rejection shows an alert in place of the week's rows that names the week, with the error's `message` (or the string rejected with) and a Retry button. A result that is not exactly 7 arrays (fewer, more, `null`) fails the week the same way, with an error that says what it got.",
 		},
 		filters: {
 			control: false,
