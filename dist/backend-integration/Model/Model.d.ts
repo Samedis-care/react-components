@@ -59,7 +59,8 @@ export interface ModelFieldDefinition<TypeT, KeyT extends ModelFieldName, Visibi
      * @param field This field
      * @remarks A `required` visibility doesn't validate (see Visibility.required): a field
      *          that must not be saved empty refuses an empty value here, e.g. with
-     *          `validatePresence`.
+     *          `validatePresence`. Throwing or rejecting makes the field invalid too (see
+     *          Model.validate for its message); return the message instead.
      */
     validate?(value: TypeT, values: Record<string, unknown>, field: ModelFieldDefinition<TypeT, KeyT, VisibilityT, CustomT>): Promise<string | null> | string | null;
     /**
@@ -678,10 +679,21 @@ declare class Model<FieldsT extends ModelFields = ModelFields, KeyT extends Mode
      * @remarks An error thrown while validating a field (by its type's or its own validate
      *          function, or by its visibility callback) is logged and reported through
      *          captureError (see configureErrorReporting, source "Model.validate", with the
-     *          model and the field as extra). A validate function's error message becomes the
-     *          field's validation error.
+     *          model and the field as extra), and the field is never valid then. A validate
+     *          function that throws or rejects gives the field the thrown Error's message or
+     *          the thrown string; for anything else (an empty message, another value), and for
+     *          a throw outside the validate functions, the field gets
+     *          `backend-integration.model.validation-failed` ("The {{attribute}} field could
+     *          not be validated", with the field's label).
      */
     validate(values: Record<string, unknown>, view?: "edit" | "create", fieldsToValidate?: KeyT[], type?: "normal" | "hint"): Promise<Record<string, string>>;
+    /**
+     * The validation error of a field whose validation threw no message to show
+     * @param field The field
+     * @returns `backend-integration.model.validation-failed` with the field's label, or with
+     *          its name when getLabel throws
+     */
+    private getValidationFailedMessage;
     /**
      * Gets an empty/default model data entry
      * @remarks Every field gets its default value except one whose create visibility is a
@@ -720,11 +732,6 @@ declare class Model<FieldsT extends ModelFields = ModelFields, KeyT extends Mode
      * @remarks To enable this automatically set `Model.autoValidateUX = true; Model.autoValidateUXThrow = false/true;`
      */
     validateUX(throwErr?: boolean): void;
-    /**
-     * dev util to check if requests can be batched
-     * @param printWarnings output warnings, default false
-     */
-    canRequestsBeBatched(printWarnings?: boolean): boolean;
     /**
      * static event handler registry
      * @private

@@ -1,15 +1,17 @@
 import { jsxs as _jsxs, jsx as _jsx, Fragment as _Fragment } from "react/jsx-runtime";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
 import WeekViewDay from "./WeekViewDay";
 import moment from "moment";
-import { Box, Button, CircularProgress, Divider, Grid, IconButton, Menu, styled, Typography, useThemeProps, } from "@mui/material";
+import { Box, Button, buttonBaseClasses, CircularProgress, Divider, Grid, IconButton, Popover, styled, Typography, useThemeProps, } from "@mui/material";
 import { ArrowBackIos, ArrowForwardIos, Settings as SettingsIcon, } from "@mui/icons-material";
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
+import { DatePicker, LocalizationProvider, } from "@mui/x-date-pickers";
 import { ToDateLocaleStringOptions } from "../../../constants";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import useCurrentLocale from "../../../utils/useCurrentLocale";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import ScheduleFilterRenderer from "../Common/ScheduleFilterRenderers";
+import focusRing from "../../../utils/internal/focusRing";
+import NoPickerField from "./NoPickerField";
 const normalizeMoment = (instance) => instance.weekday(0).hour(0).minute(0).second(0).millisecond(0);
 const nowNormalized = () => normalizeMoment(moment());
 const Root = styled(Grid, { name: "CcWeekView", slot: "root" })({});
@@ -27,15 +29,38 @@ const FilterWrapper = styled(Box, {
 const LoadWrapper = styled(Grid, { name: "CcWeekView", slot: "loadWrapper" })({
     minHeight: 204,
 });
-const Week = styled("span", { name: "CcWeekView", slot: "week" })({
-    cursor: "pointer",
-});
-const Picker = styled("div", { name: "CcWeekView", slot: "picker" })({
-    opacity: 0,
-    position: "absolute",
-    pointerEvents: "none",
-    marginTop: -64,
-});
+/**
+ * The week label between the arrows: a button that opens the week picker. It
+ * keeps the font of the header around it (no capitals) and draws a focus ring
+ * for the keyboard.
+ */
+const Week = styled(Button, { name: "CcWeekView", slot: "week" })(({ theme }) => ({
+    font: "inherit",
+    letterSpacing: "inherit",
+    textTransform: "none",
+    [`&.${buttonBaseClasses.focusVisible}`]: focusRing(theme, 2),
+}));
+// the week button opens the week picker: the picker has no field of its own
+const weekPickerSlots = { field: NoPickerField };
+// the settings popup opens below the gear, where MUI's Menu opened it
+const settingsAnchorOrigin = {
+    vertical: "bottom",
+    horizontal: "left",
+};
+const settingsTransformOrigin = {
+    vertical: "top",
+    horizontal: "left",
+};
+/**
+ * Moves the focus to the first control of the settings popup as it opens:
+ * MUI's focus trap would focus the popup itself, which shows no focus.
+ * @param popup The popup's paper
+ */
+const focusFirstSettingsControl = (popup) => {
+    popup
+        .querySelector("select:not(:disabled), input:not(:disabled), button:not(:disabled)")
+        ?.focus();
+};
 const EMPTY_FILTERS = {};
 const NO_ACTIONS = [];
 const WeekView = (inProps) => {
@@ -62,7 +87,8 @@ const WeekView = (inProps) => {
      */
     const [loadError, setLoadError] = useState(null);
     /**
-     * If the date picker is open
+     * The week button while the week picker is open (the anchor of its
+     * popup), else null
      */
     const [datePickerAnchorEl, setDatePickerAnchorEl] = useState(null);
     /**
@@ -97,6 +123,21 @@ const WeekView = (inProps) => {
     const closeFiltersMenu = useCallback(() => {
         setFilterSettingsAnchorEl(null);
     }, []);
+    const filterSettingsOpen = filterSettingsAnchorEl != null;
+    const filterSettingsBtnId = useId();
+    const filterSettingsPopupId = useId();
+    // the settings popup is a modal dialog (focus trap, the page behind is
+    // hidden from assistive technology) named by the gear that opens it, and
+    // not a menu: it holds form controls and buttons, no menu items
+    const filterSettingsSlotProps = useMemo(() => ({
+        paper: {
+            id: filterSettingsPopupId,
+            role: "dialog",
+            "aria-modal": true,
+            "aria-labelledby": filterSettingsBtnId,
+        },
+        transition: { onEntering: focusFirstSettingsControl },
+    }), [filterSettingsBtnId, filterSettingsPopupId]);
     const today = useCallback(() => {
         setWeekOffset(0);
     }, []);
@@ -115,6 +156,19 @@ const WeekView = (inProps) => {
     const closeDatePicker = useCallback(() => {
         setDatePickerAnchorEl(null);
     }, []);
+    const weekBtnId = useId();
+    const weekPickerId = useId();
+    // the week picker's popup (a popper; on touch devices MUI's modal dialog)
+    // is anchored to the week button, named by it, and has the id that the
+    // button's aria-controls points to
+    const weekPickerSlotProps = useMemo(() => ({
+        popper: {
+            id: weekPickerId,
+            anchorEl: datePickerAnchorEl,
+            "aria-labelledby": weekBtnId,
+        },
+        mobilePaper: { id: weekPickerId, "aria-labelledby": weekBtnId },
+    }), [datePickerAnchorEl, weekBtnId, weekPickerId]);
     // `language` is not read here: it is listed so that a language change
     // loads the shown week again
     useEffect(() => {
@@ -143,6 +197,9 @@ const WeekView = (inProps) => {
             stale = true;
         };
     }, [filterValues, language, loadData, weekOffset]);
+    const datePickerOpen = datePickerAnchorEl != null;
+    const shownWeek = nowNormalized().add(weekOffset, "week");
+    const weekLabel = `${t("standalone.schedule.week")} ${shownWeek.week()} ${shownWeek.weekYear()}`;
     const now = moment();
     const weekday = now.weekday();
     const weekdays = [0, 1, 2, 3, 4, 5, 6].map((day) => day - weekday);
@@ -152,7 +209,9 @@ const WeekView = (inProps) => {
                                                 .toLocaleDateString(locale, ToDateLocaleStringOptions), ")"] }) }), _jsx(Grid, { children: filterCount > 0 && (_jsx(FilterWrapper, { sx: { px: 2 }, className: classes?.filterWrapper, children: (() => {
                                             const [name, filter] = Object.entries(filters)[0];
                                             return (_jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filterValues[name], onChange: handleFilterChange, inline: "weekly" }));
-                                        })() })) })] }) }), _jsx(Grid, { children: _jsx(Grid, { container: true, sx: { justifyContent: "center" }, children: _jsxs(Grid, { children: [_jsx(IconButton, { onClick: prevWeek, size: "large", "aria-label": t("standalone.schedule.prev-week"), children: _jsx(ArrowBackIos, {}) }), _jsxs(Week, { onClick: openDatePicker, className: classes?.week, children: [t("standalone.schedule.week"), " ", nowNormalized().add(weekOffset, "week").week(), " ", nowNormalized().add(weekOffset, "week").weekYear()] }), _jsx(Picker, { className: classes?.picker, children: _jsx(LocalizationProvider, { dateAdapter: AdapterMoment, adapterLocale: locale, children: _jsx(DatePicker, { format: "II RRRR", open: datePickerAnchorEl != null, label: t("standalone.schedule.week"), value: nowNormalized().add(weekOffset, "week"), onChange: setWeek, onClose: closeDatePicker }) }) }), _jsx(IconButton, { onClick: nextWeek, size: "large", "aria-label": t("standalone.schedule.next-week"), children: _jsx(ArrowForwardIos, {}) })] }) }) }), _jsx(Grid, { container: true, sx: { justifyContent: "flex-end" }, size: "grow", children: (filterCount > 1 || actions.length > 0) && (_jsx(Grid, { children: _jsx(FilterWrapper, { sx: { px: 2 }, className: classes?.filterWrapper, children: filterCount > 2 || actions.length > 1 ? (_jsxs(_Fragment, { children: [_jsx(IconButton, { onClick: openFilterSettings, "aria-label": t("standalone.schedule.filter-settings"), children: _jsx(SettingsIcon, {}) }), _jsx(Menu, { open: filterSettingsAnchorEl != null, anchorEl: filterSettingsAnchorEl, onClose: closeFiltersMenu, children: _jsx(Box, { sx: { p: 1 }, children: _jsxs(Grid, { container: true, spacing: 1, children: [Object.entries(filters).map(([name, filter], idx) => idx !== 0 && (_jsx(Grid, { size: 12, children: _jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filter.type === "select"
+                                        })() })) })] }) }), _jsx(Grid, { children: _jsx(Grid, { container: true, sx: { justifyContent: "center" }, children: _jsxs(Grid, { children: [_jsx(IconButton, { onClick: prevWeek, size: "large", "aria-label": t("standalone.schedule.prev-week"), children: _jsx(ArrowBackIos, {}) }), _jsx(Week, { id: weekBtnId, color: "inherit", onClick: openDatePicker, className: classes?.week, "aria-label": t("standalone.schedule.choose-week", {
+                                            WEEK: weekLabel,
+                                        }), "aria-haspopup": "dialog", "aria-expanded": datePickerOpen, "aria-controls": datePickerOpen ? weekPickerId : undefined, children: weekLabel }), _jsx(LocalizationProvider, { dateAdapter: AdapterMoment, adapterLocale: locale, children: _jsx(DatePicker, { open: datePickerOpen, value: shownWeek, onChange: setWeek, onClose: closeDatePicker, slots: weekPickerSlots, slotProps: weekPickerSlotProps }) }), _jsx(IconButton, { onClick: nextWeek, size: "large", "aria-label": t("standalone.schedule.next-week"), children: _jsx(ArrowForwardIos, {}) })] }) }) }), _jsx(Grid, { container: true, sx: { justifyContent: "flex-end" }, size: "grow", children: (filterCount > 1 || actions.length > 0) && (_jsx(Grid, { children: _jsx(FilterWrapper, { sx: { px: 2 }, className: classes?.filterWrapper, children: filterCount > 2 || actions.length > 1 ? (_jsxs(_Fragment, { children: [_jsx(IconButton, { id: filterSettingsBtnId, onClick: openFilterSettings, "aria-label": t("standalone.schedule.filter-settings"), "aria-haspopup": "dialog", "aria-expanded": filterSettingsOpen, "aria-controls": filterSettingsOpen ? filterSettingsPopupId : undefined, children: _jsx(SettingsIcon, {}) }), _jsx(Popover, { open: filterSettingsOpen, anchorEl: filterSettingsAnchorEl, onClose: closeFiltersMenu, anchorOrigin: settingsAnchorOrigin, transformOrigin: settingsTransformOrigin, slotProps: filterSettingsSlotProps, children: _jsx(Box, { sx: { px: 1, py: 2 }, children: _jsxs(Grid, { container: true, spacing: 1, children: [Object.entries(filters).map(([name, filter], idx) => idx !== 0 && (_jsx(Grid, { size: 12, children: _jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filter.type === "select"
                                                                     ? filterValues[name]
                                                                     : filterValues[name], onChange: handleFilterChange }) }, "filter-" + name))), filterCount > 1 && actions.length > 0 && (_jsx(Grid, { size: 12, children: _jsx(Divider, {}) }, "divider")), actions.map((action) => (_jsx(Grid, { size: 12, children: _jsx(Button, { onClick: action.onClick, disabled: action.disabled, fullWidth: true, children: action.label }) }, "action-" + action.id)))] }) }) })] })) : (_jsx(Grid, { container: true, spacing: 2, wrap: "nowrap", sx: { alignItems: "center" }, children: (() => {
                                         const ret = [];

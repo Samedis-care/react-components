@@ -89,7 +89,7 @@ const SelectAllProvider = (props) => {
                         ...withRows,
                         selectAll: false,
                         selectedRows: ids,
-                        limitedSelectAll: ids,
+                        limitedSelectAll: { ids, limit: limitSelectAll },
                         selectionUpdatedByProps: false,
                     };
                 });
@@ -131,14 +131,23 @@ const SelectAllProvider = (props) => {
     // ticked again moves to the end
     const limitedSelected = useMemo(() => {
         if (!limitedSelectAll ||
+            limitSelectAll === undefined ||
             selectedRows.length === 0 ||
-            selectedRows.length !== limitedSelectAll.length)
+            selectedRows.length !== limitedSelectAll.ids.length)
             return false;
-        if (selectedRows === limitedSelectAll)
+        const { ids, limit } = limitedSelectAll;
+        // only while they are the first rows by the current limit too: as many
+        // as it, or fewer than both it and the limit they were selected by
+        // (then they are all the rows). After a limit change the others are a
+        // partial selection, which a click replaces by the new limit's
+        if (ids.length !== limitSelectAll &&
+            (ids.length > limitSelectAll || ids.length >= limit))
+            return false;
+        if (selectedRows === ids)
             return true;
         const selected = new Set(selectedRows);
-        return limitedSelectAll.every((id) => selected.has(id));
-    }, [selectedRows, limitedSelectAll]);
+        return ids.every((id) => selected.has(id));
+    }, [selectedRows, limitedSelectAll, limitSelectAll]);
     const checked = busy || (selectAll ? selectedRows.length === 0 : limitedSelected);
     const indeterminate = !checked && selectedRows.length > 0;
     const limited = limitSelectAll !== undefined &&

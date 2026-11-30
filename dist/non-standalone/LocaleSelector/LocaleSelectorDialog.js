@@ -83,7 +83,11 @@ const hasTexts = (locale) => {
  * selected option; a row in view at the top leaves the list as it is. Keyboard focus
  * stays on the dialog, the list only scrolls. A search box filters the rows by their
  * names and locale code, ignoring case; every change of the query shows the matches
- * from the top of the list.
+ * from the top of the list. A query that matches no row leaves the list saying "No
+ * country or language matches your search", as MUI's Autocomplete says "No options"
+ * (in the secondary text color, with the search box's side padding); a list that
+ * `supportedLocales` leaves without rows says "No languages available" instead. The
+ * status region states the same text.
  *
  * Keyboard: the list is a listbox named by the dialog's title, its rows are options,
  * and it is one tab stop, as in MUI's Select menu. Tab reaches its active row: the

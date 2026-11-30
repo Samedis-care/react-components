@@ -78,11 +78,18 @@ const MatrixCellTile = (inProps) => {
     const leftOut = useMemo(() => items.slice(2), [items]);
     // Only what an entry reads, so a consumer mapping its items fresh on every
     // render (the normal case) does not invalidate this and re-render them.
-    const context = useMemo(() => ({ onItemClick, classes }), [onItemClick, classes]);
+    const context = useMemo(() => ({
+        // typed for any entry, see MatrixCellTileContextValue.onItemClick
+        onItemClick: onItemClick,
+        classes,
+    }), [onItemClick, classes]);
     return (_jsx(MatrixCellTilePropsContext.Provider, { value: context, children: _jsxs(MatrixCellTileRoot, { className: combineClassNames([
                 className,
                 classes?.root,
                 splitDirection === "column" && matrixClasses.directionColumn,
             ]), children: [content, leftOut.length > 0 && _jsx(MatrixTileOverflow, { items: leftOut })] }) }));
 };
+// React.memo drops the generic parameter (its typing collapses TItem to
+// MatrixTileItem), so the memoized component is cast back to the generic
+// signature. Behaviour is unchanged, only the type survives.
 export default React.memo(MatrixCellTile);

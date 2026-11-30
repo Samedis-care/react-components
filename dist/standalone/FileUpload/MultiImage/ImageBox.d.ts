@@ -37,13 +37,15 @@ export interface ImageBoxProps {
     /**
      * Goto next image. Optional, will show next arrow if set. On the box the arrow shows
      * while the box is hovered or holds the focus, and always on devices that cannot
-     * hover; in the fullscreen preview always.
+     * hover; in the fullscreen preview always. Swiping the image to the left (by touch,
+     * or a sideways scroll) calls it too, once per swipe.
      */
     onNextImage?: () => void;
     /**
      * Goto prev image. Optional, will show go back arrow if set. On the box the arrow shows
      * while the box is hovered or holds the focus, and always on devices that cannot
-     * hover; in the fullscreen preview always.
+     * hover; in the fullscreen preview always. Swiping the image to the right (by touch,
+     * or a sideways scroll) calls it too, once per swipe.
      */
     onPrevImage?: () => void;
     /**

@@ -35,44 +35,57 @@ const stickyTint = (theme, variant) => {
     }
 };
 /**
- * The color a sticky cell of a variant shows: its tint over the paper.
+ * The tint of a cell inside the range the pointer is sweeping. It replaces
+ * the column's tint. Light enough that the highlight ring keeps 3:1 on it in
+ * MUI's default palette; the frame around the range (selectionColorVars) is
+ * what sets the range apart from the cells around it.
+ */
+export const selectionTint = (theme) => alpha(theme.palette.info.main, theme.palette.mode === "dark" ? 0.35 : 0.14);
+/**
+ * What a color shows over the paper.
  * @returns An rgb() color, or undefined if a palette color cannot be read
  */
-const stickyBackground = (theme, variant) => {
+const overPaper = (theme, color) => {
     const paper = colorToRgba(theme.palette.background.paper);
-    const layer = colorToRgba(stickyTint(theme, variant));
+    const layer = colorToRgba(color);
     if (!paper || !layer)
         return undefined;
     const [r, g, b] = [0, 1, 2].map((channel) => Math.round(layer[channel] * layer[3] + paper[channel] * (1 - layer[3])));
     return `rgb(${r}, ${g}, ${b})`;
 };
+/**
+ * The color a sticky cell of a variant shows: its tint over the paper.
+ * @returns An rgb() color, or undefined if a palette color cannot be read
+ */
+const stickyBackground = (theme, variant) => overPaper(theme, stickyTint(theme, variant));
 /** WCAG 2 AA for normal-size text; the header label is 0.8rem bold */
 const LABEL_CONTRAST = 4.5;
 /** WCAG 2 AA for what identifies a state (1.4.11 Non-text Contrast) */
 const RING_CONTRAST = 3;
 /**
- * A color with a contrast ratio on the background of a variant's sticky
- * header: the given color if it has it, else the color darkened (on a dark
- * background: lightened) just enough, so it keeps its hue.
- * @param theme The theme
- * @param variant The column variant whose background the color is shown on
+ * A color with a contrast ratio on each of some backgrounds: the given color
+ * if it has it, else the color darkened (on a dark background: lightened)
+ * just enough, so it keeps its hue.
+ * @param backgrounds The opaque colors it is shown on, the paper's side of
+ * them (light or dark) told by the first; one that is undefined (a palette
+ * color that cannot be read) is left out
  * @param color The color meant to be shown
  * @param ratio The contrast ratio it needs
  * @returns A CSS color
  */
-const readableOnSticky = (theme, variant, color, ratio) => {
+const readableOn = (backgrounds, color, ratio) => {
     try {
-        const background = stickyBackground(theme, variant);
-        if (!background)
+        const known = backgrounds.filter((background) => !!background);
+        if (known.length === 0)
             return color;
-        const toward = getContrastRatio("#000", background) >=
-            getContrastRatio("#fff", background)
+        const toward = getContrastRatio("#000", known[0]) >= getContrastRatio("#fff", known[0])
             ? darken
             : lighten;
+        const enough = (shown) => known.every((background) => getContrastRatio(shown, background) >= ratio);
         // in steps of 5%: at 100% the color is black (or white), which has
-        // at least 4.58:1 on any background it was picked for
+        // at least 4.58:1 on any background on the first one's side
         let shown = color;
-        for (let step = 1; step <= 20 && getContrastRatio(shown, background) < ratio; step++)
+        for (let step = 1; step <= 20 && !enough(shown); step++)
             shown = toward(color, step / 20);
         return shown;
     }
@@ -81,6 +94,16 @@ const readableOnSticky = (theme, variant, color, ratio) => {
         return color;
     }
 };
+/**
+ * A color with a contrast ratio on the background of a variant's sticky
+ * header (see readableOn).
+ * @param theme The theme
+ * @param variant The column variant whose background the color is shown on
+ * @param color The color meant to be shown
+ * @param ratio The contrast ratio it needs
+ * @returns A CSS color
+ */
+const readableOnSticky = (theme, variant, color, ratio) => readableOn([stickyBackground(theme, variant)], color, ratio);
 /**
  * A label color for a sticky header of a variant: the given color if it has
  * LABEL_CONTRAST on that header's background, else the color darkened (on a
@@ -103,6 +126,29 @@ export const columnLabelColorVars = (theme) => ({
         : theme.palette.warning.dark),
     [matrixVars.accentLabelColor]: readableStickyLabel(theme, "accent", theme.palette.info.main),
 });
+/**
+ * The color of the frame around the range the pointer is sweeping, as the
+ * custom property the body cells read: info.main (the hue of the range's
+ * tint), darkened (on a dark theme: lightened) until it has 3:1 (WCAG 1.4.11)
+ * on every color around the range — the paper, each column's tint, the lines
+ * between the cells — and on the range's own tint. In forced colors it is the
+ * Highlight system color, which the browser keeps.
+ * @remarks Set once on the grid root, as columnLabelColorVars.
+ */
+export const selectionColorVars = (theme) => {
+    const paper = theme.palette.background.paper;
+    return {
+        [matrixVars.selectionColor]: readableOn([
+            overPaper(theme, paper),
+            ...["muted", "current", "accent"].map((variant) => overPaper(theme, tint(theme, variant))),
+            overPaper(theme, theme.palette.divider),
+            overPaper(theme, selectionTint(theme)),
+        ], theme.palette.info.main, RING_CONTRAST),
+        "@media (forced-colors: active)": {
+            [matrixVars.selectionColor]: "Highlight",
+        },
+    };
+};
 /** Translucent tints for the cells that scroll (body cells). */
 export const columnTintStyles = (theme) => ({
     [`&.${matrixClasses.columnMuted}`]: {
@@ -141,10 +187,10 @@ export const cellBorders = (theme) => ({
  * is drawn around.
  *
  * The ring is warning.main, darkened (on a dark theme: lightened) until it has
- * 3:1 (WCAG 1.4.11) on today's column, whose tint is its own color. A line of
- * the grid's background between the element and the ring keeps the ring apart
- * from the element's fill, whatever its color (an orange entry in an orange
- * ring).
+ * 3:1 (WCAG 1.4.11) on today's column, whose tint is its own color, and on a
+ * cell of the range the pointer is sweeping. A line of the grid's background
+ * between the element and the ring keeps the ring apart from the element's
+ * fill, whatever its color (an orange entry in an orange ring).
  * Forced colors drop box shadows: there the ring is an outline in the
  * Highlight system color.
  * @remarks A STATIC ring on purpose: an infinite CSS animation keeps the
@@ -152,7 +198,10 @@ export const cellBorders = (theme) => ({
  * A solid ring highlights just as clearly at zero cost.
  */
 export const highlightRing = (theme) => {
-    const ring = readableOnSticky(theme, "current", theme.palette.warning.main, RING_CONTRAST);
+    const ring = readableOn([
+        stickyBackground(theme, "current"),
+        overPaper(theme, selectionTint(theme)),
+    ], theme.palette.warning.main, RING_CONTRAST);
     // alpha(), not a hex-alpha suffix: the palette value can be rgb(), hsl() or
     // a CSS variable, and appending to those invalidates the whole declaration
     // — which would drop the ring entirely instead of just its glow.

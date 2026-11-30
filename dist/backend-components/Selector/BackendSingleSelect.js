@@ -1,7 +1,7 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import React, { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import { useThemeProps } from "@mui/material";
-import { SingleSelect, } from "../../standalone";
+import SingleSelect from "../../standalone/Selector/SingleSelect";
 import useCCTranslations from "../../utils/useCCTranslations";
 import getSelectedLoadErrorLabel from "./getSelectedLoadErrorLabel";
 import getSelectedLoadKey from "./getSelectedLoadKey";
@@ -12,7 +12,7 @@ const BackendSingleSelect = (inProps) => {
         props: inProps,
         name: "CcBackendSingleSelect",
     });
-    const { model, modelFetch: modelFetchProp, modelToSelectorData, searchResultLimit, onSelect, selected, initialData, searchDebounceTime, sort, switchFilterName, lru, onLoadError, additionalOptions, disableRequestBatching, freeSolo, selectedFreeSolo, onSelectFreeSolo, error, refreshToken, ...otherProps } = props;
+    const { model, modelFetch: modelFetchProp, modelToSelectorData, searchResultLimit, onSelect, selected, initialData, searchDebounceTime, sort, switchFilterName, lru, onLoadError, additionalOptions, disableRequestBatching, freeSolo, selectedFreeSolo, onSelectFreeSolo, error, busy, refreshToken, ...otherProps } = props;
     const modelFetch = modelFetchProp ?? model;
     const loadKey = getSelectedLoadKey(modelFetch, !disableRequestBatching, refreshToken);
     if (freeSolo && !onSelectFreeSolo)
@@ -24,12 +24,11 @@ const BackendSingleSelect = (inProps) => {
     // the record of each id this field listed, loaded or converted, by id: a new
     // modelToSelectorData converts the shown entry again from it, without a request
     const recordsById = useRef(new Map());
-    // the id and load key the effect below last ran for: an id onLoadError dropped is
-    // looked up again for a new id or load key, not for a new modelToSelectorData
-    const lastRun = useRef(null);
-    // the ids onLoadError dropped: while one is selected without an entry, the field is
-    // empty, also when the parent keeps it (no onSelect, or one that does not apply null)
-    const [droppedIds, setDroppedIds] = useState(() => new Set());
+    // the ids onLoadError dropped, with the load key of the lookup that dropped each: while
+    // one is selected without an entry, the field is empty, also when the parent keeps it
+    // (no onSelect, or one that does not apply null). It is looked up again only under
+    // another load key, not for a new modelToSelectorData or when selected comes back to it.
+    const [droppedIds, setDroppedIds] = useState(() => new Map());
     const { t } = useCCTranslations();
     // converts a record for the list (an option, an LRU entry) and keeps the record, so a
     // pick of its entry can be converted again
@@ -81,11 +80,17 @@ const BackendSingleSelect = (inProps) => {
     // the entry of selected: taken or loaded once per id, converted again by a new
     // modelToSelectorData and loaded again for a new load key
     useEffect(() => {
-        const retryDropped = lastRun.current?.selected !== selected ||
-            lastRun.current.loadKey !== loadKey;
-        lastRun.current = { selected, loadKey };
         if (selected == null)
             return;
+        // an id onLoadError dropped that has an entry again (picked, or loaded under another
+        // load key) is no longer dropped: selected coming back to it looks it up again
+        const undrop = () => setDroppedIds((oldDropped) => {
+            if (!oldDropped.has(selected))
+                return oldDropped;
+            const newDropped = new Map(oldDropped);
+            newDropped.delete(selected);
+            return newDropped;
+        });
         const cached = selectedCache?.entry.value === selected ? selectedCache : null;
         // a modelFetch with other keys or a new refreshToken loads the shown entry again,
         // unless it is an additionalOptions entry
@@ -119,9 +124,10 @@ const BackendSingleSelect = (inProps) => {
                     loadKey,
                 });
                 setPicked(null);
+                undrop();
                 return;
             }
-            if (droppedIds.has(selected) && !retryDropped)
+            if (droppedIds.get(selected) === loadKey)
                 return;
         }
         // set when selected, modelToSelectorData or the load key change again, or the field
@@ -147,6 +153,8 @@ const BackendSingleSelect = (inProps) => {
                 try {
                     record ??= (await modelFetch.getCached(selected, {
                         batch: !disableRequestBatching,
+                        // a record the backend did not return is labelled or dropped here
+                        dontReportNotFoundInBatch: true,
                     }))[0];
                     newEntry = await modelToSelectorData(record);
                 }
@@ -155,9 +163,9 @@ const BackendSingleSelect = (inProps) => {
                         return;
                     const label = getSelectedLoadErrorLabel(selected, e, onLoadError, t);
                     // if we should drop the record...
-                    if (!label) {
+                    if (label === null) {
                         // unselect it, and stop showing the entry it had
-                        setDroppedIds((oldDropped) => new Set(oldDropped).add(selected));
+                        setDroppedIds((oldDropped) => new Map(oldDropped).set(selected, loadKey));
                         if (cached)
                             setSelectedCache(null);
                         if (onSelect)
@@ -182,6 +190,7 @@ const BackendSingleSelect = (inProps) => {
                 convertedBy: modelToSelectorData,
                 loadKey,
             });
+            undrop();
         })();
         return () => {
             discarded = true;
@@ -204,16 +213,19 @@ const BackendSingleSelect = (inProps) => {
     const loadError = !selectedFreeSolo &&
         selectedEntry != null &&
         isSelectedLoadErrorEntry(selectedEntry);
+    // "Loading…" while the record of selected loads (not for an id onLoadError dropped):
+    // the field is busy meanwhile
+    const loadingEntry = !selectedFreeSolo &&
+        selected != null &&
+        !droppedIds.has(selected) &&
+        selectedEntry == null
+        ? { value: selected, label: t("backend-components.selector.loading") }
+        : null;
     const debouncedLoad = useDebouncedLoad(handleLoad, searchDebounceTime ?? 500);
-    return (_jsx(SingleSelect, { ...otherProps, error: error || loadError, freeSolo: freeSolo, onLoad: debouncedLoad, ...(switchFilterName
+    return (_jsx(SingleSelect, { ...otherProps, error: error || loadError, busy: busy || loadingEntry !== null, freeSolo: freeSolo, onLoad: debouncedLoad, ...(switchFilterName
             ? { displaySwitch: true, switchLabel: props.switchLabel }
             : { displaySwitch: false }), additionalOptions: additionalOptions, refreshToken: refreshToken, onSelect: handleSelect, selected: selectedFreeSolo
             ? { value: selectedFreeSolo, label: selectedFreeSolo, freeSolo: true }
-            : selected != null && !droppedIds.has(selected)
-                ? (selectedEntry ?? {
-                    value: selected,
-                    label: t("backend-components.selector.loading"),
-                })
-                : selectedEntry, lru: lruConfig }));
+            : (loadingEntry ?? selectedEntry), lru: lruConfig }));
 };
 export default React.memo(BackendSingleSelect);

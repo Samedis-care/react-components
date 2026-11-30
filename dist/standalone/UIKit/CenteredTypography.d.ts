@@ -21,8 +21,10 @@ export interface CenteredTypographyProps extends Omit<TypographyProps, "classNam
 /**
  * Keys of the theme's `components.CcCenteredTypography.styleOverrides`, also
  * the keys of the `classes` prop:
- * - `root`: the outer box
- * - `inner`: the box centred in it
+ * - `root`: the outer box, a flex container as wide as its parent and at
+ *   least as tall (`min-height: 100%`), that centres `inner` in it
+ * - `inner`: the box around the text, as wide as `root` and as tall as the
+ *   text, with the text centred in it
  * - `typography`: the text
  *
  * No slot receives an `ownerState`: a function override is called with the

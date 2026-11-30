@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Week",
+			"choose-week": "{{WEEK}}, choose week",
 			"today": "Today",
 			"prev-week": "Previous week",
 			"next-week": "Next week",
@@ -58,7 +59,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Last refresh: {{AGE}}",
-			"refresh": "Refresh"
+			"refresh": "Refresh",
+			"refreshed": "Refreshed",
+			"refresh-failed": "Could not refresh"
 		},
 		"notifications": {
 			"title": "Notifications",
@@ -83,6 +86,7 @@
 				"set-filter": {
 					"label": "Values",
 					"search": "Search…",
+					"search-label": "Search values",
 					"select-all": "Select all",
 					"invert": "Show all except…"
 				},
@@ -119,7 +123,12 @@
 					"date": "Date",
 					"date-time": "Date and time",
 					"from": "From",
-					"to": "To"
+					"to": "To",
+					"value": "Value"
+				},
+				"filter-condition": {
+					"label": "Condition",
+					"numbered": "Condition {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Clear filters",
 				"no-data-filters": "No data matched your filters.",
@@ -136,8 +145,6 @@
 				"more-options": "More options",
 				"custom-filter-button": "Filter",
 				"custom-filter-button-label": "Filter selection",
-				"delete": "Delete",
-				"edit": "Edit",
 				"reset-options": {
 					"refresh": "Refresh",
 					"filter": "Reset filter",
@@ -155,6 +162,9 @@
 				"pin": "Pin",
 				"pin-hidden": "Hidden columns cannot be pinned",
 				"pin-forced": "This column is always pinned",
+				"sort-asc": "Sort {{ORDER}}: ascending",
+				"sort-desc": "Sort {{ORDER}}: descending",
+				"filtered": "Filtered",
 				"close": "Close"
 			},
 			"custom-filters": {
@@ -169,14 +179,7 @@
 				"delete": "Delete",
 				"more": "More",
 				"select-all": "All",
-				"select-first": "First {{NUM}}",
-				"first-page": "First page",
-				"last-page": "Last page",
-				"next-page": "Next page",
-				"page-of": "from",
-				"page-size": "Pagesize:",
-				"page-size-tooltip": "Number of records per page",
-				"prev-page": "Previous page"
+				"select-first": "First {{NUM}}"
 			}
 		},
 		"selector": {
@@ -221,6 +224,10 @@
 			"upload": "Upload",
 			"remove-file": "Remove {{NAME}}",
 			"restore-file": "Restore {{NAME}}",
+			"change": {
+				"added": "Added",
+				"removed": "Removed"
+			},
 			"upload-capture": {
 				"image": "Take photo"
 			},
@@ -292,7 +299,13 @@
 			"required": "Required"
 		},
 		"toast": {
-			"close": "Close"
+			"close": "Close",
+			"severity": {
+				"success": "Success:",
+				"info": "Info:",
+				"warning": "Warning:",
+				"error": "Error:"
+			}
 		},
 		"info-box": {
 			"status": {
@@ -326,7 +339,8 @@
 		"language-switcher": {
 			"load-error": "The language could not be loaded. Check your internet connection, reload the page and try again.",
 			"title": "Select your country and language",
-			"no-locales": "No locales match your search query",
+			"no-matches": "No country or language matches your search",
+			"no-languages": "No languages available",
 			"results": "Results: {{COUNT}}"
 		}
 	},
@@ -381,7 +395,8 @@
 				"color": {
 					"validation-error": "Please enter a valid color, such as #336699"
 				}
-			}
+			},
+			"validation-failed": "The {{attribute}} field could not be validated"
 		}
 	},
 	"backend-components": {
@@ -462,6 +477,8 @@
 				"step2": "Connect data",
 				"step3": "Validation & Review",
 				"step4": "Import data",
+				"step_heading": "Step {{INDEX}} of {{TOTAL}}: {{STEP}}",
+				"step_completed": "completed",
 				"source_fields": "Source fields",
 				"source_field": "Field",
 				"source_field_type": "Data types",

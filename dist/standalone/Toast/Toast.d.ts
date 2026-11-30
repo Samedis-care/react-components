@@ -2,12 +2,17 @@ import React from "react";
 import { AlertColor, AlertProps, SnackbarOrigin } from "@mui/material";
 export interface ToastProps {
     /**
-     * Is the toast shown?
+     * Is the toast shown? Turning false while focus is in the toast moves focus
+     * back to where it came from (see Toast)
      */
     open: boolean;
     /**
      * The severity, sets the color, the icon and how urgently screen readers
-     * announce the toast (error and warning interrupt, success and info wait)
+     * announce the toast (error and warning interrupt, success and info wait).
+     * Screen readers also read it, before the title and message ("Error: Not
+     * saved."): the translated severity is visually hidden text in the toast
+     * (`severityName` slot). A title or message that names it too is read
+     * with it twice
      * @default "info"
      */
     severity?: AlertColor;
@@ -27,13 +32,28 @@ export interface ToastProps {
      */
     message: React.ReactNode;
     /**
-     * Milliseconds until the toast closes by itself, null keeps it open until
-     * the user closes it. Defaults to autoHideDurations[severity]
+     * Milliseconds until the toast closes by itself (calls onClose), null keeps
+     * it open until it is closed (see Toast). Unset, it is the theme's
+     * autoHideDurations[severity], else the severity's default. As with MUI's
+     * Snackbar, the timer waits while the pointer is over the toast, focus is
+     * in it or the window is in the background, and then runs for half the
+     * duration
+     * @default autoHideDurations[severity], else 4000 for success and info and
+     * null (stays until closed) for warning and error
+     * @remarks A toast that closes by itself can be gone before a keyboard user
+     * reaches it or a screen reader user has read it: null keeps a toast the
+     * user must be able to read again
      */
     autoHideDuration?: number | null;
     /**
-     * The default autoHideDuration per severity, for use in the theme.
-     * Severities left out use 4 s (success, info) and 6 s (warning, error)
+     * The default autoHideDuration per severity, for use in the theme
+     * (`components.CcToast.defaultProps.autoHideDurations`): milliseconds, or
+     * null for toasts that stay until closed, e.g. `{ success: null }` to keep
+     * success toasts too, or `{ error: 6000 }` to have error toasts close after
+     * 6 s. A severity left out keeps its default. Ignored where
+     * autoHideDuration is set
+     * @default 4000 for success and info, null (stays until closed) for warning
+     * and error
      */
     autoHideDurations?: Partial<Record<AlertColor, number | null>>;
     /**
@@ -94,10 +114,29 @@ export interface ToastProps {
      */
     classes?: Partial<Record<ToastClassKey, string>>;
 }
-export type ToastClassKey = "root" | "alert";
+/**
+ * Theme style slots of Toast (`components.CcToast.styleOverrides.<slot>`), and
+ * the keys of its `classes` prop:
+ * - `root`: the Snackbar
+ * - `alert`: the Alert in it, the toast's live region
+ * - `severityName`: the visually hidden severity read before the title and
+ * message
+ */
+export type ToastClassKey = "root" | "alert" | "severityName";
 /**
  * A short, non-blocking notice: a MUI Alert in a Snackbar, rendered in a portal
  * at the end of the page. Apps usually show it through useToastContext.
+ *
+ * Error and warning toasts stay until they are closed, as MUI's Snackbar does
+ * by default: with their close button, with Escape, by the app, or by the next
+ * toast of the ToastContext, which replaces them. Keyboard users reach a toast
+ * only after the rest of the page, and screen reader users read it when they
+ * get to it: a toast that closes by itself can be gone by then. Success and
+ * info toasts close by themselves after 4 s; screen readers announce them as
+ * they show (see below). The timer waits while the pointer is over the toast
+ * or focus is in it. autoHideDuration sets the time for one toast, the theme's
+ * autoHideDurations (`components.CcToast.defaultProps.autoHideDurations`) for
+ * a severity app-wide; null keeps the toast until it is closed.
  *
  * Screen readers announce it: errors and warnings at once (role="alert"),
  * success and info when the user is idle (role="status"). They announce the
@@ -108,5 +147,19 @@ export type ToastClassKey = "root" | "alert";
  * severity switches it between the two roles. A test that finds the toast by
  * its role waits for its text, e.g.
  * `await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))`.
+ *
+ * The translated severity is written in front of the title and message,
+ * visually hidden, so screen readers announce "Error: Not saved." where
+ * sighted users tell the severity by the icon and the color. The toast's
+ * `textContent` therefore starts with it ("Error: Not saved."); `getByText`
+ * still finds the message by its own text.
+ *
+ * When the toast starts to close while keyboard focus is in it (its close
+ * button, Escape, the app, or a toast replacing it through the ToastContext),
+ * focus goes back to the element that had it before it went into the toast,
+ * as MUI's dialogs do, instead of falling to the page with the toast. Focus
+ * that goes in while the toast closes goes back once it has closed. Focus
+ * elsewhere stays where it is; if the element focus came from is gone or
+ * cannot take focus, focus falls to the page.
  */
 export declare const Toast: React.MemoExoticComponent<(inProps: ToastProps) => React.JSX.Element>;

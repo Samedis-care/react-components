@@ -62,6 +62,13 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(props
         inputRef.current.blur();
         inputRef.current.focus();
     }, [muiProps.multiline, customHandleClear]);
+    // the info button only shows the information: its click does not go on to a
+    // click handler of the field (ColorInput's opens its picker), as the Clear
+    // button's does not
+    const handleInfo = useCallback((evt) => {
+        evt.stopPropagation();
+        openInfo?.();
+    }, [openInfo]);
     // keep "uncontrolledValue" up to date
     const handleChange = useCallback((...args) => {
         const forward = onChange;
@@ -103,7 +110,7 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(props
                     ...orgSlotProps,
                     endAdornment: hasEndAdornment ? (_jsx(_Fragment, { children: _jsxs(InputAdornment, { position: "end", children: [showClear && (_jsx(IconButton, { onClick: handleClear, size: "small", "aria-label": t("standalone.uikit.clear"), children: _jsx(ClearIcon, {}) })), typeof orgSlotProps?.endAdornment === "string"
                                     ? orgSlotProps.endAdornment
-                                    : orgSlotProps?.endAdornment?.props?.children, openInfo && (_jsx(IconButton, { onClick: openInfo, size: "small", "aria-label": t("standalone.uikit.info"), children: _jsx(InfoIcon, { color: "disabled" }) }))] }) })) : undefined,
+                                    : orgSlotProps?.endAdornment?.props?.children, openInfo && (_jsx(IconButton, { onClick: handleInfo, size: "small", "aria-label": t("standalone.uikit.info"), children: _jsx(InfoIcon, { color: "disabled" }) }))] }) })) : undefined,
                 };
             },
             htmlInput: (props) => {

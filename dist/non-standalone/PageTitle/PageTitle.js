@@ -5,9 +5,12 @@ import { useForkRef } from "@mui/material/utils";
 import useSetFormDialogTitle from "../../backend-components/Form/useSetFormDialogTitle";
 import usePageTitle from "../../standalone/Routes/usePageTitle";
 import usePageHeading from "../../standalone/Routes/usePageHeading";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 const PageTitleRoot = styled(Typography, {
     name: "CcPageTitle",
     slot: "root",
+    // Typography applies `classes`, which a root slot would keep back
+    shouldForwardProp: wrapperRootShouldForwardProp,
 })({});
 /**
  * The text of an element, kept up to date while its content changes

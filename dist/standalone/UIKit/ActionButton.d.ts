@@ -50,21 +50,44 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
      */
     children: React.ReactNode;
     /**
+     * The look of the button. `"contained"` is ActionButton's own: filled, in
+     * `palette.primary` or `color`, as described on ActionButton.
+     * `"outlined"` and `"text"` look like MUI's `Button` in that variant: no
+     * fill of their own, the label (and the outline) in the `main` of
+     * `palette.primary` or `color`, and MUI's disabled look. An explicit
+     * `undefined` gives `"contained"` too.
+     * @default "contained"
+     */
+    variant?: ButtonProps["variant"];
+    /**
      * The palette color the button is painted in, a custom palette color
-     * included: as on MUI's `Button`, the fill is its `main`, the text its
-     * `contrastText` and the hover fill its `dark`. A fill on which
-     * `contrastText` has less than 4.5:1 is darkened (behind dark text:
-     * lightened) just enough, in its own hue. This, or
+     * included, as on MUI's `Button`: on a contained button the fill is its
+     * `main`, the text its `contrastText` and the hover fill its `dark`; on an
+     * outlined or text button the label and the outline are its `main`. A
+     * contained fill on which `contrastText` has less than 4.5:1 is darkened
+     * (behind dark text: lightened) just enough, in its own hue. This, or
      * `components.CcActionButton.defaultProps.color` in the theme, is how an
      * ActionButton is recolored: overriding only `backgroundColor` keeps
      * primary's text color and hover.
      * @default undefined: painted in `palette.primary` by ActionButton itself
      */
     color?: ButtonProps["color"];
+    /**
+     * Show MUI's loading spinner and disable the button, as on MUI's
+     * `Button`. With the default `loadingPosition` `"center"` the spinner
+     * hides the label and the icon; with `"start"` or `"end"` it shows at
+     * that side of the label, at the start in place of the icon, and the
+     * label keeps the disabled colors. The label still names the button, and
+     * the button names the spinner.
+     * @default null
+     */
+    loading?: ButtonProps["loading"];
 }
 /**
  * The main call to action of a form or page: a contained MUI `Button` without
- * elevation, full width by default.
+ * elevation, full width by default. With `variant="outlined"` or `"text"` it
+ * is MUI's outlined or text `Button` instead, in `palette.primary` or
+ * `color`; the fills and the disabled look below are the contained button's.
  *
  * Without `color` it is painted in `palette.primary`. Recolor it with `color`,
  * or for every ActionButton with `components.CcActionButton.defaultProps.color`
@@ -80,7 +103,8 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
  * Disabled, it is filled with `palette.action.disabled` and its label and
  * icon are `background.paper`, with or without `color`. A theme gives
  * disabled ActionButtons a fill of its own with `&.Mui-disabled` in
- * `styleOverrides.button`.
+ * `styleOverrides.button`. While `loading`, which disables it too, MUI's
+ * spinner hides the label and the icon, as on MUI's `Button`.
  */
 declare const ActionButton: (inProps: ActionButtonProps) => React.JSX.Element;
 declare const _default: typeof ActionButton;

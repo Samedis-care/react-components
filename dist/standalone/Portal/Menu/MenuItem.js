@@ -16,11 +16,25 @@ const CURRENT_PAGE = { "aria-current": "page" };
 const NO_STATE = {};
 const MenuItem = (props) => {
     const { depth, title, expandable, forceExpand, onClick, onAuxClick, menuItemId, } = props;
-    const [expanded, setExpanded] = useState(false);
     const menuContext = useContext(MenuContext);
     if (!menuContext)
         throw new Error("MenuContext is undefined");
     const [menuState, setMenuState] = menuContext;
+    // forceExpand expands the group, it does not keep it expanded: null while
+    // it is off, else the active entry if it is inside the group, or ""
+    const forceKey = expandable && forceExpand
+        ? menuState.startsWith(`${menuItemId}@`)
+            ? menuState
+            : ""
+        : null;
+    const [expanded, setExpanded] = useState(forceKey !== null);
+    const [lastForceKey, setLastForceKey] = useState(forceKey);
+    if (forceKey !== lastForceKey) {
+        setLastForceKey(forceKey);
+        // it turned on, or another entry inside the group became the active one
+        if (forceKey !== null && (lastForceKey === null || forceKey !== ""))
+            setExpanded(true);
+    }
     const entries = useContext(MenuEntryElementsContext);
     const elementRef = useRef(null);
     const focusRef = useCallback((element) => {
@@ -36,21 +50,17 @@ const MenuItem = (props) => {
     }, [entries, menuItemId]);
     const clickProxy = useCallback((evt) => {
         if (expandable)
-            setExpanded(forceExpand ? true : (prevFlag) => !prevFlag);
+            setExpanded((prevFlag) => !prevFlag);
         else
             setMenuState(menuItemId);
         onClick(evt);
-    }, [expandable, forceExpand, setMenuState, menuItemId, onClick]);
+    }, [expandable, setMenuState, menuItemId, onClick]);
     // browsers fire auxclick for every non-primary button, the right one included
     const auxClickProxy = useCallback((evt) => {
         if (evt.button !== 1)
             return;
         onAuxClick(evt);
     }, [onAuxClick]);
-    // force expand
-    if (expandable && !expanded && forceExpand) {
-        setExpanded(true);
-    }
     const active = !expandable && menuState === menuItemId;
     const Renderer = props.menuProps.menuItem;
     return (_jsxs(_Fragment, { children: [_jsx(Renderer, { icon: props.icon, title: title, expandable: expandable, expanded: expandable ? expanded : undefined, active: expandable ? undefined : active, onClick: clickProxy, onAuxClick: auxClickProxy, depth: depth, focusRef: focusRef, ariaAttributes: expandable

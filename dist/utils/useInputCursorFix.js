@@ -1,32 +1,122 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+/** Letters and digits make up a value, everything else is formatting */
+const isLetterOrDigit = (char) => /[\p{L}\p{N}]/u.test(char);
+/** The index right after the `count`th value character of `text`, its length if it has fewer */
+const indexAfterValueChars = (text, count, isValueChar) => {
+    if (count === 0)
+        return 0;
+    let seen = 0;
+    for (let i = 0; i < text.length; i++) {
+        if (isValueChar(text[i]) && ++seen === count)
+            return i + 1;
+    }
+    return text.length;
+};
+/** The index of the first value character of `text` from `from` on, its length if none */
+const indexOfValueChar = (text, from, isValueChar) => {
+    let i = from;
+    while (i < text.length && !isValueChar(text[i]))
+        i++;
+    return i;
+};
 /**
- * React hook to fix the cursor reset bug for controlled inputs which auto-format values
- * @param newValue The currently passed value (passed to input)
+ * Where a position in the text of an edit lands in the formatted text: after as many value
+ * characters. Between two value characters, it keeps its distance to the one before it, or to
+ * the one after it for a forward deletion, as far as the formatting characters there allow
  */
-const useInputCursorFix = (newValue) => {
-    const [cursor, setCursor] = useState(null);
-    const [prevValue, setPrevValue] = useState("");
+const formattedPosition = (edit, position, formatted, isValueChar) => {
+    const { text } = edit;
+    let count = 0;
+    for (let i = 0; i < position; i++) {
+        if (isValueChar(text[i]))
+            count++;
+    }
+    const after = indexAfterValueChars(formatted, count, isValueChar);
+    const next = indexOfValueChar(formatted, after, isValueChar);
+    if (edit.forward) {
+        const toNext = indexOfValueChar(text, position, isValueChar) - position;
+        return Math.max(next - toNext, after);
+    }
+    const fromLast = position - indexAfterValueChars(text, count, isValueChar);
+    return Math.min(after + fromLast, next);
+};
+/**
+ * Where a position in the text of an edit lands once the formatting took the edit back: where
+ * the edit was, past a deletion in its direction, so the next Backspace or Delete deletes what
+ * comes after it (a digit behind a group separator) instead of the same again
+ */
+const positionBeforeEdit = (edit, position) => {
+    const { before, text } = edit;
+    // the edit ends at the caret: what follows it is unchanged
+    let suffix = 0;
+    const maxSuffix = Math.min(before.length, text.length - edit.end);
+    while (suffix < maxSuffix &&
+        before[before.length - 1 - suffix] === text[text.length - 1 - suffix])
+        suffix++;
+    let prefix = 0;
+    const maxPrefix = Math.min(before.length, text.length) - suffix;
+    while (prefix < maxPrefix && before[prefix] === text[prefix])
+        prefix++;
+    const editEnd = text.length - suffix;
+    const replacedEnd = before.length - suffix;
+    if (position < prefix)
+        return position;
+    if (position > editEnd)
+        return position - editEnd + replacedEnd;
+    const deletedOnly = editEnd === prefix;
+    return deletedOnly && !edit.forward ? prefix : replacedEnd;
+};
+/**
+ * Keeps the caret next to the characters the user typed in a controlled input that formats its
+ * value: after an edit, the caret has as many value characters before it in the formatted text
+ * as in the text the user left ("1,23|4" plus a 5 is "12,35|4"). A key the formatting takes
+ * back (a letter in a number) leaves the caret where it was, and Backspace or Delete on a
+ * formatting character (a group separator) steps over it, so the next one deletes the value
+ * character beyond it. Acts only on the user's edits and while the input has focus.
+ * @param newValue The text the input shows (its `value`)
+ * @param isValueChar Whether a character is part of the value rather than formatting (group
+ * separators, spaces). Default: letters and digits.
+ */
+const useInputCursorFix = (newValue, isValueChar = isLetterOrDigit) => {
+    const [edit, setEdit] = useState(null);
     const inputRef = useRef(null);
-    useEffect(() => {
-        if (inputRef.current && cursor) {
-            const { current } = inputRef;
-            const lenDiff = newValue.length - prevValue.length;
-            const curOffset = lenDiff - 1 < 0 ? 0 : lenDiff - 1;
-            current.selectionStart =
-                cursor[0] === null ? null : cursor[0] + curOffset;
-            current.selectionEnd = cursor[1] === null ? null : cursor[1] + curOffset;
-            current.selectionDirection = cursor[2];
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [newValue]);
+    // the latest ones, also when a caller passes a new function on every render
+    const shownRef = useRef(newValue);
+    shownRef.current = newValue;
+    const isValueCharRef = useRef(isValueChar);
+    isValueCharRef.current = isValueChar;
+    // a layout effect, so the caret is in place before the browser paints and before React
+    // restores the value of an input that did not render again
+    useLayoutEffect(() => {
+        const input = inputRef.current;
+        if (!input || !edit || newValue === edit.text)
+            return;
+        const root = input.getRootNode();
+        if (root.activeElement !== input)
+            return;
+        const position = (index) => newValue === edit.before
+            ? positionBeforeEdit(edit, index)
+            : formattedPosition(edit, index, newValue, isValueCharRef.current);
+        // React restores the value after this effect when the input did not render again,
+        // which would move the caret to the end
+        if (input.value !== newValue)
+            input.value = newValue;
+        input.setSelectionRange(position(edit.start), position(edit.end), edit.direction ?? undefined);
+    }, [edit, newValue]);
     const handleChange = useCallback((event) => {
-        setCursor([
-            event.target.selectionStart,
-            event.target.selectionEnd,
-            event.target.selectionDirection,
-        ]);
-        setPrevValue(newValue);
-    }, [setCursor, setPrevValue, newValue]);
+        const { value, selectionStart, selectionEnd, selectionDirection } = event.target;
+        if (selectionStart === null || selectionEnd === null)
+            return;
+        const { inputType } = event.nativeEvent;
+        setEdit({
+            before: shownRef.current,
+            text: value,
+            start: selectionStart,
+            end: selectionEnd,
+            direction: selectionDirection,
+            forward: inputType?.endsWith("Forward") ?? false,
+        });
+    }, []);
     return {
         handleCursorChange: handleChange,
         cursorInputRef: inputRef,

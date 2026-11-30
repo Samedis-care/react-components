@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Semaine",
+			"choose-week": "{{WEEK}}, choisir la semaine",
 			"today": "Aujourd'hui",
 			"prev-week": "Semaine précédente",
 			"next-week": "Semaine suivante",
@@ -81,6 +82,7 @@
 				"set-filter": {
 					"label": "Valeurs",
 					"search": "Chercher…",
+					"search-label": "Rechercher des valeurs",
 					"select-all": "Tout sélectionner",
 					"invert": "Afficher tout sauf…"
 				},
@@ -117,7 +119,12 @@
 					"date": "Date",
 					"date-time": "Date et heure",
 					"from": "Du",
-					"to": "Au"
+					"to": "Au",
+					"value": "Valeur"
+				},
+				"filter-condition": {
+					"label": "Condition",
+					"numbered": "Condition {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Effacer les filtres",
 				"no-data-filters": "Aucune donnée ne correspond à vos filtres.",
@@ -134,15 +141,13 @@
 				"more-options": "Plus d'options",
 				"custom-filter-button": "Filtre",
 				"custom-filter-button-label": "Filtre : sélection de filtres",
-				"delete": "Supprimer",
-				"edit": "Éditer",
 				"reset-options": {
 					"refresh": "Recharger",
 					"filter": "Réinitialiser le filtre",
 					"sort": "Réinitialiser les paramètres de tri",
 					"column": "Réinitialiser les paramètres de la colonne",
 					"width": "Réinitialiser les largeurs de colonne",
-					"all": "Effacer tout"
+					"all": "Tout réinitialiser"
 				}
 			},
 			"settings": {
@@ -150,9 +155,12 @@
 				"no-match": "Aucune colonne correspondante",
 				"column": "Colonne",
 				"show": "Visible",
-				"pin": "Accrocher",
+				"pin": "Épingler",
 				"pin-hidden": "Les colonnes masquées ne peuvent pas être épinglées",
 				"pin-forced": "Cette colonne est toujours épinglée",
+				"sort-asc": "Tri {{ORDER}} : croissant",
+				"sort-desc": "Tri {{ORDER}} : décroissant",
+				"filtered": "Filtrée",
 				"close": "Fermer"
 			},
 			"custom-filters": {
@@ -164,17 +172,10 @@
 				"counts": "Total : {{TOTAL}}",
 				"counts-filtered": "Filtré : {{FILTERED}} Total : {{TOTAL}}",
 				"edit": "Éditer",
-				"delete": "Effacer",
+				"delete": "Supprimer",
 				"more": "Plus",
 				"select-all": "Tout",
-				"select-first": "{{NUM}} premiers",
-				"first-page": "Première page",
-				"last-page": "Dernière page",
-				"next-page": "Page suivante",
-				"page-of": "de",
-				"page-size": "Taille de la page :",
-				"page-size-tooltip": "Nombre d'entrées par page",
-				"prev-page": "Page précédente"
+				"select-first": "{{NUM}} premiers"
 			}
 		},
 		"selector": {
@@ -213,6 +214,10 @@
 			"upload": "Télécharger",
 			"remove-file": "Supprimer {{NAME}}",
 			"restore-file": "Restaurer {{NAME}}",
+			"change": {
+				"added": "Ajouté",
+				"removed": "Supprimé"
+			},
 			"upload-modern": "Déposer le fichier par glisser-déposer ou cliquer ici",
 			"no-files": "Aucune pièce jointe disponible",
 			"formats": "Formats de fichiers",
@@ -291,10 +296,18 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Dernière actualisation : {{AGE}}",
-			"refresh": "Actualiser"
+			"refresh": "Actualiser",
+			"refreshed": "Actualisé",
+			"refresh-failed": "Échec de l'actualisation"
 		},
 		"toast": {
-			"close": "Fermer"
+			"close": "Fermer",
+			"severity": {
+				"success": "Succès :",
+				"info": "Info :",
+				"warning": "Avertissement :",
+				"error": "Erreur :"
+			}
 		},
 		"info-box": {
 			"status": {
@@ -328,7 +341,8 @@
 		"language-switcher": {
 			"load-error": "La langue n'a pas pu être chargée. Vérifiez votre connexion Internet, rechargez la page et réessayez.",
 			"title": "Sélectionnez votre pays et votre langue",
-			"no-locales": "Aucun paramètre régional ne correspond à votre requête de recherche",
+			"no-matches": "Aucun pays ni aucune langue ne correspond à votre recherche",
+			"no-languages": "Aucune langue disponible",
 			"results": "Résultats : {{COUNT}}"
 		}
 	},
@@ -384,7 +398,8 @@
 				"color": {
 					"validation-error": "Veuillez entrer une couleur valide, par exemple #336699"
 				}
-			}
+			},
+			"validation-failed": "Le champ {{attribute}} n'a pas pu être validé"
 		}
 	},
 	"backend-components": {
@@ -468,6 +483,8 @@
 				"step2": "Connecter les données",
 				"step3": "Validation et examen",
 				"step4": "Importer des données",
+				"step_heading": "Étape {{INDEX}} sur {{TOTAL}} : {{STEP}}",
+				"step_completed": "terminée",
 				"source_fields": "Champs sources",
 				"source_field": "Champ",
 				"source_field_type": "Types de données",

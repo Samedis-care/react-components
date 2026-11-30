@@ -155,7 +155,8 @@ export declare const extractLazyCrudConnectorParams: <ExtraT extends Record<stri
  *   mount of the control, e.g. `key={field}`. onQueueSent is read from the latest render.
  * - getEndpoint, getConnector and configureConnector run while the control renders, so they
  *   must not set state; onParentIdChange runs after the control mounted and on every save.
- * - While the queue holds writes the Form is dirty (a custom dirty flag named `field`).
+ * - While the queue holds writes the Form is dirty (a custom dirty flag named `field`), or
+ *   in flow mode stagedDirty once the control's stage was left (see below).
  * - A record created through the connector keeps its client-side id (`fake-id-N`) for the
  *   connector's life: the control's deserialize gets it as `id` until the save, and after
  *   it, from the connector's index. Derive nothing but the entry's own id from `id` there,
@@ -185,13 +186,15 @@ export declare const extractLazyCrudConnectorParams: <ExtraT extends Record<stri
  * - What counts is the onlySubmitMounted the Form has when the control unmounts. A mounted
  *   control's queue keeps the Form dirty and is sent by the next save, also when the Form's
  *   onlySubmitMounted changes meanwhile (its prop, or a flow stage config).
- * - Flow mode with onlySubmitMounted: a submit, such as the one goToStage makes before it
- *   changes the stage, stages the queue of every mounted control, like the values of the
- *   mounted fields. The queue stays staged until it is empty (sent or undone). A control
- *   that unmounts with a staged queue, as it does when its stage is left, keeps the Form
- *   dirty, and the next submit to the server sends the queue with the record. A control
- *   hidden within its stage, with nothing staged since it mounted, follows
- *   onlySubmitMounted.
+ * - Flow mode: a submit, such as the one goToStage makes before it changes the stage, stages
+ *   the queue of every mounted control, like the values of the mounted fields. The queue
+ *   stays staged until it is empty (sent or undone). A control that unmounts with a staged
+ *   queue, as it does when its stage is left, counts toward the Form's stagedDirty, not
+ *   dirty, like the staged values of its stage's fields, also while a save leaves writes
+ *   the backend refused queued; the next submit to the server sends the queue with the
+ *   record. Mounted again (its stage is shown again), the control counts toward dirty
+ *   again. A control hidden within its stage, with nothing staged since it mounted,
+ *   follows onlySubmitMounted.
  */
 declare const useLazyCrudConnector: <ExtraT extends Record<string, unknown> | undefined = undefined>(params: UseLazyCrudConnectorParams<ExtraT>) => UseLazyCrudConnectorResult;
 export default useLazyCrudConnector;

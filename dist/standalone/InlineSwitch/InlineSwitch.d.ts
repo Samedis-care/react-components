@@ -177,8 +177,20 @@ declare const InlineSwitch: (inProps: InlineSwitchProps) => React.JSX.Element;
  * The switch takes its colors from the theme's palette, through its CSS
  * variables if it has them: off, a `text.secondary` thumb on a
  * `background.paper` track with a `text.secondary` edge; on, a
- * `primary.contrastText` thumb on a `primary.main` track. `styleOverrides.switch`
- * can change them.
+ * `primary.contrastText` thumb on a `primary.main` track. Disabled, the whole
+ * track fades, its edge too, to the opacity MUI's Switch gives a disabled track
+ * (0.12 in the light palette, 0.2 in the dark one), also with the theme's
+ * `focusVisible`. `styleOverrides.switch` can change them.
+ *
+ * Disabled, the thumb has the colors of MUI's disabled `Switch`: `grey[100]` off
+ * and `primary.main` lightened by 0.62 on in the light palette, `grey[600]` and
+ * `primary.main` darkened by 0.55 in the dark one, or with CSS variables the
+ * theme's `palette.Switch.defaultDisabledColor` and `primaryDisabledColor`.
+ *
+ * A disabled thumb also has the shadow of MUI's `Switch` thumb (the theme's
+ * `shadows[1]`), which outlines it on the faded track as on MUI's disabled `Switch`;
+ * an enabled thumb is flat. `styleOverrides.switch` can change it through
+ * `"& .MuiSwitch-switchBase.Mui-disabled .MuiSwitch-thumb"`.
  */
 declare const _default: typeof InlineSwitch;
 export default _default;

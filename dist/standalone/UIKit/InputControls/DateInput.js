@@ -50,8 +50,9 @@ const useDayCallback = (callback) => useMemo(() => callback && ((day) => callbac
  * `onMonthChange`, `onYearChange` and `dayOfWeekFormatter`. `slots`,
  * `slotProps` and `viewRenderers` are MUI's and see `Moment`s;
  * `slots.textField` defaults to the components-care text field
- * (`PickersTextFieldWithHelp`, with the Clear button on touch devices and the
- * label always above the field), and one passed by the consumer replaces it.
+ * (`PickersTextFieldWithHelp`, with the Clear button on touch devices, the
+ * info button of `openInfo` and the label always above the field), and one
+ * passed by the consumer replaces it.
  * There is no `defaultValue`: the input is always controlled. There is no
  * `timezone` either: the field shows and reports the stored calendar day in
  * every timezone, also when the theme sets one for the date pickers (the
@@ -59,7 +60,7 @@ const useDayCallback = (callback) => useMemo(() => callback && ((day) => callbac
  * `MuiDatePicker`).
  */
 const DateInput = (props) => {
-    const { value, onChange, hideDisabledIcon, required, error, fullWidth, onBlur, helperText, minDate, maxDate, referenceDate, shouldDisableDate, shouldDisableMonth, shouldDisableYear, onAccept, onError, onMonthChange, onYearChange, dayOfWeekFormatter, ...muiProps } = props;
+    const { value, onChange, hideDisabledIcon, openInfo, required, error, fullWidth, onBlur, helperText, minDate, maxDate, referenceDate, shouldDisableDate, shouldDisableMonth, shouldDisableYear, onAccept, onError, onMonthChange, onYearChange, dayOfWeekFormatter, ...muiProps } = props;
     // the picker compares its value by reference, so building the moment during
     // render would rebuild the field's sections on every unrelated re-render
     const pickerValue = useMemo(() => (value ? toPickerDay(value) : null), [value]);
@@ -115,9 +116,12 @@ const DateInput = (props) => {
                         ? { customHandleClear: () => handleChange(null) }
                         : {}),
                     ...textFieldSlotPropsProp,
-                    // only where the caller gave one, so a helper text passed through
-                    // slotProps.textField is not overwritten with undefined
+                    // only where the caller gave one, so a helper text or an openInfo
+                    // passed through slotProps.textField is not overwritten with
+                    // undefined, and a text field swapped in for ours is not handed an
+                    // openInfo it would pass on to the DOM
                     ...(helperText === undefined ? {} : { helperText }),
+                    ...(openInfo === undefined ? {} : { openInfo }),
                 };
             },
         } }));

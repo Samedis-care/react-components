@@ -29,6 +29,14 @@ export interface DateInputProps extends Omit<PickersTextFieldWithHelpProps, "cus
      */
     hideDisabledIcon?: boolean;
     /**
+     * Shows an info button ("More information") after the calendar button and
+     * calls this when it is clicked, e.g. to open a dialog that explains the
+     * field. Takes the place of `slotProps.textField.openInfo`, which is used
+     * while this is undefined. A text field passed as `slots.textField` gets it
+     * as its `openInfo` prop. Default: none, so the field has no info button.
+     */
+    openInfo?: PickersTextFieldWithHelpProps["openInfo"];
+    /**
      * The accessible name of the input, for one without a visible `label`,
      * such as the translated purpose of the date ("From", "To"). It names the
      * field (its `role="group"`, which a screen reader announces when focus

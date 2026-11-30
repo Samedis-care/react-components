@@ -1,6 +1,6 @@
 import React from "react";
 import { ScheduleFilterDefinitionSelect, ScheduleFilterDefinitionSwitch } from "./DayContents";
-interface ScheduleFilterRendererSelectProps extends Pick<ScheduleFilterDefinitionSelect, "type" | "options"> {
+interface ScheduleFilterRendererSelectProps extends Pick<ScheduleFilterDefinitionSelect, "type" | "label" | "options"> {
     /**
      * The name of the filter
      */

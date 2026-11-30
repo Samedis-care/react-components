@@ -1,11 +1,18 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import React, { useCallback, useMemo, useState } from "react";
+import { styled } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import ccI18n from "../../i18n";
 import { useMatrixConfig } from "./MatrixGridContext";
 import MatrixContents from "./MatrixContents";
 import MatrixExtraRowHeader from "./MatrixExtraRowHeader";
-import MatrixExtraRowCell from "./MatrixExtraRowCell";
+import MatrixExtraRowCell, { badgeColorVars } from "./MatrixExtraRowCell";
+/**
+ * The row around an aggregate row's header and cells. It draws no box, but
+ * its cells inherit its custom properties: the badge fill, worked out once
+ * per row.
+ */
+const MatrixExtraRowContents = styled(MatrixContents)(({ theme }) => badgeColorVars(theme));
 /**
  * The grid never suspended, and the one text it translates is only heard:
  * while the translations load it uses the English default, then re-renders
@@ -57,7 +64,7 @@ const MatrixExtraRowGroup = (props) => {
         setActiveKey(columnKey);
         setPullFocus(false);
     }, []);
-    return (_jsxs(MatrixContents, { role: "row", children: [_jsx(MatrixExtraRowHeader, { extraRow: props.extraRow }), columns.map((column) => (_jsx(MatrixExtraRowCell, { extraRow: props.extraRow, column: column, tabStop: column.key === active, 
+    return (_jsxs(MatrixExtraRowContents, { role: "row", children: [_jsx(MatrixExtraRowHeader, { extraRow: props.extraRow }), columns.map((column) => (_jsx(MatrixExtraRowCell, { extraRow: props.extraRow, column: column, tabStop: column.key === active, 
                 // only the cell an arrow key moved to takes the focus, never
                 // the fallback
                 pullFocus: pullFocus && column.key === remembered, onNavigate: navigate, onFocusColumn: focusColumn, addName: addName }, column.key)))] }));

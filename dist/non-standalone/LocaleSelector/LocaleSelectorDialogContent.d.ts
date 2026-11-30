@@ -30,9 +30,11 @@ export interface LocaleSelectorEntryData {
  * - `localeList`: the area below the search box that holds the rows. It also
  *   draws the list's keyboard focus ring (`& [role="listbox"]:focus-visible`),
  *   shown while the list holds focus for a row that is scrolled out of view
- * - `noLocalesMessage`: the message that replaces the rows when none match
+ * - `noLocalesMessage`: the message that replaces the rows when there are none:
+ *   that no country or language matches the search, or, when `supportedLocales`
+ *   leaves the list without a row, that no language is available
  * - `searchStatus`: the visually hidden status region (`role="status"`) that
- *   states the number of rows, or that none match the search
+ *   states the number of rows, or the message that replaces them
  */
 export type LocaleSelectorDialogContentClassKey = "localeList" | "noLocalesMessage" | "searchStatus";
 declare const _default: React.MemoExoticComponent<(inProps: LocaleSelectorDialogContentProps) => React.JSX.Element>;

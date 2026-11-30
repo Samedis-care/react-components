@@ -40,7 +40,8 @@ const Field = (props) => {
         throw new Error("Invalid field name specified: " + props.name);
     if (props.overrides) {
         if (typeof props.overrides === "function") {
-            fieldDef = props.overrides(fieldDef);
+            // a copy: setting its keys must not change the model for everyone
+            fieldDef = props.overrides({ ...fieldDef });
         }
         else if (typeof props.overrides === "object") {
             fieldDef = Object.assign({}, fieldDef, props.overrides);
@@ -80,9 +81,20 @@ const Field = (props) => {
     const dirty = useDirtyState(props.name);
     const visibility = getVisibility(hasId ? fieldDef.visibility.edit : fieldDef.visibility.create, values, initialValues);
     const relationModel = useFieldRelationModel(fieldDef);
-    const cacheKey = useMemo(() => new Object(), 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    (fieldDef.type.settings?.updateHooks ?? []).map((key) => getValueByDot(key, values)));
+    // the values of the fields the type's updateHooks name, as one dependency of the memo
+    // below that stays the same array while they don't change: an override may switch to a
+    // type with another number of hooks, and the memo's dependency list must keep its size
+    const updateHooks = type.settings?.updateHooks;
+    const prevHookedValues = useRef([]);
+    const hookedValues = useMemo(() => {
+        const result = (updateHooks ?? []).map((key) => getValueByDot(key, values));
+        const prev = prevHookedValues.current;
+        if (result.length === prev.length &&
+            result.every((entry, idx) => Object.is(entry, prev[idx]))) {
+            return prev;
+        }
+        return (prevHookedValues.current = result);
+    }, [updateHooks, values]);
     return useMemo(() => {
         const renderParams = {
             field: name,
@@ -132,7 +144,7 @@ const Field = (props) => {
         relationModel,
         relationData,
         readOnly,
-        cacheKey, // check for important values changes
+        hookedValues, // check for important values changes
     ]);
 };
 export default React.memo(Field);

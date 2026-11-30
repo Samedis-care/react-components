@@ -11,7 +11,9 @@ export type ModelDataTypeStringArrayRendererCCParams = Omit<TextFieldProps, "nam
  * input, the one for a new entry, is required; once it has entries, no input is.
  * Its frame shows that it is required, with or without entries (GroupBox's
  * `required`): an asterisk after the label, and "Required" before the message in
- * the group's description.
+ * the group's description. An error or a warning draws the frame and its label in
+ * the message's colour (GroupBox's `error` and `warning`), and the message is shown
+ * below the frame, as below the frame of a files or image field.
  */
 declare class RendererStringArray extends TypeStringArray {
     props?: ModelDataTypeStringArrayRendererCCParams;

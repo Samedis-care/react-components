@@ -45,6 +45,9 @@ const Cell = (props) => {
             onEdit(id);
     }, [id, onRowDoubleClick, onEdit, record]);
     const column = columns[columnIndex - (disableSelection ? 0 : 1)];
+    // the empty column after the last one, which takes the width the columns
+    // leave (see Content)
+    const isFiller = columnIndex === columns.length + (disableSelection ? 0 : 1);
     // the label of the row's checkbox, for a control in one of the row's cells; only
     // computed once a cell asks for it (useRowLabel)
     const getRowLabelOfRow = useCallback(() => record
@@ -57,8 +60,8 @@ const Cell = (props) => {
         if (enableSelectAll)
             content = _jsx(SelectAllHeader, {});
     }
-    else if (columnIndex === columns.length + (disableSelection ? 0 : 1)) {
-        content = _jsx(React.Fragment, {}); // remaining width filler
+    else if (isFiller) {
+        content = _jsx(React.Fragment, {});
     }
     else if (rowIndex === 0) {
         // header
@@ -102,6 +105,7 @@ const Cell = (props) => {
                     ? "CcDataGrid-rowEven"
                     : "CcDataGrid-rowOdd"),
             props.rowIndex !== 0 && column && `column-${column.field}`,
+            isFiller && "CcDataGrid-fillerCell",
             (hover == rowIndex ||
                 isSelected(state.selectAll, state.selectedRows, record, isSelectedHook)) &&
                 "CcDataGrid-dataCellSelected",

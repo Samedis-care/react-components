@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import React from "react";
+import React, { useMemo } from "react";
 import { ListItemButton, listItemButtonClasses, ListItemIcon, ListItemText, listItemTextClasses, styled, useThemeProps, } from "@mui/material";
 import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import focusRing from "../../focusRing";
@@ -30,8 +30,15 @@ const StyledListItem = styled(ListItemButton, {
 }));
 const MenuItemMaterial = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcMenuItemMaterial" });
+    const { typographyProps } = props;
+    const titleSlotProps = useMemo(() => ({
+        primary: {
+            ...typographyProps,
+            component: typographyProps?.component ?? "span",
+        },
+    }), [typographyProps]);
     const Icon = props.icon;
-    return (_jsxs(StyledListItem, { ref: props.focusRef, onClick: props.onClick, onAuxClick: props.onAuxClick, ...props.ariaAttributes, selected: props.active, children: [_jsx(ListItemIcon, { children: Icon && _jsx(Icon, {}) }), _jsx(ListItemText, { primary: props.title }), props.expandable && (props.expanded ? _jsx(ExpandLess, {}) : _jsx(ExpandMore, {}))] }));
+    return (_jsxs(StyledListItem, { ref: props.focusRef, onClick: props.onClick, onAuxClick: props.onAuxClick, ...props.ariaAttributes, selected: props.active, children: [_jsx(ListItemIcon, { children: Icon && _jsx(Icon, {}) }), _jsx(ListItemText, { primary: props.title, slotProps: titleSlotProps }), props.expandable && (props.expanded ? _jsx(ExpandLess, {}) : _jsx(ExpandMore, {}))] }));
 };
 /**
  * Menu entry renderer (exported as `MaterialMenuItem`) for MenuBase and

@@ -2,9 +2,12 @@ import { jsx as _jsx } from "react/jsx-runtime";
 import React from "react";
 import { Checkbox as MuiCheckbox, styled, SvgIcon, useThemeProps, } from "@mui/material";
 import focusRing from "../../utils/internal/focusRing";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 const StyledCheckbox = styled(MuiCheckbox, {
     name: "CcCheckbox",
     slot: "root",
+    // MUI's Checkbox applies `classes`, which a root slot would keep back
+    shouldForwardProp: wrapperRootShouldForwardProp,
 })(({ theme }) => ({
     "& > svg": {
         borderWidth: "1px",

@@ -2,8 +2,19 @@ import React from "react";
 import { DateTimePickerProps, PickersTextFieldProps } from "@mui/x-date-pickers";
 import { UIInputProps } from "../CommonStyles";
 import { LocalizedDateTimePickerProps } from "../../../standalone/LocalizedDateTimePickers/LocalizedDateTimePicker";
+import { PickersTextFieldWithHelpProps } from "../PickersTextFieldWithHelp";
 export interface DateTimeInputProps extends UIInputProps {
     openInfo?: () => void;
+    /**
+     * Hides the Clear button of the field. The default `slots.textField`, the
+     * components-care text field, shows that button on touch devices while the
+     * input is controlled (`value` is not `undefined`), shows a date and is
+     * neither disabled nor read-only; pressing it reports `null` (see
+     * `onChange`). An uncontrolled input has none: the picker holds its date
+     * itself, so the button could not empty the field.
+     * @default false
+     */
+    disableClearable?: PickersTextFieldWithHelpProps["disableClearable"];
     /**
      * The accessible name of the input, for one without a visible `label`,
      * such as the translated purpose of the date ("From", "To"). It names the
@@ -32,12 +43,16 @@ export interface DateTimeInputProps extends UIInputProps {
      * empty field, is reported, and only when it differs from the date reported
      * last or handed in as `value` since; the dates the field passes through
      * while the user types are not. See `LocalizedDateTimePickerProps.onChange`.
+     * Also called with `null` at once when the touch Clear button is pressed
+     * (see `disableClearable`), with the context `{ validationError: null,
+     * source: "unknown" }`, as MUI's own clear button of the field reports it.
      */
     onChange?: LocalizedDateTimePickerProps["onChange"];
     /**
      * Called with every date and time reported to `onChange`, right after it
      * and with the same arguments, so never with a value the field passes
-     * through while the user types or one the picker rejects. See
+     * through while the user types or one the picker rejects, and with the
+     * `null` of the touch Clear button. See
      * `LocalizedDateTimePickerProps.onAccept`.
      */
     onAccept?: LocalizedDateTimePickerProps["onAccept"];

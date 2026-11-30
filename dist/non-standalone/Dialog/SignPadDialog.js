@@ -13,12 +13,23 @@ import trimCanvas from "trim-canvas";
 import { isTouchDevice } from "../../utils";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
 const RootDialog = styled(Dialog, { name: "CcSignPadDialog", slot: "root" })({});
+/**
+ * Width of the close button in px: MUI's large IconButton, a 24px icon with
+ * 12px of padding on each side
+ */
+const CLOSE_BUTTON_SIZE = 48;
 const StyledDialogTitle = styled(MuiDialogTitle, {
     name: "CcSignPadDialog",
     slot: "dialogTitle",
 })(({ theme }) => ({
     margin: 0,
     padding: theme.spacing(2),
+    // the close button lies over the end of the title row (CLOSE_BUTTON_SIZE
+    // wide, spacing(1) from the edge): a long title wraps before it, keeping
+    // spacing(1) to it
+    paddingRight: `calc(${theme.spacing(2)} + ${CLOSE_BUTTON_SIZE}px)`,
+    // a word longer than the line (a long name on a phone) breaks too
+    overflowWrap: "anywhere",
 }));
 const StyledCloseButton = styled(IconButton, {
     name: "CcSignPadDialog",
@@ -35,6 +46,12 @@ const Instructions = styled("div", {
     name: "CcSignPadDialog",
     slot: "instructions",
 })(visuallyHidden);
+/**
+ * The least height of the sign area in px, the least height of the SignPad
+ * tile: on a screen too short for it beside the title and the buttons, the
+ * dialog scrolls
+ */
+const SIGN_AREA_MIN_HEIGHT = 100;
 const SignDiv = styled("div", {
     name: "CcSignPadDialog",
     slot: "signDiv",
@@ -42,7 +59,15 @@ const SignDiv = styled("div", {
     border: "1px dotted",
     marginLeft: 10,
     marginRight: 10,
-    height: "min(calc(100vh - 192px), 300px)",
+    // 300px, or the height the title and the buttons leave in the dialog on a
+    // short screen or beside a title of several lines: the dialog's paper is a
+    // column flexbox with a max-height, where the sign area is the part that
+    // shrinks, as the content of a dialog that scrolls its paper does. The
+    // dialog scrolls only below the least height, since touch moves on the
+    // canvas draw instead of scrolling
+    height: 300,
+    flexShrink: 1,
+    minHeight: SIGN_AREA_MIN_HEIGHT,
     width: "min(calc(100vw - 64px - 20px), 580px)",
     "& > canvas": {
         width: "100%",
@@ -116,6 +141,24 @@ const SignPadDialog = (inProps) => {
     const pushedClose = useContext(PushedDialogCloseContext);
     const closeThisDialog = pushedClose?.pushed ? pushedClose.close : null;
     const signCanvas = useRef(null);
+    const canvasObserver = useRef(null);
+    // the sign area's height follows the title's, which can change while the
+    // dialog is open (a signer name that arrives later, a font that loads).
+    // The wrapper sizes the canvas bitmap on mount and on window resize only:
+    // have it follow every resize of the canvas, so the ink lands under the
+    // pen. A ref callback, since the canvas mounts after this component's
+    // effects have run (MUI's Dialog portals its content a render later)
+    const signPadRef = useCallback((pad) => {
+        signCanvas.current = pad;
+        canvasObserver.current?.disconnect();
+        canvasObserver.current = null;
+        const canvas = pad?.canvas.current;
+        // no ResizeObserver (jsdom): the window resize listener only
+        if (!pad || !canvas || typeof ResizeObserver === "undefined")
+            return;
+        canvasObserver.current = new ResizeObserver(() => pad.handleResize());
+        canvasObserver.current.observe(canvas);
+    }, []);
     const instructionsId = useId();
     // the canvas is drawn on with a pointer only, not operated by keyboard: an image
     // with a name, so screen readers find it, also when exploring by touch. The
@@ -214,7 +257,7 @@ const SignPadDialog = (inProps) => {
                     })
                     : t("standalone.signature-pad.dialog.title") }), _jsx(StyledCloseButton, { "aria-label": t("standalone.signature-pad.dialog.close"), className: classes?.closeButton, onClick: closeCanvasBtn, size: "large", children: _jsx(Close, {}) }), _jsx(Instructions, { id: instructionsId, className: classes?.instructions, children: resetCanvas
                     ? t("standalone.signature-pad.dialog.instructions-signed")
-                    : t("standalone.signature-pad.dialog.instructions") }), _jsxs(SignDiv, { className: classes?.signDiv, children: [!resetCanvas ? (_jsx(SignaturePad, { ref: signCanvas, canvasProps: canvasProps, options: {
+                    : t("standalone.signature-pad.dialog.instructions") }), _jsxs(SignDiv, { className: classes?.signDiv, children: [!resetCanvas ? (_jsx(SignaturePad, { ref: signPadRef, canvasProps: canvasProps, options: {
                             penColor: penColor || "blue",
                         }, 
                         // no width or height: the wrapper reads them only on mount.

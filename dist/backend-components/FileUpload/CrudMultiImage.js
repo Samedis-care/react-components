@@ -9,6 +9,7 @@ import namedQueueErrorFactory from "./namedQueueErrorFactory";
 import describeFrameBy from "./describeFrameBy";
 import { MultiImage } from "../../standalone";
 import CrudLoadStatus from "./CrudLoadStatus";
+import useFirstConnector from "./useFirstConnector";
 /**
  * A MultiImage over a collection of image records behind `connector`, one record per image
  * @remarks It lists every record of `connector.index`, in one request, through
@@ -29,17 +30,16 @@ import CrudLoadStatus from "./CrudLoadStatus";
  *
  *          An image the browser cannot decode is refused by MultiImage, through `onError`
  *          or its own dialog, not through `errorComponent`.
+ * @throws While it renders, when a render passes another `connector` than the first one
+ *         (see CrudMultiImageProps.connector)
  */
 const CrudMultiImage = (props) => {
     const { connector: connectorProp, errorComponent: ErrorComponent, serialize, deserialize, onChange, additionalImages, additionalImagesLoading, ...otherProps } = props;
     const { name, primary, onPrimaryChange } = otherProps;
-    // Read once: the first connector is the collection this control lists and writes for
-    // as long as it is mounted, and a later one is ignored. Its list, changes and uploads
-    // in flight all belong to the first, so another collection takes a remount (a
-    // `key` per record).
-    const pinnedConnector = useRef(connectorProp);
-    pinnedConnector.current ??= connectorProp;
-    const connector = pinnedConnector.current;
+    // the first connector is the collection this control lists and writes for as long as it
+    // is mounted: its list, changes and uploads in flight all belong to it, so another
+    // connector throws, and another collection takes a remount
+    const connector = useFirstConnector(connectorProp, "CrudMultiImage");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     // for the field to reference the error while it is shown with it
@@ -67,6 +67,9 @@ const CrudMultiImage = (props) => {
         imagesRef.current = next;
         setImages(next);
     }, []);
+    // The id each image the user added was created with, by its temporary id (null: its
+    // upload was refused), for a primary that names an added image by its temporary id
+    const createdIds = useRef(new Map());
     const pendingChange = useRef(Promise.resolve());
     // the changes handed in that have not settled yet: while there are any, the field is
     // busy
@@ -153,6 +156,7 @@ const CrudMultiImage = (props) => {
             });
         });
         const deletedIds = removedIds.filter((id) => !refusedIds.includes(id));
+        added.forEach((img) => createdIds.current.set(img.id, written.get(img)?.id ?? null));
         commitImages([
             // a refused replacement keeps the image it was to replace
             ...latest
@@ -277,6 +281,17 @@ const CrudMultiImage = (props) => {
             return;
         onChangeRef.current?.(name, images);
     }, [connector, images, loadError, loading, name]);
+    // An image dropped on the page preview is made primary under its temporary id, which
+    // this control never lists. Once the owner passes that primary and the image's write is
+    // done, in either order, the owner gets the id the image was created with, or null when
+    // its upload was refused.
+    const onPrimaryChangeRef = useRef(onPrimaryChange);
+    onPrimaryChangeRef.current = onPrimaryChange;
+    useEffect(() => {
+        if (primary === null || !createdIds.current.has(primary))
+            return;
+        onPrimaryChangeRef.current?.(name, createdIds.current.get(primary) ?? null);
+    }, [images, name, primary]);
     if ((connector && loading) || loadError || !shownAdditional)
         return (_jsx(CrudLoadStatus, { label: otherProps.label, className: otherProps.className, kind: "images", error: loadError }));
     return (_jsxs(_Fragment, { children: [error && !error.inDialog && (_jsx(ErrorComponent, { error: error.error, id: errorId })), _jsx(MultiImage, { ...otherProps, images: listedImages, busy: writing > 0 || !!additionalImagesLoading, slotProps: multiImageSlotProps, dialogMessage: dialogError, onDialogOpenChange: handleDialogOpenChange, onChange: handleChange, 

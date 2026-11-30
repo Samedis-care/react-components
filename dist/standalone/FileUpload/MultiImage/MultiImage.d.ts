@@ -63,11 +63,22 @@ export interface MultiImageProps {
     placeholderImage?: string;
     /**
      * The current images
-     * The first image is considered "primary" unless primary is set
+     * @remarks The first of them is the primary image while primary names none of them.
      */
     images: MultiImageImage[];
     /**
-     * The primary image ID
+     * The ID of the primary image, or null for none
+     * @remarks While it is null or names no image in images, the first image is primary (none
+     *          without images), and is reported as the primary through onPrimaryChange, on
+     *          mount too. That repairs a stored reference whose image is gone, e.g. deleted
+     *          elsewhere: a backend that deletes an image may leave the reference empty or
+     *          pointing at it, and the owner stores the repaired one.
+     *
+     *          Except for the image the user just dropped on the page preview: it is primary
+     *          under its temporary ID (see MultiImageNewIdPrefix) while images do not list it
+     *          yet. An owner that lists an added image under another ID (e.g. the one it was
+     *          created with) passes the primary under that ID too, or null when it refused the
+     *          image; until then the first image is shown as primary.
      */
     primary: string | null;
     /**
@@ -80,9 +91,16 @@ export interface MultiImageProps {
      */
     onChange?: (name: string | undefined, newImages: MultiImageImage[]) => void;
     /**
-     * Change event for primary image id
+     * Called with the new primary image's ID
      * @param name The name of this field
-     * @param primary The new primary image ID or null if no image is present
+     * @param primary The new primary image ID, or null when there is no image
+     * @remarks Called when the user makes an image primary in the edit dialog, right after
+     *          onChange when the user drops files on the page preview (with the first of them,
+     *          under its temporary ID), and while primary is null or names no image in images
+     *          (see primary), with the first image's ID, or null when there is none. The
+     *          last is reported once for each primary and first image: not again on a render
+     *          that only passes a new handler, and not when primary already is that ID (an
+     *          empty field with primary null reports nothing).
      */
     onPrimaryChange?: (name: string | undefined, primary: string | null) => void;
     /**

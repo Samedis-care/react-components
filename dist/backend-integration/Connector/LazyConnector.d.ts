@@ -12,6 +12,11 @@ interface QueuedFunction {
      *          record created through this connector after the queue was worked.
      */
     id: string | null;
+    /**
+     * Sends the write
+     * @remarks update replaces it when it merges data into the entry, which is how
+     *          workQueue tells that an entry changed while it was being sent
+     */
     func: () => unknown;
     result: ModelGetResponse<ModelUnknown> | null;
     /**
@@ -148,10 +153,22 @@ declare class LazyConnector extends Connector {
      *          queued create, otherwise the fields given so far. Until the queue is worked,
      *          index and read lay it over the record the backend has, so the fields it does
      *          not carry keep the backend's values.
+     *          A fake id whose create was dropped before the queue was worked (the record
+     *          was removed again, or its create undone) rejects as not found, as read does,
+     *          and nothing is queued: the backend cannot have that record, so an update of
+     *          it could only be refused when the queue is worked.
+     *          A record whose delete is queued rejects ("data has been deleted"), as read
+     *          does, and nothing is queued: the delete removes the record when the queue
+     *          is worked, so the backend could only refuse an update of it. Cancelling the
+     *          delete first (cancelQueuedOperation) lets the record be updated again.
      * @remarks A record which already has a create or an update queued keeps that one
      *          request, which then carries this data over the data queued before: what the
      *          two requests would have written one after the other. An update of a queued
      *          create is still sent as the create, under the fake id the create handed out.
+     *          While workQueue sends that request, the request takes this data all the same
+     *          and stays queued for the next workQueue, which sends it as an update of the
+     *          record under its real id if the create went through.
+     *          A failure is a rejection of the returned promise, never a synchronous throw.
      */
     update(data: Record<ModelFieldName, unknown>, model: ModelUnknown | undefined): Promise<ModelGetResponse<ModelUnknown>> | ModelGetResponse<ModelUnknown>;
     deleteMultiple(ids: string[], model?: ModelUnknown): void;
@@ -219,7 +236,9 @@ declare class LazyConnector extends Connector {
      *   go once the writes before them went through.
      * - A refused delete is dropped, as the record may be gone already.
      * - What was sent leaves the queue, so a retry does not write it again. A write queued
-     *   while this runs stays queued.
+     *   while this runs stays queued, and so does an update merged into a create or update
+     *   while this sends it: the next workQueue writes it, as an update of the record under
+     *   its real id once the create went through.
      * - The queue listeners hear of the queue once, when this is done, also when it rejects.
      */
     workQueue: () => Promise<void>;

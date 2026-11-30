@@ -16,10 +16,14 @@ const inputStyles = ({ theme }) => ({
 export const UiKitInput = styled(Input, {
     name: "CcUiKitInput",
     slot: "root",
+    // Input applies `classes`, which a root slot would keep back
+    shouldForwardProp: wrapperRootShouldForwardProp,
 })(inputStyles);
 export const UiKitInputOutlined = styled(OutlinedInput, {
     name: "CcUiKitInputOutlined",
     slot: "root",
+    // OutlinedInput applies `classes`, which a root slot would keep back
+    shouldForwardProp: wrapperRootShouldForwardProp,
 })(inputStyles);
 export const UiKitTextField = styled(TextField, {
     name: "CcUiKitTextField",
@@ -32,6 +36,8 @@ export const UiKitTextField = styled(TextField, {
 export const UiKitPickersTextField = styled(PickersTextField, {
     name: "CcUiKitPickersTextField",
     slot: "root",
+    // PickersTextField applies `classes`, which a root slot would keep back
+    shouldForwardProp: wrapperRootShouldForwardProp,
 })(({ theme }) => ({
     "& .MuiInput-root": inputStyles({ theme }),
 }));

@@ -16,6 +16,9 @@ const stopPropagation = (evt) => evt.stopPropagation();
  *          window and no referrer. A Blob link is opened through an object URL;
  *          a link with a scheme that does not count as a link (e.g.
  *          `javascript:`) shows the name as plain text.
+ *
+ *          A part of FilesGrid, not exported from the package root.
+ * @internal
  */
 const FilesGridLink = (props) => {
     const { file } = props.file;

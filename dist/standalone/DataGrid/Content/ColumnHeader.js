@@ -1,5 +1,5 @@
 import { jsx as _jsx } from "react/jsx-runtime";
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { skeletonClasses } from "@mui/material";
 import isTouchDevice from "../../../utils/isTouchDevice";
 import combineClassNames from "../../../utils/combineClassNames";
@@ -59,6 +59,11 @@ const ColumnHeader = (props) => {
     // the pointer's x position and the column's width when the resize started;
     // null while no resize runs
     const dragStart = useRef(null);
+    // does a resize run? Only then the header listens to the document's mouse
+    // moves and releases. dragStart, set and cleared with it, is what the
+    // listeners read: it holds the current value already while this state
+    // waits for the next render
+    const [dragging, setDragging] = useState(false);
     // did the press of the current click start a resize? Such a click is the
     // end of the resize, not a click on the header
     const pressedOnResizer = useRef(false);
@@ -134,17 +139,29 @@ const ColumnHeader = (props) => {
     const resetPressedOnResizer = useCallback(() => {
         pressedOnResizer.current = false;
     }, []);
+    // a resize starts on a left-button press only: a context menu that opens
+    // on the press of the right button takes its release
     const startDrag = useCallback((evt) => {
+        if (evt.button !== 0)
+            return;
         pressedOnResizer.current = true;
         dragStart.current = { x: evt.clientX, width: widthRef.current };
+        setDragging(true);
     }, []);
     const stopDrag = useCallback(() => {
         dragStart.current = null;
+        setDragging(false);
     }, []);
     const onDrag = useCallback((evt) => {
         const start = dragStart.current;
         if (!start)
             return;
+        // the left button was released where the page did not see it (in
+        // another window, over a context menu): the resize is over
+        if ((evt.buttons & 1) === 0) {
+            stopDrag();
+            return;
+        }
         evt.preventDefault();
         // the edge follows the pointer: the start width plus the pointer's
         // distance, in CSS pixels
@@ -153,7 +170,7 @@ const ColumnHeader = (props) => {
             ...prevState,
             [field]: newWidth,
         }));
-    }, [column, field, setColumnWidthState]);
+    }, [column, field, setColumnWidthState, stopDrag]);
     const onColumnSortChange = useCallback((modKey) => {
         if (!sortable)
             return;
@@ -207,13 +224,15 @@ const ColumnHeader = (props) => {
         }));
     }, [column, field, gridRoot, setColumnWidthState]);
     useEffect(() => {
+        if (!dragging)
+            return;
         document.addEventListener("mousemove", onDrag);
         document.addEventListener("mouseup", stopDrag);
         return () => {
             document.removeEventListener("mousemove", onDrag);
             document.removeEventListener("mouseup", stopDrag);
         };
-    }, [onDrag, stopDrag]);
+    }, [dragging, onDrag, stopDrag]);
     return (_jsx(DataGridColumnHeaderContentWrapper, { onMouseDownCapture: resetPressedOnResizer, onClick: onColumnClick, onContextMenu: isTouchDevice() ? onColumnLongClick : undefined, className: combineClassNames([
             classes?.columnHeaderContentWrapper,
             filterable && "CcDataGrid-columnHeaderFilterable",

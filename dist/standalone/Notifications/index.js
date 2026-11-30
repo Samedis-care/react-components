@@ -1,9 +1,10 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useCallback, useEffect, useId, useMemo, useState, } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState, } from "react";
 import { Notifications as NotificationsIcon } from "@mui/icons-material";
 import { Badge, Box, Divider, Grid, IconButton, Popover, PopoverPaper, styled, Tooltip, Typography, useThemeProps, } from "@mui/material";
 import InfiniteScroll from "../InfiniteScroll";
 import timestampToAge from "../../utils/timestampToAge";
+import useAgeTick from "../../utils/useAgeTick";
 import useCCTranslations from "../../utils/useCCTranslations";
 import useCurrentLocale from "../../utils/useCurrentLocale";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
@@ -16,6 +17,14 @@ const DEFAULT_REFRESH_INTERVAL = 60000;
  * announcement is a new text, also when it reads the same.
  */
 const ANNOUNCEMENT_DURATION = 7000;
+/** The longest wait between two checks for an expired notification */
+const MAX_EXPIRY_CHECK_DELAY = 60000;
+/**
+ * When a notification expires, in milliseconds since the epoch: `Infinity`
+ * without an `expires`, `NaN` for an invalid date, which counts as expired
+ * @param notification The notification
+ */
+const getExpiry = ({ expires }) => expires ? Number(expires) : Infinity;
 /**
  * The delay of the polling interval for a `refreshInterval`, or `null` for no
  * polling. Browsers convert a delay to a 32-bit integer: they run `0`, `NaN`,
@@ -74,6 +83,9 @@ const UnreadLabel = styled("span")(visuallyHidden);
 const DefaultRenderer = (notification) => {
     const locale = useCurrentLocale();
     const { t } = useCCTranslations();
+    // renders the row again whenever its age can have changed, so the age
+    // advances while the row is shown
+    useAgeTick(notification.created);
     return (_jsxs(Box, { sx: { p: 2 }, style: notification.read ? readStyle : unreadStyle, children: [!notification.read && (_jsx(UnreadLabel, { children: `${t("standalone.notifications.unread")} ` })), _jsxs(Grid, { container: true, spacing: 2, children: [_jsx(Grid, { size: "grow", children: notification.image && (_jsx("img", { style: defaultImageStyle, src: notification.image, alt: "" })) }), _jsx(Grid, { size: 9, children: _jsx(Box, { sx: { py: 2 }, children: _jsxs(Grid, { container: true, spacing: 2, children: [_jsx(Grid, { size: 12, children: _jsx(Typography, { children: notification.message }) }), _jsx(Grid, { size: 12, children: _jsxs(Typography, { variant: "body2", children: [_jsx(React.Fragment, { children: notification.origin && _jsxs(_Fragment, { children: [notification.origin, " "] }) }), _jsx(Tooltip, { title: notification.created.toLocaleString(locale), children: _jsx("span", { children: timestampToAge(notification.created) }) })] }) })] }) }) }), _jsx(Grid, { size: 12, children: _jsx(Divider, {}) })] })] }, notification.id));
 };
 const StyledInfiniteScroll = styled(InfiniteScroll, {
@@ -155,11 +167,16 @@ const Notifications = (inProps) => {
     const onClose = useCallback(() => {
         setAnchor(null);
     }, [setAnchor]);
-    const handleLoadLatest = useCallback(() => {
-        void loadLatest();
-    }, [loadLatest]);
+    // the latest loadLatest, which the polling and the focus listener call: a
+    // new function (e.g. an inline one) neither restarts the interval nor is
+    // called for the change
+    const loadLatestRef = useRef(loadLatest);
+    loadLatestRef.current = loadLatest;
     const pollingDelay = getPollingDelay(refreshInterval);
     useEffect(() => {
+        const handleLoadLatest = () => {
+            void loadLatestRef.current();
+        };
         window.addEventListener("focus", handleLoadLatest);
         const intervalHandle = pollingDelay === null
             ? undefined
@@ -168,7 +185,7 @@ const Notifications = (inProps) => {
             window.removeEventListener("focus", handleLoadLatest);
             window.clearInterval(intervalHandle);
         };
-    }, [handleLoadLatest, pollingDelay]);
+    }, [pollingDelay]);
     // the first load: the count it brings is not announced
     const [firstLoadDone, setFirstLoadDone] = useState(false);
     useEffect(() => {
@@ -177,7 +194,7 @@ const Notifications = (inProps) => {
             if (mounted)
                 setFirstLoadDone(true);
         };
-        const load = loadLatest();
+        const load = loadLatestRef.current();
         // React renders the state the app sets before its promise settles
         // together with firstLoadDone (its render waits for the promise
         // callbacks), so counting starts from the first load's count. A
@@ -190,10 +207,23 @@ const Notifications = (inProps) => {
         return () => {
             mounted = false;
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     const Renderer = props.notificationRenderer || DefaultRenderer;
-    const notifications = props.notifications.filter((not) => !not.expires || not.expires > new Date());
+    const renderTime = Date.now();
+    const notifications = props.notifications.filter((not) => getExpiry(not) > renderTime);
+    // renders again when the next of them expires, so it leaves the list and
+    // the inferred unread count also while nothing else renders Notifications.
+    // Until then it checks at least once a minute: a timer the browser delayed
+    // (a background tab, a computer that slept) catches up within a minute,
+    // and an expiry further ahead than a timer can wait is still reached.
+    const nextExpiry = notifications.reduce((next, not) => Math.min(next, getExpiry(not)), Infinity);
+    const [expiryChecks, setExpiryChecks] = useState(0);
+    useEffect(() => {
+        if (nextExpiry === Infinity)
+            return;
+        const timeout = window.setTimeout(() => setExpiryChecks((prev) => prev + 1), Math.min(nextExpiry - Date.now(), MAX_EXPIRY_CHECK_DELAY));
+        return () => window.clearTimeout(timeout);
+    }, [nextExpiry, expiryChecks]);
     const unread = unreadCount ?? notifications.filter((not) => !not.read).length;
     // the unread count as the announcement counts it: null until the first
     // load is done and while announcements are off, 0 for a negative count or
@@ -217,10 +247,39 @@ const Notifications = (inProps) => {
         const timeout = window.setTimeout(() => setAnnouncement(null), ANNOUNCEMENT_DURATION);
         return () => window.clearTimeout(timeout);
     }, [announcement]);
+    // the rows, InfiniteScroll's children, are created again only when what
+    // they show changes: new children run its fill check, which calls loadRead
+    // while the list is short. They show the notifications that expire no
+    // earlier than the next expiry, the same as `notifications`, but found
+    // from the props and nextExpiry: those change with the array or at an
+    // expiry, not on the renders in between (an expiry check, an
+    // announcement, the one that closes the popover, a parent's render).
+    const listClassName = classes?.list;
+    const listItemClassName = classes?.listItem;
+    const rows = useMemo(() => {
+        const shown = props.notifications.filter((not) => getExpiry(not) >= nextExpiry);
+        if (shown.length === 0)
+            return null;
+        return (_jsx(StyledList, { role: "list", className: listClassName, children: shown.map((notification) => (_jsx(StyledListItem, { className: listItemClassName, children: _jsx(Renderer, { ...notification }) }, notification.id))) }));
+    }, [
+        props.notifications,
+        nextExpiry,
+        Renderer,
+        listClassName,
+        listItemClassName,
+    ]);
     return (_jsxs("div", { className: className, children: [_jsx(IconButton, { size: "large", "aria-label": unread > 0
                     ? t("standalone.notifications.bell-label", { count: unread })
                     : t("standalone.notifications.title"), ...IconButtonProps, onClick: onIconClick, "aria-haspopup": "dialog", "aria-expanded": open, "aria-controls": open ? dialogId : undefined, children: _jsx(Badge, { badgeContent: unread, max: 99, color: "error", ...props.BadgeProps, children: _jsx(NotificationsIcon, {}) }) }), !disableAnnouncement && (_jsx(StyledAnnouncement, { role: "status", className: classes?.announcement, children: announcement && (_jsx("span", { children: t("standalone.notifications.announce-new", {
                         count: announcement.count,
-                    }) }, announcement.id)) })), _jsx(Popover, { open: open, anchorEl: anchor, anchorOrigin: anchorOrigin, transformOrigin: transformOrigin, onClose: onClose, ...popoverProps, slots: popoverSlots, slotProps: popoverSlotProps, children: _jsx(Box, { sx: { p: 2 }, children: _jsxs(Grid, { container: true, spacing: 2, children: [_jsx(Grid, { size: 12, children: _jsx(StyledHeader, { component: "h2", variant: "h6", className: classes?.header, id: headerId, children: t("standalone.notifications.title") }) }), _jsx(Grid, { size: 12, children: _jsx(Divider, {}) }), _jsx(Grid, { size: 12, children: _jsx(StyledInfiniteScroll, { loadMoreBottom: loadRead, loadMoreTop: loadUnread, className: classes?.notificationArea, role: "region", "aria-labelledby": headerId, children: notifications.length > 0 && (_jsx(StyledList, { role: "list", className: classes?.list, children: notifications.map((notification) => (_jsx(StyledListItem, { className: classes?.listItem, children: _jsx(Renderer, { ...notification }) }, notification.id))) })) }) })] }) }) })] }));
+                    }) }, announcement.id)) })), _jsx(Popover, { open: open, anchorEl: anchor, anchorOrigin: anchorOrigin, transformOrigin: transformOrigin, onClose: onClose, ...popoverProps, slots: popoverSlots, slotProps: popoverSlotProps, children: _jsx(Box, { sx: { p: 2 }, children: _jsxs(Grid, { container: true, spacing: 2, children: [_jsx(Grid, { size: 12, children: _jsx(StyledHeader, { component: "h2", variant: "h6", className: classes?.header, id: headerId, children: t("standalone.notifications.title") }) }), _jsx(Grid, { size: 12, children: _jsx(Divider, {}) }), _jsx(Grid, { size: 12, children: _jsx(StyledInfiniteScroll
+                                // loads only while the popover is open: not for a list
+                                // that closes (a call that still waits is dropped) or
+                                // stays mounted while closed
+                                , { 
+                                    // loads only while the popover is open: not for a list
+                                    // that closes (a call that still waits is dropped) or
+                                    // stays mounted while closed
+                                    loadMoreBottom: open ? loadRead : undefined, loadMoreTop: open ? loadUnread : undefined, className: classes?.notificationArea, role: "region", "aria-labelledby": headerId, children: rows }) })] }) }) })] }));
 };
 export default React.memo(Notifications);

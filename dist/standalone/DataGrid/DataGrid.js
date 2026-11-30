@@ -374,6 +374,14 @@ export const DataGridColumnHeaderContentWrapper = styled("div", {
         color: theme.palette.primary.main,
     },
 }));
+/**
+ * Theme slot `cell`: every cell of the grid's body, header cells included.
+ * State classes: `CcDataGrid-headerCell` (the header row),
+ * `CcDataGrid-dataCell` (the other rows), `CcDataGrid-rowEven` /
+ * `CcDataGrid-rowOdd`, `CcDataGrid-dataCellSelected` (a hovered or selected
+ * row) and `CcDataGrid-fillerCell` (the empty column after the last one, which
+ * takes the width the columns leave).
+ */
 export const DataGridCell = styled("div", { name: "CcDataGrid", slot: "cell" })(({ theme }) => ({
     border: `1px solid ${theme.palette.divider}`,
     borderWidth: "0 1px 1px 0",
@@ -399,6 +407,15 @@ export const DataGridCell = styled("div", { name: "CcDataGrid", slot: "cell" })(
     "&.CcDataGrid-dataCellSelected": {
         backgroundColor: theme.palette.action.hover,
         color: theme.palette.getContrastText(theme.palette.background.paper),
+    },
+    // the filler is exactly as wide as the width it is given, 0px included, so
+    // columns that fill the grid don't scroll it sideways: no padding and no
+    // left or right border, also over a theme's data or header cell styles. It
+    // keeps the row's background and bottom border
+    "&.CcDataGrid-dataCell.CcDataGrid-fillerCell, &.CcDataGrid-headerCell.CcDataGrid-fillerCell": {
+        padding: 0,
+        borderLeftWidth: 0,
+        borderRightWidth: 0,
     },
 }));
 export const DataGridColumnHeaderFilterPopup = styled(Grid, {
@@ -737,7 +754,18 @@ const DataGrid = (inProps, ref) => {
         }
         return JSON.stringify(cloned);
     }, [columnsState]);
+    // the load the effect below saw last (refreshDataInstance)
+    const reloadSeenInstance = useRef(refreshDataInstance);
     useEffect(() => {
+        // a load started in this commit (Reset all starts one, as does the
+        // debounced reload) reads the query of this commit: a query change that
+        // comes with it needs no reload of its own, and a reload still waiting
+        // for its debounce would load the same query again
+        if (reloadSeenInstance.current !== refreshDataInstance) {
+            reloadSeenInstance.current = refreshDataInstance;
+            resetView.cancel();
+            return;
+        }
         // make sure we don't refresh data twice on initial render
         if (refreshData && isObjectEmpty(rows) && initialRender.current) {
             initialRender.current = false;
@@ -745,7 +773,14 @@ const DataGrid = (inProps, ref) => {
         }
         resetView();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [resetView, search, columnStateHash, customData, forceRefreshToken]);
+    }, [
+        resetView,
+        search,
+        columnStateHash,
+        customData,
+        forceRefreshToken,
+        refreshDataInstance,
+    ]);
     // manual row updates: through the ref and, for the cells, DataGridUpdateRowContext
     const updateRow = useCallback((id, update) => setState((prevState) => dataGridApplyRowUpdate(prevState, id, update)), [setState]);
     // manual row updates, reading the query

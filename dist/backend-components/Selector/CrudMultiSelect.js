@@ -14,7 +14,7 @@ export const useCrudSelectContext = () => {
 const CrudMultiSelect = (props, ref) => {
     const { errorComponent: ErrorComponent } = props;
     // a read-only control writes nothing either
-    const crudSelect = useCrudSelect({ ...props, blockWrites: props.blockWrites || props.readOnly }, ref);
+    const crudSelect = useCrudSelect({ ...props, blockWrites: props.blockWrites || props.readOnly }, ref, "CrudMultiSelect");
     const { loading, error, loadError, selected, added, removed, pendingChanges, writing, initialRawData, handleSelect, modelToSelectorData, } = crudSelect;
     // an explicit prop wins, as over the other states the field takes from its props
     const dirty = props.dirty ?? (props.showDirtyState ? pendingChanges : undefined);

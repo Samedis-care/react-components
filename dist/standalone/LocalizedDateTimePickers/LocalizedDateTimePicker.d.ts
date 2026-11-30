@@ -9,6 +9,18 @@ import { TextFieldProps } from "@mui/material";
  * in the adapter's locale (`L hh:mm A` or `L HH:mm` with moment for the
  * default views), or in `format`.
  *
+ * Its texts (the names of the field's sections and of the calendar's and the
+ * clock's controls, the mobile dialog's title and buttons) are MUI's for the
+ * components-care language, English for a language MUI ships none for. A
+ * text the app sets for MUI's pickers, in the theme
+ * (`components.MuiLocalizationProvider.defaultProps.localeText`) or on a
+ * `LocalizationProvider` above the picker, takes the place of the
+ * language's, as it takes the place of MUI's English one for MUI's own
+ * pickers, and the picker's `localeText` goes over both. The texts the app
+ * does not set follow the language when it changes (see
+ * `usePickerLocaleText`). The button that opens the calendar has a name of
+ * its own, see below.
+ *
  * While the picker's own validation rejects the date and time the field shows
  * (`minDate`, `maxDate`, `minDateTime`, `maxDateTime`, `minTime`, `maxTime`,
  * `minutesStep`, `disablePast`, `disableFuture`, `shouldDisableDate`,
@@ -34,6 +46,16 @@ import { TextFieldProps } from "@mui/material";
  * the default `slots.openPickerButton`, which a caller's own button replaces,
  * and goes into `slotProps.layout.sx`, which keeps a caller's layout slot
  * props and puts a caller's `sx` after it.
+ *
+ * The content of the mobile dialog takes the width the dialog has: where the
+ * dialog scrolls up and down with a scrollbar that takes room (classic
+ * scrollbars, as on Windows, on a 320px screen or at 400% zoom of a 1280px
+ * window), its toolbar, tabs, calendar and clock take the width the
+ * scrollbar leaves of a 320px dialog, where MUI's would scroll sideways, and
+ * the toolbar puts its time below its date where the two do not fit side by
+ * side at least 8px apart (see `mobileDialogFitSlotProps`). This goes into
+ * `slotProps.mobilePaper.sx`, which keeps a caller's mobile paper slot props
+ * and puts a caller's `sx` after it.
  *
  * Without `fullWidth` the field is as wide as its sections need, at least
  * MUI's 182px: where the date and time need more (with the user's text

@@ -5,7 +5,7 @@ import useCrudSelect from "./useCrudSelect";
 import CrudSelectLoadState from "./CrudSelectLoadState";
 const CrudMultiSelectWithGroups = (props, ref) => {
     const { errorComponent: ErrorComponent } = props;
-    const { loading, error, loadError, selected, added, removed, pendingChanges, writing, initialRawData, handleSelect, modelToSelectorData, } = useCrudSelect(props, ref);
+    const { loading, error, loadError, selected, added, removed, pendingChanges, writing, initialRawData, handleSelect, modelToSelectorData, } = useCrudSelect(props, ref, "CrudMultiSelectWithGroups");
     // an explicit prop wins, as over the other states the field takes from its props
     const dirty = props.dirty ?? (props.showDirtyState ? pendingChanges : undefined);
     // until the selection is loaded nothing can be picked or removed

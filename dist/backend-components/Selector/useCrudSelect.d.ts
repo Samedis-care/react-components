@@ -5,13 +5,25 @@ import { ValidationResult } from "../Form";
 import { BackendMultiSelectProps } from "./BackendMultiSelect";
 export interface UseCrudSelectParams<M extends ModelUnknown, DataT extends BaseSelectorData> {
     /**
-     * The backend connector used as CRUD interface
-     * @remarks A LazyConnector queues the writes until its queue is sent (a Form's save). If
+     * The backend connector used as CRUD interface: the collection whose rows the control
+     * lists, and to which it writes the changes of the selection
+     * @remarks The first connector passed that is not null is the control's for as long as it
+     *          is mounted: its rows are loaded once, and every write goes to it. A render that
+     *          passes another connector throws an Error, for the app's error boundary to show.
+     *          Pass the same instance on every render (e.g. built in `useMemo`, or a module
+     *          constant), and to show another collection, remount the control with a `key` per
+     *          collection, e.g. `key={recordId}`.
+     *
+     *          Null while the app has no connector yet: the control loads until the first
+     *          one comes (disabled and busy), and an `addToSelection` made meanwhile waits for
+     *          its rows. A null passed after a connector is ignored.
+     *
+     *          A LazyConnector queues the writes until its queue is sent (a Form's save). If
      *          the backend refuses a write of the queue while the control is mounted, the
      *          queue rejects with a PartialApplyError that names it by the entry's label, as
      *          a refused write is named in `error` with any other connector.
      */
-    connector: Connector;
+    connector: Connector | null;
     /**
      * Callback for serializing data before passing it to the backend connector
      * @param data The selector data to serialize
@@ -50,7 +62,8 @@ export interface UseCrudSelectParams<M extends ModelUnknown, DataT extends BaseS
      */
     deserializeModel: (data: ModelRecord<M>) => Promise<Omit<DataT, "value">> | Omit<DataT, "value">;
     /**
-     * Called once per newly-added entry, before it is serialized/created.
+     * Called once per newly-added entry (a pick, a new entry handed to `handleSelect`, an
+     * entry handed to `addToSelection`), before it is serialized/created.
      * Use it to collect extra join-record data (e.g. via a dialog) or to
      * augment the entry. Resolve `null` to cancel the addition cleanly
      * (the entry is NOT added and NO error is raised). Thrown errors still
@@ -105,7 +118,10 @@ export interface UseCrudSelectResult<M extends ModelUnknown, DataT extends BaseS
      */
     loading: boolean;
     /**
-     * Error while updating data
+     * Error while updating data: the PartialApplyError of the last change (`handleSelect`,
+     * `addToSelection`) that wrote or tried to, naming the writes that failed and a
+     * `prepareNewEntry` that threw. Null again once a change goes through; a change that
+     * writes nothing leaves it as it is.
      */
     error: Error | null;
     /**
@@ -204,19 +220,31 @@ export interface UseCrudSelectResult<M extends ModelUnknown, DataT extends BaseS
 }
 export interface CrudSelectDispatch<DataT extends BaseSelectorData> {
     /**
-     * Adds the entry to the list of selected records
+     * Adds the entry to the list of selected records, as a pick in the field does: it runs
+     * `prepareNewEntry` for the entry, creates it, and reports the outcome in `error`
      * @param entry The entry to insert
-     * @returns Resolves once the entry is selected. Rejects with the error of the create
-     *   if it failed. Rejects with a PartialApplyError whose failure has the action
-     *   `read` if `deserialize` failed after the create went through: the entry is
-     *   selected then, as it was passed in, with the row's `id` as `value`. Rejects without
-     *   a write if the control is disabled when the entry's turn comes, or has unmounted.
+     * @returns Resolves once the entry is selected, or without a write if `prepareNewEntry`
+     *   resolved `null`. Rejects with the PartialApplyError it sets as `error` if
+     *   `prepareNewEntry` threw or the create failed (a failure with the action `create`),
+     *   or if `deserialize` failed after the create went through (the action `read`): the
+     *   entry is selected then, as it was passed in, with the row's `id` as `value`. Rejects
+     *   without a write if the control is disabled when the entry's turn comes or its load
+     *   failed, and with an Error named `AbortError` if it has unmounted by then.
      * @remarks The entry's turn comes once the selection has loaded and the changes made
      *          before the call (handleSelect, addToSelection) are applied; nothing is created
-     *          if a selected entry has its `getIdOfData` then. Does not update existing
-     *          record
+     *          if a selected entry has its `getIdOfData` then, and `error` stays as it is. A
+     *          create that goes through clears `error`. Does not update existing record
      */
     addToSelection: (entry: DataT) => Promise<void>;
 }
-declare const useCrudSelect: <M extends ModelUnknown, DataT extends BaseSelectorData>(params: UseCrudSelectParams<M, DataT>, ref: ForwardedRef<CrudSelectDispatch<DataT>>) => UseCrudSelectResult<M, DataT>;
+/**
+ * The selection of a CRUD select: the rows of its connector, and the changes of the
+ * selection written to it
+ * @param params The connector and the callbacks
+ * @param ref Receives addToSelection
+ * @param controlName The control's name, for the error that another connector throws
+ * @throws During render, when a render passes another connector than the control's (see
+ *         UseCrudSelectParams.connector)
+ */
+declare const useCrudSelect: <M extends ModelUnknown, DataT extends BaseSelectorData>(params: UseCrudSelectParams<M, DataT>, ref: ForwardedRef<CrudSelectDispatch<DataT>>, controlName?: string) => UseCrudSelectResult<M, DataT>;
 export default useCrudSelect;

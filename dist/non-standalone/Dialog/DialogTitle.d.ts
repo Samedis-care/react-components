@@ -5,12 +5,6 @@ import React from "react";
  */
 export interface DialogTitleProps {
     /**
-     * Element id of the heading. It replaces the id that MUI's `Dialog` points
-     * `aria-labelledby` at, so give the `Dialog` the same value as
-     * `aria-labelledby`.
-     */
-    id?: string;
-    /**
      * The title. It is the content of the heading (an `h2`) that names the
      * dialog. A title too long for one line wraps onto more lines, like MUI's
      * `DialogTitle`, and a word too long for a line breaks where it has to.
@@ -43,10 +37,11 @@ export interface DialogTitleProps {
      * DialogTitle does not name the dialog. Name it another way, as an MUI
      * `Dialog` without `DialogTitle`: `aria-labelledby` on the `Dialog`
      * pointing at a heading in its content, or an `aria-label` on its paper
-     * (`slotProps.paper`). The title row is positioned absolutely at the top
-     * right (padding `theme.spacing(1)`), so only the close button shows, over
-     * the dialog content. Children are still rendered there, not as a heading
-     * (pass none, or an icon). Default false.
+     * (`slotProps.paper`). The title row then shows `action` and the close
+     * button at the top right (padding `theme.spacing(1)`), and the dialog
+     * content starts below them, as below a title. Children are still rendered
+     * there, at the start of the row, not as a heading (pass none, or an icon).
+     * Default false.
      */
     noTitle?: boolean;
     /**
@@ -71,9 +66,12 @@ export type DialogTitleClassKey = "root" | "textWrapper" | "text" | "controls" |
  * Title row for an MUI `Dialog`: a heading with the title, optional controls
  * (`action`) and an optional close (X) button next to it. Place it inside the
  * `Dialog`: the heading is MUI's `DialogTitle`, so it names the dialog, and
- * the controls and the close button are not part of that name. With `noTitle`
- * there is no heading, only the controls and the close button, and the dialog
- * needs a name from elsewhere.
+ * the controls and the close button are not part of that name. The heading
+ * gets the id that the `Dialog` points `aria-labelledby` at: to give it an id
+ * of your own, e.g. to refer to the title from elsewhere, pass that id as
+ * `aria-labelledby` to the `Dialog`. With `noTitle` there is no heading, only
+ * the controls and the close button, and the dialog needs a name from
+ * elsewhere.
  * Theme: `CcDialogTitle` (slots `root`, `textWrapper`, `text`, `controls`,
  * `action`, `closeButton`).
  */

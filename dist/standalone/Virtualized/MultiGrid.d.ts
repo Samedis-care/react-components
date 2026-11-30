@@ -52,9 +52,40 @@ export interface MultiGridProps {
      *
      * All four panes call it as a function, so its hooks belong to the pane's
      * own cell component, which react-window memoizes.
+     *
+     * Cells are rendered only while they are in or near the visible part of
+     * the grid. When scrolling (or any other change) unrenders the element that
+     * has the keyboard focus, e.g. a row's checkbox, the focus moves to the
+     * grid's tab stop (the scrolling pane, or the header pane while there are no
+     * data rows) without scrolling, instead of falling to the page.
      */
     children: (props: CellComponentProps) => React.ReactElement;
+    /**
+     * Rendered without props in place of the scrolling pane while there are no
+     * data rows (`rowCount <= fixedRowCount`), e.g. for the loading, error and
+     * "no data" states. It is rendered as a component type, so a new function
+     * remounts it: define it at module level or memoize it.
+     *
+     * It is rendered into a polite status region (`role="status"`) that is in
+     * the grid all along, empty while there are data rows, so screen readers
+     * announce the placeholder when it appears (e.g. a filter that matches
+     * nothing removes the last data row) and each time it changes (e.g. from
+     * "Loading…" to "No data"). A placeholder that is there when the grid
+     * mounts is part of the page as it loads and is not announced. A
+     * placeholder with a control in it (its label would be read as part of the
+     * message) or a live region of its own needs `disableNoContentStatus`.
+     */
     noContentRenderer: React.ComponentType;
+    /**
+     * Renders the `noContentRenderer` placeholder into a plain element instead
+     * of a status region. Set it when the placeholder announces its states
+     * itself, with live regions of its own (`role="status"` or `"alert"`, a
+     * `Loader`), or holds a control, such as a "Clear filters" button: nested
+     * live regions are read twice, and a control's label would be read as part
+     * of the message. DataGrid sets it.
+     * @default false
+     */
+    disableNoContentStatus?: boolean;
     /**
      * Accessible name for the scrolling pane, which is a tab stop
      * (arrow keys, page up/down and home/end scroll it once focused)

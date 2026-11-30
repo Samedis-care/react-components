@@ -95,13 +95,16 @@ export interface IRoutedMenuItemDefinition extends Omit<IMenuItemDefinition, "on
      */
     end?: boolean;
     /**
-     * Keeps the group expanded on every page
+     * Expands the group from the start, whatever the page
      *
-     * Default `false`: RoutedMenu expands a group by itself while the
-     * highlighted entry of the current URL is inside it (not for an entry the
-     * menu hides, see `route`). With `true` the group is expanded on the
-     * other pages too. While a group is expanded this way, a click on it does
-     * not collapse it (MenuBase). No effect on an entry without children.
+     * Default `false`: RoutedMenu expands a group by itself when the
+     * highlighted entry of the current URL is inside it, on the first page and
+     * after each navigation to another entry inside it (not for an entry the
+     * menu hides, see `route`). With `true` the group is also expanded when
+     * the menu mounts on a page outside it. Either way a click collapses the
+     * group as any other group, and it stays collapsed until the next
+     * navigation to an entry inside it. No effect on an entry without
+     * children.
      */
     forceExpand?: boolean;
     /**
@@ -150,11 +153,14 @@ export interface IRoutedMenuEntry extends Omit<IRoutedMenuItemDefinition, "onCli
      */
     onAuxClick: React.MouseEventHandler;
     /**
-     * Keep the group expanded: `true` for the groups above the entry of the
-     * current URL (`containsCurrent`) while the menu shows that entry, and for
-     * an entry whose definition sets `forceExpand`. MenuBase keeps such a group
-     * expanded; a menu rendered by the app does the same, or ignores it for
-     * groups that open as a popup.
+     * Expand the group: `true` for the groups above the entry of the current
+     * URL (`containsCurrent`) while the menu shows that entry, and for an entry
+     * whose definition sets `forceExpand`. MenuBase expands such a group when
+     * the flag turns on (also on its first render) and, while it is on,
+     * whenever the entry of the current URL changes to another one inside the
+     * group (`containsCurrent` with a new `controlledState` id); a click still
+     * collapses it. A menu rendered by the app does the same, or ignores it
+     * for groups that open as a popup.
      */
     forceExpand: boolean;
     /**
@@ -242,8 +248,8 @@ export interface UseRoutedMenuLogicResult {
  *   new tab with a modified or middle click, copy its address.
  * - without `href` (an action) as a button with its `onClick`.
  * - a group as a button that shows and hides its children, with
- *   `aria-expanded` from the menu's own state, kept expanded while
- *   `forceExpand` is set.
+ *   `aria-expanded` from the menu's own state, expanded as IRoutedMenuEntry's
+ *   `forceExpand` says and collapsed by a click all the same.
  *
  * Entries rendered as buttons that call `onClick` work too: a Ctrl, Meta or
  * Shift click and a middle click open `href` in a new tab.

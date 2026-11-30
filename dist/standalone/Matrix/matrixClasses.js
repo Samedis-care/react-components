@@ -20,6 +20,10 @@ export const matrixClasses = {
     addHintHalf: "CcMatrixGrid-addHintHalf",
     /** cell is part of the range the pointer is sweeping */
     cellSelected: "CcMatrixGrid-cellSelected",
+    /** the first cell of that range (its inline start): framed on that side */
+    cellRangeStart: "CcMatrixGrid-cellRangeStart",
+    /** the last cell of that range (its inline end): framed on that side */
+    cellRangeEnd: "CcMatrixGrid-cellRangeEnd",
     /** a range may start on (or run through) this cell */
     cellSelectable: "CcMatrixGrid-cellSelectable",
     /** the row header is one tap target (touch mode) */
@@ -60,6 +64,8 @@ export const matrixVars = {
     currentLabelColor: "--cc-matrix-current-label-color",
     /** label color of the "accent" column header, readable on its tint */
     accentLabelColor: "--cc-matrix-accent-label-color",
+    /** color of the frame around the range the pointer is sweeping */
+    selectionColor: "--cc-matrix-selection-color",
     tileBackground: "--cc-matrix-tile-bg",
     tileForeground: "--cc-matrix-tile-fg",
     tileBackgroundA: "--cc-matrix-tile-bg-a",
@@ -70,6 +76,12 @@ export const matrixVars = {
     tileSecondaryFontSize: "--cc-matrix-tile-secondary-font-size",
     /** the scale an entry's content is drawn at to fit the entry; unset: 1 */
     tileFit: "--cc-matrix-tile-fit",
+    /**
+     * fill of an aggregate row's badges: warning.main, darkened (behind dark
+     * text: lightened) until the badge's text has 4.5:1 on it; set on each
+     * aggregate row
+     */
+    badgeBackground: "--cc-matrix-badge-bg",
 };
 /** `var(--x)`, for use inside a styled() slot. */
 export const cssVar = (name) => `var(${name})`;

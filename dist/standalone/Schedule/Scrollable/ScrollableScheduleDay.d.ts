@@ -10,9 +10,10 @@ export interface ScrollableScheduleDayProps {
     moment: Moment;
     /**
      * Marks the row as today's: the root gets the class
-     * `CcScrollableScheduleDay-today` and `aria-current="date"`. By default
-     * the row then has a bar in the primary color on its left edge and its
-     * date label is bold. Default false
+     * `CcScrollableScheduleDay-today` and `aria-current="date"`, and it can
+     * take the focus (`tabIndex` -1), which ScrollableSchedule's date button
+     * moves to it. By default the row then has a bar in the primary color on
+     * its left edge and its date label is bold. Default false
      */
     today?: boolean;
     /**

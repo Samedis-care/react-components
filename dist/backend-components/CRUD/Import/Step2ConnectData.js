@@ -166,10 +166,10 @@ const Step2ConnectData = (props) => {
     const { t } = useCCTranslations();
     const { columns, handleConversionScriptChange } = useImportStep2Logic(props);
     const idPrefix = useId();
-    return (_jsxs(Grid, { container: true, spacing: 2, children: [_jsxs(Grid, { size: 6, children: [_jsx(Box, { sx: { mb: 2 }, children: _jsx(Typography, { variant: "h5", children: t("backend-components.crud.import.source_fields") }) }), _jsxs(Table, { children: [_jsx(TableHead, { children: _jsxs(TableRow, { children: [_jsx(TableCell, { children: t("backend-components.crud.import.source_field") }), _jsx(TableCell, { children: t("backend-components.crud.import.source_field_type") })] }) }), _jsx(TableBody, { children: columns.map((column) => {
+    return (_jsxs(Grid, { container: true, spacing: 2, children: [_jsxs(Grid, { size: 6, children: [_jsx(Box, { sx: { mb: 2 }, children: _jsx(Typography, { variant: "h5", component: "h3", children: t("backend-components.crud.import.source_fields") }) }), _jsxs(Table, { children: [_jsx(TableHead, { children: _jsxs(TableRow, { children: [_jsx(TableCell, { children: t("backend-components.crud.import.source_field") }), _jsx(TableCell, { children: t("backend-components.crud.import.source_field_type") })] }) }), _jsx(TableBody, { children: columns.map((column) => {
                                     const dataTypes = uniqueArray(state.data.map((record) => typeof record[column])).sort();
                                     return (_jsxs(TableRow, { children: [_jsx(MonoTableCell, { children: `record["${column}"]` }), _jsx(TableCell, { children: dataTypes.join(", ") })] }, column));
-                                }) })] })] }), _jsxs(Grid, { size: 6, children: [_jsx(Box, { sx: { mb: 2 }, children: _jsx(Typography, { variant: "h5", children: t("backend-components.crud.import.destination_fields") }) }), _jsx(Grid, { container: true, spacing: 2, children: Object.entries(model.fields)
+                                }) })] })] }), _jsxs(Grid, { size: 6, children: [_jsx(Box, { sx: { mb: 2 }, children: _jsx(Typography, { variant: "h5", component: "h3", children: t("backend-components.crud.import.destination_fields") }) }), _jsx(Grid, { container: true, spacing: 2, children: Object.entries(model.fields)
                             .filter(([name, field]) => isFieldImportable(name, field))
                             .map(([name, field], index) => {
                             const convScript = state.conversionScripts[name];

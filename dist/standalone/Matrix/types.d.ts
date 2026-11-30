@@ -98,9 +98,11 @@ export interface MatrixExtraRow {
      */
     getCellLabel?: (columnKey: string) => string;
     /**
-     * What to show per column, keyed by column key. An entry that is missing or
-     * null renders no badge — with onCellClick set, the cell then shows the same
-     * "add" hint on hover that an empty selectable cell does.
+     * What to show per column, keyed by column key. An entry that is missing,
+     * null, undefined, false, true or "" renders no badge, as React renders
+     * nothing for it either, so `count > 0 && count` leaves the columns without
+     * a count blank — with onCellClick set, the cell then shows the same "add"
+     * hint on hover that an empty selectable cell does.
      * @remarks Zero is a value, not a blank: a badge of 0 renders as a badge.
      */
     badges?: Record<string, React.ReactNode>;

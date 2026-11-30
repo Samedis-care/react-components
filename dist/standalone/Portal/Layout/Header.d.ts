@@ -26,6 +26,9 @@ export interface PortalLayoutHeaderProps {
     drawerId: string;
     /**
      * The actual user-specified contents to display
+     *
+     * The layout's `headerContent`. Falsy when the header is rendered only for
+     * the burger (mobile view with a menu, without `headerContent`).
      */
     contents: React.ReactNode;
     /**

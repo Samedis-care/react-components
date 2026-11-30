@@ -4,7 +4,7 @@ import { styled, useThemeProps } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 import useIsTouchOnly from "../../utils/useIsTouchOnly";
 import { cssVar, matrixVars } from "./matrixClasses";
-import { cellBorders, columnLabelColorVars } from "./matrixTints";
+import { cellBorders, columnLabelColorVars, selectionColorVars, } from "./matrixTints";
 import { defaultIsCellOccupied, defaultIsCellSelectable, isCellSelectableIn, MatrixConfigContext, } from "./MatrixGridContext";
 import { MatrixInteractionContext, MatrixInteractionStore, } from "./MatrixInteractionContext";
 import MatrixColumnHeader from "./MatrixColumnHeader";
@@ -22,6 +22,7 @@ export const MatrixGridScroller = styled("div", {
     borderRadius: theme.shape.borderRadius,
     backgroundColor: theme.palette.background.paper,
     ...columnLabelColorVars(theme),
+    ...selectionColorVars(theme),
 }));
 export const MatrixGridRoot = styled("div", {
     name: "CcMatrixGrid",

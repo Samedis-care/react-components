@@ -1,7 +1,25 @@
 import React from "react";
 import { TextFieldProps } from "@mui/material";
 export type MultiLanguageInputSupportedLanguages = "aa" | "ab" | "ae" | "af" | "ak" | "am" | "an" | "ar" | "as" | "av" | "ay" | "az" | "ba" | "be" | "bg" | "bi" | "bm" | "bn" | "bo" | "br" | "bs" | "ca" | "ce" | "ch" | "co" | "cr" | "cs" | "cu" | "cv" | "cy" | "da" | "de" | "dv" | "dz" | "ee" | "el" | "en" | "eo" | "es" | "et" | "eu" | "fa" | "ff" | "fi" | "fj" | "fo" | "fr" | "fy" | "ga" | "gd" | "gl" | "gn" | "gu" | "gv" | "ha" | "he" | "hi" | "ho" | "hr" | "ht" | "hu" | "hy" | "hz" | "ia" | "id" | "ie" | "ig" | "ii" | "ik" | "io" | "is" | "it" | "iu" | "ja" | "jv" | "ka" | "kg" | "ki" | "kj" | "kk" | "kl" | "km" | "kn" | "ko" | "kr" | "ks" | "ku" | "kv" | "kw" | "ky" | "la" | "lb" | "lg" | "li" | "ln" | "lo" | "lt" | "lu" | "lv" | "mg" | "mh" | "mi" | "mk" | "ml" | "mn" | "mr" | "ms" | "mt" | "my" | "na" | "nb" | "nd" | "ne" | "ng" | "nl" | "nn" | "no" | "nr" | "nv" | "ny" | "oc" | "oj" | "om" | "or" | "os" | "pa" | "pi" | "pl" | "ps" | "pt" | "qu" | "rm" | "rn" | "ro" | "ru" | "rw" | "sa" | "sc" | "sd" | "se" | "sg" | "sh" | "si" | "sk" | "sl" | "sm" | "sn" | "so" | "sq" | "sr" | "ss" | "st" | "su" | "sv" | "sw" | "ta" | "te" | "tg" | "th" | "ti" | "tk" | "tl" | "tn" | "to" | "tr" | "ts" | "tt" | "tw" | "ty" | "ug" | "uk" | "ur" | "uz" | "ve" | "vi" | "vo" | "wa" | "wo" | "xh" | "yi" | "yo" | "za" | "zh" | "zu";
-export type MultiLanguageInputProps = Omit<TextFieldProps, "value" | "onChange" | "onBlur" | "InputProps" | "label" | "name" | "required" | "fullWidth"> & {
+/**
+ * Props of {@link MultiLanguageInput}.
+ *
+ * Every entry of `slotProps` (`root`, `input`, `inputLabel`, `htmlInput`,
+ * `formHelperText`, `select`), as an object or a function, reaches every
+ * language field's `TextField`. Three of them are extended: `input` gets the
+ * language code before the caller's start adornment and, on the default
+ * language's field, the translate button after the caller's end adornment;
+ * `htmlInput` gets the `aria-label` that names a field without a visible label
+ * after its language (see `label`), in place of one given there; `inputLabel`
+ * gets `shrink: true` in multiline mode.
+ *
+ * An `id` given in `root`, `input` or `htmlInput` stays on the default
+ * language's field; the other languages' fields get it followed by their
+ * language, as with `id`. `formHelperText` applies to the one helper text (see
+ * `helperText`), and an `aria-describedby` in `htmlInput` describes every field
+ * after the helper text.
+ */
+export type MultiLanguageInputProps = Omit<TextFieldProps, "value" | "onChange" | "onBlur" | "InputProps" | "label" | "name" | "required" | "fullWidth" | "id" | "helperText" | "inputRef"> & {
     /**
      * The languages that can be edited: the default language first, then the
      * others in this order. The default language is `defaultLanguage` when it is
@@ -76,6 +94,31 @@ export type MultiLanguageInputProps = Omit<TextFieldProps, "value" | "onChange" 
      */
     name?: string;
     /**
+     * The id of the default language's input (in multiline mode, of the
+     * textarea), which the label points to. The other languages' inputs get the
+     * id followed by their language, e.g. `title-de` next to `title`, and the
+     * helper text gets the id followed by `-helper-text`. Without an id, one is
+     * generated.
+     * @default undefined
+     */
+    id?: string;
+    /**
+     * Text below the fields, e.g. a hint on the expected text. Shown once,
+     * under the last language field shown: in single-line mode under the other
+     * languages' fields while they are shown, otherwise under the default
+     * language's field; in multiline mode under the textarea. It describes
+     * every language field (`aria-describedby`).
+     * @default undefined
+     */
+    helperText?: React.ReactNode;
+    /**
+     * Ref to the default language's `<input>` (in multiline mode, to the
+     * `<textarea>`, whichever language it edits). The other languages' inputs
+     * get no ref.
+     * @default undefined
+     */
+    inputRef?: TextFieldProps["inputRef"];
+    /**
      * Marks the default language's field as required: an asterisk after the
      * label and the native `required` attribute (in multiline mode while the
      * default language is shown). Display only, like MUI's `required`: nothing
@@ -105,20 +148,19 @@ export type MultiLanguageInputProps = Omit<TextFieldProps, "value" | "onChange" 
     dirty?: boolean;
 };
 /**
- * The `ownerState` of the `languageLabel` theme slot (a language button below
- * a multiline field).
- */
-export interface MultiLanguageInputLanguageLabelOwnerState {
-    /** The button's language is the one the textarea edits (pressed) */
-    active: boolean;
-}
-/**
- * Theme slots of `CcMultiLanguageInput`:
+ * Theme slots of `CcMultiLanguageInput`, the keys of
+ * `components.CcMultiLanguageInput.styleOverrides`:
  * - `languageSwitcher`: the group of language buttons below a multiline field
  *   (a `ToggleButtonGroup`);
- * - `languageLabel`: one language button of that group (a `ToggleButton`,
- *   gets {@link MultiLanguageInputLanguageLabelOwnerState});
+ * - `languageLabel`: one language button of that group (a `ToggleButton`).
+ *   The pressed one, whose language the textarea edits, has MUI's
+ *   `Mui-selected` class and `aria-pressed="true"`, so
+ *   `languageLabel: { "&.Mui-selected": { … } }` styles it;
  * - `languageLabelInputAdornment`: the code adornment of a single-line field.
+ *
+ * No slot receives an `ownerState`: MUI calls a function override while it
+ * styles each of the slots, with the theme. There is no root slot, so the
+ * theme takes no `variants`.
  */
 export type MultiLanguageInputClassKey = "languageSwitcher" | "languageLabel" | "languageLabelInputAdornment";
 declare const _default: React.MemoExoticComponent<(inProps: MultiLanguageInputProps) => React.JSX.Element>;

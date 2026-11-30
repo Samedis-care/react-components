@@ -39,6 +39,11 @@ export interface ImageDialogEntryProps extends Pick<MultiImageProps, "previewSiz
      */
     onDelete?: MultiImageProps["onDelete"];
     /**
+     * Ref for the Remove button (not rendered for a readOnly image), with which MultiImage
+     * moves the keyboard focus on when the button goes away with its image
+     */
+    removeButtonRef?: React.Ref<HTMLButtonElement>;
+    /**
      * Custom CSS class to apply to root
      */
     className?: string;

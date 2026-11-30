@@ -10,6 +10,9 @@ import getLinkProtocol from "../../../../../utils/internal/getLinkProtocol";
  *          window and no referrer, and closes the menu. A Blob link is opened
  *          through an object URL; a link with a scheme that does not count as a
  *          link (e.g. `javascript:`) is no link.
+ *
+ *          A part of FilesGridMenu, not exported from the package root.
+ * @internal
  */
 const FilesGridMenuItem = React.forwardRef(function FilesGridMenuItem(props, ref) {
     const { file } = props.file;

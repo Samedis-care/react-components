@@ -16,6 +16,10 @@ export interface CrudFormProps {
      * Open view
      * @param id The ID of the record or special values for special views
      * @param forceRefresh force refresh data grid?
+     * @remarks Another view gets a fresh record page (a new Form), also when
+     *          several switches happen in one go, e.g. `await submit();
+     *          open("new")` on the create form gives an empty create form.
+     *          Opening the view already shown keeps the page as it is.
      * @see CrudSpecialIds
      */
     open: (id: "import" | "devimport" | "new" | string, forceRefresh?: boolean) => void;
@@ -35,14 +39,16 @@ export interface CrudProps<M extends ModelUnknown> {
     /**
      * The properties to pass to form
      * @remarks `onSubmit` is wrapped. After a successful save of the create form,
-     *          CRUD first moves on to the saved record, if the create form is
+     *          CRUD first moves on to the saved record, if that create form is
      *          still shown then: routed, it replaces `<url>/new…` with
      *          `<url>/<id>…` (the location when the save finishes, so a tab
      *          opened meanwhile stays open); with disableRouting, the "new" view
-     *          becomes the saved id. A user who left the create form while it
-     *          saved (another record, the list, another page, a closed view)
-     *          stays there. Then CRUD reloads the grid and awaits this onSubmit,
-     *          also when the user has left.
+     *          becomes the saved id. The record page keeps its Form for this
+     *          move; every other view switch gives it a fresh one. A user who
+     *          left the create form while it saved (another record, the list,
+     *          another page, a closed view) stays there, also in a create form
+     *          opened again meanwhile. Then CRUD reloads the grid and awaits this
+     *          onSubmit, also when the user has left.
      */
     formProps: Omit<FormProps<M, CrudFormProps>, "id" | "model" | "children" | "customProps" | "disableRouting" | "readOnly" | "readOnlyReason"> & {
         /**
@@ -105,8 +111,14 @@ export interface CrudProps<M extends ModelUnknown> {
      */
     deletePermissionHint?: string;
     /**
-     * The view permission (shows form in read-only mode if edit permission is not present)
-     * Set to `false` to only show the form page if edit permissions are present
+     * Viewing records: a record page needs readPermission or editPermission, and shows
+     * read-only without editPermission; the grid's Edit is then "View" (eye icon). Set it
+     * to `false` to show records only to users with editPermission.
+     * Users with neither get no Edit or View in the grid, and a record they open anyway
+     * (by URL, initialView, openView or the page's open) shows forbiddenPage (without one,
+     * the record page read-only). The one exception is the record the create form has just
+     * saved: it stays shown, read-only, until the next view switch, also to a user with
+     * newPermission only.
      */
     readPermission: Permission;
     /**
@@ -114,17 +126,25 @@ export interface CrudProps<M extends ModelUnknown> {
      */
     editPermission: Permission;
     /**
-     * Hint as to why edit permissions are not granted
+     * For users without editPermission: the text of a record page's read-only reason
+     * (Save's tooltip and accessible description), also on the record the create form
+     * has just saved. Without it the reason has no text, and DefaultFormPage shows only
+     * Back. The create form uses newPermissionHint instead.
      */
     editPermissionHint?: string;
     /**
      * Creating records: the grid's New (see gridProps.onAddNew), the "new"
-     * view and the importer
+     * view and the importer. A user without it who opens "new" anyway (by URL,
+     * initialView, openView or the page's open) gets forbiddenPage (without one,
+     * a read-only create form).
      */
     newPermission: Permission;
     /**
      * For users without newPermission: the grid shows a disabled New with this
-     * text as its tooltip. Without it they get no New. Users with
+     * text as its tooltip, and the read-only create form they get without
+     * forbiddenPage (see newPermission) has it as the text of its read-only reason
+     * (Save's tooltip and accessible description). Without it they get no New, and
+     * that reason has no text, so DefaultFormPage shows only Back. Users with
      * newPermission never see it.
      */
     newPermissionHint?: string;
@@ -146,12 +166,14 @@ export interface CrudProps<M extends ModelUnknown> {
      */
     initialView?: string | null;
     /**
-     * Forbidden page to show if the user navigated to a URL he has no permissions for,
-     * and for an import view ("import" or "devimport", also with disableRouting) that is
-     * not enabled (enableUserImport, enableDevImport) or that the user may not import in
-     * (see enableUserImport)
-     * If not set: Shows edit form in read-only mode and an enabled import view to every
-     * user; an import view that is not enabled shows nothing
+     * Shown instead of a view the user may not open, routed or with disableRouting: a
+     * record without readPermission and editPermission (see readPermission for the record
+     * the create form has just saved), "new" without newPermission, and an import view
+     * ("import" or "devimport") that is not enabled (enableUserImport, enableDevImport) or
+     * that the user may not import in (see enableUserImport)
+     * If not set: such a record or "new" shows its record page read-only, an enabled
+     * import view shows to every user, and an import view that is not enabled shows
+     * nothing
      */
     forbiddenPage?: React.ComponentType;
     /**
@@ -224,7 +246,7 @@ export interface CRUDGridVisibilityWrapperOwnerState {
 export type CrudClassKey = "gridWrapper" | "view";
 export interface CrudDispatch {
     /**
-     * Force-refreshes the grid
+     * Force-refreshes the grid: every call reloads it, also several in a row
      */
     refreshGrid: () => void;
     /**
@@ -233,7 +255,7 @@ export interface CrudDispatch {
      */
     showOverview: (forceRefresh?: boolean) => void;
     /**
-     * Open view
+     * Open view; a fresh record page for another view, see CrudFormProps.open
      * @param id ID to open
      * @param forceRefresh force refresh grid, default false
      */
@@ -254,6 +276,11 @@ export type CrudType = <M extends ModelUnknown>(props: CrudProps<M> & React.RefA
  * A model's list (BackendDataGrid) with a record page (a Form whose page component is
  * `children`) and an importer, each a view of its own: routed (the default) at the
  * Route's url and below it, with disableRouting in component state.
+ *
+ * Every view switch gives the record page a fresh Form: to another record, "new", the
+ * list or an importer, from code or by a navigation, also several in one go. The one
+ * exception is the move of the create form to the record it has just saved, which keeps
+ * the Form (see CrudProps.formProps).
  *
  * The keyboard focus follows a view switch. When a record page (also "new") or the
  * importer opens and the focus was in the list, which is hidden then, or fell to the page,

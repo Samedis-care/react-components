@@ -8,12 +8,13 @@ import type { DefaultFormPageProps } from "./DefaultFormPage";
  * in MUI's grey for a contained button without a palette color (`grey[300]` in the light palette,
  * `grey[800]` in the dark one) with the palette's contrast text for that grey, and under a
  * pointer in MUI's hover grey for such a button (`grey.A100`, `grey[700]`); a disabled one
- * (e.g. during a save) looks like every disabled ActionButton, like Save next to it. Restyle it
- * through `CcDefaultFormPageButtons.styleOverrides.backButton` with the selector
+ * (e.g. during a save) looks like every disabled ActionButton, like Save next to it. With CSS
+ * theme variables, the greys are those of the active color scheme. Restyle it through
+ * `CcDefaultFormPageButtons.styleOverrides.backButton` with the selector
  * `&.${BackButtonDefaultColorClass}:not(.Mui-disabled)`, which keeps that disabled look, and set
  * `color` together with `backgroundColor` there, or the text keeps the contrast color of the grey.
- * That rule replaces the hover grey as well, so the button keeps its fill under a pointer; give it
- * a hover fill of its own with `&:hover` inside the rule.
+ * That rule applies in every color scheme and replaces the hover grey as well, so the button keeps
+ * its fill under a pointer; give it a hover fill of its own with `&:hover` inside the rule.
  */
 export declare const BackButtonDefaultColorClass = "CcDefaultFormPageButtons-backButtonDefaultColor";
 /**

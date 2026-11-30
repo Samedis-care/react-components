@@ -160,7 +160,7 @@ inProps) => {
         props: inProps,
         name: "CcBaseSelector",
     });
-    const { variant, refreshToken, onSelect, multiple, selected, label, disabled, required, error, warning, dirty, autoFocus, disableSearch, placeholder, autocompleteId, addNewLabel, onLoad, onAddNew, additionalOptions, enableIcons, noOptionsText, loadingText, startTypingToSearchText, disableTruncationNotice, truncatedLabel, openText, closeText, clearText, disableClearable, openInfo, grouped, noGroupLabel, disableGroupSorting, groupSorter, switchLabel, lru, startAdornment, endAdornment, endAdornmentLeft, forceQuery, defaultQuery, freeSolo, getIdOfData, filterIds, textFieldClasses, textFieldInputClasses, iconSize, classes, className, } = props;
+    const { variant, refreshToken, onSelect, multiple, selected, label, disabled, required, error, warning, dirty, busy, autoFocus, disableSearch, placeholder, autocompleteId, addNewLabel, onLoad, onAddNew, additionalOptions, enableIcons, noOptionsText, loadingText, startTypingToSearchText, disableTruncationNotice, truncatedLabel, openText, closeText, clearText, disableClearable, openInfo, grouped, noGroupLabel, disableGroupSorting, groupSorter, switchLabel, lru, startAdornment, endAdornment, endAdornmentLeft, forceQuery, defaultQuery, freeSolo, getIdOfData, filterIds, textFieldClasses, textFieldInputClasses, iconSize, classes, className, } = props;
     const getIdDefault = useCallback((data) => data.value, []);
     const getId = getIdOfData ?? getIdDefault;
     // the label sits outside the text field, so it is tied to the input by id, the way
@@ -594,6 +594,7 @@ inProps) => {
                             return (_jsx(TextFieldWithHelp, { variant: variant ?? "outlined", ...otherParams, classes: textFieldClasses, slotProps: {
                                     htmlInput: {
                                         ...paramSlotProps.htmlInput,
+                                        "aria-busy": busy || undefined,
                                         readOnly: disableSearch,
                                         title: selected && !multiple
                                             ? (selected.titleTooltip ?? getStringLabel(selected))

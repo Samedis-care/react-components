@@ -53,24 +53,31 @@ const StyledButton = styled(Button, {
     slot: "button",
     // the only slot, so the theme's variants apply to it as to a root
     skipVariantsResolver: false,
-})(({ theme, ownerState: { small, color }, }) => {
+})(({ theme, variant, ownerState: { small, color }, }) => {
     const { primary } = theme.palette;
     const primaryFill = readableFill(primary.main, primary.contrastText);
+    // ActionButton's own fills only paint a contained button: outlined and text
+    // look like MUI's. Gated here, not by a nested `.MuiButton-contained`
+    // selector: emotion emits nested rules after all plain declarations, so the
+    // resting fill and text would then beat a backgroundColor or color from the
+    // theme, styled() or sx
+    const contained = variant === "contained";
+    const ownFill = contained && !color;
     return {
-        backgroundColor: color ? undefined : primaryFill,
-        color: color ? undefined : primary.contrastText,
+        backgroundColor: ownFill ? primaryFill : undefined,
+        color: ownFill ? primary.contrastText : undefined,
         textTransform: "unset",
         // the icon of a small button sits in its middle, also when fullWidth
         // stretches it
         justifyContent: small ? "center" : "flex-start",
         "&:hover": {
-            backgroundColor: color
-                ? undefined
-                : readableFill(`rgba(${combineColors(primaryFill, theme.palette.action.hover).join()})`, primary.contrastText),
+            backgroundColor: ownFill
+                ? readableFill(`rgba(${combineColors(primaryFill, theme.palette.action.hover).join()})`, primary.contrastText)
+                : undefined,
         },
         ...(color && readableColorFills(theme)),
         "&.Mui-disabled": {
-            backgroundColor: theme.palette.action.disabled,
+            backgroundColor: contained ? theme.palette.action.disabled : undefined,
         },
         // outside the button: drawn on its own fill, the ring would not show
         "&.Mui-focusVisible": focusRing(theme, 2),
@@ -84,9 +91,6 @@ const StyledButton = styled(Button, {
         },
         "&.MuiButton-outlined": {
             borderRadius: theme.shape.borderRadius,
-            "&.Mui-disabled": {
-                color: theme.palette.background.paper,
-            },
             paddingLeft: small ? theme.spacing(3) : undefined,
             paddingRight: small ? theme.spacing(3) : undefined,
         },
@@ -94,6 +98,12 @@ const StyledButton = styled(Button, {
             borderRadius: theme.shape.borderRadius,
             "&.Mui-disabled": {
                 color: theme.palette.background.paper,
+            },
+            // MUI hides the label and icon under its centred loading spinner (a
+            // loading button is disabled) with a rule less specific than the
+            // disabled color above, so the rule is repeated here, after it
+            [`&.${buttonClasses.loadingPositionCenter}`]: {
+                color: "transparent",
             },
             paddingLeft: small ? theme.spacing(3) : undefined,
             paddingRight: small ? theme.spacing(3) : undefined,
@@ -115,7 +125,9 @@ const StyledButton = styled(Button, {
 });
 /**
  * The main call to action of a form or page: a contained MUI `Button` without
- * elevation, full width by default.
+ * elevation, full width by default. With `variant="outlined"` or `"text"` it
+ * is MUI's outlined or text `Button` instead, in `palette.primary` or
+ * `color`; the fills and the disabled look below are the contained button's.
  *
  * Without `color` it is painted in `palette.primary`. Recolor it with `color`,
  * or for every ActionButton with `components.CcActionButton.defaultProps.color`
@@ -131,12 +143,13 @@ const StyledButton = styled(Button, {
  * Disabled, it is filled with `palette.action.disabled` and its label and
  * icon are `background.paper`, with or without `color`. A theme gives
  * disabled ActionButtons a fill of its own with `&.Mui-disabled` in
- * `styleOverrides.button`.
+ * `styleOverrides.button`. While `loading`, which disables it too, MUI's
+ * spinner hides the label and the icon, as on MUI's `Button`.
  */
 const ActionButton = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcActionButton" });
-    const { icon, fullWidth, small, children, ...otherProps } = props;
-    const renderButton = () => (_jsx(StyledButton, { variant: "contained", disableElevation: true, fullWidth: fullWidth ?? !small, startIcon: icon, ownerState: { small: Boolean(small), color: Boolean(otherProps.color) }, "aria-label": undefined, "aria-labelledby": undefined, ...otherProps, children: small ? (_jsx("span", { className: HIDDEN_LABEL_CLASS, children: children })) : (_jsx(Box, { children: children })) }));
+    const { icon, fullWidth, small, children, variant = "contained", ...otherProps } = props;
+    const renderButton = () => (_jsx(StyledButton, { variant: variant, disableElevation: true, fullWidth: fullWidth ?? !small, startIcon: icon, ownerState: { small: Boolean(small), color: Boolean(otherProps.color) }, "aria-label": undefined, "aria-labelledby": undefined, ...otherProps, children: small ? (_jsx("span", { className: HIDDEN_LABEL_CLASS, children: children })) : (_jsx(Box, { children: children })) }));
     if (props.disabled || !small)
         return renderButton();
     return _jsx(Tooltip, { title: _jsx("span", { children: children }), children: renderButton() });

@@ -1,20 +1,39 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Alert, alertClasses, AlertTitle, buttonBaseClasses, Portal, Snackbar, styled, useMediaQuery, useTheme, useThemeProps, } from "@mui/material";
+import { useForkRef } from "@mui/material/utils";
 import combineClassNames from "../../utils/combineClassNames";
 import focusRing from "../../utils/internal/focusRing";
 import readableFill from "../../utils/internal/readableFill";
 import useLiveRegionText from "../../utils/internal/useLiveRegionText";
+import visuallyHidden from "../../utils/internal/visuallyHidden";
 import useCCTranslations from "../../utils/useCCTranslations";
+/**
+ * How long a toast of each severity stays without a duration of its own or
+ * from the theme. Errors and warnings stay until they are closed, so keyboard
+ * and screen reader users can still get to them and read them; success and
+ * info close by themselves, after screen readers have announced them
+ */
 const DEFAULT_AUTO_HIDE_DURATIONS = {
     success: 4000,
     info: 4000,
-    warning: 6000,
-    error: 6000,
+    warning: null,
+    error: null,
 };
 const DEFAULT_ANCHOR_ORIGIN = {
     vertical: "bottom",
     horizontal: "right",
+};
+/**
+ * The translation key of each severity's name, which screen readers read before
+ * the toast's text. The translation carries the separator ("Error:"), so a
+ * locale can set it
+ */
+const SEVERITY_NAME_KEYS = {
+    success: "standalone.toast.severity.success",
+    info: "standalone.toast.severity.info",
+    warning: "standalone.toast.severity.warning",
+    error: "standalone.toast.severity.error",
 };
 const COLOR_CLASSES = {
     success: alertClasses.colorSuccess,
@@ -70,15 +89,25 @@ const ToastAlert = styled(Alert, { name: "CcToast", slot: "alert" })(({ theme })
     [`& .${alertClasses.action} .${buttonBaseClasses.focusVisible}`]: focusRing(theme, 2, "currentColor"),
     ...readableFilledFills(theme),
 }));
+/**
+ * The severity in front of the title and message. It is only read out and
+ * visually hidden (`severityName` slot): screen readers announce "Error: Not
+ * saved.", where the icon and the color would be the only sign of the
+ * severity.
+ */
+const SeverityName = styled("span", {
+    name: "CcToast",
+    slot: "severityName",
+})(visuallyHidden);
 const ToastRaw = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcToast" });
     const { open, severity = "info", title, message, autoHideDuration, autoHideDurations, anchorOrigin = DEFAULT_ANCHOR_ORIGIN, phoneVertical = "top", variant = "filled", onClose, onExited, className, classes, } = props;
     const { t } = useCCTranslations();
     const theme = useTheme();
     const role = severity === "error" || severity === "warning" ? "alert" : "status";
-    // the alert element is the live region: the title and message go into it a
-    // frame after it is in the page (and after each opening and role change),
-    // so screen readers announce them
+    // the alert element is the live region: the severity's name, the title and
+    // the message go into it a frame after it is in the page (and after each
+    // opening and role change), so screen readers announce them
     const [regionRef, textShown] = useLiveRegionText(open, role);
     // below sm MUI's Snackbar spans the screen's width: there only the
     // vertical position counts, and it is phoneVertical's
@@ -86,6 +115,8 @@ const ToastRaw = (inProps) => {
     const placement = useMemo(() => phone && anchorOrigin.vertical !== phoneVertical
         ? { vertical: phoneVertical, horizontal: anchorOrigin.horizontal }
         : anchorOrigin, [phone, anchorOrigin, phoneVertical]);
+    // the toast's own, else the theme's for the severity, else the default; a
+    // null set by the toast or the theme keeps the toast until it is closed
     const duration = autoHideDuration !== undefined
         ? autoHideDuration
         : autoHideDurations?.[severity] !== undefined
@@ -98,8 +129,13 @@ const ToastRaw = (inProps) => {
         // the Escape that closes it before it gets there
         if (reason === "clickaway")
             return;
+        // the Snackbar starts its timer again when focus or the pointer
+        // leaves it, also after it has closed (focus in the toast leaves it
+        // as it closes, see returnFocus): a closed toast does not time out
+        if (reason === "timeout" && !open)
+            return;
         onClose();
-    }, [onClose]);
+    }, [onClose, open]);
     const handleKeyDown = useCallback((evt) => {
         if (evt.key !== "Escape")
             return;
@@ -108,6 +144,36 @@ const ToastRaw = (inProps) => {
         evt.preventDefault();
         onClose();
     }, [onClose]);
+    const alertRef = useRef(null);
+    const handleAlertRef = useForkRef(alertRef, regionRef);
+    // the element that had focus before focus moved into the toast
+    const returnFocusRef = useRef(null);
+    const handleFocus = useCallback((evt) => {
+        const from = evt.relatedTarget;
+        // focus coming back from another window, or from nowhere (the page),
+        // keeps the element it came from before
+        if ((from instanceof HTMLElement || from instanceof SVGElement) &&
+            !evt.currentTarget.contains(from)) {
+            returnFocusRef.current = from;
+        }
+    }, []);
+    // focus in the closing toast goes back to where it came from: left in the
+    // toast, it falls to the page when the toast leaves it. If that element is
+    // gone, it stays and falls to the page all the same
+    const returnFocus = useCallback(() => {
+        const alert = alertRef.current;
+        const target = returnFocusRef.current;
+        if (!alert || !target?.isConnected)
+            return;
+        if (!alert.contains(alert.ownerDocument.activeElement))
+            return;
+        target.focus();
+    }, []);
+    // as soon as the toast starts to close, as MUI's dialogs and menus do
+    useEffect(() => {
+        if (!open)
+            returnFocus();
+    }, [open, returnFocus]);
     const onExitedRef = useRef(onExited);
     onExitedRef.current = onExited;
     // the toast has been in the page (its close transition calls onExited), or
@@ -117,8 +183,12 @@ const ToastRaw = (inProps) => {
         exitHandledRef.current = true;
     }, []);
     const handleExited = useCallback(() => {
+        // focus that went into the toast while it was closing
+        returnFocus();
+        // the next toast in these elements starts afresh
+        returnFocusRef.current = null;
         onExitedRef.current?.();
-    }, []);
+    }, [returnFocus]);
     // rendered closed without having been in the page (e.g. closed in the
     // update that opened it), the Snackbar renders nothing and runs no close
     // transition: the toast has exited already. Once, also when StrictMode runs
@@ -132,11 +202,22 @@ const ToastRaw = (inProps) => {
     // both handlers are functions: an onExited key, even undefined, replaces
     // the Snackbar's own exit handler, so the closed toast would stay in the page
     const slotProps = useMemo(() => ({ transition: { onEnter: handleEnter, onExited: handleExited } }), [handleEnter, handleExited]);
-    return (_jsx(Portal, { children: _jsx(Root, { open: open, autoHideDuration: duration, anchorOrigin: placement, onClose: handleSnackbarClose, slotProps: slotProps, className: combineClassNames([className, classes?.root]), children: _jsxs(ToastAlert, { ref: regionRef, severity: severity, variant: variant, role: role, closeText: t("standalone.toast.close"), onClose: onClose, onKeyDown: handleKeyDown, className: classes?.alert, children: [textShown && title && _jsx(AlertTitle, { children: title }), textShown && message] }) }) }));
+    return (_jsx(Portal, { children: _jsx(Root, { open: open, autoHideDuration: duration, anchorOrigin: placement, onClose: handleSnackbarClose, slotProps: slotProps, className: combineClassNames([className, classes?.root]), children: _jsxs(ToastAlert, { ref: handleAlertRef, severity: severity, variant: variant, role: role, closeText: t("standalone.toast.close"), onClose: onClose, onFocus: handleFocus, onKeyDown: handleKeyDown, className: classes?.alert, children: [textShown && (_jsxs(_Fragment, { children: [_jsx(SeverityName, { className: classes?.severityName, children: t(SEVERITY_NAME_KEYS[severity]) }), " "] })), textShown && title && _jsx(AlertTitle, { children: title }), textShown && message] }) }) }));
 };
 /**
  * A short, non-blocking notice: a MUI Alert in a Snackbar, rendered in a portal
  * at the end of the page. Apps usually show it through useToastContext.
+ *
+ * Error and warning toasts stay until they are closed, as MUI's Snackbar does
+ * by default: with their close button, with Escape, by the app, or by the next
+ * toast of the ToastContext, which replaces them. Keyboard users reach a toast
+ * only after the rest of the page, and screen reader users read it when they
+ * get to it: a toast that closes by itself can be gone by then. Success and
+ * info toasts close by themselves after 4 s; screen readers announce them as
+ * they show (see below). The timer waits while the pointer is over the toast
+ * or focus is in it. autoHideDuration sets the time for one toast, the theme's
+ * autoHideDurations (`components.CcToast.defaultProps.autoHideDurations`) for
+ * a severity app-wide; null keeps the toast until it is closed.
  *
  * Screen readers announce it: errors and warnings at once (role="alert"),
  * success and info when the user is idle (role="status"). They announce the
@@ -147,5 +228,19 @@ const ToastRaw = (inProps) => {
  * severity switches it between the two roles. A test that finds the toast by
  * its role waits for its text, e.g.
  * `await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))`.
+ *
+ * The translated severity is written in front of the title and message,
+ * visually hidden, so screen readers announce "Error: Not saved." where
+ * sighted users tell the severity by the icon and the color. The toast's
+ * `textContent` therefore starts with it ("Error: Not saved."); `getByText`
+ * still finds the message by its own text.
+ *
+ * When the toast starts to close while keyboard focus is in it (its close
+ * button, Escape, the app, or a toast replacing it through the ToastContext),
+ * focus goes back to the element that had it before it went into the toast,
+ * as MUI's dialogs do, instead of falling to the page with the toast. Focus
+ * that goes in while the toast closes goes back once it has closed. Focus
+ * elsewhere stays where it is; if the element focus came from is gone or
+ * cannot take focus, focus falls to the page.
  */
 export const Toast = React.memo(ToastRaw);

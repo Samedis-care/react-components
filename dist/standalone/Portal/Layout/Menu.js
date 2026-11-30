@@ -38,7 +38,7 @@ const createItemsRoot = () => {
 const ItemsKeyScope = styled("div")({ display: "contents" });
 const PortalLayoutMenu = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcPortalLayoutMenu" });
-    const { menuOpen, toggleMenu, drawerWidth, className, classes, mobile, items, drawerId, } = props;
+    const { menuOpen, closeMenu, drawerWidth, className, classes, mobile, items, drawerId, } = props;
     const theme = useTheme();
     // The Paper (desktop) and the Drawer (mobile) are different elements: items
     // rendered as their children would be remounted at every switch and lose
@@ -59,13 +59,13 @@ const PortalLayoutMenu = (inProps) => {
         if (evt.key !== "Escape" || evt.keyCode === 229)
             return;
         evt.stopPropagation();
-        toggleMenu();
-    }, [mobile, menuOpen, toggleMenu]);
+        closeMenu();
+    }, [mobile, menuOpen, closeMenu]);
     const paperProps = useMemo(() => ({
         style: { width: drawerWidth },
     }), [drawerWidth]);
     const drawerSlotProps = useMemo(() => ({ paper: { ...paperProps, id: drawerId, ref: hostRef } }), [paperProps, drawerId, hostRef]);
-    return (_jsxs(_Fragment, { children: [mobile ? (_jsx(MenuDrawer, { variant: "temporary", anchor: theme.direction === "rtl" ? "right" : "left", open: menuOpen, onClose: toggleMenu, slotProps: drawerSlotProps, ModalProps: modalProps, className: combineClassNames([className, classes?.menuDrawer]) })) : (_jsx(MenuPaper, { ...paperProps, ref: hostRef, className: combineClassNames([className, classes?.menuPaper]) })), 
+    return (_jsxs(_Fragment, { children: [mobile ? (_jsx(MenuDrawer, { variant: "temporary", anchor: theme.direction === "rtl" ? "right" : "left", open: menuOpen, onClose: closeMenu, slotProps: drawerSlotProps, ModalProps: modalProps, className: combineClassNames([className, classes?.menuDrawer]) })) : (_jsx(MenuPaper, { ...paperProps, ref: hostRef, className: combineClassNames([className, classes?.menuPaper]) })), 
             // The inner portal keeps the items mounted. The outer one, to
             // document.body (where the Drawer renders), tells React that the
             // items' events, which bubble through the drawer's elements, are

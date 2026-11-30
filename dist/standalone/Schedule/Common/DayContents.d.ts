@@ -20,8 +20,17 @@ export interface IDayData {
      */
     onAuxClick?: React.MouseEventHandler;
 }
+/**
+ * A filter shown as a native `<select>` under its label.
+ */
 export interface ScheduleFilterDefinitionSelect {
     type: "select";
+    /**
+     * Label of the filter, e.g. "Status": a `<label>` shown above the select,
+     * so it is also the select's accessible name. Required, like the checkbox
+     * filter's label.
+     */
+    label: string;
     /**
      * Filter options (value -> label)
      */

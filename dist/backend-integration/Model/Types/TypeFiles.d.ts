@@ -3,6 +3,13 @@ import Type from "../Type";
 import { ModelRenderParams } from "../index";
 import FilterType from "../FilterType";
 import { FileData, FileMeta, FileUploadProps } from "../../../standalone/FileUpload/Generic";
+/**
+ * The params of ModelDataTypeFiles and its renderer, ModelDataTypeFilesRenderer:
+ * FileUpload props for the upload field the renderer shows while the field is
+ * editable (how many and which files, their size limits, image processing,
+ * the previews and the label), plus alwaysSendRawData. All optional:
+ * FileUpload's defaults apply, except previewSize (96).
+ */
 export interface TypeFilesParams extends Partial<Pick<FileUploadProps, "maxFiles" | "minFileSize" | "maxFileSize" | "maxTotalFileSize" | "accept" | "acceptLabel" | "imageDownscaleOptions" | "convertImagesTo" | "previewSize" | "previewImages" | "allowDuplicates" | "smallLabel" | "variant">> {
     /**
      * Should we always send the raw file even if there is a preview? Defaults to false

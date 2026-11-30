@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Hafta",
+			"choose-week": "{{WEEK}}, haftani tanlash",
 			"today": "Bugun",
 			"prev-week": "Oldingi hafta",
 			"next-week": "Keyingi hafta",
@@ -79,6 +80,7 @@
 				"set-filter": {
 					"label": "Qiymatlar",
 					"search": "Qidirmoq…",
+					"search-label": "Qiymatlarni qidirish",
 					"select-all": "Hammasini belgilash",
 					"invert": "Barchasini ko'rsatish…"
 				},
@@ -115,7 +117,12 @@
 					"date": "Sana",
 					"date-time": "Sana va vaqt",
 					"from": "Dan",
-					"to": "Gacha"
+					"to": "Gacha",
+					"value": "Qiymat"
+				},
+				"filter-condition": {
+					"label": "Shart",
+					"numbered": "Shart {{NUMBER}}"
 				},
 				"no-data-filters": "Filtrlaringizga mos keladigan maʼlumotlar topilmadi.",
 				"no-data-reset-filters": "Filtrlarni tozalash",
@@ -132,10 +139,8 @@
 				"more-options": "Ko'proq parametrlar",
 				"custom-filter-button": "Filtr",
 				"custom-filter-button-label": "Filtr: filtrlarni tanlash",
-				"delete": "O'chirish",
-				"edit": "Tahrirlash",
 				"reset-options": {
-					"refresh": "Qayta yuklang",
+					"refresh": "Qayta yuklash",
 					"filter": "Filtrni tiklash",
 					"sort": "Saralash sozlamalarini tiklash",
 					"column": "Ustun sozlamalarini tiklash",
@@ -148,10 +153,13 @@
 				"no-match": "Mos ustun topilmadi",
 				"column": "Ustun",
 				"show": "Ko'rinadigan",
-				"pin": "Qoplash uchun",
+				"pin": "Mahkamlash",
 				"pin-hidden": "Yashirin ustunlarni mahkamlab bo'lmaydi",
 				"pin-forced": "Bu ustun doim mahkamlangan",
-				"close": "Yoping"
+				"close": "Yopish",
+				"sort-asc": "Saralash {{ORDER}}: o'sish bo'yicha",
+				"sort-desc": "Saralash {{ORDER}}: kamayish bo'yicha",
+				"filtered": "Filtrlangan"
 			},
 			"custom-filters": {
 				"title": "Filtrni tanlash",
@@ -165,14 +173,7 @@
 				"delete": "O'chirish",
 				"more": "Ko'proq",
 				"select-all": "Hammasi",
-				"select-first": "Ilk {{NUM}} ta",
-				"first-page": "Birinchi sahifa",
-				"last-page": "Oxirgi sahifa",
-				"next-page": "Keyingi sahifa",
-				"page-of": "dan",
-				"page-size": "Sahifa hajmi:",
-				"page-size-tooltip": "Bir varaqdagi yozuvlar soni",
-				"prev-page": "Oldingi sahifa"
+				"select-first": "Ilk {{NUM}} ta"
 			}
 		},
 		"selector": {
@@ -211,6 +212,10 @@
 			"upload": "Yuklash",
 			"remove-file": "«{{NAME}}» faylini o‘chirish",
 			"restore-file": "«{{NAME}}» faylini tiklash",
+			"change": {
+				"added": "Qo'shildi",
+				"removed": "O'chirildi"
+			},
 			"upload-modern": "Faylni bu yerga sudrab olib tashlang yoki yuklash oynasi uchun bosing",
 			"no-files": "Qo'shimchalar mavjud emas",
 			"formats": "Fayl formatlari",
@@ -289,10 +294,18 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Oxirgi yangilanish: {{AGE}}",
-			"refresh": "Yangilash"
+			"refresh": "Yangilash",
+			"refreshed": "Yangilandi",
+			"refresh-failed": "Yangilab boʻlmadi"
 		},
 		"toast": {
-			"close": "Yoping"
+			"close": "Yoping",
+			"severity": {
+				"success": "Muvaffaqiyat:",
+				"info": "Ma'lumot:",
+				"warning": "Ogohlantirish:",
+				"error": "Xato:"
+			}
 		},
 		"info-box": {
 			"status": {
@@ -326,7 +339,8 @@
 		"language-switcher": {
 			"load-error": "Tilni yuklab bo'lmadi. Internet aloqangizni tekshiring, sahifani qayta yuklang va yana urinib ko'ring.",
 			"title": "Mamlakatingizni va tilingizni tanlang",
-			"no-locales": "Sizning qidiruv so'rovingizga hech qanday mahalliy til mos kelmaydi",
+			"no-matches": "Qidiruvingizga mos mamlakat yoki til topilmadi",
+			"no-languages": "Mavjud tillar yo'q",
 			"results": "Natijalar: {{COUNT}}"
 		}
 	},
@@ -381,7 +395,8 @@
 				"color": {
 					"validation-error": "Iltimos, to'g'ri rangni kiriting, masalan #336699"
 				}
-			}
+			},
+			"validation-failed": "{{attribute}} maydonini tekshirib bo'lmadi"
 		}
 	},
 	"backend-components": {
@@ -462,6 +477,8 @@
 				"step2": "Ma'lumotlarni ulash",
 				"step3": "Tasdiqlash va ko'rib chiqish",
 				"step4": "Ma'lumotlarni import qilish",
+				"step_heading": "{{TOTAL}} ta qadamdan {{INDEX}}-qadam: {{STEP}}",
+				"step_completed": "yakunlangan",
 				"source_fields": "Manba maydonlari",
 				"source_field": "Maydon",
 				"source_field_type": "Ma'lumotlar turlari",

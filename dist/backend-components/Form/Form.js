@@ -19,7 +19,7 @@ import { hashKey } from "@tanstack/react-query";
 import ValidationError from "./ValidationError";
 import TypedEventTarget from "../../utils/TypedEventTarget";
 import { DirtyStateContext, NO_DIRTY_STATE } from "./DirtyStateContext";
-import useFormPageGuard, { FormPageGuardContext } from "./FormPageGuard";
+import useFormPageGuard, { FormPageGuardContext, useConfirmingCustomProps, } from "./FormPageGuard";
 import deepEqual from "../../utils/deepEqual";
 import toComparisonJson from "../../utils/toComparisonJson";
 import { captureError } from "../../framework/ErrorReporting";
@@ -76,6 +76,11 @@ export const useFormContextLite = (
         throw new Error("Form Context (Lite) not set. Not using form engine?");
     return ctx;
 };
+/**
+ * Sets the config of the shown stage of a flow form (FormFlowEngineStageConfig) while the
+ * calling component is mounted; call it in the stage component
+ * @param config The stage's config
+ */
 export const useFormFlowEngineStageConfig = (config) => {
     const { flowEngineConfig } = useFormContextLite();
     useEffect(() => {
@@ -812,7 +817,7 @@ const Form = (props) => {
         if (!getDirty(getFormDirty(valuesRef.current)) &&
             !flowEngine &&
             !params.ignoreDirtyCheck)
-            return; // when form isn't dirty we don't have to submit unless it's flow engine and nothing has changed yet (to trigger validations)
+            return false; // when form isn't dirty we don't have to submit unless it's flow engine and nothing has changed yet (to trigger validations)
         if (preSubmit) {
             let cancelSubmit;
             try {
@@ -831,7 +836,7 @@ const Form = (props) => {
                 cancelSubmit = true;
             }
             if (cancelSubmit) {
-                return;
+                return false;
             }
         }
         setSubmittingForm(true);
@@ -868,7 +873,7 @@ const Form = (props) => {
                 // leave this call knowing the real dirty state
                 syncDirtyState();
             }
-            return;
+            return true;
         }
         let throwIsWarning = false;
         try {
@@ -975,6 +980,7 @@ const Form = (props) => {
             // engine stage which only staged its values
             syncDirtyState();
         }
+        return true;
     }, [
         serverData,
         defaultRecord,
@@ -1276,6 +1282,9 @@ const Form = (props) => {
         addEventListener: formEvents.addEventListener,
         removeEventListener: formEvents.removeEventListener,
     });
+    // the customProps as the Form hands them on: a goBack in them asks "Leave form page?"
+    // first while a form page guards the form, wherever it is called from
+    const pageCustomProps = useConfirmingCustomProps(customProps, pageGuard);
     // context and rendering
     const Children = useMemo(() => React.memo(children), [children]);
     const setError = useCallback((error) => {
@@ -1337,7 +1346,7 @@ const Form = (props) => {
         refetchForm: refetch,
         validateForm,
         parentFormContext: nestedFormName ? parentFormContext : null,
-        customProps,
+        customProps: pageCustomProps,
         readOnly: readOnly,
         readOnlyReason: readOnlyReasons[0],
         readOnlyReasons: readOnlyReasons,
@@ -1399,7 +1408,7 @@ const Form = (props) => {
         validateForm,
         nestedFormName,
         parentFormContext,
-        customProps,
+        pageCustomProps,
         readOnly,
         readOnlyReasons,
         flowEngine,
@@ -1407,7 +1416,7 @@ const Form = (props) => {
     const formContextDataLite = useMemo(() => ({
         id,
         model,
-        customProps,
+        customProps: pageCustomProps,
         errorComponent: ErrorComponent,
         onlySubmitMounted: !!onlySubmitMounted,
         onlyValidateMounted: !!onlyValidateMounted,
@@ -1449,7 +1458,7 @@ const Form = (props) => {
     }), [
         id,
         model,
-        customProps,
+        pageCustomProps,
         ErrorComponent,
         onlySubmitMounted,
         onlyValidateMounted,
@@ -1488,7 +1497,7 @@ const Form = (props) => {
     ]);
     if (error) {
         if (ErrorRenderer)
-            return _jsx(ErrorRenderer, { customProps: customProps, error: error });
+            return _jsx(ErrorRenderer, { customProps: pageCustomProps, error: error });
         return _jsx(Typography, { color: "error", children: error.message });
     }
     if (isLoading ||
@@ -1503,7 +1512,7 @@ const Form = (props) => {
         console.error("[Components-Care] [FormEngine] Data is faulty", serverData ? JSON.stringify(serverData, undefined, 4) : null);
         throw new Error("Data is not present, this should never happen");
     }
-    const innerForm = () => (_jsxs(DirtyStateContext.Provider, { value: showDirtyState ? dirtyFields : NO_DIRTY_STATE, children: [displayError && !nestedFormName && (_jsx(ErrorComponent, { error: displayError })), isLoading ? (_jsx("div", { style: loaderContainerStyles, children: _jsx(Loader, {}) })) : (_jsx(FormPageGuardContext.Provider, { value: pageGuard, children: _jsx(Children, { isSubmitting: submitting, values: props.renderConditionally ? asModelRecord(values) : undefined, submit: submitForm, safeSubmit: safeSubmitForm, reset: resetForm, dirty: dirty, stagedDirty: stagedDirty, id: id, customProps: customProps, disableRouting: !!props.disableRouting }) }))] }));
+    const innerForm = () => (_jsxs(DirtyStateContext.Provider, { value: showDirtyState ? dirtyFields : NO_DIRTY_STATE, children: [displayError && !nestedFormName && (_jsx(ErrorComponent, { error: displayError })), isLoading ? (_jsx("div", { style: loaderContainerStyles, children: _jsx(Loader, {}) })) : (_jsx(FormPageGuardContext.Provider, { value: pageGuard, children: _jsx(Children, { isSubmitting: submitting, values: props.renderConditionally ? asModelRecord(values) : undefined, submit: submitForm, safeSubmit: safeSubmitForm, reset: resetForm, dirty: dirty, stagedDirty: stagedDirty, id: id, customProps: pageCustomProps, disableRouting: !!props.disableRouting }) }))] }));
     return (_jsx(FormContextLite.Provider, { value: formContextDataLite, children: _jsx(FormContext.Provider, { value: formContextData, children: !parentFormContext && !renderFormAsDiv ? (_jsx(StyledForm, { onSubmit: handleSubmit, className: formClass, "aria-busy": submitting || undefined, "data-form-submitting": submitting, "data-form-dirty": dirty, "data-form-recordid": id, "data-form-modelid": model.modelId, children: innerForm() })) : (_jsx(StyledFormDiv, { className: formClass, "aria-busy": submitting || undefined, "data-form-submitting": submitting, "data-form-dirty": dirty, "data-form-recordid": id, "data-form-modelid": model.modelId, children: innerForm() })) }) }));
 };
 export default React.memo(Form);

@@ -1,5 +1,5 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { styled } from "@mui/material";
 import combineClassNames from "../../../utils/combineClassNames";
 const ScheduleFilterRenderer = (props) => {
@@ -22,10 +22,23 @@ const StyledSelect = styled("select", {
         color: theme.palette.primary.contrastText,
     },
 }));
+const StyledSelectLabel = styled("label", {
+    name: "CcScheduleFilterRendererSelect",
+    slot: "label",
+})(({ theme }) => ({
+    ...theme.typography.caption,
+    display: "block",
+    color: theme.palette.text.secondary,
+    "&.Cc-scrollable": {
+        color: theme.palette.primary.contrastText,
+    },
+}));
 const ScheduleFilterRendererSelect = (props) => {
-    return (_jsx(StyledSelect, { value: props.value, name: props.name, onChange: props.onChange, className: combineClassNames([
-            props.inline === "scrollable" && "Cc-scrollable",
-        ]), children: Object.entries(props.options).map(([value, label]) => (_jsx("option", { value: value, children: label }, value))) }));
+    const id = useId();
+    const className = combineClassNames([
+        props.inline === "scrollable" && "Cc-scrollable",
+    ]);
+    return (_jsxs(_Fragment, { children: [_jsx(StyledSelectLabel, { htmlFor: id, className: className, children: props.label }), _jsx(StyledSelect, { id: id, value: props.value, name: props.name, onChange: props.onChange, className: className, children: Object.entries(props.options).map(([value, label]) => (_jsx("option", { value: value, children: label }, value))) })] }));
 };
 const ScheduleFilterRendererSwitch = (props) => {
     const [id] = useState(Math.random().toString().substring(2));

@@ -1,11 +1,12 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import React, { useContext, useId, useMemo } from "react";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
-import { buttonClasses, CircularProgress, DialogActions, DialogContent, DialogContentText, DialogTitle, } from "@mui/material";
+import { buttonClasses, CircularProgress, DialogActions, DialogContentText, DialogTitle, } from "@mui/material";
 import useRefState from "../../utils/useRefState";
 import { dialogButtonClose } from "./dialogButtonClose";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
-import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import ReflowDialog from "../../utils/internal/ReflowDialog";
+import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import { useReportButtonError } from "./useReportButtonError";
 // shown before the label of the button whose handler runs; the button's aria-disabled and
 // the dialog's aria-busy tell assistive technology
@@ -22,6 +23,8 @@ const ErrorDialogRaw = (props) => {
     const busy = busyButton !== null;
     // the message is the dialog's description
     const messageId = useId();
+    // the title names the dialog, and its message while that scrolls
+    const titleId = useId();
     const reportButtonError = useReportButtonError("ErrorDialog.onClick");
     const removeDialog = React.useCallback(() => {
         closeThisDialog?.();
@@ -34,7 +37,7 @@ const ErrorDialogRaw = (props) => {
         removeDialog();
     }, [getBusyButton, removeDialog]);
     const slotProps = useMemo(() => ({ paper: { "aria-busy": busy || undefined } }), [busy]);
-    return (_jsxs(ForcedColorsEdgeDialog, { open: true, onClose: handleClose, "aria-describedby": messageId, slotProps: slotProps, children: [_jsx(DialogTitle, { children: props.title }), _jsx(DialogContent, { children: _jsx(DialogContentText, { component: "span", id: messageId, children: props.message }) }), _jsx(DialogActions, { children: props.buttons.map((data, index) => (_jsx(FocusRingButton, { onClick: async () => {
+    return (_jsxs(ReflowDialog, { open: true, onClose: handleClose, "aria-labelledby": titleId, "aria-describedby": messageId, slotProps: slotProps, children: [_jsx(DialogTitle, { id: titleId, children: props.title }), _jsx(ScrollRegionDialogContent, { titleId: titleId, children: _jsx(DialogContentText, { component: "span", id: messageId, children: props.message }) }), _jsx(DialogActions, { children: props.buttons.map((data, index) => (_jsx(FocusRingButton, { onClick: async () => {
                         if (getBusyButton() !== null)
                             return;
                         const { close, end } = dialogButtonClose(closeThisDialog, onClose);
@@ -80,6 +83,13 @@ const ErrorDialogRaw = (props) => {
  * again and `onClose` is not called (unless the handler called `close`); the error is
  * reported (captureError, source `"ErrorDialog.onClick"`) and shown in an error dialog over
  * the dialog, as showErrorDialog shows it.
+ * A message longer than the dialog scrolls in the dialog's content area. While it scrolls,
+ * the area is a tab stop before the buttons, so keyboard users can scroll it with the arrow,
+ * page, Home and End keys, and a region named by the title. A message that fits adds no tab
+ * stop.
+ * In a narrow dialog (a phone, or a window zoomed to 400%) a word longer than its line (a
+ * URL, a long compound word) breaks in the title, the message and the button labels, and
+ * buttons that do not fit in one row wrap onto further rows, so nothing scrolls sideways.
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,
  * which has to stop rendering it.

@@ -24,7 +24,10 @@ export interface ComponentWithLabelProps extends Omit<FormControlLabelProps, "la
      */
     className?: string;
     /**
-     * Custom styles
+     * Class names added to the slots: `root`, the `<label>`, and `label`, the
+     * caption shown for `labelText`. Given a `label` instead of `labelText`,
+     * ComponentWithLabel takes MUI's `FormControlLabelProps`, and `classes`
+     * takes FormControlLabel's keys (`label`, `disabled`, `asterisk`, …).
      */
     classes?: Partial<Record<ComponentWithLabelClassKey, string>>;
     /**

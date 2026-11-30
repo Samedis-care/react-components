@@ -1,5 +1,6 @@
 import React from "react";
-import { BaseSelectorProps, MultiSelectorData } from "../../standalone";
+import { BaseSelectorProps } from "../../standalone/Selector/BaseSelector";
+import { MultiSelectorData } from "../../standalone/Selector/MultiSelect";
 import { ModelUnknown } from "../../backend-integration/Model/Model";
 import { BackendMultiSelectProps } from "./BackendMultiSelect";
 import { DistributiveOmit } from "../../utils/distributiveOmit";

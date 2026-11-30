@@ -73,7 +73,7 @@ const IsPrimary = styled("span", {
  */
 const ImageDialogEntry = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcImageDialogEntry" });
-    const { previewSize, img, isPrimary, changeImages, changePrimary, processFile, onImageError, subClasses, onDelete, disableRotation, className, classes, } = props;
+    const { previewSize, img, isPrimary, changeImages, changePrimary, processFile, onImageError, subClasses, onDelete, removeButtonRef, disableRotation, className, classes, } = props;
     const { t } = useCCTranslations();
     const id = useId();
     // each action is named after the image it acts on: its own label, then the file name
@@ -142,6 +142,6 @@ const ImageDialogEntry = (inProps) => {
         // an item of the dialog's list of images (MultiImage)
         role: "listitem", children: [_jsx("div", { children: _jsx(ImageBox, { fileName: img.name, width: previewSize, height: previewSize, image: img.image, onFilesDropped: img.readOnly ? undefined : replaceImage, classes: subClasses?.imageBox, disableRotation: disableRotation }) }), _jsxs(Actions, { className: classes?.actions, children: [_jsx(PrimaryButton, { id: primaryId, "aria-labelledby": `${primaryId} ${nameId}`, "aria-pressed": isPrimary, onClick: isPrimary ? undefined : setPrimary, className: classes?.primaryButton, children: _jsxs(PrimaryLabel, { className: isPrimary ? classes?.isPrimary : classes?.makePrimary, children: [isPrimary ? _jsx(StarredIcon, { color: "primary" }) : _jsx(NotStarredIcon, {}), _jsx(Typography, { component: "span", children: isPrimary
                                         ? t("standalone.file-upload.multi-image.is-primary")
-                                        : t("standalone.file-upload.multi-image.make-primary") })] }) }), !img.readOnly && (_jsxs(ChangeButtons, { className: classes?.changeButtons, children: [_jsx(IconButton, { id: replaceId, "aria-label": t("standalone.file-upload.multi-image.replace"), "aria-labelledby": `${replaceId} ${nameId}`, onClick: pickReplacement, children: _jsx(ReplaceIcon, {}) }), _jsx(IconButton, { id: removeId, "aria-label": t("standalone.file-upload.multi-image.remove"), "aria-labelledby": `${removeId} ${nameId}`, onClick: removeImage, children: _jsx(DeleteIcon, {}) })] }))] }), _jsx("span", { id: nameId, hidden: true, children: img.name }), !img.readOnly && (_jsx("input", { ref: replaceInput, type: "file", accept: "image/*", hidden: true, onChange: handleReplacementPicked }))] }));
+                                        : t("standalone.file-upload.multi-image.make-primary") })] }) }), !img.readOnly && (_jsxs(ChangeButtons, { className: classes?.changeButtons, children: [_jsx(IconButton, { id: replaceId, "aria-label": t("standalone.file-upload.multi-image.replace"), "aria-labelledby": `${replaceId} ${nameId}`, onClick: pickReplacement, children: _jsx(ReplaceIcon, {}) }), _jsx(IconButton, { ref: removeButtonRef, id: removeId, "aria-label": t("standalone.file-upload.multi-image.remove"), "aria-labelledby": `${removeId} ${nameId}`, onClick: removeImage, children: _jsx(DeleteIcon, {}) })] }))] }), _jsx("span", { id: nameId, hidden: true, children: img.name }), !img.readOnly && (_jsx("input", { ref: replaceInput, type: "file", accept: "image/*", hidden: true, onChange: handleReplacementPicked }))] }));
 };
 export default React.memo(ImageDialogEntry);

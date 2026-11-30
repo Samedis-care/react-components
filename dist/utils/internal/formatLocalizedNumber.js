@@ -114,6 +114,26 @@ export const removeCurrencyText = (text, locale, fallback) => {
     return text.slice(0, index) + text.slice(index + currencyText.length);
 };
 /**
+ * The currency that a number formatted with `format` shows, and on which side
+ * of the number
+ * @param locale The locale (BCP 47 tag)
+ * @param format What the number is formatted with: options `Intl` takes as
+ * they are (`currencyText` `null`), or the fallback for options whose
+ * currency it rejects
+ * @returns The currency and its side, or `null` if the format shows no
+ * currency (another style, or a missing currency)
+ */
+export const getCurrencyPlacement = (locale, format) => {
+    const parts = new Intl.NumberFormat(locale, format.options).formatToParts(1);
+    const index = parts.findIndex((part) => part.type === "currency");
+    if (index < 0)
+        return null;
+    return {
+        text: format.currencyText ?? parts[index].value,
+        before: index < parts.findIndex((part) => part.type === "integer"),
+    };
+};
+/**
  * Formats a number like `value.toLocaleString(locale, options)`, except that a
  * currency `Intl` rejects does not throw:
  * - with `style: "currency"` and a `currency` that is not three letters

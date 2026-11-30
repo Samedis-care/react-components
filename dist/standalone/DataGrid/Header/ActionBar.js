@@ -8,8 +8,9 @@ const ActionBar = () => {
     const [{ columnHidden }, setState] = useDataGridState();
     const [, setColumnState] = useDataGridColumnState();
     const [, setColumnWidth] = useDataGridColumnsWidthState();
-    const { columns, onAddNew, onImport, exporters, filterBar, defaultSort, defaultFilter, defaultCustomData, hideReset, hideSettings, } = useDataGridProps();
+    const { columns, onAddNew, onImport, exporters, filterBar, defaultSort, defaultFilter, defaultCustomData, hideReset, hideSettings, selection, } = useDataGridProps();
     const theme = useTheme();
+    const selectionControlled = !!selection;
     const toggleSettings = useCallback(() => {
         setState((prevState) => ({
             ...prevState,
@@ -64,14 +65,26 @@ const ActionBar = () => {
         setColumnWidth(getDefaultColumnWidths(columns, theme));
         setState((state) => ({ ...state, initialResize: false }));
     }, [columns, setColumnWidth, setState, theme]);
+    // Reset all: the grid as on a first visit, with one load of the default
+    // query. A selection the app controls (the selection prop) is the app's
+    // value, so it stays, as it does when the grid reloads.
     const handleResetAll = useCallback(() => {
-        setState(getDataGridDefaultState(columns, defaultCustomData));
+        const defaultState = getDataGridDefaultState(columns, defaultCustomData);
+        setState((prevState) => selectionControlled
+            ? {
+                ...defaultState,
+                selectAll: prevState.selectAll,
+                selectedRows: prevState.selectedRows,
+                selectionUpdatedByProps: prevState.selectionUpdatedByProps,
+            }
+            : defaultState);
         setColumnState(getDataGridDefaultColumnsState(columns, defaultSort, defaultFilter));
         setColumnWidth(getDefaultColumnWidths(columns, theme));
     }, [
         setState,
         columns,
         defaultCustomData,
+        selectionControlled,
         setColumnState,
         defaultSort,
         defaultFilter,

@@ -24,6 +24,11 @@ interface PortalLayoutNoTopLeft {
 interface PortalLayoutPropsBase {
     /**
      * Content displayed inside the header
+     *
+     * The header is an MUI AppBar, the page's banner landmark. In mobile view
+     * with `menuContent`, its Toolbar starts with the burger button, then this
+     * content. Falsy: no header, except in mobile view with `menuContent`, where
+     * the header holds only the burger, so the menu can still be opened.
      */
     headerContent: React.ReactNode;
     /**
@@ -40,7 +45,9 @@ interface PortalLayoutPropsBase {
      * (`aria-controls`, an id the layout generates).
      * Escape, a click on the backdrop and the drawer's close button ("Close
      * menu", `standalone.portal.close-menu`) close it; focus then returns to the
-     * element that had it before the drawer opened, usually the burger. The
+     * element that had it before the drawer opened, usually the burger. They
+     * only ever close it: a second click while the drawer slides out (a double
+     * click or double tap) leaves it closed; only the burger toggles it. The
      * close button is for screen readers and keyboard users: it is visually
      * hidden and takes no space, is the first stop of Tab in the drawer, and is
      * shown at the top of the drawer, over the content, only while it has
@@ -145,8 +152,9 @@ export declare const usePortalLayoutContext: () => PortalLayoutContextType;
  *
  * Below `collapseBreakpoint`, with `collapseMenu`, or while
  * `mobileViewCondition` matches, the menu moves into a drawer that a burger
- * button in the header opens. Descendants read the mode and the drawer state
- * with {@link usePortalLayoutContext}.
+ * button in the header opens; the header is then rendered for the burger also
+ * without `headerContent`. Descendants read the mode and the drawer state with
+ * {@link usePortalLayoutContext}.
  */
 declare const _default: React.MemoExoticComponent<(inProps: PortalLayoutProps) => React.JSX.Element>;
 export default _default;

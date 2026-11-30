@@ -1,6 +1,13 @@
 import React from "react";
 import { TextFieldProps } from "@mui/material";
 import { TextFieldWithHelpProps } from "../TextFieldWithHelp";
+/**
+ * The props of CurrencyInput, which also takes MUI's `TextFieldProps` except
+ * `type`, `multiline` and `select`: its input is a single-line text box with
+ * `type="text"`, whatever a spread of props or `slotProps.htmlInput` passes,
+ * as a number input shows no formatted text such as "€1,234.50" and would
+ * leave the field empty.
+ */
 export interface CurrencyInputProps extends TextFieldWithHelpProps {
     /**
      * The currency of the amount, an ISO 4217 code (`"EUR"`, `"JPY"`). It sets
@@ -17,10 +24,21 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
      *   the currency out: the plain amount ("1,234.50").
      *
      * Both round to two decimals, and the field reads back the text it shows.
+     *
+     * While the field holds no amount (`value` is `null`), it shows the
+     * currency beside the input, on the side where the language puts it
+     * (before the number in en, after it in de): the symbol ("€"), the code of
+     * a currency `Intl` doesn't know, or the text of a malformed currency;
+     * nothing while the currency is missing. The currency is also part of the input's
+     * description, after the helper text and before the ids given in
+     * `slotProps.htmlInput["aria-describedby"]` (in a form, its message). An
+     * amount names the currency in its own text ("€1,234.50"), so the field
+     * shows it there only.
      */
     currency: string;
     /**
-     * The current value or null if not set
+     * The amount, or `null` for an empty field, which shows the currency beside
+     * the input (see `currency`)
      */
     value: number | null;
     /**
@@ -52,5 +70,13 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
      */
     disableErrorReporting?: boolean;
 }
-declare const _default: React.MemoExoticComponent<(props: CurrencyInputProps & Omit<TextFieldProps, "onChange" | "value">) => React.JSX.Element>;
+/**
+ * A text field for an amount of money in a currency, formatted in the
+ * components-care language. A `ref` gets the field's root `<div>` (MUI's
+ * `FormControl`), as on MUI's `TextField`; `inputRef` gets the `<input>`.
+ *
+ * Without an amount, the field shows the currency beside the input, as an
+ * `InputAdornment`, and the input's description names it (see `currency`).
+ */
+declare const _default: React.NamedExoticComponent<Omit<CurrencyInputProps & Omit<TextFieldProps, "type" | "select" | "onChange" | "value" | "multiline">, "ref"> & React.RefAttributes<HTMLDivElement>>;
 export default _default;

@@ -9,6 +9,13 @@ interface FieldProps {
     name: string;
     /**
      * Overrides for the model information
+     * @remarks An object is merged over the model's definition. A function receives a
+     *          shallow copy of the model's definition and returns the definition to use:
+     *          the copy or a new object. Setting a key of the copy
+     *          (`original.getLabel = () => "Company name"`) changes this FormField only.
+     *          The objects the copy holds (type, visibility, …) are still the model's:
+     *          replace them with your own, created once (a module constant or useMemo),
+     *          instead of changing them, which changes the model for everyone using it.
      */
     overrides?: Partial<Omit<ModelFieldDefinitionUnknown, NonOverridableProps>> | ((original: ModelFieldDefinitionUnknown) => Omit<ModelFieldDefinitionUnknown, NonOverridableProps>);
     /**

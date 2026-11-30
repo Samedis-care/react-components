@@ -14,8 +14,8 @@ const BackendMultiSelectWithTags = (inProps) => {
         props: inProps,
         name: "CcBackendMultiSelectWithTags",
     });
-    const { groupModel, convGroup, getGroupDataEntries, dataModel, convData, switchFilterNameData, switchFilterNameGroup, initialData, onChange, groupSearchDebounceTime, dataSearchDebounceTime, selected: selectedIds, dataSort, groupSort, lruGroup, lruData, error, ...selectorProps } = props;
-    const { handleSelect, selected, loadError, convert } = useSelectedCache({
+    const { groupModel, convGroup, getGroupDataEntries, dataModel, convData, switchFilterNameData, switchFilterNameGroup, initialData, onChange, groupSearchDebounceTime, dataSearchDebounceTime, selected: selectedIds, dataSort, groupSort, lruGroup, lruData, error, busy, ...selectorProps } = props;
+    const { handleSelect, selected, loadError, loading, convert } = useSelectedCache({
         model: dataModel,
         modelToSelectorData: convData,
         initialData,
@@ -75,7 +75,7 @@ const BackendMultiSelectWithTags = (inProps) => {
         : undefined, [lruData, handleLoadDataRecord]);
     const debouncedGroupLoad = useDebouncedLoad(loadGroupOptions, groupSearchDebounceTime ?? 500);
     const debouncedDataLoad = useDebouncedLoad(loadDataOptions, dataSearchDebounceTime ?? 500);
-    return (_jsx(MultiSelectWithTags, { ...selectorProps, error: error || loadError, onChange: handleSelect, selected: selected, loadGroupEntries: loadGroupEntries, loadDataOptions: debouncedDataLoad, loadGroupOptions: debouncedGroupLoad, ...(switchFilterNameGroup || switchFilterNameData
+    return (_jsx(MultiSelectWithTags, { ...selectorProps, error: error || loadError, busy: busy || loading, onChange: handleSelect, selected: selected, loadGroupEntries: loadGroupEntries, loadDataOptions: debouncedDataLoad, loadGroupOptions: debouncedGroupLoad, ...(switchFilterNameGroup || switchFilterNameData
             ? { displaySwitch: true, switchLabel: props.switchLabel }
             : { displaySwitch: false }), lruGroup: lruGroupConfig, lruData: lruDataConfig }));
 };

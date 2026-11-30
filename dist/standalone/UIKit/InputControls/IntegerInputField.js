@@ -34,12 +34,21 @@ const parseInteger = (text) => {
 /** `noFormat`: the locale's digits, minus sign and decimal separator, without grouping */
 const NO_GROUPING = { useGrouping: false };
 /**
+ * The caret keeps the digits before it: group separators, a minus sign and letters are
+ * formatting or get dropped
+ */
+const isDigit = (char) => char >= "0" && char <= "9";
+/**
  * A text field for a whole number, grouped in the components-care language
  * unless `noFormat`. Its root is the root of the TextFieldWithHelp it renders
  * (MUI's `FormControl`), as in DecimalInputField and CurrencyInput:
  * `className`, `sx` and `fullWidth` (also in a flex row) apply to it.
+ *
+ * While the text regroups, the caret stays next to the digits it was between. A key that
+ * changes no digit (a letter) leaves it in place, and Backspace or Delete on a group separator
+ * steps over the separator, so the next Backspace or Delete deletes the digit beyond it.
  */
-const IntegerInputField = (props) => {
+const IntegerInputField = (props, ref) => {
     const { value, onChange, onBlur, noFormat, ...muiProps } = props;
     const { t } = useCCTranslations();
     const locale = useCurrentLocale();
@@ -71,7 +80,7 @@ const IntegerInputField = (props) => {
             setTyped(null);
         }
     }
-    const { handleCursorChange, cursorInputRef } = useInputCursorFix(shownText);
+    const { handleCursorChange, cursorInputRef } = useInputCursorFix(shownText, isDigit);
     // the caret fix's ref joins the caller's inputRef; a ref in slotProps.htmlInput
     // reaches the input through TextFieldWithHelp, which sets it next to its own
     const inputRef = useForkRef(cursorInputRef, muiProps.inputRef);
@@ -95,13 +104,49 @@ const IntegerInputField = (props) => {
             onBlur(event);
     }, [onBlur, outOfRange]);
     // component rendering
-    return (_jsx(TextFieldWithHelp, { ...muiProps, inputRef: inputRef, value: shownText, onChange: handleChange, onBlur: handleBlur, error: outOfRange || muiProps.error, helperText: outOfRange
+    return (_jsx(TextFieldWithHelp, { ...muiProps, ref: ref, inputRef: inputRef, value: shownText, onChange: handleChange, onBlur: handleBlur, error: outOfRange || muiProps.error, helperText: outOfRange
             ? t("standalone.uikit.number-input.out-of-range", {
                 MIN: format(Number.MIN_SAFE_INTEGER),
                 MAX: format(Number.MAX_SAFE_INTEGER),
             })
             : muiProps.helperText, slotProps: addSlotAttributes(muiProps.slotProps, "htmlInput", {
             inputMode: "numeric",
-        }), inputMode: "numeric" }));
+            // on the input, where it wins over a type passed as a prop or in
+            // slotProps.htmlInput: the formatted text is no value of a number input
+            type: "text",
+        }), inputMode: "numeric", 
+        // a single-line text box, also for props spread from a wider type
+        multiline: false, select: false }));
 };
-export default React.memo(IntegerInputField);
+/**
+ * A text field for a whole number, grouped in the components-care language
+ * unless `noFormat`. A `ref` gets the field's root `<div>` (MUI's
+ * `FormControl`), as on MUI's `TextField`; `inputRef` gets the `<input>`.
+ *
+ * A unit ("s", "kg") goes into `slotProps.input.endAdornment`, as on MUI's
+ * `TextField`. To make it part of the input's description, so that a screen
+ * reader names it with the number, give an element inside the adornment an
+ * `id` that is unique on the page, and pass that id in
+ * `slotProps.htmlInput["aria-describedby"]`: the description is then the
+ * helper text followed by the unit. The `id` goes on an element inside the
+ * `InputAdornment`, not on the `InputAdornment`, as the field shows the
+ * adornment's content in an `InputAdornment` of its own:
+ * ```tsx
+ * <IntegerInputField
+ *   label="Timeout"
+ *   value={timeout}
+ *   onChange={handleTimeout}
+ *   slotProps={{
+ *     input: {
+ *       endAdornment: (
+ *         <InputAdornment position="end">
+ *           <span id="timeout-unit">s</span>
+ *         </InputAdornment>
+ *       ),
+ *     },
+ *     htmlInput: { "aria-describedby": "timeout-unit" },
+ *   }}
+ * />
+ * ```
+ */
+export default React.memo(React.forwardRef(IntegerInputField));

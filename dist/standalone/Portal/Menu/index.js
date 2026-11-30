@@ -13,7 +13,8 @@ const Root = styled("div", { name: "CcPortalMenu", slot: "root" })({
 });
 /**
  * A menu tree rendered with the given wrapper and entry renderer. A click on an
- * entry highlights it (a group expands or collapses instead).
+ * entry highlights it (a group expands or collapses instead, one with
+ * `forceExpand` too).
  *
  * Screen readers are told which groups are expanded (`aria-expanded`) and
  * which entry is highlighted (`aria-current="page"`), through the renderer's

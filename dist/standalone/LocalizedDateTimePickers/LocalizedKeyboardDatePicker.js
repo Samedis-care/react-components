@@ -8,7 +8,7 @@ import React, { useCallback, useMemo } from "react";
 import { DatePicker, LocalizationProvider, } from "@mui/x-date-pickers";
 import { useThemeProps } from "@mui/material";
 import { withMuiFieldState } from "../UIKit/MuiFieldState";
-import useMuiLocaleData from "./useMuiLocaleData";
+import usePickerLocaleText from "./usePickerLocaleText";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
 import usePickerDraft from "./usePickerDraft";
 import usePickerValidationError from "./usePickerValidationError";
@@ -21,6 +21,7 @@ import withFittingSections from "./withFittingSections";
 import withReportWhenDone from "./withReportWhenDone";
 import calendarNameSlotProps from "./calendarNameSlotProps";
 import calendarFocusRingSlotProps from "./calendarFocusRingSlotProps";
+import mobileDialogFitSlotProps from "./mobileDialogFitSlotProps";
 import OpenPickerButton from "./OpenPickerButton";
 import usePickerOpen from "./usePickerOpen";
 const NoIcon = () => {
@@ -41,7 +42,8 @@ const LocalizedKeyboardDatePicker = (inProps, ref) => {
         ...consumerSlots,
         ...(hideIcon && { openPickerIcon: NoIcon }),
     }), [consumerSlots, hideIcon]);
-    const localeText = useMuiLocaleData();
+    // the language's texts, under the app's, see usePickerLocaleText
+    const localeText = usePickerLocaleText();
     const draft = usePickerDraft(otherProps.value, otherProps.onChange, publishIntermediateValues, otherProps.defaultValue, otherProps.onAccept);
     const validation = usePickerValidationError(otherProps.onError);
     const errorMessage = usePickerErrorMessage(validation.shownError, {
@@ -49,7 +51,7 @@ const LocalizedKeyboardDatePicker = (inProps, ref) => {
         maxDate: otherProps.maxDate,
         format: otherProps.format,
     });
-    const withFieldBlur = useFieldBlur();
+    const { withFieldBlur, withMobileDialogMark } = useFieldBlur();
     const { settle } = draft;
     const consumerOnOpen = otherProps.onOpen;
     const handleOpen = useCallback(() => {
@@ -68,18 +70,26 @@ const LocalizedKeyboardDatePicker = (inProps, ref) => {
         disabled: otherProps.disabled,
         readOnly: otherProps.readOnly,
     });
+    // names the open calendar: the desktop popup and the mobile dialog's paper
+    const calendarName = calendarNameSlotProps(otherProps.slotProps, {
+        name: ariaLabel,
+        hasLabel: !!otherProps.label,
+        fallbackName: otherProps.localeText?.toolbarTitle ?? localeText?.datePickerToolbarTitle,
+    });
     return (_jsx(LocalizationProvider, { localeText: localeText, children: _jsx(DatePicker, { ...otherProps, ref: ref, value: draft.value, onChange: draft.onChange, open: openState.open, onOpen: openState.onOpen, onClose: openState.onClose, 
             // reports a date the calendar accepted at once, and passes what is
             // reported to the caller's onAccept, see onAccept
             onAccept: draft.accept, onError: validation.onError, slots: slots, slotProps: {
                 ...otherProps.slotProps,
-                ...calendarNameSlotProps(otherProps.slotProps, {
-                    name: ariaLabel,
-                    hasLabel: !!otherProps.label,
-                    fallbackName: otherProps.localeText?.toolbarTitle ??
-                        localeText?.datePickerToolbarTitle,
-                }),
+                ...calendarName,
                 ...calendarFocusRingSlotProps(otherProps.slotProps),
+                // on the mobile dialog's paper, which carries its name
+                ...mobileDialogFitSlotProps({
+                    ...otherProps.slotProps,
+                    ...calendarName,
+                }),
+                // focus in the mobile dialog is the field's, see useFieldBlur
+                dialog: withMobileDialogMark(otherProps.slotProps?.dialog),
                 textField: (ownerState) => {
                     const textFieldProps = accessSlotProps(ownerState, otherProps.slotProps?.textField);
                     const fieldProps = withAccessibleError(validation.hasValidationError, withRequiredSections({

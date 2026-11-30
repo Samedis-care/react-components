@@ -26,10 +26,17 @@ export interface FileProps {
     onRemove?: () => void;
     /**
      * The file's pending change relative to the server, if any
-     * @remarks Marks the file name: green for a file the user added, struck through for
-     *          one they removed. Not the icon — in the list variants that is already
+     * @remarks Shown as a text, "Added" or "Removed", in an outlined chip after the name
+     *          (in the box variant under it; the `changeState` slot), as MultiSelect marks
+     *          its entries: the text says it, not the colour, also to screen readers and
+     *          in forced-colors mode. The name, and in icon-only the icon when it opens
+     *          the file, is described by that text (`aria-describedby`).
+     *
+     *          The name is marked as well: green for a file the user added, struck through
+     *          for one they removed. Not the icon — in the list variants that is already
      *          `palette.error.main` — and removal is not coloured at all, because red
      *          reads as an error and this is a pending change, not a problem.
+     * @default undefined (no pending change: no chip, the name unmarked)
      */
     changeState?: FileChangeState;
     /**
@@ -57,6 +64,10 @@ export interface FileProps {
     actionButtonRef?: React.Ref<HTMLButtonElement>;
     /**
      * The size of the preview
+     * @remarks In px. A file icon is scaled to it, a square of this size like an MUI icon
+     *          with this `fontSize`; an image preview is this high, at its own aspect ratio.
+     *          In the box variant it is also the width of the file; in the others also the
+     *          line height of the name.
      */
     size: number;
     /**
@@ -65,6 +76,9 @@ export interface FileProps {
     preview?: string | Blob;
     /**
      * Display grayed-out (marked as deleted)
+     * @remarks Greys out the icon or image preview (at half opacity) in every variant and
+     *          hides the remove button. The name stays as it is: a removed file's name is
+     *          marked through changeState.
      */
     disabled: boolean;
     /**
@@ -112,7 +126,7 @@ export interface FileProps {
      */
     onClick?: (name: string, url: string) => Promise<void> | void;
 }
-export type FileClassKey = "actionButton" | "compactListWrapper" | "iconContainer" | "listEntryText" | "closeIconList" | "closeIcon" | "removeIcon" | "iconWrapperList" | "iconWrapper" | "listLabel" | "label" | "restoreIcon" | "restoreIconBox";
+export type FileClassKey = "actionButton" | "compactListWrapper" | "iconContainer" | "listEntryText" | "closeIconList" | "closeIcon" | "removeIcon" | "iconWrapperList" | "iconWrapper" | "listLabel" | "label" | "changeState" | "restoreIcon" | "restoreIconBox";
 export declare const ExcelFileExtensions: string[];
 export declare const ExcelMimeType: string[];
 export declare const WordFileExtensions: string[];

@@ -20,6 +20,115 @@ One file per change, so this never grows into a single unreadable log.
 
 | Date       | Change                                                                                                                         | Kind     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 2026-11-30 | [A CRUD select throws when its connector changes: another collection takes a `key`](2026-11-30-crud-select-throws-on-connector-change.md) | behavior |
+| 2026-11-30 | [CrudFileUpload and CrudMultiImage throw when their connector changes](2026-11-30-crud-upload-throws-on-connector-change.md) | behavior |
+| 2026-11-30 | [A backend selector's onLoadError drops an id only for `null`](2026-11-30-backend-select-load-error-drops-only-for-null.md) | behavior |
+| 2026-11-30 | [A backend selector looks an id its onLoadError dropped up again only for a new load key](2026-11-30-backend-select-dropped-id-not-looked-up-again.md) | behavior |
+| 2026-11-30 | [A backend selector no longer reports a missing selected record to error tracking; isRecordNotFoundError tells it apart](2026-11-30-backend-select-missing-record-not-reported.md) | behavior |
+| 2026-11-30 | [An image dropped on MultiImage's page preview stays primary](2026-11-30-multi-image-dropped-image-stays-primary.md) | behavior |
+| 2026-11-30 | [Error and warning toasts stay until they are closed](2026-11-30-toast-errors-and-warnings-stay-until-closed.md) | behavior |
+| 2026-11-30 | [HowToBox's labels is required and takes no undefined or null](2026-11-30-how-to-box-labels-required.md) | type |
+| 2026-11-28 | [A toast that closes with focus in it gives the focus back](2026-11-28-toast-close-returns-focus.md) | behavior |
+| 2026-11-28 | [MultiGrid's no-content placeholder is a status message](2026-11-28-multi-grid-placeholder-is-a-status.md) | behavior |
+| 2026-11-28 | [TreeData's `focus` flag is now `selected`, and TreeView exposes and shows the selected entry](2026-11-28-tree-data-selected.md) | type, behavior |
+| 2026-11-28 | [TreeView marks an entry busy while its children load, and the built-in renderers show a spinner in place of its chevron](2026-11-28-tree-view-shows-children-loading.md) | behavior |
+| 2026-11-28 | [The DataGrid's filler column takes exactly the width the columns leave, so columns that fit don't scroll sideways](2026-11-28-data-grid-filler-cell-takes-its-width.md) | behavior, theme |
+| 2026-11-28 | [DataGrid texts corrected in French, Russian, Dutch and Uzbek; unused keys removed](2026-11-28-data-grid-texts-corrected.md) | behavior, i18n |
+| 2026-11-28 | [ScrollableSchedule's inline action has the header bar's text color](2026-11-28-scrollable-schedule-inline-action-header-text-color.md) | behavior |
+| 2026-11-28 | [ScrollableSchedule's date button moves the focus to today's row](2026-11-28-scrollable-schedule-date-button-focuses-today.md) | behavior |
+| 2026-11-28 | [ScrollableSchedule's settings popup is a dialog, not a menu](2026-11-28-scrollable-schedule-settings-popup-is-a-dialog.md) | behavior |
+| 2026-11-28 | [DataGrid applies `classes.columnHeaderFilterPopupId` to an id column's filter popup](2026-11-28-data-grid-id-filter-popup-class.md) | behavior |
+| 2026-11-28 | [RoutedTabs forwards its ref on React 18](2026-11-28-routed-tabs-forwards-ref.md) | behavior |
+| 2026-11-28 | [SignalPortlet's Refresh button shows progress while the promise of its onRefresh is pending, and announces how the refresh ended](2026-11-28-signal-portlet-refresh-follows-its-promise.md) | behavior, type |
+| 2026-11-28 | [SignalPortlet fills its parent, so the cards of a row are equally tall with their footers at the bottom](2026-11-28-signal-portlet-fills-its-parent.md) | behavior, theme |
+| 2026-11-28 | [A message dialog's message is a tab stop and a named region while it scrolls](2026-11-28-dialog-long-message-is-a-tab-stop.md) | behavior |
+| 2026-11-28 | [A CRUD's create form gives newPermissionHint as its read-only reason, not editPermissionHint](2026-11-28-crud-create-form-new-permission-hint.md) | behavior |
+| 2026-11-28 | [A CRUD checks the permission of the view it opens: a record needs read or edit, "new" needs new](2026-11-28-crud-view-permissions.md) | behavior |
+| 2026-11-28 | [Every view switch of a CRUD gives the record page a fresh Form, and every refreshGrid reloads the grid](2026-11-28-crud-every-view-switch-fresh-form.md) | behavior |
+| 2026-11-28 | [PortalLayout's mobile view has a header with the burger also without `headerContent`](2026-11-28-portal-layout-burger-without-header-content.md) | behavior |
+| 2026-11-28 | [The theme's `CcPortalLayoutMenu` defaultProps take `closeMenu` instead of `toggleMenu`](2026-11-28-portal-layout-menu-close-menu.md) | type |
+| 2026-11-28 | [A loading ActionButton hides its label under the spinner](2026-11-28-action-button-loading-hides-label.md) | behavior |
+| 2026-11-28 | [ActionButton's outlined and text variants look like MUI's](2026-11-28-action-button-outlined-and-text-variants.md) | behavior |
+| 2026-11-28 | [A Matrix aggregate cell shows its "+" on keyboard focus, in the color of MUI's default IconButton](2026-11-28-matrix-aggregate-add-hint-on-focus.md) | behavior |
+| 2026-11-28 | [A Matrix aggregate row shows no badge for false, true or an empty string](2026-11-28-matrix-badge-false-or-empty-shows-none.md) | behavior |
+| 2026-11-28 | [The badges of a Matrix aggregate row are darkened until their text reaches 4.5:1](2026-11-28-matrix-badge-fill-contrast.md) | behavior |
+| 2026-11-28 | [MaterialMenuItem applies typographyProps to its title](2026-11-28-material-menu-item-typography-props.md) | behavior |
+| 2026-11-28 | [CenteredTypography centres its text, and takes the height of its text in a parent without a height](2026-11-28-centered-typography-centres-its-text.md) | behavior |
+| 2026-11-28 | [MultiSelectWithoutGroup's search field uses getIdOfData and enableIcons](2026-11-28-multi-select-without-group-search-field-uses-get-id-of-data.md) | behavior |
+| 2026-11-28 | [A pick of an entry that is already selected is not added again](2026-11-28-multi-select-adds-an-entry-once.md) | behavior |
+| 2026-11-28 | [A removal that waits for canUnselect or the confirm question is applied to the selection as it is once allowed](2026-11-28-multi-select-removal-applies-to-current-selection.md) | behavior |
+| 2026-11-28 | [DataGrid's column filter labels its condition select, its value fields, its boolean radio group and its enum search](2026-11-28-data-grid-column-filter-fields-labelled.md) | behavior |
+| 2026-11-28 | [MultiImage clears its file input after every pick](2026-11-28-multi-image-clears-input-after-pick.md) | behavior |
+| 2026-11-28 | [A pinch over an image viewer zooms only the image: useImageZoomPan sets the container's touch-action at 1× too](2026-11-28-image-viewers-pinch-zooms-only-the-image.md) | behavior |
+| 2026-11-28 | [The image preview's buttons sit on a backing](2026-11-28-image-preview-dialog-button-backing.md) | behavior |
+| 2026-11-28 | [WeeklySchedule's week picker has no hidden field](2026-11-28-weekly-schedule-week-picker-has-no-hidden-field.md) | behavior, type, theme |
+| 2026-11-28 | [WeeklySchedule's week label is a button](2026-11-28-weekly-schedule-week-label-is-a-button.md) | behavior |
+| 2026-11-28 | [WeeklySchedule's settings popup is a dialog, not a menu](2026-11-28-weekly-schedule-settings-popup-is-a-dialog.md) | behavior |
+| 2026-11-28 | [The import wizard's steps have headings, its stepper marks the current and completed steps, and a step change is announced](2026-11-28-import-step-headings-and-current-step.md) | behavior, theme |
+| 2026-11-28 | [A schedule's select filter needs a label, shown above the select](2026-11-28-schedule-select-filter-label.md) | type, behavior |
+| 2026-11-28 | [A FormField's function override gets a copy of the field definition, so changing its argument no longer changes the model](2026-11-28-form-field-function-override-gets-a-copy.md) | behavior |
+| 2026-11-28 | [A file icon scales with the preview size](2026-11-28-file-upload-icon-scales-with-preview-size.md) | behavior |
+| 2026-11-28 | [The classic file layout greys out a removed file's icon, and an icon that opens its file shows the pointer](2026-11-28-file-upload-box-greys-out-removed-files.md) | behavior |
+| 2026-11-28 | [A file's pending change is a text: an "Added" or "Removed" chip with its name](2026-11-28-file-upload-change-state-text.md) | behavior, type |
+| 2026-11-28 | [A field whose validation throws is invalid](2026-11-28-model-validate-throw-invalidates-field.md) | behavior |
+| 2026-11-28 | [Model.canRequestsBeBatched is removed, and a batching model no longer warns about fields disabled in overview](2026-11-28-model-can-requests-be-batched-removed.md) | type, behavior |
+| 2026-11-28 | [The Jumbo menu entries show their own hover look](2026-11-28-jumbo-menu-item-hover.md) | behavior |
+| 2026-11-28 | [Checkbox, ComponentWithLabel, the UiKit inputs and the date fields' text field apply their `classes`](2026-11-28-checkbox-component-with-label-ui-kit-inputs-apply-classes.md) | behavior |
+| 2026-11-28 | [PageTitle applies its `classes`](2026-11-28-page-title-applies-classes.md) | behavior |
+| 2026-11-28 | [ColorInput's picker reports the alpha it shows, as `#rrggbbaa`](2026-11-28-color-input-picker-keeps-alpha.md) | behavior, type |
+| 2026-11-28 | [A read-only ColorInput opens no color picker, and its palette button is disabled](2026-11-28-color-input-read-only-opens-no-picker.md) | behavior |
+| 2026-11-28 | [DateInput's openInfo shows the info button](2026-11-28-date-input-open-info-shows-info-button.md) | behavior |
+| 2026-11-28 | [A message dialog breaks long words and wraps its buttons onto more rows](2026-11-28-message-dialogs-reflow-on-phones.md) | behavior |
+| 2026-11-28 | [DateTimeInput's touch Clear reports null, and the Clear button needs a handler](2026-11-28-date-time-input-touch-clear-reports-null.md) | behavior |
+| 2026-11-28 | [HowToBox's frame gets the `className` of `CcGroupBox`'s `defaultProps`](2026-11-28-how-to-box-frame-gets-group-box-class-name.md) | behavior, theme |
+| 2026-11-28 | [MatrixCellTile is generic in its item type](2026-11-28-matrix-cell-tile-generic-item-type.md) | type |
+| 2026-11-28 | [DataGrid's "Reset all" loads once and keeps a controlled selection](2026-11-28-data-grid-reset-all-keeps-controlled-selection.md) | behavior |
+| 2026-11-28 | [An export entry follows the grid's query, and a failed export says why and tries again](2026-11-28-data-grid-export-follows-query-and-retries.md) | behavior |
+| 2026-11-28 | [A disabled InlineSwitch's thumb has the shadow of MUI's Switch thumb](2026-11-28-inline-switch-disabled-thumb-shadow.md) | behavior |
+| 2026-11-28 | [A hidden DataGrid column keeps its sort and filter, and the column settings mark them](2026-11-28-data-grid-hidden-column-keeps-sort-and-filter.md) | behavior |
+| 2026-11-28 | [Framed fields (files, image, string list) show an error or a warning on their frame, with the message below it](2026-11-28-framed-fields-show-error-and-warning.md) | behavior |
+| 2026-11-28 | [A hidden DataGrid filter bar keeps the bar or the Filter button it shows](2026-11-28-data-grid-hidden-filter-bar-keeps-its-mode.md) | behavior |
+| 2026-11-28 | [The import validates the fields a new row has no value for](2026-11-28-import-validates-fields-a-new-row-has-no-value-for.md) | behavior, type |
+| 2026-11-28 | [The locale selector's empty list says in plain words why it is empty](2026-11-28-locale-selector-empty-list-messages.md) | behavior, i18n |
+| 2026-11-28 | [A collapsible InfoBox shows a chevron](2026-11-28-info-box-chevron.md) | behavior, type, theme |
+| 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
+| 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
+| 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |
+| 2026-11-27 | [A `LazyConnector.update` made while `workQueue` sends the record's write stays queued](2026-11-27-lazy-connector-update-during-save-stays-queued.md) | behavior |
+| 2026-11-27 | [`LazyConnector.update` of a record whose delete is queued rejects instead of queueing](2026-11-27-lazy-connector-update-of-deleted-record-rejects.md) | behavior |
+| 2026-11-27 | [`LazyConnector.update` of a record whose create was dropped rejects instead of queueing](2026-11-27-lazy-connector-update-of-dropped-create-rejects.md) | behavior |
+| 2026-11-27 | [The data grid multi select form field reloads its rows for a relation model of other data](2026-11-27-data-grid-multi-select-field-reloads-for-other-relation-data.md) | behavior |
+| 2026-11-27 | [An untitled DialogTitle's row takes its height, and the content starts below it](2026-11-27-dialog-title-untitled-row-takes-its-height.md) | behavior |
+| 2026-11-27 | [DialogTitle takes no `id`: the Dialog's `aria-labelledby` sets the heading's id](2026-11-27-dialog-title-no-id.md) | type |
+| 2026-11-27 | [Picker texts an app sets for MUI's pickers take the place of the language's](2026-11-27-picker-texts-set-by-the-app-win-over-the-language.md) | behavior |
+| 2026-11-27 | [The date pickers' mobile dialog fits its width with a scrollbar that takes room](2026-11-27-picker-mobile-dialog-fits-with-scrollbars.md) | behavior |
+| 2026-11-27 | [The date pickers report a blur when focus leaves a mobile dialog opened from outside the field](2026-11-27-picker-blur-on-leaving-a-mobile-dialog-opened-from-outside.md) | behavior |
+| 2026-11-27 | [A range swept in the Matrix is framed over its contents, and its tint is lighter](2026-11-27-matrix-range-is-framed.md) | behavior |
+| 2026-11-27 | [A press on a widget in a Matrix cell is left to the widget, and only the cell's contents count](2026-11-27-matrix-press-on-cell-widgets.md) | behavior |
+| 2026-11-27 | [MultiLanguageInput's language buttons get no ownerState](2026-11-27-multi-language-input-no-owner-state.md) | type, theme |
+| 2026-11-27 | [MultiLanguageInput gives each language field its own id and shows the helper text once](2026-11-27-multi-language-input-ids-and-helper-text-once.md) | behavior |
+| 2026-11-27 | [MultiLanguageInput passes on all of its slotProps](2026-11-27-multi-language-input-passes-all-slot-props.md) | behavior |
+| 2026-11-27 | [The wrapButton types of the MUI radio and checkbox enum renderers have names of their own](2026-11-27-enum-radio-and-checkbox-wrap-button-types-renamed.md) | type |
+| 2026-11-27 | [The enum select renderer's params leave out the props it sets from the field](2026-11-27-renderer-enum-select-props-without-field-props.md) | type |
+| 2026-11-27 | [The selectors take `busy`; a backend selector is busy while its selection loads and lists each entry as soon as it has loaded](2026-11-27-selectors-busy-while-selection-loads.md) | behavior |
+| 2026-11-27 | [A flow stage change while another one runs is refused](2026-11-27-flow-stage-change-one-at-a-time.md) | behavior |
+| 2026-11-27 | [The Form's submit resolves whether it submitted, and a flow stage change that preSubmit cancels keeps the stage](2026-11-27-form-submit-resolves-whether-it-submitted.md) | behavior, type |
+| 2026-11-27 | [A lazy control's queue in a flow stage that was left counts toward stagedDirty, not dirty](2026-11-27-flow-form-lazy-control-staged.md) | behavior |
+| 2026-11-27 | [Notifications loads only while the popover is open, and renders its rows only when they change](2026-11-27-notifications-loads-only-while-open.md) | behavior |
+| 2026-11-27 | [Notifications: ages advance and expired notifications leave while it is mounted](2026-11-27-notifications-ages-and-expiry-advance.md) | behavior |
+| 2026-11-27 | [TextFieldWithHelp's info button keeps its click to itself, so ColorInput's picker stays closed](2026-11-27-text-field-with-help-info-click-stays-at-the-button.md) | behavior |
+| 2026-11-27 | [The localized string renderer's params leave out dirty](2026-11-27-localized-string-renderer-params-without-dirty.md) | type |
+| 2026-11-27 | [An empty CurrencyInput shows its currency beside the input](2026-11-27-currency-input-shows-currency-when-empty.md) | behavior |
+| 2026-11-27 | [The number inputs take no `type`, `multiline` or `select`, and their input stays a single-line text box](2026-11-27-number-inputs-text-box-only.md) | type, behavior |
+| 2026-11-27 | [The number inputs forward refs on React 18](2026-11-27-number-inputs-forward-refs.md) | behavior |
+| 2026-11-27 | [The default Back button follows a CSS-variables theme's color scheme](2026-11-27-default-back-button-follows-color-scheme.md) | behavior |
+| 2026-11-27 | [A toast announces its severity before its text](2026-11-27-toast-announces-severity.md) | behavior, type |
+| 2026-11-27 | [Focus stays in the grid when scrolling unrenders the element that has it](2026-11-27-multi-grid-focus-stays-when-scrolled-away.md) | behavior |
+| 2026-11-27 | [A CRUD select's addToSelection runs prepareNewEntry and reports its outcome in `error`, as a pick does](2026-11-27-crud-select-add-to-selection-like-a-pick.md) | behavior |
+| 2026-11-27 | [A group with forceExpand can be collapsed](2026-11-27-menu-force-expand-collapsible.md) | behavior |
+| 2026-11-27 | [The sign dialog's title wraps before the close button, and the sign area gives way to a long title](2026-11-27-sign-dialog-title-clears-close-button.md) | behavior |
+| 2026-11-27 | [The SignPad tile keeps its size, and its pen icon and info button sit beside the signature](2026-11-27-sign-pad-tile-keeps-its-size.md) | behavior |
+| 2026-11-27 | [Every goBack of a form page asks "Leave form page?", and FormDialogDispatch has close()](2026-11-27-form-go-back-asks-everywhere.md) | behavior, type |
 | 2026-11-27 | [useFormState reads the Form's lite context, so its component does not render again on every change of a form value](2026-11-27-use-form-state-reads-lite-form-context.md) | behavior |
 | 2026-11-27 | [The status region under a CRUD select stays in the page, and says "Loading…" once the load takes 100ms](2026-11-27-crud-select-status-region-stays.md) | behavior |
 | 2026-11-27 | [A date picker at its own width grows to fit its date](2026-11-27-picker-field-fits-its-date.md) | behavior |

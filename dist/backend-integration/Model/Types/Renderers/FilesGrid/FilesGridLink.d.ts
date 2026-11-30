@@ -1,5 +1,9 @@
 import React from "react";
 import type { FileData } from "../../../../../standalone/FileUpload/Generic";
+/**
+ * Props of FilesGridLink
+ * @internal
+ */
 export interface FilesGridLinkProps {
     /**
      * The file to show

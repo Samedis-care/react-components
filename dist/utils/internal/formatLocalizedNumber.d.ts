@@ -62,6 +62,32 @@ export declare const getCurrencyFallback: (options: Intl.NumberFormatOptions) =>
  */
 export declare const removeCurrencyText: (text: string, locale: string, fallback: CurrencyFallback) => string;
 /**
+ * The currency a format shows, and where the locale puts it
+ */
+export interface CurrencyPlacement {
+    /**
+     * The text of the currency: its symbol ("€", "¥"), the code of a currency
+     * `Intl` doesn't know ("XYZ"), or the currency text of a fallback ("EURO")
+     */
+    text: string;
+    /**
+     * Whether the locale puts the currency before the number ("€1.00" in en),
+     * not after it ("1,00 €" in de)
+     */
+    before: boolean;
+}
+/**
+ * The currency that a number formatted with `format` shows, and on which side
+ * of the number
+ * @param locale The locale (BCP 47 tag)
+ * @param format What the number is formatted with: options `Intl` takes as
+ * they are (`currencyText` `null`), or the fallback for options whose
+ * currency it rejects
+ * @returns The currency and its side, or `null` if the format shows no
+ * currency (another style, or a missing currency)
+ */
+export declare const getCurrencyPlacement: (locale: string, format: CurrencyFallback) => CurrencyPlacement | null;
+/**
  * Formats a number like `value.toLocaleString(locale, options)`, except that a
  * currency `Intl` rejects does not throw:
  * - with `style: "currency"` and a `currency` that is not three letters

@@ -216,21 +216,43 @@ class LazyConnector extends Connector {
      *          queued create, otherwise the fields given so far. Until the queue is worked,
      *          index and read lay it over the record the backend has, so the fields it does
      *          not carry keep the backend's values.
+     *          A fake id whose create was dropped before the queue was worked (the record
+     *          was removed again, or its create undone) rejects as not found, as read does,
+     *          and nothing is queued: the backend cannot have that record, so an update of
+     *          it could only be refused when the queue is worked.
+     *          A record whose delete is queued rejects ("data has been deleted"), as read
+     *          does, and nothing is queued: the delete removes the record when the queue
+     *          is worked, so the backend could only refuse an update of it. Cancelling the
+     *          delete first (cancelQueuedOperation) lets the record be updated again.
      * @remarks A record which already has a create or an update queued keeps that one
      *          request, which then carries this data over the data queued before: what the
      *          two requests would have written one after the other. An update of a queued
      *          create is still sent as the create, under the fake id the create handed out.
+     *          While workQueue sends that request, the request takes this data all the same
+     *          and stays queued for the next workQueue, which sends it as an update of the
+     *          record under its real id if the create went through.
+     *          A failure is a rejection of the returned promise, never a synchronous throw.
      */
     update(data, model) {
         const queueId = this.mapId(data.id);
+        if (this.queue.some((entry) => entry.deleteIds?.includes(queueId)))
+            return Promise.reject(new Error("data has been deleted"));
         const previousQueueEntry = this.queue.find((entry) => (entry.type === "create" || entry.type === "update") &&
             entry.id === queueId);
+        if (!previousQueueEntry &&
+            // a backend may hand out ids that are not strings
+            typeof queueId === "string" &&
+            queueId.startsWith(this.FAKE_ID_PREFIX))
+            return Promise.reject(new Error(`[Components-Care] [LazyConnector] Record not found: ${queueId}`));
         const record = { ...previousQueueEntry?.result?.[0], ...data };
         const { id, ...fields } = record;
         const result = [record, {}];
-        const func = previousQueueEntry?.type === "create"
-            ? this.realConnector.create.bind(this.realConnector, fields, model)
-            : () => this.realConnector.update({ ...fields, id: this.mapId(id) }, model);
+        const func = () => 
+        // the entry's type as of the send: a create that went through while this was
+        // merged into it leaves an update of the record it made, see workQueue
+        previousQueueEntry?.type === "create"
+            ? this.realConnector.create(fields, model)
+            : this.realConnector.update({ ...fields, id: this.mapId(id) }, model);
         if (previousQueueEntry) {
             previousQueueEntry.func = func;
             previousQueueEntry.result = result;
@@ -427,7 +449,9 @@ class LazyConnector extends Connector {
      *   go once the writes before them went through.
      * - A refused delete is dropped, as the record may be gone already.
      * - What was sent leaves the queue, so a retry does not write it again. A write queued
-     *   while this runs stays queued.
+     *   while this runs stays queued, and so does an update merged into a create or update
+     *   while this sends it: the next workQueue writes it, as an update of the record under
+     *   its real id once the create went through.
      * - The queue listeners hear of the queue once, when this is done, also when it rejects.
      */
     workQueue = async () => {
@@ -438,12 +462,20 @@ class LazyConnector extends Connector {
                 // a delete waits for the writes queued before it, see above
                 if (entry.type === "delete" && refused.length > 0)
                     continue;
+                // update replaces it when it merges into the entry while this is sent
+                const func = entry.func;
                 try {
-                    const res = await entry.func();
+                    const res = await func();
                     if (entry.type === "create") {
                         const realId = res[0].id;
                         this.fakeIdMapping[entry.id] = realId;
                         this.fakeIdMappingRev[realId] = entry.id;
+                        // what the update merged in is still to be written, to the record the
+                        // create made
+                        if (entry.func !== func) {
+                            entry.type = "update";
+                            entry.id = realId;
+                        }
                     }
                 }
                 catch (e) {
@@ -457,6 +489,9 @@ class LazyConnector extends Connector {
                     }
                     // a refused delete is dropped: the record may be gone already
                 }
+                // an update made while this was sent is not written yet, so its entry stays
+                if (entry.func !== func)
+                    continue;
                 sent.add(entry);
             }
         }

@@ -16,6 +16,13 @@ import { IDialogConfigSimple } from "./Types";
  * again and `onClose` is not called (unless the handler called `close`); the error is
  * reported (captureError, source `"ErrorDialog.onClick"`) and shown in an error dialog over
  * the dialog, as showErrorDialog shows it.
+ * A message longer than the dialog scrolls in the dialog's content area. While it scrolls,
+ * the area is a tab stop before the buttons, so keyboard users can scroll it with the arrow,
+ * page, Home and End keys, and a region named by the title. A message that fits adds no tab
+ * stop.
+ * In a narrow dialog (a phone, or a window zoomed to 400%) a word longer than its line (a
+ * URL, a long compound word) breaks in the title, the message and the button labels, and
+ * buttons that do not fit in one row wrap onto further rows, so nothing scrolls sideways.
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,
  * which has to stop rendering it.

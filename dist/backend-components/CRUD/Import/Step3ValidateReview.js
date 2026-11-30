@@ -1,21 +1,26 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import React, { useEffect, useMemo } from "react";
 import GenericDataPreview from "./GenericDataPreview";
-import convertImportRow from "./convertImportRow";
+import convertImportRow, { getImportCreateValues, isImportCreate, } from "./convertImportRow";
 import isObjectEmpty from "../../../utils/isObjectEmpty";
 import useAsyncMemo from "../../../utils/useAsyncMemo";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import { Loader } from "../../../standalone";
 export const useImportStep3Logic = (props) => {
-    const { model, state, setState, validate } = props;
+    const { model, state, setState, validate, updateKey } = props;
     const { t } = useCCTranslations();
     // the factory never rejects: what fails for a record is kept in its row
     const { value: records } = useAsyncMemo(() => Promise.all(state.data.map(async (record) => {
         // the record step 4 writes; a row whose conversion throws shows the row
         let modelRecord = null;
         try {
-            modelRecord = convertImportRow(model, state.conversionScripts, record);
-            const validation = await model.validate(modelRecord);
+            const row = convertImportRow(model, state.conversionScripts, record);
+            modelRecord = row.record;
+            // a row that creates a record has its fields without a value validated
+            // empty; a row that may update keeps their stored values
+            const validation = await model.validate(isImportCreate(updateKey, row.record)
+                ? getImportCreateValues(model, row)
+                : row.record);
             return [
                 modelRecord,
                 validate
@@ -27,7 +32,7 @@ export const useImportStep3Logic = (props) => {
         catch (e) {
             return [modelRecord ?? record, {}, e];
         }
-    })), [model, state.conversionScripts, state.data]);
+    })), [model, state.conversionScripts, state.data, updateKey]);
     const recordsNormalized = useMemo(() => (records ?? []).map((record) => {
         const [data, validation, error] = record;
         // verify that update key is unique in our import data set, otherwise we might create multiple records with the same update key

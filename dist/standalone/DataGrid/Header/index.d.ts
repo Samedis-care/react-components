@@ -13,7 +13,10 @@ export interface IDataGridHeaderProps {
      * The filter bar's minimum width in px: while the space for the filterBar in
      * the header is narrower, the header shows a button instead that opens the
      * filterBar in a panel over the rows (inDialog true). 0 shows the bar at any
-     * width.
+     * width. The space is measured while the header is shown: while it is
+     * hidden (the column settings or the panel are open, or the grid is
+     * display: none, e.g. in an inactive tab), the header keeps the bar or the
+     * button, so the filterBar stays mounted and an open panel stays open.
      * @default 600 (the helpers take a third of the bar each, so each one is
      * about 190px wide)
      */
@@ -44,6 +47,13 @@ export interface IDataGridHeaderProps {
  * When the user clicks on the ready export onDownload will be called with
  * the data from the return value of onRequest. The methods are separated
  * due to popup blocker issues.
+ *
+ * What an entry holds is for the query the grid shows: once the search, a
+ * column filter, the sort, the custom data or the shown columns (their order,
+ * pinned or not) change, a running request is dropped (its result is ignored;
+ * a failure still goes to DataGridProps.onError) and a ready or failed entry
+ * shows getLabel again, so a click requests the export of the new query.
+ * Closing the export menu and a reload keep it.
  */
 export interface IDataGridExporter<T> {
     /**
@@ -74,9 +84,11 @@ export interface IDataGridExporter<T> {
      */
     getReadyLabel: () => string;
     /**
-     * The label of the export menu entry if an error occurs in onRequest. A
-     * polite status region announces it once the export failed, also while the
-     * export menu is closed.
+     * The label of the export menu entry if an error occurs in onRequest. Below
+     * it the entry shows the error's message, if it has one, which also
+     * describes the entry (aria-describedby). A polite status region announces
+     * the label and the message once the export failed, also while the export
+     * menu is closed. A click on the failed entry requests the export again.
      */
     getErrorLabel: () => string;
     /**
@@ -86,6 +98,8 @@ export interface IDataGridExporter<T> {
      * @param fieldFilter Field specific filters
      * @param sort The sort settings
      * @param column The currently visible columns in correct order
+     * @returns The data onDownload gets. Reject with an error whose message is
+     *          meant for the user: the failed entry shows it (see getErrorLabel)
      */
     onRequest: (quickFilter: string, additionalFilters: DataGridAdditionalFilters, fieldFilter: IDataGridFieldFilter, sort: DataGridSortSetting[], columns: IDataGridColumnDef[]) => Promise<T>;
     /**

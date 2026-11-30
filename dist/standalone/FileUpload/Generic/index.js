@@ -146,7 +146,7 @@ const ModernUploadLabel = styled("span", {
 }));
 const FileUpload = (inProps, ref) => {
     const props = useThemeProps({ props: inProps, name: "CcFileUpload" });
-    const { name, convertImagesTo, imageDownscaleOptions, previewImages, previewSize, maxFiles, minFileSize, maxFileSize, maxTotalFileSize, handleError, accept, acceptLabel, onChange, onDelete, onRestoreFile, label, dirty, required, busy, slotProps, smallLabel, readOnly, onBlur, uploadLabel, allowDuplicates, className, classes, } = props;
+    const { name, convertImagesTo, imageDownscaleOptions, previewImages, previewSize, maxFiles, minFileSize, maxFileSize, maxTotalFileSize, handleError, accept, acceptLabel, onChange, onDelete, onRestoreFile, label, dirty, required, error, warning, busy, slotProps, smallLabel, readOnly, onBlur, uploadLabel, allowDuplicates, className, classes, } = props;
     const variant = props.variant ?? "classic";
     const loadInitialFiles = () => (props.files || props.defaultFiles || []).map((meta) => ({
         canBeUploaded: false,
@@ -434,7 +434,7 @@ const FileUpload = (inProps, ref) => {
     }
     const fileKeys = getFileKeys(files);
     if (variant === "classic") {
-        return (_jsx(StyledGroupBox, { ...slotProps?.root, "aria-busy": busy || slotProps?.root?.["aria-busy"], label: label, smallLabel: smallLabel, required: required, dirty: dirty, className: combineClassNames([
+        return (_jsx(StyledGroupBox, { ...slotProps?.root, "aria-busy": busy || slotProps?.root?.["aria-busy"], label: label, smallLabel: smallLabel, required: required, dirty: dirty, error: error, warning: warning, className: combineClassNames([
                 className,
                 classes?.root,
                 slotProps?.root?.className,
@@ -454,7 +454,7 @@ const FileUpload = (inProps, ref) => {
     }
     else if (variant === "modern") {
         const acceptFiles = accept ? accept.split(",") : [];
-        return (_jsx(StyledGroupBox, { ...slotProps?.root, "aria-busy": busy || slotProps?.root?.["aria-busy"], label: label, smallLabel: smallLabel, required: required, dirty: dirty, className: combineClassNames([
+        return (_jsx(StyledGroupBox, { ...slotProps?.root, "aria-busy": busy || slotProps?.root?.["aria-busy"], label: label, smallLabel: smallLabel, required: required, dirty: dirty, error: error, warning: warning, className: combineClassNames([
                 className,
                 classes?.root,
                 slotProps?.root?.className,

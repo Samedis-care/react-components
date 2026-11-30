@@ -1,11 +1,12 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import React, { useContext, useId, useMemo } from "react";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
-import { DialogActions, DialogContent, DialogContentText, DialogTitle, buttonClasses, CircularProgress, } from "@mui/material";
+import { DialogActions, DialogContentText, DialogTitle, buttonClasses, CircularProgress, } from "@mui/material";
 import useRefState from "../../utils/useRefState";
 import { dialogButtonClose } from "./dialogButtonClose";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
-import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import ReflowDialog from "../../utils/internal/ReflowDialog";
+import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import { useReportButtonError } from "./useReportButtonError";
 // shown before the label of the button whose handler runs; the button's aria-disabled and
 // the dialog's aria-busy tell assistive technology
@@ -22,6 +23,8 @@ const FormDialogRaw = (props) => {
     const busy = busyButton !== null;
     // the message is the dialog's description
     const messageId = useId();
+    // the title names the dialog, and its message while that scrolls
+    const titleId = useId();
     const reportButtonError = useReportButtonError("FormDialog.onClick");
     // Escape and the backdrop, ignored while a button's handler runs
     const removeDialog = React.useCallback(() => {
@@ -32,7 +35,7 @@ const FormDialogRaw = (props) => {
             onClose();
     }, [getBusyButton, closeThisDialog, onClose]);
     const slotProps = useMemo(() => ({ paper: { "aria-busy": busy || undefined } }), [busy]);
-    return (_jsxs(ForcedColorsEdgeDialog, { open: true, onClose: removeDialog, "aria-describedby": messageId, slotProps: slotProps, children: [_jsx(DialogTitle, { children: props.title }), _jsxs(DialogContent, { children: [_jsx(DialogContentText, { component: "div", id: messageId, children: props.message }), _jsx(_Fragment, { children: props.inputs })] }), _jsx(DialogActions, { children: props.buttons.map((btn, index) => (_jsx(FocusRingButton, { onClick: async () => {
+    return (_jsxs(ReflowDialog, { open: true, onClose: removeDialog, "aria-labelledby": titleId, "aria-describedby": messageId, slotProps: slotProps, children: [_jsx(DialogTitle, { id: titleId, children: props.title }), _jsxs(ScrollRegionDialogContent, { titleId: titleId, children: [_jsx(DialogContentText, { component: "div", id: messageId, children: props.message }), _jsx(_Fragment, { children: props.inputs })] }), _jsx(DialogActions, { children: props.buttons.map((btn, index) => (_jsx(FocusRingButton, { onClick: async () => {
                         if (getBusyButton() !== null)
                             return;
                         const { close, end } = dialogButtonClose(closeThisDialog, onClose);
@@ -81,6 +84,16 @@ const FormDialogRaw = (props) => {
  * buttons enabled again, and `onClose` is not called (unless the handler called `close`);
  * the error is reported (captureError, source `"FormDialog.onClick"`) and shown in an error
  * dialog over the dialog, as showErrorDialog shows it.
+ *
+ * A message and inputs longer than the dialog scroll in the dialog's content area. While they
+ * scroll, the area is a tab stop before the inputs, so keyboard users can scroll it with the
+ * arrow, page, Home and End keys, and a region named by the title. Content that fits adds no
+ * tab stop.
+ *
+ * In a narrow dialog (a phone, or a window zoomed to 400%) a word longer than its line (a
+ * URL, a long compound word) breaks in the title, the message and the button labels, and
+ * buttons that do not fit in one row wrap onto further rows. The inputs keep their own
+ * layout.
  *
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,

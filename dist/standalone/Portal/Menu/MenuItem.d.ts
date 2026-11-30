@@ -18,7 +18,9 @@ interface MenuItemControllerProps extends Omit<MenuItemProps, "expanded" | "acti
      */
     childWrapperClassName?: string;
     /**
-     * Should the menu item force expand if expandable?
+     * Expand the group when this turns on and, while it is on, whenever another
+     * entry inside it becomes the active one (IMenuItemDefinition's
+     * `forceExpand`)
      */
     forceExpand: boolean;
 }

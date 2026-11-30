@@ -58,6 +58,25 @@ export interface ImageSelectorProps {
      */
     required?: boolean;
     /**
+     * Is the field in error?
+     * @remarks normal and modern: draws the frame and its label in the error colour, with
+     *          GroupBox's `error`, as an outlined MUI field in error. A colour only: show
+     *          the message as text too, below the frame. Set by the form engine while the
+     *          field has an error message. profile_picture shows no frame and ignores it.
+     * @default false
+     */
+    error?: boolean;
+    /**
+     * Is there a warning on the field?
+     * @remarks normal and modern: draws the frame and its label in the warning colour,
+     *          with GroupBox's `warning`, and yields to `error` where both are set. Like
+     *          `error`, a colour only: show the warning as text too, below the frame. Set
+     *          by the form engine while the field has a warning message.
+     *          profile_picture shows no frame and ignores it.
+     * @default false
+     */
+    warning?: boolean;
+    /**
      * The alt text of the image
      */
     alt: string;

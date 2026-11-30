@@ -20,7 +20,7 @@ import { FormLoaderOverlayClassKey, FormLoaderOverlayProps } from "./standalone/
 import { MultiGridClassKey, MultiGridProps } from "./standalone/Virtualized/MultiGrid";
 import { VerticalDividerClassKey, VerticalDividerProps } from "./standalone/VerticalDivider";
 import { CountryFlagClassKey, CountryFlagProps } from "./standalone/CountryFlag";
-import { MultiLanguageInputClassKey, MultiLanguageInputLanguageLabelOwnerState, MultiLanguageInputProps } from "./standalone/UIKit/InputControls/MultiLanguageInput";
+import { MultiLanguageInputClassKey, MultiLanguageInputProps } from "./standalone/UIKit/InputControls/MultiLanguageInput";
 import { DefaultFormPageButtonsClassKey, DefaultFormPageButtonsProps } from "./backend-components/Form/DefaultFormPageButtons";
 import type { FilesGridClassKey } from "./backend-integration/Model/Types/Renderers/FilesGrid/FilesGrid";
 import { InfoBoxClassKey, InfoBoxProps } from "./standalone/InfoBox";
@@ -66,7 +66,7 @@ import { CrudClassKey } from "./backend-components/CRUD";
 import { FormTabClassKey } from "./backend-components/Form/FormTab";
 import { FormAutoSaveClassKey, FormAutoSaveProps } from "./backend-components/Form/FormAutoSave";
 import { RoutedTabsClassKey, RoutedTabsProps } from "./non-standalone/RoutedTabs/RoutedTabs";
-import { RoutedTabPanelWrapperClassKey } from "./non-standalone/RoutedTabs/RoutedTabPanelWrapper";
+import { RoutedTabPanelWrapperClassKey, RoutedTabPanelWrapperProps } from "./non-standalone/RoutedTabs/RoutedTabPanelWrapper";
 import { CrudLoadStatusClassKey, CrudLoadStatusProps } from "./backend-components/FileUpload/CrudLoadStatus";
 import { BackendSingleSelectThemeProps } from "./backend-components/Selector/BackendSingleSelect";
 import { BackendMultiSelectThemeProps } from "./backend-components/Selector/BackendMultiSelect";
@@ -318,6 +318,7 @@ declare module "@mui/material/styles" {
         CcFormAutoSave: Partial<FormAutoSaveProps>;
         CcFlowEngine: Partial<FlowEngineThemeProps>;
         CcRoutedTabs: Partial<RoutedTabsProps>;
+        CcRoutedTabPanelWrapper: Partial<RoutedTabPanelWrapperProps>;
     }
     interface Components {
         CcSignalPortlet?: {
@@ -401,7 +402,7 @@ declare module "@mui/material/styles" {
         };
         CcMultiLanguageInput?: {
             defaultProps?: ComponentsPropsList["CcMultiLanguageInput"];
-            styleOverrides?: StyleOverridesWithOptionalOwnerState<MultiLanguageInputClassKey, MultiLanguageInputLanguageLabelOwnerState>;
+            styleOverrides?: StyleOverridesWithoutOwnerState<MultiLanguageInputClassKey>;
         };
         CcFormButtons?: {
             defaultProps?: ComponentsPropsList["CcFormButtons"];
@@ -712,6 +713,7 @@ declare module "@mui/material/styles" {
             styleOverrides?: StyleOverridesWithoutOwnerState<RoutedTabsClassKey>;
         };
         CcRoutedTabPanelWrapper?: {
+            defaultProps?: ComponentsPropsList["CcRoutedTabPanelWrapper"];
             styleOverrides?: StyleOverridesWithoutOwnerState<RoutedTabPanelWrapperClassKey>;
         };
     }

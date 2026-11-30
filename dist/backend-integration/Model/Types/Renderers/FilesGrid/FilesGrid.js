@@ -21,7 +21,10 @@ const FilesGridRoot = styled(Typography, {
  * The files of a files field in a grid cell (RendererFiles), on the one line a
  * grid row has: "No files present", the only file's name as a link to it
  * (FilesGridLink), or for more files their count ("2 files") as a button that
- * opens a menu of the files (FilesGridMenu)
+ * opens a menu of the files (FilesGridMenu). A part of
+ * ModelDataTypeFilesRenderer, not exported from the package root; its look is
+ * themed through `CcFilesGrid` (FilesGridClassKey).
+ * @internal
  */
 const FilesGrid = (props) => {
     const { files } = props;

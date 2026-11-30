@@ -76,6 +76,8 @@ const ColumnHeaderContent = (props) => {
                             ? classes?.columnHeaderFilterPopupDateTime
                             : props.columnType === "enum"
                                 ? classes?.columnHeaderFilterPopupEnum
-                                : classes?.columnHeaderFilterPopup, children: _jsx(FilterEntry, { field: props.field, valueType: props.columnType, onChange: props.onFilterChange, value: props.filter, valueData: props.filterData, close: closeFilter, depth: 1 }) }) }) })] }));
+                                : props.columnType === "id"
+                                    ? classes?.columnHeaderFilterPopupId
+                                    : classes?.columnHeaderFilterPopup, children: _jsx(FilterEntry, { field: props.field, valueType: props.columnType, onChange: props.onFilterChange, value: props.filter, valueData: props.filterData, close: closeFilter, depth: 1 }) }) }) })] }));
 };
 export default React.memo(ColumnHeaderContent);

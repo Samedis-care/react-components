@@ -4,6 +4,10 @@ import { MatrixRangeSelection } from "./types";
 export declare const MATRIX_CELL_SELECTED = 1;
 /** Bit of the cell state: the cell shows the "add" hint. */
 export declare const MATRIX_CELL_ADD_HINT = 2;
+/** Bit of the cell state: the cell is the first of the range being swept. */
+export declare const MATRIX_CELL_RANGE_START = 4;
+/** Bit of the cell state: the cell is the last of the range being swept. */
+export declare const MATRIX_CELL_RANGE_END = 8;
 export interface MatrixInteractionConfig {
     /** Current column keys, in column order */
     columnKeys: string[];

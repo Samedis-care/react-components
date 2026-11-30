@@ -2,7 +2,15 @@ import React from "react";
 import { UIInputProps, UiKitTextField } from "./CommonStyles";
 export interface TextFieldWithHelpProps extends UIInputProps {
     /**
-     * Optional callback which opens a dialog with information about the field
+     * Renders an info button ("More information", in the library's language)
+     * at the end of the field, and calls this without arguments when the
+     * button is clicked or pressed with Enter or Space. Showing the information,
+     * e.g. in a dialog, is up to the caller.
+     *
+     * The click stops at the button, as the touch Clear button's does: an
+     * `onClick` of the field or of its ancestors does not run for it (ColorInput
+     * does not open its picker). Focus stays on the button, so a dialog that
+     * gives focus back when it closes, as MUI's Dialog does, returns it there.
      */
     openInfo?: () => void;
     /**

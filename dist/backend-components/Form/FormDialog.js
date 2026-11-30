@@ -15,8 +15,8 @@ import focusRing from "../../utils/internal/focusRing";
  * The content, with a top padding. The floating label of an outlined field sits 9px above the
  * field, and the content scrolls, so it cuts off what lies above its top edge. MUI's
  * DialogContent has no top padding right after a title, and DialogTitle's row takes it away
- * without a title too, where the content starts at the paper's top edge: the labels of a form's
- * first row of fields would be cut in half.
+ * without a title too, where the content starts right below the close button: the labels of a
+ * form's first row of fields would be cut in half.
  */
 const Content = styled(DialogContent)(({ theme }) => ({
     // four classes outrank the title row's rule, which has three
@@ -185,7 +185,8 @@ export const FormDialogDefaultRenderer = (props) => {
  * without a title, so the floating labels of a form's first row of outlined fields show in full.
  * The content can set the title (`useSetFormDialogTitle`, `PageTitle`) and controls beside it
  * (`useSetFormDialogTitleAction`), guard closing while it has unsaved changes, and close the
- * dialog (`useCloseThisDialog`).
+ * dialog the way the X does (`FormDialogDispatch.close`) or without asking
+ * (`useCloseThisDialog`).
  *
  * The title names the dialog for screen readers, else `aria-label` does. MUI's Dialog puts the
  * keyboard focus on the dialog when it opens, and screen readers announce it with its name. A
@@ -241,6 +242,12 @@ const FormDialog = (inProps) => {
         }
         closeThisDialog?.();
     }, [t, onClose, closeThisDialog, pushDialog]);
+    // close reads the latest handleClose, so that the dispatch keeps its identity
+    const handleCloseRef = useRef(handleClose);
+    useLayoutEffect(() => {
+        handleCloseRef.current = handleClose;
+    }, [handleClose]);
+    const close = useCallback(() => handleCloseRef.current(), []);
     const blockClosing = useCallback(() => blockClosingCounter.current++, []);
     const unblockClosing = useCallback(() => blockClosingCounter.current--, []);
     const dispatch = useMemo(() => ({
@@ -250,7 +257,8 @@ const FormDialog = (inProps) => {
         setTitleAction,
         setOpenInNewLink,
         setTitlePriorityMode,
-    }), [blockClosing, unblockClosing]);
+        close,
+    }), [blockClosing, unblockClosing, close]);
     const dialogTitle = titlePriorityMode === "dispatch"
         ? (title ?? titleOverride)
         : (titleOverride ?? title);

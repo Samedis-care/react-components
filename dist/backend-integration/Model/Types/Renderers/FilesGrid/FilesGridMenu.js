@@ -27,6 +27,9 @@ const stopPropagation = (evt) => evt.stopPropagation();
  *          primary color lacks contrast on the grid's hovered and selected rows),
  *          and fits the row's line. The menu is named by the button and lists
  *          each file by its name (FilesGridMenuItem).
+ *
+ *          A part of FilesGrid, not exported from the package root.
+ * @internal
  */
 const FilesGridMenu = (props) => {
     const { files } = props;

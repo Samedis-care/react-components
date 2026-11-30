@@ -30,10 +30,12 @@ export interface CrudMultiImageProps extends Omit<MultiImageProps, "images" | "o
      *          with a PartialApplyError that names each by its image, as a change through
      *          any other connector does.
      *
-     *          Null renders a read-only control that lists `additionalImages`. Read once:
-     *          the first connector passed (after null, if any) is listed and written for
-     *          as long as the control is mounted, and a later one is ignored. To show
-     *          another collection, remount the control, e.g. with a `key` per record.
+     *          Null renders a read-only control that lists `additionalImages`. The first
+     *          connector passed (after null, if any) is listed and written for as long as
+     *          the control is mounted, also when a later render passes null: pass the same
+     *          instance on every render, e.g. from useMemo. Another connector throws while
+     *          the control renders. To show another collection, remount the control with a
+     *          `key` per collection, e.g. `key={recordId}`.
      */
     connector: Connector | null;
     /**
@@ -85,10 +87,14 @@ export interface CrudMultiImageProps extends Omit<MultiImageProps, "images" | "o
      * Called with the new primary image's id, which the owner stores, e.g. with the parent
      * record
      * @remarks Called when the user makes an image primary or drops images on the page
-     *          preview, when the primary is not listed (with the first image, or null when
-     *          there is none), and with null when a change removed the primary image. With
-     *          a LazyConnector, a new image's id is client-side, also after the queue was
-     *          written: `LazyConnector.mapId` gives the server's.
+     *          preview, when the primary is null or not listed (with the first image, or null
+     *          when there is none: the repair of a reference whose image is gone, see
+     *          MultiImageProps.primary), and with null when a change removed the primary
+     *          image. An image dropped on the page preview is reported under its temporary
+     *          id (`MultiImageNewIdPrefix`) first, and again under the id it was created with
+     *          once it is, or as null when its upload was refused. With a LazyConnector, a new
+     *          image's id is client-side, also after the queue was written:
+     *          `LazyConnector.mapId` gives the server's.
      */
     onPrimaryChange?: MultiImageProps["onPrimaryChange"];
 }

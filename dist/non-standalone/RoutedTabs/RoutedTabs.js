@@ -152,9 +152,12 @@ const getTabValueWarning = ({ child, value }, index) => {
  * stays visible there. The theme sets default props under
  * `CcRoutedTabs.defaultProps` and styles it under `CcRoutedTabs` (`root` is
  * the Tabs root).
+ * A `ref` gets the Tabs root, the `div` around the scroll buttons and the
+ * tablist, as on MUI's `Tabs`.
  * @param inProps The props
+ * @param ref The ref of the Tabs root
  */
-const RoutedTabs = (inProps) => {
+const RoutedTabs = React.forwardRef(function RoutedTabs(inProps, ref) {
     const props = useThemeProps({ props: inProps, name: "CcRoutedTabs" });
     const { linkTabsToPanels = true, variant = "scrollable", centered = false, allowScrollButtonsMobile = true, className, onFocus, ...tabsProps } = props;
     // MUI's fullWidth bar never scrolls: a scrollable one whose tabs grow
@@ -204,12 +207,12 @@ const RoutedTabs = (inProps) => {
             console.warn(warning);
         });
     }, [children]);
-    return (_jsx(RoutedTabsRoot, { ...tabsProps, className: combineClassNames([
+    return (_jsx(RoutedTabsRoot, { ...tabsProps, ref: ref, className: combineClassNames([
             className,
             centered && "CcRoutedTabs-centered",
             fullWidth && "CcRoutedTabs-fullWidth",
         ]), variant: fullWidth ? "scrollable" : variant, 
         // centered by the class above, which also works with "scrollable"
         centered: false, allowScrollButtonsMobile: allowScrollButtonsMobile, value: current, onChange: handleChange, onFocus: handleFocus, children: withTabProps(entries, url, linkTabsToPanels) }));
-};
+});
 export default React.memo(RoutedTabs);

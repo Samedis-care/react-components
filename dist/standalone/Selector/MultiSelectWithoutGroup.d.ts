@@ -4,7 +4,11 @@ import { BaseSelectorLoadHandler } from "./BaseSelector";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 export type MultiSelectWithoutGroupProps<DataT extends MultiSelectorData> = DistributiveOmit<BaseSelectorProps<DataT, false>, "onSelect" | "selected" | "classes" | "onLoad"> & {
     /**
-     * Extended selection change handler
+     * Extended selection change handler. A pick reports `selected` with the picked
+     * entry appended. An entry whose id (`getIdOfData`) is already selected is not
+     * added again and reports nothing, e.g. one picked again from a list that has not
+     * reloaded since its first pick. Free text that is the `value` of a selected entry
+     * is not added again either.
      * @param data The selected data entry/entries
      */
     onSelect?: (value: DataT[]) => void;
@@ -49,7 +53,9 @@ export type MultiSelectWithoutGroupProps<DataT extends MultiSelectorData> = Dist
      */
     loadDataOptions: BaseSelectorLoadHandler<DataT>;
     /**
-     * Optional callback for customizing the unique identifier of data
+     * Optional callback for customizing the unique identifier of data. The search field
+     * uses it as well: it leaves the selected and removed entries and `filterIds` out of
+     * its options by it, and stores it in the LRU (`lru`).
      * @param data The data struct
      * @returns A unique ID extracted from data
      * @default returns data.value

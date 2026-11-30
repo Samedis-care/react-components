@@ -32,10 +32,14 @@ export interface MuiFieldStateProps {
      *          it, and the dot follows the ellipsis. The label also gets
      *          {@link DirtyMarkerText}, which screen readers read as part of the field's
      *          name ("Due (modified)"). Both need a label: a control without one shows
-     *          neither. Which prop holds the label is set by {@link withMuiFieldState}'s
-     *          `labelProp`; a control that renders its label as a child of a wrapped
-     *          `FormControl`, such as a fieldset's legend or a `FormControlLabel`, passes
-     *          it through {@link labelWithDirtyText} itself.
+     *          neither, as a MUI field without a label shows no required asterisk.
+     *          Inputs that together make up one field, such as the entries of a list
+     *          or the cells of a table row, are marked once at that field's label
+     *          instead: a `GroupBox` with `dirty`, or {@link labelWithDirtyMarker} in a
+     *          heading of the app's own. Which prop holds the label is set by
+     *          {@link withMuiFieldState}'s `labelProp`; a control that renders its label
+     *          as a child of a wrapped `FormControl`, such as a fieldset's legend or a
+     *          `FormControlLabel`, passes it through {@link labelWithDirtyText} itself.
      * @default undefined, not marked and no `data-cc-dirty`
      */
     dirty?: boolean;

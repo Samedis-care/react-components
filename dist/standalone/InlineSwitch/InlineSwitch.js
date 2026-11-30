@@ -1,8 +1,25 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import React, { useCallback, useMemo } from "react";
-import { styled, Switch, Typography, useThemeProps } from "@mui/material";
+import { styled, Switch, Typography, useThemeProps, } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 import addSlotAttributes from "../../utils/internal/addSlotAttributes";
+// the opacity MUI's Switch fades a disabled track to
+const disabledTrackOpacity = (theme) => theme.vars
+    ? theme.vars.opacity.switchTrackDisabled
+    : theme.palette.mode === "light"
+        ? 0.12
+        : 0.2;
+// the thumb colors of MUI's disabled Switch, off and on (in its default color, primary)
+const disabledThumbColor = (theme) => theme.vars
+    ? theme.vars.palette.Switch.defaultDisabledColor
+    : theme.palette.mode === "light"
+        ? theme.palette.grey[100]
+        : theme.palette.grey[600];
+const disabledCheckedThumbColor = (theme) => theme.vars
+    ? theme.vars.palette.Switch.primaryDisabledColor
+    : theme.palette.mode === "light"
+        ? theme.lighten(theme.palette.primary.main, 0.62)
+        : theme.darken(theme.palette.primary.main, 0.55);
 const AntSwitch = styled(Switch, { name: "CcInlineSwitch", slot: "switch" })(({ theme }) => ({
     width: 35,
     height: 16,
@@ -16,26 +33,38 @@ const AntSwitch = styled(Switch, { name: "CcInlineSwitch", slot: "switch" })(({ 
         // Checkbox: at least 3:1 against the track. Colors are read through the CSS
         // variables if the theme has them, so they follow a color scheme switch
         color: (theme.vars || theme).palette.text.secondary,
+        // disabled, the thumb has the color of MUI's disabled Switch. MUI's rule is
+        // exactly as specific as the color above, so the style emotion inserted last
+        // would win: InlineSwitch's own once a plain Switch rendered first on the page
+        "&.Mui-disabled": { color: disabledThumbColor(theme) },
         // MUI widens the input past the thumb and lets the root clip it to the
         // track; the root no longer clips, so the input covers just the track
         "& .MuiSwitch-input": { left: 0, width: 35 },
+        // disabled, the whole track fades, its edge too, as MUI's Switch fades its
+        // track by default. With the theme's focusVisible, MUI's Switch fades only the
+        // track's background, in a color of its own, which would leave the edge at
+        // full strength
+        "&.Mui-disabled + .MuiSwitch-track": {
+            opacity: disabledTrackOpacity(theme),
+            backgroundColor: (theme.vars || theme).palette.background.paper,
+        },
         "&.Mui-checked": {
             transform: "translateX(18px)",
             // the color for content on primary.main: at least 3:1 against the track
             color: (theme.vars || theme).palette.primary.contrastText,
+            // as MUI's disabled checked Switch, whatever rendered first (see above)
+            "&.Mui-disabled": { color: disabledCheckedThumbColor(theme) },
             "& .MuiSwitch-input": { left: -18 },
             "& + .MuiSwitch-track": {
                 opacity: 1,
                 backgroundColor: (theme.vars || theme).palette.primary.main,
                 borderColor: (theme.vars || theme).palette.primary.main,
             },
-            // as faint as the unchecked track while disabled, like MUI's Switch
+            // as faint as the unchecked track while disabled, in its own color, which
+            // MUI's Switch with the theme's focusVisible would replace by a faint one
             "&.Mui-disabled + .MuiSwitch-track": {
-                opacity: theme.vars
-                    ? theme.vars.opacity.switchTrackDisabled
-                    : theme.palette.mode === "light"
-                        ? 0.12
-                        : 0.2,
+                opacity: disabledTrackOpacity(theme),
+                backgroundColor: (theme.vars || theme).palette.primary.main,
             },
         },
         // keyboard focus: with the theme's focusVisible MUI draws its own ring on
@@ -51,6 +80,12 @@ const AntSwitch = styled(Switch, { name: "CcInlineSwitch", slot: "switch" })(({ 
         width: 12,
         height: 12,
         boxShadow: "none",
+    },
+    // disabled, the thumb has the pale colors of MUI's disabled Switch (above), which
+    // MUI's Switch outlines with the thumb's shadow; without it the off thumb could
+    // hardly be told from the faded track
+    "& .MuiSwitch-switchBase.Mui-disabled .MuiSwitch-thumb": {
+        boxShadow: (theme.vars || theme).shadows[1],
     },
     "& .MuiSwitch-track": {
         // the track's edge: at least 3:1 against the page
@@ -178,7 +213,19 @@ const InlineSwitch = (inProps) => {
  * The switch takes its colors from the theme's palette, through its CSS
  * variables if it has them: off, a `text.secondary` thumb on a
  * `background.paper` track with a `text.secondary` edge; on, a
- * `primary.contrastText` thumb on a `primary.main` track. `styleOverrides.switch`
- * can change them.
+ * `primary.contrastText` thumb on a `primary.main` track. Disabled, the whole
+ * track fades, its edge too, to the opacity MUI's Switch gives a disabled track
+ * (0.12 in the light palette, 0.2 in the dark one), also with the theme's
+ * `focusVisible`. `styleOverrides.switch` can change them.
+ *
+ * Disabled, the thumb has the colors of MUI's disabled `Switch`: `grey[100]` off
+ * and `primary.main` lightened by 0.62 on in the light palette, `grey[600]` and
+ * `primary.main` darkened by 0.55 in the dark one, or with CSS variables the
+ * theme's `palette.Switch.defaultDisabledColor` and `primaryDisabledColor`.
+ *
+ * A disabled thumb also has the shadow of MUI's `Switch` thumb (the theme's
+ * `shadows[1]`), which outlines it on the faded track as on MUI's disabled `Switch`;
+ * an enabled thumb is flat. `styleOverrides.switch` can change it through
+ * `"& .MuiSwitch-switchBase.Mui-disabled .MuiSwitch-thumb"`.
  */
 export default React.memo(InlineSwitch);

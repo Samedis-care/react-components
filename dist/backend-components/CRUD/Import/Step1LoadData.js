@@ -9,8 +9,9 @@ import HowToBox from "../../../standalone/HowToBox";
 import { showInfoDialog } from "../../../non-standalone/Dialog";
 import useCCTranslations from "../../../utils/useCCTranslations";
 /**
- * Reads the rows of an .xlsx file's first worksheet: one record per row, keyed by the
- * header row's text, every value a string
+ * Reads the rows of an .xlsx file's first worksheet (the first in the workbook's tab order,
+ * whatever the others are named): one record per row, keyed by the header row's text,
+ * every value a string
  * @param file The picked file
  * @returns The rows; rejects when the file cannot be read or SheetJS cannot open it as a
  *          workbook (damaged, password-protected, another format)
@@ -33,8 +34,11 @@ const readRows = (file) => new Promise((resolve, reject) => {
     });
     reader.addEventListener("error", () => reject(reader.error ?? new Error("The file cannot be read")));
     reader.readAsArrayBuffer(file);
-}).then((book) => Object.values(book.Sheets)
-    .slice(0, 1) // only first
+}).then((book) => 
+// only the first sheet in the workbook's tab order: SheetNames keeps that order,
+// while Object.values(book.Sheets) lists integer-like names ("2024") first
+book.SheetNames.slice(0, 1)
+    .map((name) => book.Sheets[name])
     .map((sheet) => {
     //remove prerendered values, otherwise dateNF is ignored
     for (const cellref in sheet) {

@@ -36,7 +36,10 @@ export type MultiSelectWithTagsProps<DataT extends MultiSelectorData, GroupT ext
         dataSelector: MultiSelectWithoutGroupProps<DataT>["classes"];
     };
     /**
-     * Change event callback
+     * Change event callback: called after a pick or removal in the data field, and after a
+     * group pick once `loadGroupEntries` has returned. A group's entries are appended to
+     * the selection as it is then (the latest `selected`, so a removal or pick made while
+     * they load is kept); an entry that is selected already (by `getIdOfData`) stays as it is.
      * @param data The currently selected entries. This should be feed back to selected prop
      */
     onChange?: (data: DataT[]) => void;
@@ -44,8 +47,9 @@ export type MultiSelectWithTagsProps<DataT extends MultiSelectorData, GroupT ext
      * Callback which loads the data entries for the given group
      * @remarks While they load, the control is busy (`aria-busy`) and the group
      * field is read-only: it keeps focus, but nothing can be typed or picked.
-     * An entry of `removed` among them (the same id, see `getIdOfData`) is selected again
-     * as the entry of `removed`, so that `onChange` restores it rather than adding it anew.
+     * An entry of `removed` among them (the same id, see `getIdOfData`; `removed` as it is
+     * when they arrive) is selected again as the entry of `removed`, so that `onChange`
+     * restores it rather than adding it anew.
      * @param group The group which was selected
      * @returns The data entries to add for this group
      */
@@ -56,6 +60,8 @@ export type MultiSelectWithTagsProps<DataT extends MultiSelectorData, GroupT ext
     loadDataOptions: BaseSelectorLoadHandler<DataT>;
     /**
      * Search callback which is called to load available group entries
+     * @remarks Called with the search text and the switch state (`displaySwitch`), like
+     * `loadDataOptions`: toggling the switch loads the options of both fields again.
      */
     loadGroupOptions: BaseSelectorLoadHandler<GroupT>;
     /**

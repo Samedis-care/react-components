@@ -110,8 +110,10 @@ export interface PageProps<M extends ModelUnknown, CustomPropsT> {
     values?: ModelRecord<M>;
     /**
      * Function to trigger form submit
+     * @returns true once the form submitted, false when it submitted nothing
+     * @see FormContextData.submit
      */
-    submit: (params?: FormSubmitOptions | React.SyntheticEvent) => Promise<void>;
+    submit: (params?: FormSubmitOptions | React.SyntheticEvent) => Promise<boolean>;
     /**
      * Function to trigger form submit, swallowing any error
      * @returns false if submitting failed, true otherwise
@@ -127,7 +129,9 @@ export interface PageProps<M extends ModelUnknown, CustomPropsT> {
      */
     id: string | null;
     /**
-     * Custom props supplied by the parent for the children
+     * Custom props supplied by the parent for the children: FormProps.customProps, with a
+     * goBack function in them replaced by the one that asks "Leave form page?" first
+     * (EnhancedGoBackType)
      */
     customProps: CustomPropsT;
 }
@@ -211,6 +215,11 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
     onDeleted?: (id: string | null) => void;
     /**
      * Custom props supplied by the parent for the children
+     * @remarks A goBack function in them (CrudFormProps.goBack) leaves the form. The Form hands
+     *          the customProps on (PageProps, useFormContext, useFormContextLite, the footer of
+     *          a form page) with a goBack that asks "Leave form page?" first while a form page
+     *          guards the form and it holds unsaved changes, wherever it is called from (see
+     *          EnhancedGoBackType); called with forceNavigate it does not ask.
      */
     customProps: CustomPropsT;
     /**
@@ -222,6 +231,9 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
      *          stage that was left) is saved like the staged values, see useLazyCrudConnector.
      *          What counts for such a control is the value when it unmounts: while it is
      *          mounted its queue keeps the Form dirty and is saved, also when this changes.
+     * @remarks Ignored in flow mode (flowEngine): there it is on unless the shown stage's
+     *          config (useFormFlowEngineStageConfig) turns it off. See flowEngine.
+     * @default false
      */
     onlySubmitMounted?: boolean;
     /**
@@ -231,6 +243,12 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
     onlySubmitMountedBehaviour?: OnlySubmitMountedBehaviour;
     /**
      * Fields to always be included during submit, regardless of onlySubmitMounted
+     * @remarks They count as mounted for onlySubmitMounted (the dirty state too) and for
+     *          onlyValidateMounted.
+     * @remarks In flow mode (flowEngine) a stage change also stages them. A value that is set
+     *          from code (setFieldValue, a default, a dialog) for a field the shown stage does
+     *          not render is reset by the stage change unless its field is listed here or in
+     *          the stage config's alwaysSubmitFields. See flowEngine.
      */
     alwaysSubmitFields?: ModelFieldNames<M>[];
     /**
@@ -238,7 +256,10 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
      */
     alwaysWarnFields?: ModelFieldNames<M>[];
     /**
-     * Only validate mounted fields
+     * Only validate mounted fields (and alwaysSubmitFields)
+     * @remarks Ignored in flow mode (flowEngine): a flow form always validates only the
+     *          fields the shown stage renders and alwaysSubmitFields.
+     * @default false
      */
     onlyValidateMounted?: boolean;
     /**
@@ -304,6 +325,7 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
     /**
      * Only submit nested form if it is currently mounted
      * @remarks only affects nested forms
+     * @remarks Ignored when this form has flowEngine itself: it is off then.
      * @default false
      */
     onlySubmitNestedIfMounted?: boolean;
@@ -346,6 +368,23 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
      * @remarks The form has two dirty flags then: `dirty` for the values of the shown stage,
      *          `stagedDirty` for the values that stages staged and the flow has not saved yet.
      *          See FormContextData.dirty and FormContextData.stagedDirty.
+     * @remarks Every submit stages first (goToStage makes one before it changes the stage): it
+     *          validates the fields the shown stage renders and alwaysSubmitFields (the Form's
+     *          and the stage config's), keeps the values of those fields and of hidden fields
+     *          (Visibility.hidden) as the staged record, and then resets every value of the
+     *          form to the staged record. So a value set from code (setFieldValue, a default, a
+     *          dialog) for a field the shown stage does not render is lost and never saved,
+     *          unless alwaysSubmitFields lists the field. A stage config
+     *          (useFormFlowEngineStageConfig) that turns onlySubmitMounted off stages every
+     *          value instead.
+     * @remarks A submit without submitToServer (goToStage(…, false)) only stages. With it
+     *          (goToStage(…, true), FlowEngineSaveButton) it then saves the staged record: an
+     *          existing record sends the fields stages changed, alwaysSubmitFields and hidden
+     *          fields (every field while the shown stage's config turns onlySubmitMounted off),
+     *          a new record is created with every field.
+     * @remarks The Form's onlySubmitMounted, onlyValidateMounted and onlySubmitNestedIfMounted
+     *          are ignored: onlySubmitMounted is on unless the shown stage's config turns it
+     *          off, onlyValidateMounted is on and onlySubmitNestedIfMounted is off.
      */
     flowEngine?: boolean;
     /**
@@ -359,7 +398,8 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 }
 export interface FormErrorRendererProps<CustomPropsT> {
     /**
-     * Custom props passed to Form in props
+     * Custom props passed to Form in props, with a goBack function in them replaced by the
+     * one that asks "Leave form page?" first (EnhancedGoBackType)
      */
     customProps: CustomPropsT;
     /**
@@ -653,8 +693,16 @@ export interface FormContextData<M extends ModelUnknown, CustomPropsT = unknown>
     removeSubmittingBlocker: (name: string) => void;
     /**
      * Submit the form
+     * @param params The submit options; an event (the form element's submit) counts as none
+     * @returns true once the form submitted: the record was saved (deleted with
+     *          deleteOnSubmit), in flow mode (FormProps.flowEngine) the values were staged,
+     *          and saved too with FormSubmitOptions.submitToServer. false when it submitted
+     *          nothing: the form was not dirty (outside flow mode, unless
+     *          FormSubmitOptions.ignoreDirtyCheck is set), or FormProps.preSubmit cancelled
+     *          the submit (returned true or threw).
+     * @remarks Rejects when submitting fails, e.g. with a ValidationError
      */
-    submit: (params?: FormSubmitOptions | React.SyntheticEvent) => Promise<void>;
+    submit: (params?: FormSubmitOptions | React.SyntheticEvent) => Promise<boolean>;
     /**
      * Submit the form, swallowing any error
      *
@@ -665,7 +713,7 @@ export interface FormContextData<M extends ModelUnknown, CustomPropsT = unknown>
      * @returns false if submitting failed, true otherwise
      * @remarks true does NOT mean the record was saved: submit is a no-op if the form isn't dirty
      *          (unless FormSubmitOptions.ignoreDirtyCheck is set) and when a preSubmit handler
-     *          cancels submission. Both return true.
+     *          cancels submission. Both return true; submit resolves false for them.
      * @remarks Use submit if you need the error object itself.
      * @remarks Nested forms (see FormProps.nestedFormName) don't render an errorComponent of their
      *          own, so prefer submit there and let the error propagate to the parent form.
@@ -761,7 +809,8 @@ export interface FormContextData<M extends ModelUnknown, CustomPropsT = unknown>
      */
     parentFormContext: FormContextData<ModelUnknown> | null;
     /**
-     * Custom props passed in props
+     * Custom props passed in props, with a goBack function in them replaced by the one that
+     * asks "Leave form page?" first (EnhancedGoBackType)
      */
     customProps: CustomPropsT;
     /**
@@ -815,12 +864,50 @@ export interface FormNestedState {
     errors: Record<string, string | null>;
     warnings: Record<string, string | null>;
 }
+/**
+ * The settings of the shown stage of a flow form (FormProps.flowEngine), set with
+ * useFormFlowEngineStageConfig while the stage is shown. They decide what a stage change
+ * keeps, see FormProps.flowEngine.
+ */
 export type FormFlowEngineStageConfig = Partial<{
+    /**
+     * Stage and count for the dirty state only the fields the stage renders,
+     * alwaysSubmitFields and hidden fields. A stage change resets every other value to the
+     * staged record, also a value set from code, and the flow's save of an existing record
+     * sends the fields stages changed, alwaysSubmitFields and hidden fields. false: a stage
+     * change stages every value, and the save sends every field. A new record is created
+     * with every field either way.
+     * @remarks false does not change what is validated: the fields the stage renders and
+     *          alwaysSubmitFields.
+     * @default true; the Form's onlySubmitMounted does not apply in flow mode
+     */
     onlySubmitMounted: boolean;
+    /**
+     * What a stage change stages, and the flow's save sends, for the fields that
+     * onlySubmitMounted leaves out. OMIT: a stage change keeps their staged value and the
+     * save leaves them out. NULL, DEFAULT: a stage change stages null or the field's default
+     * value for each of them, also for a field an earlier stage staged, and the save sends it.
+     * @remarks A stage change uses this one only (OMIT while unset), not the Form's
+     *          onlySubmitMountedBehaviour; the flow's save uses this one, else the Form's.
+     */
     onlySubmitMountedBehaviour: OnlySubmitMountedBehaviour;
+    /**
+     * Added to the Form's alwaysSubmitFields while the stage is shown: staged, validated and
+     * counted for the dirty state although the stage does not render them. List the fields
+     * whose values the stage sets from code, or its stage change resets them.
+     * @remarks Dot paths of model fields
+     */
     alwaysSubmitFields: string[];
+    /**
+     * Added to the Form's alwaysWarnFields while the stage is shown
+     */
     alwaysWarnFields: string[];
 }>;
+/**
+ * Sets the config of the shown stage of a flow form (FormFlowEngineStageConfig) while the
+ * calling component is mounted; call it in the stage component
+ * @param config The stage's config
+ */
 export declare const useFormFlowEngineStageConfig: (config: FormFlowEngineStageConfig) => void;
 export type FormClassKey = "root";
 declare const Form: <M extends ModelUnknown, CustomPropsT>(props: FormProps<M, CustomPropsT>) => React.JSX.Element;

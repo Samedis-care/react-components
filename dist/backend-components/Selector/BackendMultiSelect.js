@@ -1,7 +1,7 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import React, { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import { useThemeProps } from "@mui/material";
-import { MultiSelect, } from "../../standalone";
+import MultiSelect from "../../standalone/Selector/MultiSelect";
 import useCCTranslations from "../../utils/useCCTranslations";
 import getSelectedLoadErrorLabel from "./getSelectedLoadErrorLabel";
 import getSelectedLoadKey from "./getSelectedLoadKey";
@@ -23,9 +23,11 @@ export const useSelectedCache = (props) => {
     const modelFetch = props.modelFetch ?? model;
     const loadKey = getSelectedLoadKey(modelFetch, !disableRequestBatching, refreshToken);
     const [selectedCache, setSelectedCache] = useState({});
-    // the ids onLoadError dropped: not listed while they are selected without an entry,
-    // also when the selection is not updated (no onSelect, or a parent that keeps them)
-    const [droppedIds, setDroppedIds] = useState(() => new Set());
+    // the ids onLoadError dropped, with the load key of the lookup that dropped each: not
+    // listed while they are selected without an entry, also when the selection is not
+    // updated (no onSelect, or a parent that keeps them), and looked up again only under
+    // another load key
+    const [droppedIds, setDroppedIds] = useState(() => new Map());
     // the record of each id this field listed, loaded or converted, by id: a new
     // modelToSelectorData converts the listed entries again from them, without a request
     const recordsById = useRef(new Map());
@@ -35,8 +37,9 @@ export const useSelectedCache = (props) => {
     // loaded: the effect below then makes it again
     const [revision, setRevision] = useState(0);
     // the selection and load key the effect below last ran for: ids without an entry are
-    // looked up for a new selection or load key; when only modelToSelectorData (or the
-    // revision) changed, they are loading already or onLoadError dropped them
+    // looked up for a new selection or load key (those onLoadError dropped only under
+    // another load key); when only modelToSelectorData (or the revision) changed, they are
+    // loading already or onLoadError dropped them
     const lastRun = useRef(null);
     // the selection, entries, handler and props of the latest render: a drop by
     // onLoadError removes its ids from this selection, not from the one its lookup
@@ -111,29 +114,76 @@ export const useSelectedCache = (props) => {
         }
     }, [onSelect]);
     // fetch missing data entries, convert the entries made with another
-    // modelToSelectorData again and load those made with another load key again
+    // modelToSelectorData again and load those made with another load key again. Each
+    // entry is listed, and each id onLoadError drops leaves the list, as soon as its own
+    // lookup has finished, not when the slowest one has.
     useEffect(() => {
         const loadMissing = lastRun.current?.selected !== selected ||
             lastRun.current.loadKey !== loadKey;
         lastRun.current = { selected, loadKey };
         void (async () => {
+            // the entries this run made, by id: onSelect's raw holds them before they render
             const newCache = {};
+            // the ids onLoadError dropped in this run
+            const dropped = [];
+            // lists the entry made for an id: one made with props that changed while it
+            // loaded does not replace one made with the current props (it does replace
+            // "Loading…"), and is made again. Lookups that end after unmount do not fill the
+            // cache.
+            const show = (value, entry) => {
+                newCache[value] = entry;
+                if (!mounted.current)
+                    return;
+                setSelectedCache((oldCache) => {
+                    const old = oldCache[value];
+                    if (old &&
+                        !isLoadingPlaceholder(old) &&
+                        isCurrent(old) &&
+                        !isCurrent(entry))
+                        return oldCache;
+                    return { ...oldCache, [value]: entry };
+                });
+                if (!isCurrent(entry))
+                    setRevision((oldRevision) => oldRevision + 1);
+            };
+            // an id onLoadError dropped is no longer listed: neither as "Loading…" nor with
+            // the entry it had when its lookup started (one loaded again), unless it was
+            // picked again meanwhile. It is reported once every lookup of this run finished.
+            const hide = (value) => {
+                dropped.push(value);
+                if (!mounted.current)
+                    return;
+                const entry = selectedCache[value];
+                if (entry)
+                    setSelectedCache((oldCache) => {
+                        if (oldCache[value] !== entry)
+                            return oldCache;
+                        const nextCache = { ...oldCache };
+                        delete nextCache[value];
+                        return nextCache;
+                    });
+                setDroppedIds((oldDropped) => new Map(oldDropped).set(value, loadKey));
+            };
             // an additionalOptions entry is not a record: listed as it is, never looked up
             additionalOptions?.forEach((option) => {
                 if (selected.includes(option.value) &&
                     !(option.value in selectedCache)) {
                     origins.current.set(option, { convertedBy: null, loadKey: null });
-                    newCache[option.value] = option;
+                    show(option.value, option);
                 }
             });
             const isIdNotInCache = (value) => !(value in selectedCache) && !(value in newCache);
-            const missing = loadMissing ? selected.filter(isIdNotInCache) : [];
+            // an id onLoadError dropped is looked up again only under another load key, not
+            // while selected keeps it or comes back to it
+            const missing = loadMissing
+                ? selected.filter((value) => isIdNotInCache(value) && droppedIds.get(value) !== loadKey)
+                : [];
             // listed entries made with props that changed since
             const outdated = selected.filter((value) => value in selectedCache && !isCurrent(selectedCache[value]));
-            // the ids among them whose record cannot be loaded again and onLoadError dropped
-            const droppedListed = [];
             const lookUp = async (value) => (await modelFetch.getCached(value, {
                 batch: !disableRequestBatching,
+                // a record the backend did not return is labelled or dropped here
+                dontReportNotFoundInBatch: true,
             }))[0];
             const convertSelected = async (value, record) => {
                 const entry = await modelToSelectorData(record);
@@ -147,7 +197,7 @@ export const useSelectedCache = (props) => {
             // the entry of an id whose record failed to load, or null to drop the id
             const failedEntry = (value, e) => {
                 const label = getSelectedLoadErrorLabel(value, e, onLoadError, t);
-                if (!label)
+                if (label === null)
                     return null;
                 const entry = makeSelectedLoadErrorEntry(value, label);
                 origins.current.set(entry, { convertedBy: null, loadKey });
@@ -159,13 +209,14 @@ export const useSelectedCache = (props) => {
                         // an id with an initialData record is converted from it, any other loaded;
                         // a conversion that fails is a failed load either way
                         const record = initialData?.find((record) => record.id === value) ?? (await lookUp(value));
-                        newCache[value] = await convertSelected(value, record);
+                        show(value, await convertSelected(value, record));
                     }
                     catch (e) {
                         const entry = failedEntry(value, e);
-                        // if we should drop the record return here and don't create a record in cache
                         if (entry)
-                            newCache[value] = entry;
+                            show(value, entry);
+                        else
+                            hide(value);
                     }
                 }),
                 ...outdated.map(async (value) => {
@@ -175,23 +226,23 @@ export const useSelectedCache = (props) => {
                         // converted again from its record, unless it is loaded again
                         const record = (!reload && recordsById.current.get(value)) ||
                             (await lookUp(value));
-                        newCache[value] = await convertSelected(value, record);
+                        show(value, await convertSelected(value, record));
                     }
                     catch (e) {
                         const entry = failedEntry(value, e);
                         if (entry)
-                            newCache[value] = entry;
+                            show(value, entry);
                         else
-                            droppedListed.push(value);
+                            hide(value);
                     }
                 }),
             ]);
-            if (!mounted.current)
+            if (!mounted.current || dropped.length === 0)
                 return;
             // the ids onLoadError dropped leave the current selection, so a pick or removal
             // made while they loaded is kept; an id picked again meanwhile has a new entry and
-            // stays
-            const dropped = [...missing.filter(isIdNotInCache), ...droppedListed];
+            // stays. Reported together, once every lookup has finished, so that raw holds the
+            // entries this run made.
             const current = latest.current;
             const newSelection = current.selected.filter((id) => {
                 if (!dropped.includes(id))
@@ -208,42 +259,13 @@ export const useSelectedCache = (props) => {
                     .map((id) => newCache[id] ?? current.selectedCache[id])
                     .filter((entry) => entry !== undefined && !isLoadingPlaceholder(entry)));
             }
-            // the entries the dropped ids had when their lookup started
-            const droppedEntries = droppedListed.map((id) => [id, selectedCache[id]]);
-            setSelectedCache((oldCache) => {
-                const nextCache = {
-                    ...oldCache,
-                };
-                Object.entries(newCache).forEach(([id, entry]) => {
-                    // an entry made with props that changed while it loaded does not replace
-                    // one made with the current props (it does replace "Loading…")
-                    const old = nextCache[id];
-                    if (old &&
-                        !isLoadingPlaceholder(old) &&
-                        isCurrent(old) &&
-                        !isCurrent(entry))
-                        return;
-                    nextCache[id] = entry;
-                });
-                // a dropped entry is no longer listed, unless it was picked again meanwhile
-                droppedEntries.forEach(([id, entry]) => {
-                    if (nextCache[id] === entry)
-                        delete nextCache[id];
-                });
-                return nextCache;
-            });
-            if (dropped.length > 0)
-                setDroppedIds((oldDropped) => new Set([...oldDropped, ...dropped]));
-            // an entry made with props that changed while it loaded is made again
-            if (Object.values(newCache).some((entry) => !isCurrent(entry)))
-                setRevision((oldRevision) => oldRevision + 1);
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selected, modelToSelectorData, loadKey, revision]);
     // stable identity: a new array on every render makes the selector reset its search
     const selectedData = useMemo(() => selected
         // an id onLoadError dropped is left out until it has an entry: a pick from
-        // the list, or a later lookup that loads or labels it
+        // the list, or a lookup under another load key that loads or labels it
         .filter((value) => {
         if (!droppedIds.has(value))
             return true;
@@ -256,6 +278,7 @@ export const useSelectedCache = (props) => {
         selected: selectedData,
         handleSelect,
         loadError: selectedData.some(isSelectedLoadErrorEntry),
+        loading: selectedData.some(isLoadingPlaceholder),
         convert,
     };
 };
@@ -277,9 +300,9 @@ const BackendMultiSelect = (inProps) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     selected: selectedIds, 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    initialData, searchDebounceTime, sort, switchFilterName, lru, error, ...otherProps } = props;
+    initialData, searchDebounceTime, sort, switchFilterName, lru, error, busy, ...otherProps } = props;
     const modelFetch = props.modelFetch ?? model;
-    const { selected, handleSelect, loadError, convert } = useSelectedCache(props);
+    const { selected, handleSelect, loadError, loading, convert } = useSelectedCache(props);
     const handleLoad = useCallback(async (search, switchValue) => {
         const [records, meta] = await model.index({
             page: 1,
@@ -309,7 +332,7 @@ const BackendMultiSelect = (inProps) => {
         }
         : undefined, [lru, handleLoadLruRecord]);
     const debouncedLoad = useDebouncedLoad(handleLoad, searchDebounceTime ?? 500);
-    return (_jsx(MultiSelect, { ...otherProps, error: error || loadError, onLoad: debouncedLoad, onSelect: handleSelect, selected: selected, ...(switchFilterName
+    return (_jsx(MultiSelect, { ...otherProps, error: error || loadError, busy: busy || loading, onLoad: debouncedLoad, onSelect: handleSelect, selected: selected, ...(switchFilterName
             ? { displaySwitch: true, switchLabel: props.switchLabel }
             : { displaySwitch: false }), lru: lruConfig }));
 };

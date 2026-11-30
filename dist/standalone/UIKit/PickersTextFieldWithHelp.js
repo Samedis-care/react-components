@@ -36,6 +36,7 @@ const TextFieldWithHelp = React.forwardRef(function PickersTextFieldWithHelpInne
     const existingEndAdornment = inputSlotProps?.endAdornment;
     // a read-only picker passes its readOnly as slotProps.input.readOnly
     const showClear = isTouchDevice() &&
+        !!customHandleClear &&
         hasValue &&
         !muiProps.disabled &&
         !inputSlotProps?.readOnly &&

@@ -13,8 +13,9 @@ import React from "react";
  * - `contentWrapper`: the MUI DialogContent (no side padding)
  * - `content`: the Grid that holds the search box and the list
  *
- * The list, its no-match message and the rows are styled through the theme only:
- * `components.CcLocaleSelectorDialogContent` and `components.CcLocaleSelectorEntry`.
+ * The list, the message that replaces its rows when there are none, and the rows are
+ * styled through the theme only: `components.CcLocaleSelectorDialogContent` and
+ * `components.CcLocaleSelectorEntry`.
  */
 export type LocaleSelectorDialogClassKey = "root" | "paper" | "title" | "contentWrapper" | "content";
 /**
@@ -40,9 +41,9 @@ export interface LocaleSelectorDialogCommonProps {
      * ru, fr, de, it, es, uz, en, nl) and the official country/language pairs of
      * `assets/data/country-languages.json` can appear, so `"pt"` or `"en-DE"` add
      * nothing. Entries that match nothing are dropped silently; when nothing matches
-     * at all, the list is empty. The order of the entries is not used (see
-     * {@link LocaleSelectorDialog} for the row order). A readonly array (`as const`)
-     * works too.
+     * at all, the list has no rows and says "No languages available". The order of
+     * the entries is not used (see {@link LocaleSelectorDialog} for the row order). A
+     * readonly array (`as const`) works too.
      *
      * `[]` offers nothing, and so does a missing value (e.g. from JavaScript).
      */

@@ -19,22 +19,40 @@ export interface FlowStageContextType<StageT extends string> {
      * @param submitToServer Submit to server?
      * @param options The submit's further options, e.g. ignoreWarnings when the
      *                warnings were already confirmed by a submit just before
+     * @returns true once the stage changed (or, for the current stage, its values were
+     *          submitted); false when the Form's preSubmit cancelled the submit (returned
+     *          true or threw): nothing was staged or saved, and the stage stays
      * @throws ValidationError
      * @throws Error that names nextStage when FlowEngineProps.children has no component for
      *         it. Nothing is submitted then, the stage stays, and the error is reported via
      *         the global error reporting config and logged to the console.
-     * @remarks this calls FormEngine submitForm and if successful sets the stage
+     * @throws Error that names nextStage when another stage change of this FlowEngine still
+     *         runs (a goToStage or safeGoToStage call that has not settled, e.g. one that
+     *         saves): the call is refused. Nothing is submitted, the form stays busy until the
+     *         running stage change finished, and that one's stage is shown. The error is
+     *         neither shown by the form's errorComponent nor reported.
+     * @remarks this calls FormEngine submitForm and if it submitted sets the stage
+     * @remarks The submit validates the fields the shown stage renders and alwaysSubmitFields,
+     *          stages their values and those of hidden fields, and resets every other value
+     *          to the staged record. A value set from code for a field the shown stage does
+     *          not render is lost then and never saved, unless alwaysSubmitFields (the Form's
+     *          or the stage config's) lists the field or the stage config turns
+     *          onlySubmitMounted off. See FormProps.flowEngine and FormFlowEngineStageConfig.
      */
-    goToStage: (nextStage: StageT, submitToServer: boolean, options?: FlowStageSubmitOptions) => Promise<void>;
+    goToStage: (nextStage: StageT, submitToServer: boolean, options?: FlowStageSubmitOptions) => Promise<boolean>;
     /**
      * Like goToStage, but swallows the error instead of throwing
      * @param nextStage The next stage
      * @param submitToServer Submit to server?
      * @param options The submit's further options, see goToStage
-     * @returns false if submitting failed or nextStage has no component, true otherwise
-     * @remarks if submitting fails the stage is left unchanged. The error is shown by the form's
-     *          errorComponent and reported via the global error reporting config regardless.
-     *          A nextStage without a component is reported and logged, see goToStage.
+     * @returns false if submitting failed, the Form's preSubmit cancelled it, or nextStage has
+     *          no component, true otherwise
+     * @remarks if submitting fails or is cancelled the stage is left unchanged. The error is
+     *          shown by the form's errorComponent and reported via the global error reporting
+     *          config regardless. A nextStage without a component is reported and logged, see
+     *          goToStage.
+     *          A call while another stage change runs resolves false too: it is refused, and
+     *          nothing is shown or reported, see goToStage.
      * @see goToStage
      * @see FormContextData.safeSubmit
      */
@@ -113,6 +131,9 @@ export type FlowEngineClassKey = "root";
  * the stage API (goToStage, safeGoToStage, stage) and the page props; useFlowStageContext
  * gives the components below it the same API. Render it in the page component of a Form
  * with `flowEngine`.
+ *
+ * It runs one stage change at a time: a goToStage call while another one runs (e.g. saves)
+ * is refused, so the form stays busy until the running one finished and shows its stage.
  *
  * The stage is component state, like the active step of MUI's Stepper: it is not in the
  * URL, and a stage change adds no entry to the browser history. The browser's Back and

@@ -3,6 +3,10 @@ import React, { useContext } from "react";
 export const MATRIX_CELL_SELECTED = 1;
 /** Bit of the cell state: the cell shows the "add" hint. */
 export const MATRIX_CELL_ADD_HINT = 2;
+/** Bit of the cell state: the cell is the first of the range being swept. */
+export const MATRIX_CELL_RANGE_START = 4;
+/** Bit of the cell state: the cell is the last of the range being swept. */
+export const MATRIX_CELL_RANGE_END = 8;
 /**
  * Holds the pointer state of one grid (the range being swept, whether the
  * pointer is still on the grid, the hovered cell) outside of React state.
@@ -78,8 +82,15 @@ export class MatrixInteractionStore {
             this.rowKey === rowKey &&
             this.from >= 0) {
             const index = this.indexByKey.get(columnKey) ?? -1;
-            if (index >= this.from && index <= this.to)
+            if (index >= this.from && index <= this.to) {
                 state |= MATRIX_CELL_SELECTED;
+                // the ends carry the frame's sides: a step of the sweep
+                // changes the old end and the new one, nothing in between
+                if (index === this.from)
+                    state |= MATRIX_CELL_RANGE_START;
+                if (index === this.to)
+                    state |= MATRIX_CELL_RANGE_END;
+            }
         }
         if (!this.dragging &&
             !this.config.touch &&

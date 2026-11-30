@@ -110,57 +110,87 @@ const CRUD = (props, ref) => {
     const GridWrapper = props.gridWrapper ?? React.Fragment;
     const RouteComponent = props.routeComponent ?? Route;
     const ImportUI = props.importUI ?? CrudImport;
+    const { history } = useHistoryRouterContext();
     const [id, setId] = useState(props.initialView ?? null);
-    const [gridRefreshToken, setGridRefreshToken] = useState(new Date().getTime().toString());
-    const skipNextFormIdReset = useRef(null);
-    const showEditPage = useCallback((id) => {
+    // a count, not the time, so that every call reloads, also two within one millisecond
+    const [gridRefreshToken, setGridRefreshToken] = useState(0);
+    // The record page's Form is keyed by the number of view switches: every switch of the
+    // view (to another record, "new", the list or an importer) gives it a fresh Form, except
+    // the move of the create form to the record it has just saved (handleSubmit).
+    const [viewSwitches, setViewSwitches] = useState(0);
+    // The latest view, also one that has not rendered yet: switches made in one go (in one
+    // event, or a save followed by open("new")) render once, but count one by one here, and
+    // a save that resolves later reads from it whether its create form is still shown.
+    const latestView = useRef({
+        id: disableRouting
+            ? (props.initialView ?? null)
+            : toRoutedView(location.pathname, routeUrl),
+        switches: 0,
+    });
+    // set while the routed move of the create form to its saved record navigates: the view it
+    // moves to, which keeps its switch count
+    const formMove = useRef(null);
+    // the view switch count at which the create form moved on to the record it has just saved:
+    // that record shows to a user who may only create, until the next view switch
+    const [savedRecordSwitches, setSavedRecordSwitches] = useState(null);
+    const countViewSwitch = useCallback((view) => {
+        const latest = latestView.current;
+        if (latest.id === view)
+            return;
+        latestView.current = { id: view, switches: latest.switches + 1 };
+        setViewSwitches(latest.switches + 1);
+    }, []);
+    // shows a view: with disableRouting in state, routed by a navigation, which the location
+    // listener below counts
+    const showView = useCallback((view) => {
         if (disableRouting) {
-            setId(id);
+            countViewSwitch(view);
+            setId(view);
         }
         else {
-            navigate(`${routeUrl}/${id}`);
+            navigate(view === null ? routeUrl : `${routeUrl}/${view}`);
         }
-    }, [navigate, routeUrl, disableRouting]);
-    const showNewPage = useCallback(() => {
-        if (disableRouting) {
-            setId("new");
-        }
-        else {
-            navigate(`${routeUrl}/new`);
-        }
-    }, [navigate, routeUrl, disableRouting]);
+    }, [countViewSwitch, disableRouting, navigate, routeUrl]);
+    // routed: the view follows the location. The history reports every navigation, also each
+    // of several in one go that render once
+    useLayoutEffect(() => {
+        if (disableRouting)
+            return;
+        const follow = (pathname) => {
+            const view = toRoutedView(pathname, routeUrl);
+            const move = formMove.current;
+            if (move && move.id === view) {
+                latestView.current = move;
+                return;
+            }
+            countViewSwitch(view);
+        };
+        const unlisten = history.listen((update) => follow(update.location.pathname));
+        // a navigation before the listener was added (e.g. in a mount effect of a child)
+        follow(history.location.pathname);
+        return unlisten;
+    }, [countViewSwitch, disableRouting, history, routeUrl]);
+    const showEditPage = useCallback((id) => showView(id), [showView]);
+    const showNewPage = useCallback(() => showView("new"), [showView]);
     const refreshGrid = useCallback(() => {
-        setGridRefreshToken(new Date().getTime().toString());
+        setGridRefreshToken((token) => token + 1);
     }, []);
     const gridRef = useRef(null);
     const getGridQuery = useCallback(() => gridRef.current?.getQuery(), []);
     const showOverview = useCallback((forceRefresh) => {
         if (goBackCallback)
             goBackCallback();
-        if (disableRouting) {
-            setId(null);
-        }
-        else {
-            navigate(routeUrl);
-        }
+        showView(null);
         if (forceRefresh)
             refreshGrid();
-    }, [goBackCallback, disableRouting, refreshGrid, navigate, routeUrl]);
+    }, [goBackCallback, showView, refreshGrid]);
     const openView = useCallback((id, forceRefresh) => {
-        if (disableRouting) {
-            setId(id);
-        }
-        else {
-            navigate(routeUrl + "/" + id);
-        }
+        showView(id);
         if (forceRefresh)
             refreshGrid();
-    }, [disableRouting, navigate, routeUrl, refreshGrid]);
-    // a save resolves long after the render it started in: handleSubmit reads where the user
-    // is then from these, as they may have left the create form while it saved
-    const { history } = useHistoryRouterContext();
-    const viewRef = useRef(id);
-    viewRef.current = id;
+    }, [showView, refreshGrid]);
+    // a save resolves long after the render it started in: handleSubmit reads from
+    // latestView where the user is then, as they may have left the create form while it saved
     const mountedRef = useRef(false);
     useEffect(() => {
         mountedRef.current = true;
@@ -168,57 +198,65 @@ const CRUD = (props, ref) => {
             mountedRef.current = false;
         };
     }, []);
-    const handleSubmit = useCallback(async (data, submit, old) => {
-        // redirect to edit page, if the create form that was saved is still shown. A user
-        // who left it while it saved (another record, the list, another page, a closed
-        // view) stays where they went
+    /**
+     * The onSubmit of the record page's Form
+     * @param formSwitches The view switch count of the Form that saved (its key)
+     */
+    const handleSubmit = useCallback(async (formSwitches, data, submit, old) => {
+        // move on to the saved record if the create form that saved is still shown: no view
+        // switch since it opened. A user who left it while it saved (another record, the
+        // list, another page, a closed view) stays where they went, also in a create form
+        // opened again
         const { id } = data;
-        const { pathname } = history.location;
-        if (!mountedRef.current) {
-            // the CRUD is gone, and the create form with it
-        }
-        else if (disableRouting) {
-            if (viewRef.current === "new") {
-                skipNextFormIdReset.current = id;
-                // a view switch that has not rendered yet keeps its view
-                setId((view) => (view === "new" ? id : view));
+        const latest = latestView.current;
+        if (
+        // the CRUD is gone, and the create form with it
+        mountedRef.current &&
+            latest.id === "new" &&
+            latest.switches === formSwitches) {
+            // the Form stays: no view switch
+            const moved = { id, switches: formSwitches };
+            setSavedRecordSwitches(formSwitches);
+            if (disableRouting) {
+                latestView.current = moved;
+                setId(id);
             }
-        }
-        else if (pathname.startsWith(routeUrl + "/new") ||
-            pathname.startsWith(routeUrl + "/new/")) {
-            // the saved record opens where the create form is, e.g. on the same
-            // tab: <url>/new/permissions becomes <url>/<id>/permissions
-            const subPath = pathname
-                .substring(routeUrl.length)
-                .split("/")
-                .filter((segment) => segment)
-                .slice(1);
-            skipNextFormIdReset.current = id;
-            // the Form stays (skipNextFormIdReset), so this moves the form page rather than
-            // leaving it, and its leave guard lets it pass: a control's own dirty state may
-            // not have caught up with the saved record yet. The user stays where they are
-            // on the page, so the scroll position stays too.
-            navigate([`${routeUrl}/${id}`, ...subPath].join("/"), {
-                replace: true,
-                state: FORM_PAGE_MOVE_STATE,
-                preventScrollReset: true,
-            });
+            else {
+                // the saved record opens where the create form is, e.g. on the same
+                // tab: <url>/new/permissions becomes <url>/<id>/permissions
+                const subPath = history.location.pathname
+                    .substring(routeUrl.length)
+                    .split("/")
+                    .filter((segment) => segment)
+                    .slice(1);
+                // the Form stays, so this moves the form page rather than leaving it, and
+                // its leave guard lets it pass: a control's own dirty state may not have
+                // caught up with the saved record yet. The user stays where they are on the
+                // page, so the scroll position stays too. Held back by another guard and
+                // let go later, it counts as a view switch: the saved record in a fresh Form
+                formMove.current = moved;
+                try {
+                    navigate([`${routeUrl}/${id}`, ...subPath].join("/"), {
+                        replace: true,
+                        state: FORM_PAGE_MOVE_STATE,
+                        preventScrollReset: true,
+                    });
+                }
+                finally {
+                    formMove.current = null;
+                }
+            }
         }
         refreshGrid();
         if (props.formProps.onSubmit) {
             await props.formProps.onSubmit(data, submit, old);
         }
     }, [props.formProps, disableRouting, history, navigate, routeUrl, refreshGrid]);
-    const handleImportButton = useCallback(() => {
-        if (disableRouting) {
-            setId("import");
-        }
-        else {
-            navigate(`${routeUrl}/import`);
-        }
-    }, [disableRouting, navigate, routeUrl]);
+    // the onSubmit of the Form shown now, which tells handleSubmit that this Form saved
+    const handleFormSubmit = useCallback((data, submit, old) => handleSubmit(viewSwitches, data, submit, old), [handleSubmit, viewSwitches]);
+    const handleImportButton = useCallback(() => showView("import"), [showView]);
     const MyBackendDataGrid = props.gridComponent ?? BackendDataGrid;
-    const grid = (globalScrollListener) => (_jsx(Suspense, { fallback: _jsx(Loader, {}), children: _jsx(GridWrapper, { children: _jsx(MyBackendDataGrid, { ref: gridRef, enableDelete: hasPermission(perms, props.deletePermission), disableDeleteHint: props.deletePermissionHint, disableExport: !hasPermission(perms, props.exportPermission), ...props.gridProps, model: props.model, forceRefreshToken: gridRefreshToken, onEdit: (hasPermission(perms, props.readPermission) ||
+    const grid = (globalScrollListener) => (_jsx(Suspense, { fallback: _jsx(Loader, {}), children: _jsx(GridWrapper, { children: _jsx(MyBackendDataGrid, { ref: gridRef, enableDelete: hasPermission(perms, props.deletePermission), disableDeleteHint: props.deletePermissionHint, disableExport: !hasPermission(perms, props.exportPermission), ...props.gridProps, model: props.model, forceRefreshToken: gridRefreshToken.toString(), onEdit: (hasPermission(perms, props.readPermission) ||
                     hasPermission(perms, props.editPermission)) &&
                     props.children
                     ? showEditPage
@@ -253,27 +291,39 @@ const CRUD = (props, ref) => {
         }
         return (_jsx(ImportUI, { model: props.model, importConfig: importConfig, updateKey: importUpdateKey, updateKeyAdditionalFilters: importUpdateKeyAdditionalFilters, howTo: importHowTo, validate: importValidate, guided: guided }));
     };
-    const lastFormId = useRef(null);
-    const formKey = useRef(Date.now().toString(16));
+    /**
+     * May the user open this view of the record page? "new" needs newPermission, a record
+     * readPermission or editPermission, except the record the create form has just saved
+     * @param id "new" or a record id
+     */
+    const mayOpenRecordPage = (id) => id === "new"
+        ? hasPermission(perms, props.newPermission)
+        : hasPermission(perms, props.readPermission) ||
+            hasPermission(perms, props.editPermission) ||
+            // no view switch since the create form moved on to it
+            savedRecordSwitches === viewSwitches;
+    /**
+     * The record page for a view, or forbiddenPage if the user may not open it
+     * @param id "new" or a record id
+     * @param formComponent The page component of the Form
+     */
     const form = (id, formComponent) => {
-        // when we switch IDs (everything except from new -> id triggered by form submit) we reset form fully
-        if (lastFormId.current == null)
-            lastFormId.current = id;
-        if (lastFormId.current !== id) {
-            if (skipNextFormIdReset.current !== id) {
-                formKey.current = Date.now().toString(16);
-            }
-            skipNextFormIdReset.current = null;
-            lastFormId.current = id;
-        }
+        if (ForbiddenPage && !mayOpenRecordPage(id))
+            return _jsx(ForbiddenPage, {});
         return (_jsx(DialogContextProvider, { children: _jsx(Form, { id: id === "new" ? null : id, model: props.model, ...props.formProps, readOnlyReasons: {
                     ...props.formProps.readOnlyReasons,
-                    ...(!hasPermission(perms, id === "new" ? props.newPermission : props.editPermission) && { permissions: props.editPermissionHint ?? null }),
-                }, onSubmit: handleSubmit, disableRouting: disableRouting, customProps: props.formProps.customProps ?? {
+                    ...(id === "new"
+                        ? !hasPermission(perms, props.newPermission) && {
+                            permissions: props.newPermissionHint ?? null,
+                        }
+                        : !hasPermission(perms, props.editPermission) && {
+                            permissions: props.editPermissionHint ?? null,
+                        }),
+                }, onSubmit: handleFormSubmit, disableRouting: disableRouting, customProps: props.formProps.customProps ?? {
                     goBack: showOverview,
                     open: openView,
                     hasCustomSubmitHandler: props.formProps.onSubmit != null,
-                }, children: formComponent }, formKey.current) }));
+                }, children: formComponent }, viewSwitches) }));
     };
     const dispatch = useMemo(() => ({
         refreshGrid,
@@ -345,15 +395,17 @@ const CRUD = (props, ref) => {
     return (_jsx(CrudDispatchContext.Provider, { value: dispatch, children: disableRouting ? (_jsxs(_Fragment, { children: [(id === null || !disableBackgroundGrid) && (_jsx(GridVisibilityWrapper, { ref: gridWrapperRef, onFocus: handleGridFocus, className: !showGrid ? "Mui-hidden" : undefined, children: grid(id === null) })), id !== null && (_jsxs(ViewWrapper, { ref: viewWrapperRef, children: [id === "import" && importer(true), id === "devimport" && importer(false), id !== "import" &&
                             id !== "devimport" &&
                             props.children &&
-                            form(id, props.children)] }))] })) : (_jsxs(_Fragment, { children: [(id === null || !disableBackgroundGrid) && (_jsx(GridVisibilityWrapper, { ref: gridWrapperRef, onFocus: handleGridFocus, className: !showGrid ? "Mui-hidden" : undefined, children: grid(showGrid) })), !showGrid && (_jsx(ViewWrapper, { ref: viewWrapperRef, children: props.children && (_jsxs(Routes, { children: [_jsx(RouteComponent, { path: `import/*`, element: importer(true) }), _jsx(RouteComponent, { path: `devimport/*`, element: importer(false) }), _jsx(RouteComponent, { path: `:id/*`, element: hasPermission(perms, props.readPermission) ||
-                                    hasPermission(perms, props.editPermission) ||
-                                    hasPermission(perms, props.newPermission) ||
-                                    !ForbiddenPage ? (_jsx(FormPageWrapper, { form: form, children: props.children })) : (_jsx(ForbiddenPage, {})) })] })) }))] })) }));
+                            form(id, props.children)] }))] })) : (_jsxs(_Fragment, { children: [(id === null || !disableBackgroundGrid) && (_jsx(GridVisibilityWrapper, { ref: gridWrapperRef, onFocus: handleGridFocus, className: !showGrid ? "Mui-hidden" : undefined, children: grid(showGrid) })), !showGrid && (_jsx(ViewWrapper, { ref: viewWrapperRef, children: props.children && (_jsxs(Routes, { children: [_jsx(RouteComponent, { path: `import/*`, element: importer(true) }), _jsx(RouteComponent, { path: `devimport/*`, element: importer(false) }), _jsx(RouteComponent, { path: `:id/*`, element: _jsx(FormPageWrapper, { form: form, children: props.children }) })] })) }))] })) }));
 };
 /**
  * A model's list (BackendDataGrid) with a record page (a Form whose page component is
  * `children`) and an importer, each a view of its own: routed (the default) at the
  * Route's url and below it, with disableRouting in component state.
+ *
+ * Every view switch gives the record page a fresh Form: to another record, "new", the
+ * list or an importer, from code or by a navigation, also several in one go. The one
+ * exception is the move of the create form to the record it has just saved, which keeps
+ * the Form (see CrudProps.formProps).
  *
  * The keyboard focus follows a view switch. When a record page (also "new") or the
  * importer opens and the focus was in the list, which is hidden then, or fell to the page,

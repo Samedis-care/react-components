@@ -20,8 +20,11 @@ export interface SignPadProps {
     disabled?: boolean;
     /**
      * The stored signature as an image URL, normally the
-     * `data:image/png;base64,...` URL that SignaturePad saves; the tile shows
-     * it scaled to fit. `null` or `""` while unsigned.
+     * `data:image/png;base64,...` URL that SignaturePad saves. The tile shows
+     * it centered beside the pen icon, scaled down to fit when it is larger,
+     * and never enlarged: an image smaller than the tile shows at its own
+     * pixel size. It never changes the tile's size. `null` or `""` while
+     * unsigned.
      */
     signature: string | null;
     /**
@@ -37,16 +40,18 @@ export interface SignPadProps {
     className?: string;
     /**
      * CSS classes for the tile's slots: `root`, `button` (the tile's
-     * button, which fills it), `signTextDiv` (the pen icon and the text of an
-     * unsigned tile), `imageDiv` (the box of the preview), `signPreview` (the
-     * preview `<img>`) and `infoDiv` (the box of the info button). Default:
-     * none.
+     * button, which fills it beside the info button), `signTextDiv` (the pen
+     * icon and the text of an unsigned tile), `imageDiv` (the box of the
+     * preview, beside the pen icon), `signPreview` (the preview `<img>`) and
+     * `infoDiv` (the box of the info button, rendered with `openInfo` only).
+     * Default: none.
      */
     classes?: Partial<Record<SignPadClassKey, string>>;
     /**
-     * Shows an info button ("More information") at the bottom right of the
-     * tile and is called, without arguments, when it is clicked or activated
-     * by keyboard; `openSignPad` is not called then. It works while
+     * Shows an info button ("More information") at the right of the tile,
+     * vertically centered, beside the preview (which is scaled into the space
+     * left of it), and is called, without arguments, when it is clicked or
+     * activated by keyboard; `openSignPad` is not called then. It works while
      * `disabled` too. Default: none, no info button.
      */
     openInfo?: () => void;
@@ -113,8 +118,11 @@ export type SignPadClassKey = "root" | "button" | "signTextDiv" | "imageDiv" | "
  * `openSignPad`, unless `disabled`. For a complete field with the drawing
  * dialog use SignaturePad.
  *
- * The tile fills its parent (100% x 100%, at least 100px tall). Theme name
- * `CcSignPad`.
+ * The tile fills its parent: as wide as it, and as tall as it when the
+ * parent has a definite height, at least 100px; in a parent without a height
+ * it is 100px tall. What it shows never changes its size. The pen icon sits
+ * in the bottom left corner and the info button (`openInfo`) at the right,
+ * both beside the preview, never on it. Theme name `CcSignPad`.
  */
 declare const _default: React.MemoExoticComponent<(inProps: SignPadProps) => React.JSX.Element>;
 export default _default;

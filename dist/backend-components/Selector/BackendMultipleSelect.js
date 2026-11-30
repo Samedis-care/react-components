@@ -1,8 +1,11 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import React, { useCallback, useMemo } from "react";
 import { useThemeProps } from "@mui/material";
-import { useSelectedCache, } from "./BackendMultiSelect";
+// From the defining files, not the standalone index: that index loads the DataGrid, whose
+// backend filter styles this component, so importing this module first would hand the
+// filter an undefined component.
 import BaseSelector from "../../standalone/Selector/BaseSelector";
+import { useSelectedCache, } from "./BackendMultiSelect";
 import useDebouncedLoad from "./useDebouncedLoad";
 /**
  * Backend connected BaseSelector with multiple=true
@@ -21,9 +24,9 @@ const BackendMultipleSelect = (inProps) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     selected: selectedIds, 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    initialData, searchDebounceTime, sort, switchFilterName, lru, error, ...otherProps } = props;
+    initialData, searchDebounceTime, sort, switchFilterName, lru, error, busy, ...otherProps } = props;
     const modelFetch = props.modelFetch ?? model;
-    const { selected, handleSelect, loadError, convert } = useSelectedCache(props);
+    const { selected, handleSelect, loadError, loading, convert } = useSelectedCache(props);
     const handleLoad = useCallback(async (search, switchValue) => {
         const [records, meta] = await model.index({
             page: 1,
@@ -53,7 +56,7 @@ const BackendMultipleSelect = (inProps) => {
         }
         : undefined, [lru, handleLoadLruRecord]);
     const debouncedLoad = useDebouncedLoad(handleLoad, searchDebounceTime ?? 500);
-    return (_jsx(BaseSelector, { multiple: true, ...otherProps, error: error || loadError, onLoad: debouncedLoad, onSelect: handleSelect, selected: selected, ...(switchFilterName
+    return (_jsx(BaseSelector, { multiple: true, ...otherProps, error: error || loadError, busy: busy || loading, onLoad: debouncedLoad, onSelect: handleSelect, selected: selected, ...(switchFilterName
             ? { displaySwitch: true, switchLabel: props.switchLabel }
             : { displaySwitch: false }), lru: lruConfig }));
 };

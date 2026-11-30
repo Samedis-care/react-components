@@ -221,17 +221,18 @@ export interface IDataGridCallbacks {
      * Use together with onSelectionChange for controlled selection.
      * @remarks While this prop is set, the selection is the parent's value: a
      *          reload (a search, filter, sort, custom data or forceRefreshToken
-     *          change) keeps it, also the ids the new result does not contain.
-     *          Only the user (reported through onSelectionChange) and this prop
-     *          change it. Without it, a reload clears the selected ids (an
-     *          active select all stays on).
+     *          change) and Reset → "Reset all" keep it, also the ids the new
+     *          result does not contain. Only the user (reported through
+     *          onSelectionChange) and this prop change it. Without it, a reload
+     *          clears the selected ids (an active select all stays on), and
+     *          "Reset all" clears the whole selection.
      */
     selection?: [boolean, string[]];
     /**
      * Event for selection change: a row click, a row checkbox, select all, a
      * successful delete clearing the selection, or (without the selection prop)
-     * a reload clearing the selected ids. Not called for a change made through
-     * the selection prop.
+     * a reload clearing the selected ids and Reset → "Reset all" clearing the
+     * selection. Not called for a change made through the selection prop.
      * @param invert Are ids inverted? If true: Everything is selected except ids. If false: Only ids are selected
      * @param ids The ids that are selected/not selected based on invert
      */
@@ -391,7 +392,10 @@ export interface IDataGridColumnProps {
      * every custom data action button handle it. loadData loads the pages of them the grid hasn't loaded
      * yet, and rows canSelectRow refuses are skipped. A change of the limit
      * while select all still loads its rows ends that load: the grid requests
-     * no further page, aborts loadData's signal and selects nothing.
+     * no further page, aborts loadData's signal and selects nothing. Rows it
+     * selected before a change count as select all only while they are the
+     * first rows by the new limit: otherwise the checkbox shows them as a
+     * partial selection, and a click selects by the new limit.
      * @remarks While more rows match the filter than the limit, the checkbox is
      *          labelled "First" and the limit instead of "All"
      * @default undefined (select all selects every row)
@@ -549,7 +553,12 @@ export interface IDataGridColumnDef {
      */
     filterData?: DataGridSetFilterData | DataGridIdFilterData | DataGridCustomFilterData;
     /**
-     * Hidden by default?
+     * Hidden by default? The user shows and hides columns in the column
+     * settings. Showing or hiding a column leaves the sort and filter as they
+     * are: a hidden column keeps sorting and filtering the list (a
+     * defaultSort, defaultFilter or overrideFilter on it included), and the
+     * column settings mark its sort and filter after its name.
+     * @default false
      */
     hidden?: boolean;
     /**
@@ -734,12 +743,23 @@ export interface IDataGridState {
      */
     selectedRows: string[];
     /**
-     * The ids the last limited select all (DataGridProps.limitSelectAll)
-     * selected. While selectedRows holds exactly these ids (in any order), the
-     * select all checkbox is checked. A reload clears it: they are the first
-     * rows of the query they were loaded for.
+     * What the last limited select all (DataGridProps.limitSelectAll)
+     * selected. While selectedRows holds exactly its ids (in any order) and
+     * they are the first rows by the current limitSelectAll, the select all
+     * checkbox is checked. A reload clears it: they are the first rows of the
+     * query they were loaded for.
      */
-    limitedSelectAll: string[] | null;
+    limitedSelectAll: {
+        /**
+         * The ids it selected: the first rows by its limit
+         */
+        ids: string[];
+        /**
+         * The limitSelectAll it selected them by. Fewer ids than this are all
+         * the rows: the first rows by any limit at least as high as their count
+         */
+        limit: number;
+    } | null;
     /**
      * Was the selection updated by DataGrid props
      */
@@ -905,6 +925,14 @@ export declare const DataGridColumnHeaderLabelText: React.ComponentType<React.HT
 export declare const DataGridColumnHeaderResizer: typeof Grid;
 export declare const DataGridColumnHeaderSortIcon: typeof Grid;
 export declare const DataGridColumnHeaderContentWrapper: React.ComponentType<React.HTMLAttributes<HTMLDivElement>>;
+/**
+ * Theme slot `cell`: every cell of the grid's body, header cells included.
+ * State classes: `CcDataGrid-headerCell` (the header row),
+ * `CcDataGrid-dataCell` (the other rows), `CcDataGrid-rowEven` /
+ * `CcDataGrid-rowOdd`, `CcDataGrid-dataCellSelected` (a hovered or selected
+ * row) and `CcDataGrid-fillerCell` (the empty column after the last one, which
+ * takes the width the columns leave).
+ */
 export declare const DataGridCell: React.ComponentType<React.HTMLAttributes<HTMLDivElement>>;
 export declare const DataGridColumnHeaderFilterPopup: typeof Grid;
 export declare const DataGridColumnHeaderFilterPopupEnum: typeof Grid;
@@ -926,7 +954,7 @@ export declare const DataGridColumnHeaderFilterActiveIcon: typeof FilterAltIcon;
 export declare const DataGridColumnHeaderFilterButton: typeof IconButton;
 export declare const DataGridQuickFilterIcon: typeof SearchIcon;
 export declare const DataGridCustomFilterIcon: typeof AppsIcon;
-export type DataGridClassKey = "root" | "header" | "content" | "footer" | "contentOverlayCollapse" | "contentOverlayPaper" | "contentOverlayClosed" | "customFilterContainer" | "selectCheckbox" | "selectAllCheckbox" | "selectAllHeader" | "selectAllWrapper" | "paginationText" | "setFilterListDivider" | "setFilterListItemDivider" | "setFilterListItem" | "setFilterContainer" | "idFilterContainer" | "filterCombinator" | "filterBarGrid" | "filterBarBox" | "filterClearBtn" | "columnHeaderLabel" | "columnHeaderSortButton" | "columnHeaderLabelText" | "columnHeaderResizer" | "columnHeaderSortIcon" | "columnHeaderContentWrapper" | "cell" | "columnHeaderFilterPopup" | "columnHeaderFilterPopupEnum" | "columnHeaderFilterPopupId" | "columnHeaderFilterPopupDateTime" | "columnHeaderFilterIcon" | "columnHeaderFilterActiveIcon" | "columnHeaderFilterButton" | "quickFilterIcon" | "customFilterIcon" | "customFilterMulti" | "customFilterMultiBackend" | "customFilterSingle" | "customFilterSingleBackend" | "centeredStickyTypography" | "settingsTableCell" | "settingsTable" | "settingsTableRow" | "settingsTableHead" | "settingsTableBody" | "settingsStatus" | "customFilterContainerHeader" | "search";
+export type DataGridClassKey = "root" | "header" | "content" | "footer" | "contentOverlayCollapse" | "contentOverlayPaper" | "contentOverlayClosed" | "customFilterContainer" | "selectCheckbox" | "selectAllCheckbox" | "selectAllHeader" | "selectAllWrapper" | "paginationText" | "setFilterListDivider" | "setFilterListItemDivider" | "setFilterListItem" | "setFilterContainer" | "idFilterContainer" | "filterCombinator" | "filterBarGrid" | "filterBarBox" | "filterClearBtn" | "columnHeaderLabel" | "columnHeaderSortButton" | "columnHeaderLabelText" | "columnHeaderResizer" | "columnHeaderSortIcon" | "columnHeaderContentWrapper" | "cell" | "columnHeaderFilterPopup" | "columnHeaderFilterPopupEnum" | "columnHeaderFilterPopupId" | "columnHeaderFilterPopupDateTime" | "columnHeaderFilterIcon" | "columnHeaderFilterActiveIcon" | "columnHeaderFilterButton" | "quickFilterIcon" | "customFilterIcon" | "customFilterMulti" | "customFilterMultiBackend" | "customFilterSingle" | "customFilterSingleBackend" | "centeredStickyTypography" | "settingsTableCell" | "settingsTable" | "settingsTableRow" | "settingsTableHead" | "settingsTableBody" | "settingsStatus" | "settingsColumnQuery" | "customFilterContainerHeader" | "search";
 export declare const isDataGridColumnPinned: (column: IDataGridColumnDef, columnPinned: Record<string, boolean>) => boolean;
 export declare const getActiveDataGridColumns: (columns: IDataGridColumnDef[], columnHidden: Record<string, boolean>, columnPinned: Record<string, boolean>) => IDataGridColumnDef[];
 export declare const getDefaultColumnWidths: (columns: IDataGridColumnDef[], theme: Theme) => Record<string, number>;

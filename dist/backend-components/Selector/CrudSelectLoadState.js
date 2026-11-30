@@ -1,5 +1,5 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FormHelperText } from "@mui/material";
 import useCCTranslations from "../../utils/useCCTranslations";
 /**
@@ -16,8 +16,9 @@ const LOADING_DELAY = 100;
  * A status region (`role="status"`), rendered as long as the field and the same element
  * all along, so that a screen reader announces each of its texts: "Loading…" while the
  * selection loads, from 100ms after the field mounted on (a load that takes less shows
- * nothing), "Saving…" while a change of it is being written, and nothing otherwise. Empty,
- * it takes no room.
+ * nothing, one that starts later says it at once), "Saving…" while a change of it is being
+ * written, and nothing otherwise. Empty, it takes no room. The delay is timed only while a
+ * load is pending: a field whose selection loaded sooner does not render again for it.
  *
  * After it, when loading the selection failed, an alert that names the field (announced as
  * it is added). The error itself is not shown: its message is technical.
@@ -25,12 +26,25 @@ const LOADING_DELAY = 100;
 const CrudSelectLoadState = (props) => {
     const { loading, loadError, label, writing } = props;
     const { t } = useCCTranslations();
-    // whether the status region has been in the page for LOADING_DELAY
+    // when the status region came into the page (performance.now())
+    const mountedAt = useRef(0);
+    useEffect(() => {
+        mountedAt.current = performance.now();
+    }, []);
+    // whether the status region had been in the page for LOADING_DELAY while a load was
+    // pending; set only then, so that a load that ended sooner costs no render
     const [regionSettled, setRegionSettled] = useState(false);
     useEffect(() => {
-        const timer = setTimeout(() => setRegionSettled(true), LOADING_DELAY);
+        if (!loading || regionSettled)
+            return;
+        const left = mountedAt.current + LOADING_DELAY - performance.now();
+        if (left <= 0) {
+            setRegionSettled(true);
+            return;
+        }
+        const timer = setTimeout(() => setRegionSettled(true), left);
         return () => clearTimeout(timer);
-    }, []);
+    }, [loading, regionSettled]);
     // the alert speaks for a failed load
     let status = "";
     if (loading) {

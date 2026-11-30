@@ -34,7 +34,7 @@ const MultiSelectWithTags = (inProps) => {
         props: inProps,
         name: "CcMultiSelectWithTags",
     });
-    const { title, dirty, autoFocus, searchInputLabel, groupInputLabel, selected, added, removed, disabled, autocompleteId, enableIcons, noOptionsText, loadingText, openText, closeText, forceQuery, startTypingToSearchText, loadGroupEntries, loadGroupOptions, loadDataOptions, onChange, openInfo, getIdOfData, lruGroup, lruData, sortCompareFn, className, classes, filterIds, } = props;
+    const { title, dirty, autoFocus, searchInputLabel, groupInputLabel, selected, added, removed, disabled, busy, autocompleteId, enableIcons, noOptionsText, loadingText, openText, closeText, forceQuery, startTypingToSearchText, loadGroupEntries, loadGroupOptions, loadDataOptions, onChange, openInfo, getIdOfData, lruGroup, lruData, sortCompareFn, className, classes, filterIds, } = props;
     const { t } = useCCTranslations();
     const id = useId();
     const titleId = `${id}-title`;
@@ -60,14 +60,25 @@ const MultiSelectWithTags = (inProps) => {
     /** the group field gets focus back after a group pick, see handleGroupSelect */
     const keepGroupFocusRef = useRef(false);
     const getGroupInput = useCallback(() => rootRef.current?.ownerDocument.getElementById(groupFieldId) ?? null, [groupFieldId]);
+    // autoFocus applies when the control mounts: the group field remounts later (its
+    // refreshToken, after a group pick or a switch toggle) and must not take focus then
+    const [groupAutoFocus, setGroupAutoFocus] = useState(!!autoFocus);
+    useEffect(() => setGroupAutoFocus(false), []);
     // remove selected groups if an item has been unselected
     useEffect(() => {
         const selectedIds = selected.map(getId);
         setSelectedGroups((oldSelectedGroups) => oldSelectedGroups.filter((group) => !group.items.find((item) => !selectedIds.includes(item))));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selected]);
+    // The selection, removed entries and handlers of the latest render. A group's entries
+    // are merged into the selection as it is when they arrive and reported to the onChange
+    // passed last, so a removal or a pick made while they load is kept, and an entry the
+    // caller replaced meanwhile (a loading placeholder by its record) is reported as the
+    // replacement.
+    const latest = useRef({ selected, removed, onChange, getId });
+    latest.current = { selected, removed, onChange, getId };
     const handleGroupSelect = useCallback(async (selectedGroup) => {
-        if (!selectedGroup || !onChange)
+        if (!selectedGroup || !latest.current.onChange)
             return;
         // the pick blurs the group field, and the reload after the load replaces it, so
         // it gets focus back; not after a touch, whose blur closes the on-screen keyboard
@@ -78,8 +89,12 @@ const MultiSelectWithTags = (inProps) => {
                 groupInput === groupInput.ownerDocument.activeElement;
         try {
             setLoadingGroupRecords(true);
+            const loadedEntries = await loadGroupEntries(selectedGroup);
+            const { selected, removed, onChange, getId } = latest.current;
+            if (!onChange)
+                return;
             // a removed entry comes back as itself: a caller with pending changes restores it
-            const groupEntries = (await loadGroupEntries(selectedGroup)).map((entry) => removed?.find((other) => getId(other) === getId(entry)) ?? entry);
+            const groupEntries = loadedEntries.map((entry) => removed?.find((other) => getId(other) === getId(entry)) ?? entry);
             const groupEntryIds = groupEntries.map(getId);
             const combinedArray = [...selected, ...groupEntries];
             setSelectedGroups((prevState) => [
@@ -96,7 +111,7 @@ const MultiSelectWithTags = (inProps) => {
         finally {
             setLoadingGroupRecords(false);
         }
-    }, [onChange, loadGroupEntries, getId, selected, removed, getGroupInput]);
+    }, [loadGroupEntries, getGroupInput]);
     // gives focus back to the group field after a group pick, but only from the page:
     // focus the user moved elsewhere during the load stays there
     useLayoutEffect(() => {
@@ -131,10 +146,13 @@ const MultiSelectWithTags = (inProps) => {
                 : undefined,
         };
     }, [loadGroupOptions, selectedGroups, switchValue]);
-    return (_jsxs(Root, { ref: rootRef, className: combineClassNames([className, classes?.root]), role: "group", "aria-labelledby": titleId, "aria-busy": loadingGroupRecords, onKeyDownCapture: handleKeyDownCapture, onPointerDownCapture: handlePointerDownCapture, children: [_jsx(LoadOverlay, { className: classes?.loadOverlay, style: loadingGroupRecords
+    return (_jsxs(Root, { ref: rootRef, className: combineClassNames([className, classes?.root]), role: "group", "aria-labelledby": titleId, "aria-busy": loadingGroupRecords || !!busy, onKeyDownCapture: handleKeyDownCapture, onPointerDownCapture: handlePointerDownCapture, children: [_jsx(LoadOverlay, { className: classes?.loadOverlay, style: loadingGroupRecords
                     ? { visibility: "visible", opacity: 1 }
                     : { visibility: "hidden", opacity: 0 }, children: _jsx(Loader, {}) }), _jsx(Typography, { id: titleId, variant: "caption", color: "textSecondary", children: labelWithDirtyMarker(title, dirty) }), _jsx(GroupInputLabel, { id: `${groupFieldId}-label`, htmlFor: groupFieldId, className: classes?.groupInputLabel, children: groupInputLabel ||
-                    t("standalone.selector.multi-select-with-tags.group-input-label") }), _jsx(SingleSelect, { autocompleteId: groupFieldId, selected: null, onSelect: handleGroupSelect, refreshToken: selectedGroups.length.toString(), onLoad: loadGroupOptionsAndProcess, disabled: disabled, disableSearch: loadingGroupRecords, enableIcons: enableIcons, noOptionsText: noOptionsText, loadingText: loadingText, openText: openText, closeText: closeText, forceQuery: forceQuery, startTypingToSearchText: startTypingToSearchText, lru: lruGroup, autoFocus: autoFocus }), _jsx(Box, { sx: { pt: 3 }, children: _jsx(MultiSelectWithoutGroup, { autocompleteId: autocompleteId, selected: selected, added: added, removed: removed, disabled: disabled, label: searchInputLabel, enableIcons: enableIcons, switchValue: switchValue, setSwitchValue: setSwitchValue, ...(props.displaySwitch
+                    t("standalone.selector.multi-select-with-tags.group-input-label") }), _jsx(SingleSelect, { autocompleteId: groupFieldId, selected: null, onSelect: handleGroupSelect, 
+                // the switch filters the group options too, so toggling it reloads them, as it
+                // reloads the data field's
+                refreshToken: `${selectedGroups.length} ${switchValue}`, onLoad: loadGroupOptionsAndProcess, disabled: disabled, disableSearch: loadingGroupRecords, enableIcons: enableIcons, noOptionsText: noOptionsText, loadingText: loadingText, openText: openText, closeText: closeText, forceQuery: forceQuery, startTypingToSearchText: startTypingToSearchText, lru: lruGroup, autoFocus: groupAutoFocus }), _jsx(Box, { sx: { pt: 3 }, children: _jsx(MultiSelectWithoutGroup, { autocompleteId: autocompleteId, selected: selected, added: added, removed: removed, disabled: disabled, label: searchInputLabel, enableIcons: enableIcons, switchValue: switchValue, setSwitchValue: setSwitchValue, ...(props.displaySwitch
                         ? { displaySwitch: true, switchLabel: props.switchLabel }
                         : { displaySwitch: false }), loadDataOptions: loadDataOptions, openInfo: openInfo, onSelect: onChange, getIdOfData: getId, noOptionsText: noOptionsText, loadingText: loadingText, forceQuery: forceQuery, startTypingToSearchText: startTypingToSearchText, lru: lruData, sortCompareFn: sortCompareFn, filterIds: filterIds }) })] }));
 };

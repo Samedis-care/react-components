@@ -8,6 +8,7 @@ import describeWriteFailures from "./describeWriteFailures";
 import namedQueueErrorFactory from "./namedQueueErrorFactory";
 import describeFrameBy from "./describeFrameBy";
 import CrudLoadStatus from "./CrudLoadStatus";
+import useFirstConnector from "./useFirstConnector";
 /**
  * Marks an entry as one of `additionalFiles` rather than one of this control's own
  * @remarks Shape cannot tell the two apart. `FileData<BackendFileMeta>` is assignable to
@@ -45,16 +46,15 @@ const isAdditionalFile = (file) => ADDITIONAL_FILE in file;
  *          Through the ref, `addFile` resolves once the file is listed, before it is
  *          uploaded or queued: what became of it arrives through `onChange` and
  *          `errorComponent`. The ref is null while the files load and after a failed load.
+ * @throws While it renders, when a render passes another `connector` than the first one
+ *         (see CrudFileUploadProps.connector)
  */
 const CrudFileUpload = (props, ref) => {
     const { connector: connectorProp, serialize, deserialize, onChange, additionalFiles, showDirtyState, onDirtyChange, ...otherProps } = props;
-    // Read once: the first connector is the collection this control lists and writes for
-    // as long as it is mounted, and a later one is ignored. Its list, pending changes and
-    // uploads in flight all belong to the first, so another collection takes a remount (a
-    // `key` per record).
-    const pinnedConnector = useRef(connectorProp);
-    pinnedConnector.current ??= connectorProp;
-    const connector = pinnedConnector.current;
+    // the first connector is the collection this control lists and writes for as long as it
+    // is mounted: its list, pending changes and uploads in flight all belong to it, so
+    // another connector throws, and another collection takes a remount
+    const connector = useFirstConnector(connectorProp, "CrudFileUpload");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     // for the field to reference the error while it is shown

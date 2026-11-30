@@ -1,5 +1,5 @@
 import React from "react";
-import { BaseSelectorData, BaseSelectorProps, SelectorLruOptions } from "../../standalone";
+import { BaseSelectorData, BaseSelectorProps, SelectorLruOptions } from "../../standalone/Selector/BaseSelector";
 import { ModelRecord, ModelUnknown } from "../../backend-integration/Model/Model";
 import { DataGridSortSetting } from "../../standalone/DataGrid/DataGrid";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
@@ -70,8 +70,10 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
      */
     searchResultLimit?: number;
     /**
-     * Selection change handler
-     * @param data The selected data entry/entries values
+     * Selection change handler: called when the user changes the selection in the field,
+     * and without user action with `null` when `onLoadError` drops the selected id (see
+     * there)
+     * @param value The id of the new selection, or null
      */
     onSelect?: (value: string | null) => void;
     /**
@@ -79,8 +81,9 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
      * request from the entry just picked in the field (from the list, or the one
      * `onAddNew` created), a matching `additionalOptions` entry or an `initialData`
      * record, otherwise loaded through `modelFetch`. Until the record of this id is there,
-     * the field shows the translated "Loading…" (`backend-components.selector.loading`), never
-     * the record of an earlier id, and a lookup of an earlier id that finishes later is
+     * the field shows the translated "Loading…" (`backend-components.selector.loading`) and
+     * is busy (`aria-busy`, see `busy`), never shows the record of an earlier id, and a
+     * lookup of an earlier id that finishes later is
      * discarded (also its error: no `onLoadError`, no `onSelect(null)`). An id
      * `onLoadError` dropped is not shown, also while `selected` keeps it: the field is
      * empty instead. Not shown while `selectedFreeSolo` is a non-empty string.
@@ -108,19 +111,33 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
      */
     lru?: BackendSingleSelectLruOptions<BaseSelectorData>;
     /**
-     * Load error event
-     * @param error The error that has been raised while loading
+     * Load error event: what the field shows for the selected id when its record fails
+     * to load
+     * @param error The error that has been raised while loading.
+     *        `isRecordNotFoundError(error)` tells whether the backend has no such record,
+     *        with and without request batching.
+     * @param id The selected id whose record failed to load
      * @return string Label for entry which failed loading
-     * @return null To remove the entry: `onSelect(null)`, unless `selected` changed
-     *         meanwhile (a pick, a clear) or the field has unmounted. The field is then
-     *         empty, also while `selected` keeps the id (without `onSelect`, or a parent
-     *         that does not apply `null`).
+     * @return undefined or "" The default label (see remarks)
+     * @return null To remove the entry, for a reference to a record that no longer
+     *         exists (e.g. when `isRecordNotFoundError(error)`): `onSelect(null)`, unless
+     *         `selected` changed meanwhile (a pick, a clear) or the field has unmounted.
+     *         This changes the value without user action, while the field mounts: a form
+     *         (the model renderers) takes `null` as a change of the field and is dirty,
+     *         so its next save unlinks the reference. The field is then empty, also while
+     *         `selected` keeps the id (without `onSelect`, or a parent that does not apply
+     *         `null`). While the field is mounted the id is not looked up or reported
+     *         again, also when `selected` comes back to it (a parent that brings it back,
+     *         such as a form reset to the stored value, keeps it in its value while the
+     *         field is empty), until a new load key (`modelFetch` with other react-query
+     *         keys, a new `refreshToken`) loads it again.
      * @remarks Without it, the entry is labelled "Unknown entry" if the backend did not
      *          return its record, else "Error while fetching data". While an entry
      *          that failed to load is shown, with either label, the field is marked as
-     *          erroneous (`error`, so `aria-invalid="true"`).
+     *          erroneous (`error`, so `aria-invalid="true"`). A record the backend did
+     *          not return is not reported to error tracking.
      */
-    onLoadError?: (error: Error) => string | null;
+    onLoadError?: (error: Error, id: string) => string | null | undefined;
     /**
      * Disable request batching
      */

@@ -18,14 +18,20 @@ const MyListItem = styled(ListItemButton, {
         color: theme.palette.getContrastText(theme.palette.primary.main),
         ...focusRing(theme.palette.getContrastText(theme.palette.primary.main)),
     },
-    "& .MuiListItemButton-button:hover": {
-        color: "white",
-        backgroundColor: "#1d1d1d",
-        "&.Mui-active": {
-            backgroundColor: theme.palette.primary.main,
-        },
-        "&.Cc-expandable": {
-            backgroundColor: "transparent",
+    // only for a pointer that can hover, as MUI's own hover: after a tap on a
+    // touch screen the entry would keep the hover look
+    "@media (hover: hover)": {
+        "&:hover": {
+            color: "#fff",
+            backgroundColor: "#1d1d1d",
+            "&.Cc-expandable": {
+                backgroundColor: "transparent",
+            },
+            // the active entry keeps its look, its text stays readable on the pill
+            "&.Mui-active": {
+                color: theme.palette.getContrastText(theme.palette.primary.main),
+                backgroundColor: theme.palette.primary.main,
+            },
         },
     },
 }));
@@ -40,7 +46,6 @@ const Dot = styled("div", { name: "CcMenuItemJumboReactDark", slot: "dot" })(({ 
     height: 6,
     backgroundColor: theme.palette.getContrastText(theme.palette.primary.main),
     borderRadius: "50%",
-    top: "50%",
     // forced colors paint the background in the canvas color, which hides the
     // dot, the active entry's only mark there: draw it in the text color
     "@media (forced-colors: active)": {

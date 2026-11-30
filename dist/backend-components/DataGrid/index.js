@@ -51,6 +51,19 @@ export const useBackendDataGridAddNewButtons = (props) => {
     return addNewButtons;
 };
 /**
+ * The Error a failed delete reports, whatever the connector rejected with
+ * @param reason What the delete rejected with
+ * @param noDetails The message for a reason that says nothing, in the user's language
+ * @returns The reason if it is an Error, otherwise a new Error with the reason as its
+ *          cause, whose message is the reason if it is a non-empty string and
+ *          noDetails otherwise (undefined, null, a number, an object)
+ */
+const toDeleteError = (reason, noDetails) => reason instanceof Error
+    ? reason
+    : new Error(typeof reason === "string" && reason ? reason : noDetails, {
+        cause: reason,
+    });
+/**
  * useBackendDataGridDeleteHandler, together with whether the handler's delete
  * request runs (DataGridProps.deleting)
  * @param props The delete props of BackendDataGrid
@@ -61,7 +74,8 @@ const useBackendDataGridDelete = (props, refreshGrid) => {
     const { t } = useCCTranslations();
     const [pushDialog] = useDialogContext();
     const [showToast] = useToastContext();
-    if (enableDeleteAll && !model.doesSupportAdvancedDeletion()) {
+    // without enableDelete (e.g. no delete permission) nothing is deleted
+    if (enableDelete && enableDeleteAll && !model.doesSupportAdvancedDeletion()) {
         throw new Error("Delete All functionality requested, but not provided by model backend connector");
     }
     const { mutateAsync: deleteAdvanced, isPending: deletingAdvanced } = useModelDeleteAdvanced(model);
@@ -96,8 +110,9 @@ const useBackendDataGridDelete = (props, refreshGrid) => {
                 await deleteMultiple(ids);
             }
         }
-        catch (e) {
-            error = e;
+        catch (reason) {
+            // any rejection is a failure, one without a reason (undefined) too
+            error = toDeleteError(reason, t("common.dialogs.error-no-details"));
         }
         refreshGrid();
         if (!error) {
@@ -116,18 +131,26 @@ const useBackendDataGridDelete = (props, refreshGrid) => {
                 });
             }
         }
-        onDeleteSettled?.(invert, ids, filter, error);
-        if (!error)
-            return true;
-        if (customDeleteErrorHandler) {
-            await customDeleteErrorHandler(error);
+        try {
+            onDeleteSettled?.(invert, ids, filter, error);
         }
-        else {
-            pushDialog(_jsx(ErrorDialog, { title: t("backend-components.data-grid.delete.error-dialog.title"), message: t("backend-components.data-grid.delete.error-dialog.message", { ERROR: error.message }), buttons: [
-                    {
-                        text: t("backend-components.data-grid.delete.error-dialog.buttons.okay"),
-                    },
-                ] }));
+        finally {
+            // a failure is reported also when onDeleteSettled throws, whose throw
+            // then rejects the handler
+            if (error) {
+                if (customDeleteErrorHandler) {
+                    await customDeleteErrorHandler(error);
+                }
+                else {
+                    pushDialog(_jsx(ErrorDialog, { title: t("backend-components.data-grid.delete.error-dialog.title"), message: t("backend-components.data-grid.delete.error-dialog.message", {
+                            ERROR: error.message || t("common.dialogs.error-no-details"),
+                        }), buttons: [
+                            {
+                                text: t("backend-components.data-grid.delete.error-dialog.buttons.okay"),
+                            },
+                        ] }));
+                }
+            }
         }
         return true;
     }, [
@@ -152,15 +175,20 @@ const useBackendDataGridDelete = (props, refreshGrid) => {
  * The delete handler BackendDataGrid passes to DataGrid as onDelete: it asks for
  * confirmation (customDeleteConfirm or the built-in dialog), deletes through the
  * model, calls refreshGrid, announces the delete (customDeleteSuccessHandler or a
- * toast such as "2 entries deleted"), calls onDeleteSettled, and reports a failure
- * (customDeleteErrorHandler or the built-in error dialog). It needs the Framework
+ * toast such as "2 entries deleted"), calls onDeleteSettled, and reports a failure,
+ * which is any rejection of the delete (customDeleteErrorHandler or the built-in
+ * error dialog). It needs the Framework
  * (its dialogs and toasts).
  * @param props The delete props of BackendDataGrid
  * @param refreshGrid Called after the delete ran, failed or not, to reload the rows
  * @returns The handler, or undefined without enableDelete. The handler resolves false
  *          when the user cancels the confirmation: nothing was deleted, so the grid
  *          keeps the selection. It resolves true once the delete ran, also when it
- *          failed (a failed delete may have deleted some of the records).
+ *          failed (a failed delete may have deleted some of the records). It
+ *          rejects with what onDeleteSettled throws (after a failed delete, once
+ *          the failure is reported).
+ * @throws Error during render when enableDelete and enableDeleteAll are set and the
+ *         model's connector has no deleteAdvanced
  */
 export const useBackendDataGridDeleteHandler = (props, refreshGrid) => useBackendDataGridDelete(props, refreshGrid).handleDelete;
 /**

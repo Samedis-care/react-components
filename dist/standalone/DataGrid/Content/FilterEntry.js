@@ -1,6 +1,6 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useCallback, useState } from "react";
-import { Checkbox, FormControl, FormControlLabel, Grid, List, MenuItem, Radio, RadioGroup, Select, TextField, Tooltip, } from "@mui/material";
+import React, { useCallback, useId, useState } from "react";
+import { Checkbox, FormControl, FormControlLabel, FormLabel, Grid, List, MenuItem, Radio, RadioGroup, TextField, Tooltip, } from "@mui/material";
 import { Delete as ClearIcon } from "@mui/icons-material";
 import FilterCombinator from "./FilterCombinator";
 import { DataGridFilterClearButton, DataGridIdFilterContainer, DataGridSetFilterContainer, DataGridSetFilterListDivider, DataGridSetFilterListItem, DataGridSetFilterListItemDivider, useDataGridProps, } from "../DataGrid";
@@ -8,7 +8,9 @@ import { LocalizedDateTimePicker, LocalizedKeyboardDatePicker, } from "../../Loc
 import useCCTranslations from "../../../utils/useCCTranslations";
 import { denormalizeDate, normalizeDate, parseDateOnly, } from "../../../utils/dateOnlyUtils";
 import moment from "moment";
-import { BackendMultiSelect } from "../../../backend-components";
+// From the defining file, not the backend-components index: that index loads the Form, CRUD
+// and the backend DataGrid, which import this DataGrid, an import cycle
+import BackendMultiSelect from "../../../backend-components/Selector/BackendMultiSelect";
 /**
  * A custom filter's value1 is what its setFilter stored, as JSON. A value1 that
  * is not JSON (from a URL, a defaultFilter, or stored while the column had
@@ -35,6 +37,8 @@ const customFilterValue = (value) => {
 const dateFilterValue = (value) => value === "" ? null : moment(denormalizeDate(parseDateOnly(value)));
 const ENUM_FILTER_MAGIC_EMPTY = "__MAGIC_EMPTY__";
 const LIST_ITEM_LABEL_SLOT_PROPS = { typography: { noWrap: true } };
+/** Room above the pickers for their labels, as `margin="dense"` gives the text fields */
+const DATE_PICKER_SLOT_PROPS = { textField: { margin: "dense" } };
 /**
  * The values "Select all" ticks: every entry of an enum filter except the
  * dividers, with the empty value as ENUM_FILTER_MAGIC_EMPTY
@@ -49,6 +53,13 @@ const FilterEntry = (props) => {
     const isFirstFilter = depth === 1;
     const { t } = useCCTranslations();
     const { filterLimit, isFilterSupported, classes } = useDataGridProps();
+    const boolLabelId = useId();
+    // "Condition" while it is the only one, "Condition 2" and on for the chained ones
+    const conditionLabel = isFirstFilter
+        ? t("standalone.data-grid.content.filter-condition.label")
+        : t("standalone.data-grid.content.filter-condition.numbered", {
+            NUMBER: depth,
+        });
     const checkSupport = (dataType, filterType) => {
         if (!isFilterSupported)
             return true;
@@ -104,6 +115,10 @@ const FilterEntry = (props) => {
     const enumFilterInverted = ["notEmpty", "notInSet"].includes(filterType);
     const onFilterTypeChangeEnum = (_, checked) => {
         filterType = checked ? "notInSet" : "inSet";
+        // the empty entry inverts too: empty <-> notEmpty, OR empty <-> AND notEmpty
+        // (the id filter has no empty entry)
+        if (props.valueType === "enum")
+            handleNullEnum();
         updateParent();
     };
     const onFilterValueChange = (event) => {
@@ -263,11 +278,13 @@ const FilterEntry = (props) => {
                 props.valueType === "number" ||
                 props.valueType === "date" ||
                 props.valueType === "datetime" ||
-                manualIdEntry) && (_jsxs(_Fragment, { children: [_jsx(Grid, { size: 12, children: _jsx(Select, { onChange: onFilterTypeChange, value: filterType, fullWidth: true, children: filterTypeMenuItems }) }), filterType !== "empty" && filterType !== "notEmpty" && (_jsx(Grid, { size: 12, children: props.valueType === "date" ? (_jsx(LocalizedKeyboardDatePicker, { "aria-label": filterType === "inRange"
+                manualIdEntry) && (_jsxs(_Fragment, { children: [_jsx(Grid, { size: 12, children: _jsx(TextField, { select: true, label: conditionLabel, value: filterType, onChange: onFilterTypeChange, fullWidth: true, margin: "dense", children: filterTypeMenuItems }) }), filterType !== "empty" && filterType !== "notEmpty" && (_jsx(Grid, { size: 12, children: props.valueType === "date" ? (_jsx(LocalizedKeyboardDatePicker, { label: filterType === "inRange"
                                 ? t("standalone.data-grid.content.filter-value.from")
-                                : t("standalone.data-grid.content.filter-value.date"), value: dateFilterValue(filterValue), onChange: onFilterValueChangeDate, fullWidth: true, autoFocus: depth === 1 })) : props.valueType === "datetime" ? (_jsx(LocalizedDateTimePicker, { "aria-label": filterType === "inRange"
+                                : t("standalone.data-grid.content.filter-value.date"), value: dateFilterValue(filterValue), onChange: onFilterValueChangeDate, fullWidth: true, autoFocus: depth === 1, slotProps: DATE_PICKER_SLOT_PROPS })) : props.valueType === "datetime" ? (_jsx(LocalizedDateTimePicker, { label: filterType === "inRange"
                                 ? t("standalone.data-grid.content.filter-value.from")
-                                : t("standalone.data-grid.content.filter-value.date-time"), value: filterValue === "" ? null : moment(filterValue), onChange: onFilterValueChangeDateTime, fullWidth: true, autoFocus: depth === 1 })) : (_jsx(TextField, { value: filterValue, onChange: onFilterValueChange, fullWidth: true, autoFocus: depth === 1 })) })), filterType === "inRange" && (_jsx(Grid, { size: 12, children: props.valueType === "date" ? (_jsx(LocalizedKeyboardDatePicker, { "aria-label": t("standalone.data-grid.content.filter-value.to"), value: dateFilterValue(filterValue2), onChange: onFilterValue2ChangeDate, fullWidth: true })) : props.valueType === "datetime" ? (_jsx(LocalizedDateTimePicker, { "aria-label": t("standalone.data-grid.content.filter-value.to"), value: filterValue2 === "" ? null : moment(filterValue2), onChange: onFilterValue2ChangeDateTime, fullWidth: true })) : (_jsx(TextField, { value: filterValue2, onChange: onFilterValue2Change, fullWidth: true })) }))] })), props.valueType === "boolean" && (_jsx(Grid, { size: 12, children: _jsx(FormControl, { children: _jsxs(RadioGroup, { value: filterValue, onChange: onFilterValueChangeBool, children: [_jsx(FormControlLabel, { value: "", control: _jsx(Radio, {}), label: t("standalone.data-grid.content.bool-filter.any") }), _jsx(FormControlLabel, { value: "true", control: _jsx(Radio, {}), label: t("standalone.data-grid.content.bool-filter.true") }), _jsx(FormControlLabel, { value: "false", control: _jsx(Radio, {}), label: t("standalone.data-grid.content.bool-filter.false") })] }) }) })), props.valueType === "enum" && (_jsxs(_Fragment, { children: [props.valueData.length > 10 && (_jsx(Grid, { size: 12, children: _jsx(TextField, { value: enumFilterSearch, onChange: (evt) => setEnumFilterSearch(evt.target.value), placeholder: t("standalone.data-grid.content.set-filter.search"), fullWidth: true, autoFocus: depth === 1 }) })), _jsx(DataGridSetFilterContainer, { size: 12, className: classes?.setFilterContainer, role: "group", "aria-label": t("standalone.data-grid.content.set-filter.label"), children: _jsxs(List, { children: [props.valueData.length > 5 && (_jsx(DataGridSetFilterListItem, { className: classes?.setFilterListItem, children: _jsx(FormControlLabel, { control: _jsx(Checkbox, { checked: enumAllTicked, indeterminate: enumSomeTicked, onChange: onFilterValueChangeEnumAll }), label: t("standalone.data-grid.content.set-filter.select-all"), slotProps: LIST_ITEM_LABEL_SLOT_PROPS }) })), checkSupport(props.valueType, "notInSet") && (_jsxs(_Fragment, { children: [_jsx(DataGridSetFilterListItem, { className: classes?.setFilterListItem, children: _jsx(FormControlLabel, { control: _jsx(Checkbox, { checked: enumFilterInverted, onChange: onFilterTypeChangeEnum }), label: t("standalone.data-grid.content.set-filter.invert"), slotProps: LIST_ITEM_LABEL_SLOT_PROPS }) }), _jsx(DataGridSetFilterListItemDivider, { className: classes?.setFilterListItemDivider, children: _jsx(DataGridSetFilterListDivider, { className: classes?.setFilterListDivider }) })] })), props.valueData
+                                : t("standalone.data-grid.content.filter-value.date-time"), value: filterValue === "" ? null : moment(filterValue), onChange: onFilterValueChangeDateTime, fullWidth: true, autoFocus: depth === 1, slotProps: DATE_PICKER_SLOT_PROPS })) : (_jsx(TextField, { label: filterType === "inRange"
+                                ? t("standalone.data-grid.content.filter-value.from")
+                                : t("standalone.data-grid.content.filter-value.value"), value: filterValue, onChange: onFilterValueChange, fullWidth: true, margin: "dense", autoFocus: depth === 1 })) })), filterType === "inRange" && (_jsx(Grid, { size: 12, children: props.valueType === "date" ? (_jsx(LocalizedKeyboardDatePicker, { label: t("standalone.data-grid.content.filter-value.to"), value: dateFilterValue(filterValue2), onChange: onFilterValue2ChangeDate, fullWidth: true, slotProps: DATE_PICKER_SLOT_PROPS })) : props.valueType === "datetime" ? (_jsx(LocalizedDateTimePicker, { label: t("standalone.data-grid.content.filter-value.to"), value: filterValue2 === "" ? null : moment(filterValue2), onChange: onFilterValue2ChangeDateTime, fullWidth: true, slotProps: DATE_PICKER_SLOT_PROPS })) : (_jsx(TextField, { label: t("standalone.data-grid.content.filter-value.to"), value: filterValue2, onChange: onFilterValue2Change, fullWidth: true, margin: "dense" })) }))] })), props.valueType === "boolean" && (_jsx(Grid, { size: 12, children: _jsxs(FormControl, { children: [_jsx(FormLabel, { id: boolLabelId, children: t("standalone.data-grid.content.filter-value.value") }), _jsxs(RadioGroup, { "aria-labelledby": boolLabelId, value: filterValue, onChange: onFilterValueChangeBool, children: [_jsx(FormControlLabel, { value: "", control: _jsx(Radio, {}), label: t("standalone.data-grid.content.bool-filter.any") }), _jsx(FormControlLabel, { value: "true", control: _jsx(Radio, {}), label: t("standalone.data-grid.content.bool-filter.true") }), _jsx(FormControlLabel, { value: "false", control: _jsx(Radio, {}), label: t("standalone.data-grid.content.bool-filter.false") })] })] }) })), props.valueType === "enum" && (_jsxs(_Fragment, { children: [props.valueData.length > 10 && (_jsx(Grid, { size: 12, children: _jsx(TextField, { label: t("standalone.data-grid.content.set-filter.search-label"), value: enumFilterSearch, onChange: (evt) => setEnumFilterSearch(evt.target.value), placeholder: t("standalone.data-grid.content.set-filter.search"), fullWidth: true, margin: "dense", autoFocus: depth === 1 }) })), _jsx(DataGridSetFilterContainer, { size: 12, className: classes?.setFilterContainer, role: "group", "aria-label": t("standalone.data-grid.content.set-filter.label"), children: _jsxs(List, { children: [props.valueData.length > 5 && (_jsx(DataGridSetFilterListItem, { className: classes?.setFilterListItem, children: _jsx(FormControlLabel, { control: _jsx(Checkbox, { checked: enumAllTicked, indeterminate: enumSomeTicked, onChange: onFilterValueChangeEnumAll }), label: t("standalone.data-grid.content.set-filter.select-all"), slotProps: LIST_ITEM_LABEL_SLOT_PROPS }) })), checkSupport(props.valueType, "notInSet") && (_jsxs(_Fragment, { children: [_jsx(DataGridSetFilterListItem, { className: classes?.setFilterListItem, children: _jsx(FormControlLabel, { control: _jsx(Checkbox, { checked: enumFilterInverted, onChange: onFilterTypeChangeEnum }), label: t("standalone.data-grid.content.set-filter.invert"), slotProps: LIST_ITEM_LABEL_SLOT_PROPS }) }), _jsx(DataGridSetFilterListItemDivider, { className: classes?.setFilterListItemDivider, children: _jsx(DataGridSetFilterListDivider, { className: classes?.setFilterListDivider }) })] })), props.valueData
                                     .filter((entry) => entry
                                     .getLabelText()
                                     .toLowerCase()

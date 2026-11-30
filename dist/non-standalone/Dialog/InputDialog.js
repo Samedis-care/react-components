@@ -2,9 +2,10 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import React, { useCallback, useContext, useId, useRef, useState, } from "react";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
 import useCCTranslations from "../../utils/useCCTranslations";
-import { DialogActions, DialogContent, DialogContentText, DialogTitle, TextField, } from "@mui/material";
+import { DialogActions, DialogContentText, DialogTitle, TextField, } from "@mui/material";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
-import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import ReflowDialog from "../../utils/internal/ReflowDialog";
+import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 const InputDialogRaw = (props) => {
     const { onClose, handlerButtonNo, handlerButtonYes, textFieldValidator, textFieldErrorText, } = props;
     const { t } = useCCTranslations();
@@ -18,6 +19,8 @@ const InputDialogRaw = (props) => {
     const inputRef = useRef(null);
     // the message is the dialog's description
     const messageId = useId();
+    // the title names the dialog, and its message while that scrolls
+    const titleId = useId();
     const updateValue = useCallback((evt) => {
         setValue(evt.target.value);
         setValid(textFieldValidator(evt.target.value));
@@ -42,7 +45,7 @@ const InputDialogRaw = (props) => {
             inputRef.current?.focus();
         }
     }, [value, handlerButtonYes, textFieldValidator, closeThisDialog, setValid]);
-    return (_jsxs(ForcedColorsEdgeDialog, { open: true, onClose: removeDialog, "aria-describedby": messageId, children: [_jsx(DialogTitle, { children: props.title }), _jsxs(DialogContent, { children: [_jsx(DialogContentText, { component: "div", id: messageId, children: props.message }), _jsx(TextField, { autoFocus: true, margin: "dense", label: props.textFieldLabel, placeholder: props.textFieldPlaceholder, type: "text", value: value, onChange: updateValue, inputRef: inputRef, error: !valid, helperText: valid
+    return (_jsxs(ReflowDialog, { open: true, onClose: removeDialog, "aria-labelledby": titleId, "aria-describedby": messageId, children: [_jsx(DialogTitle, { id: titleId, children: props.title }), _jsxs(ScrollRegionDialogContent, { titleId: titleId, children: [_jsx(DialogContentText, { component: "div", id: messageId, children: props.message }), _jsx(TextField, { autoFocus: true, margin: "dense", label: props.textFieldLabel, placeholder: props.textFieldPlaceholder, type: "text", value: value, onChange: updateValue, inputRef: inputRef, error: !valid, helperText: valid
                             ? undefined
                             : textFieldErrorText ||
                                 t("non-standalone.dialog.input-dialog.invalid"), fullWidth: true })] }), _jsxs(DialogActions, { children: [_jsx(FocusRingButton, { onClick: handleNo, color: "primary", children: props.textButtonNo }), _jsx(FocusRingButton, { onClick: handleYes, color: "primary", children: props.textButtonYes })] })] }));
@@ -55,8 +58,19 @@ const InputDialogRaw = (props) => {
  * `handlerButtonYes`. While the validator rejects the value, the field is marked invalid
  * and described by `textFieldErrorText`, and Yes moves focus to the field instead.
  * No closes it and calls `handlerButtonNo`; Escape and a backdrop click
- * close it and call `onClose`. It closes the dialog it was pushed in, and only that one, also
- * when dialogs were pushed after it. Rendered without pushDialog, it is always open: it closes
- * through `onClose` and the button handlers, which have to stop rendering it.
+ * close it and call `onClose`.
+ *
+ * A message longer than the dialog scrolls in the dialog's content area. While it scrolls,
+ * the area is a tab stop before the text field, so keyboard users can scroll it with the
+ * arrow, page, Home and End keys, and a region named by the title. A message that fits adds
+ * no tab stop.
+ *
+ * In a narrow dialog (a phone, or a window zoomed to 400%) a word longer than its line (a
+ * URL, a long compound word) breaks in the title, the message and the button labels, and
+ * buttons that do not fit in one row wrap onto a second row.
+ *
+ * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
+ * after it. Rendered without pushDialog, it is always open: it closes through `onClose` and
+ * the button handlers, which have to stop rendering it.
  */
 export const InputDialog = React.memo(InputDialogRaw);

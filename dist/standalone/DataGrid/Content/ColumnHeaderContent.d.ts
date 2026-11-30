@@ -16,7 +16,8 @@ export interface IDataGridContentColumnHeaderContentProps {
      */
     enableResize: boolean;
     /**
-     * Start dragging callback, called with the press on the resize handle
+     * Called with every mouse press on the resize handle, whichever button is
+     * pressed: a press of the left button starts a resize
      * @param evt The mouse down event
      */
     startDrag: (evt: React.MouseEvent) => void;

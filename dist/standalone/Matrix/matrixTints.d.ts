@@ -1,5 +1,12 @@
 import { Theme } from "@mui/material";
 /**
+ * The tint of a cell inside the range the pointer is sweeping. It replaces
+ * the column's tint. Light enough that the highlight ring keeps 3:1 on it in
+ * MUI's default palette; the frame around the range (selectionColorVars) is
+ * what sets the range apart from the cells around it.
+ */
+export declare const selectionTint: (theme: Theme) => string;
+/**
  * The label colors of the "current" and "accent" column headers, as the
  * custom properties the header labels read.
  * @remarks Set once on the grid root: the search for a readable color would
@@ -8,6 +15,21 @@ import { Theme } from "@mui/material";
 export declare const columnLabelColorVars: (theme: Theme) => {
     "--cc-matrix-current-label-color": string;
     "--cc-matrix-accent-label-color": string;
+};
+/**
+ * The color of the frame around the range the pointer is sweeping, as the
+ * custom property the body cells read: info.main (the hue of the range's
+ * tint), darkened (on a dark theme: lightened) until it has 3:1 (WCAG 1.4.11)
+ * on every color around the range — the paper, each column's tint, the lines
+ * between the cells — and on the range's own tint. In forced colors it is the
+ * Highlight system color, which the browser keeps.
+ * @remarks Set once on the grid root, as columnLabelColorVars.
+ */
+export declare const selectionColorVars: (theme: Theme) => {
+    "--cc-matrix-selection-color": string;
+    "@media (forced-colors: active)": {
+        "--cc-matrix-selection-color": string;
+    };
 };
 /** Translucent tints for the cells that scroll (body cells). */
 export declare const columnTintStyles: (theme: Theme) => {
@@ -36,10 +58,10 @@ export declare const cellBorders: (theme: Theme) => {
  * is drawn around.
  *
  * The ring is warning.main, darkened (on a dark theme: lightened) until it has
- * 3:1 (WCAG 1.4.11) on today's column, whose tint is its own color. A line of
- * the grid's background between the element and the ring keeps the ring apart
- * from the element's fill, whatever its color (an orange entry in an orange
- * ring).
+ * 3:1 (WCAG 1.4.11) on today's column, whose tint is its own color, and on a
+ * cell of the range the pointer is sweeping. A line of the grid's background
+ * between the element and the ring keeps the ring apart from the element's
+ * fill, whatever its color (an orange entry in an orange ring).
  * Forced colors drop box shadows: there the ring is an outline in the
  * Highlight system color.
  * @remarks A STATIC ring on purpose: an infinite CSS animation keeps the

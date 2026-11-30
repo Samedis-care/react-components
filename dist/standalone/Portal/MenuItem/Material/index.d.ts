@@ -13,7 +13,23 @@ import { TypographyProps } from "@mui/material";
  * that is not a color only, as forced-colors mode replaces the background.
  */
 export type MenuItemMaterialClassKey = "root";
+/**
+ * Extra props of MaterialMenuItem, also settable for every entry through
+ * `components.CcMenuItemMaterial.defaultProps`
+ */
 export interface MenuItemMaterialProps {
+    /**
+     * Props of the title's Typography (ListItemText's `primary` slot), e.g.
+     * `{ variant: "body2" }` for a denser menu. A prop replaces the theme's
+     * `defaultProps` value as a whole, it is not merged with it.
+     *
+     * The title stays a `<span>` whatever the `variant`, so a heading variant
+     * styles the title without making the entry a heading; set `component` to
+     * render another element. The active entry keeps its medium-weight title.
+     *
+     * Default: none, the title has ListItemText's default look (`body1`, `body2`
+     * in a dense List).
+     */
     typographyProps?: TypographyProps;
 }
 /**

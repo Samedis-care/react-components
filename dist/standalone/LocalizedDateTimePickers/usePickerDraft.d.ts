@@ -9,7 +9,9 @@ export interface PickerDraftResult<TError> {
      * Drops an unaccepted draft, so the field shows the date held back for the
      * consumer, or else the value the consumer holds, again. To be called from
      * the picker's `onOpen`: the calendar renders from the value it is given, so
-     * a half-typed date would open it on a year nothing is selectable in.
+     * a half-typed date would open it on a year nothing is selectable in. With
+     * no draft to drop, as on an uncontrolled picker, the state stays as it is,
+     * so the picker does not render again.
      */
     settle: () => void;
     /**

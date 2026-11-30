@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Semana",
+			"choose-week": "{{WEEK}}, elegir semana",
 			"today": "Hoy",
 			"prev-week": "Semana anterior",
 			"next-week": "Semana siguiente",
@@ -58,7 +59,9 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Última actualización: {{AGE}}",
-			"refresh": "Actualizar"
+			"refresh": "Actualizar",
+			"refreshed": "Actualizado",
+			"refresh-failed": "No se pudo actualizar"
 		},
 		"notifications": {
 			"title": "Notificaciones",
@@ -85,6 +88,7 @@
 				"set-filter": {
 					"label": "Valores",
 					"search": "Buscar…",
+					"search-label": "Buscar valores",
 					"select-all": "Seleccionar todo",
 					"invert": "Mostrar todo excepto…"
 				},
@@ -121,7 +125,12 @@
 					"date": "Fecha",
 					"date-time": "Fecha y hora",
 					"from": "Desde",
-					"to": "Hasta"
+					"to": "Hasta",
+					"value": "Valor"
+				},
+				"filter-condition": {
+					"label": "Condición",
+					"numbered": "Condición {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Borrar filtros",
 				"no-data-filters": "Ningún dato coincide con sus filtros.",
@@ -138,8 +147,6 @@
 				"more-options": "Más opciones",
 				"custom-filter-button": "Filtrar",
 				"custom-filter-button-label": "Filtrar: selección de filtros",
-				"delete": "Eliminar",
-				"edit": "Editar",
 				"reset-options": {
 					"refresh": "Actualizar",
 					"filter": "Restablecer filtro",
@@ -157,6 +164,9 @@
 				"pin": "Fijar",
 				"pin-hidden": "Las columnas ocultas no se pueden fijar",
 				"pin-forced": "Esta columna siempre está fijada",
+				"sort-asc": "Orden {{ORDER}}: ascendente",
+				"sort-desc": "Orden {{ORDER}}: descendente",
+				"filtered": "Filtrada",
 				"close": "Cerrar"
 			},
 			"custom-filters": {
@@ -171,14 +181,7 @@
 				"delete": "Eliminar",
 				"more": "Más",
 				"select-all": "Todos",
-				"select-first": "Primeros {{NUM}}",
-				"first-page": "Primera página",
-				"last-page": "Última página",
-				"next-page": "Página siguiente",
-				"page-of": "de",
-				"page-size": "Tamaño de página:",
-				"page-size-tooltip": "Número de registros por página",
-				"prev-page": "Página anterior"
+				"select-first": "Primeros {{NUM}}"
 			}
 		},
 		"selector": {
@@ -223,6 +226,10 @@
 			"upload": "Subir",
 			"remove-file": "Quitar {{NAME}}",
 			"restore-file": "Restaurar {{NAME}}",
+			"change": {
+				"added": "Añadido",
+				"removed": "Quitado"
+			},
 			"upload-capture": {
 				"image": "Tomar foto"
 			},
@@ -294,7 +301,13 @@
 			"required": "Obligatorio"
 		},
 		"toast": {
-			"close": "Cerrar"
+			"close": "Cerrar",
+			"severity": {
+				"success": "Éxito:",
+				"info": "Información:",
+				"warning": "Advertencia:",
+				"error": "Error:"
+			}
 		},
 		"info-box": {
 			"status": {
@@ -328,7 +341,8 @@
 		"language-switcher": {
 			"load-error": "No se ha podido cargar el idioma. Compruebe su conexión a Internet, vuelva a cargar la página e inténtelo de nuevo.",
 			"title": "Seleccione su país e idioma",
-			"no-locales": "Ningún idioma coincide con su búsqueda",
+			"no-matches": "Ningún país ni idioma coincide con su búsqueda",
+			"no-languages": "No hay idiomas disponibles",
 			"results": "Resultados: {{COUNT}}"
 		}
 	},
@@ -384,7 +398,8 @@
 				"color": {
 					"validation-error": "Introduzca un color válido, p. ej. #336699"
 				}
-			}
+			},
+			"validation-failed": "No se pudo validar el campo {{attribute}}"
 		}
 	},
 	"backend-components": {
@@ -468,6 +483,8 @@
 				"step2": "Conectar datos",
 				"step3": "Validación y revisión",
 				"step4": "Importar datos",
+				"step_heading": "Paso {{INDEX}} de {{TOTAL}}: {{STEP}}",
+				"step_completed": "completado",
 				"source_fields": "Campos de origen",
 				"source_field": "Campo",
 				"source_field_type": "Tipos de datos",

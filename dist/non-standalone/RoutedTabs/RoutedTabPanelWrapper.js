@@ -106,10 +106,19 @@ const tabValue = (path) => path.replace(/\/\*$/, "").replace(/^\//, "");
  *   above stays, and so does the focus on the tab that opened the panel;
  *   without this boundary, the nearest one above (a page's, a CRUD form's)
  *   would hide the bar behind its own fallback.
+ * - The panel is a tab stop while the fallback shows. When a panel that has
+ *   shown suspends again (a suspending query whose key changes), React hides
+ *   its content with `display: none`; a control in it that has the focus
+ *   would lose it to the page. The tabpanel takes the focus instead, and
+ *   gives it back to that control when the content shows again, if the
+ *   focus is still on the panel and the control can take it. Otherwise it
+ *   stays on the panel, which stays a tab stop until it loses the focus.
  * - The panel is a `CcRoutedTabPanelWrapper` root: style it with
  *   `theme.components.CcRoutedTabPanelWrapper.styleOverrides.root` or the
  *   `className` prop. It has no padding or paper of its own: add it to the
- *   panel content or to the root.
+ *   panel content or to the root. The theme sets default props under
+ *   `CcRoutedTabPanelWrapper.defaultProps` (one `fallback` or `className`
+ *   for every panel); a prop replaces the theme's value.
  * - The id comes from the enclosing Route's url and the entry's value. Two tab
  *   bars under one Route (not nested ones, whose Route url differs) would
  *   therefore give their panels the same ids, and a panel whose value has no Tab
@@ -131,6 +140,9 @@ const RoutedTabPanelWrapper = (inProps) => {
     const [hasFocusableContent, setHasFocusableContent] = useState(false);
     // the Suspense fallback shows: the panel's content is loading
     const [busy, setBusy] = useState(false);
+    // the control that had the focus when the content hid, while the fallback
+    // shows
+    const focusToRestoreRef = useRef(null);
     const suspenseFallback = useMemo(() => (_jsx(RoutedTabPanelFallback, { onShownChange: setBusy, children: fallback })), [fallback]);
     const updateTabStop = useCallback(() => {
         const panel = panelRef.current;
@@ -171,9 +183,37 @@ const RoutedTabPanelWrapper = (inProps) => {
             panel.removeEventListener("blur", updateTabStop);
         };
     }, [children, pathname, updateTabStop]);
+    // The content that had shown hides while the fallback shows. The focused
+    // element keeps the focus until the browser notices that it is hidden (a
+    // task later in Chromium), so it is still there in this layout effect.
+    useLayoutEffect(() => {
+        const panel = panelRef.current;
+        if (panel === null)
+            return;
+        const focused = document.activeElement;
+        if (busy) {
+            if (!(focused instanceof HTMLElement || focused instanceof SVGElement) ||
+                focused === panel ||
+                !panel.contains(focused))
+                return;
+            // The panel is a tab stop while busy. It keeps the tab stop while it
+            // has the focus, also after the content shows again, until it loses
+            // the focus and the blur listener recomputes.
+            setHasFocusableContent(false);
+            focusToRestoreRef.current = focused;
+            panel.focus();
+            return;
+        }
+        const target = focusToRestoreRef.current;
+        focusToRestoreRef.current = null;
+        // a no-op if it cannot take the focus: removed with the content that
+        // showed, or a button that is disabled now
+        if (focused === panel)
+            target?.focus();
+    }, [busy]);
     if (!matched)
         return null;
     const value = tabValue(matched.props.path);
-    return (_jsx(Root, { ref: panelRef, role: "tabpanel", id: getTabPanelId(url, value), "aria-labelledby": getTabId(url, value), tabIndex: hasFocusableContent ? undefined : 0, "aria-busy": busy || undefined, className: className, children: _jsx(Suspense, { fallback: suspenseFallback, children: _jsx(Routes, { children: entries }) }) }));
+    return (_jsx(Root, { ref: panelRef, role: "tabpanel", id: getTabPanelId(url, value), "aria-labelledby": getTabId(url, value), tabIndex: hasFocusableContent && !busy ? undefined : 0, "aria-busy": busy || undefined, className: className, children: _jsx(Suspense, { fallback: suspenseFallback, children: _jsx(Routes, { children: entries }) }) }));
 };
 export default React.memo(RoutedTabPanelWrapper);

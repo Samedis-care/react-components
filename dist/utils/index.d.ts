@@ -38,6 +38,7 @@ export { default as getNumberSeparator } from "./getNumberSeparator";
 export { default as delocalizeNumber } from "./delocalizeNumber";
 export { default as parseLocalizedNumber } from "./parseLocalizedNumber";
 export { default as useInputCursorFix } from "./useInputCursorFix";
+export type { InputCursorFixHook } from "./useInputCursorFix";
 export { default as filterSortPaginate } from "./filterSortPaginate";
 export * from "./filterSortPaginate";
 export { default as isObjectEmpty } from "./isObjectEmpty";
@@ -83,4 +84,5 @@ export { default as advancedEnumValueToBaseSelectorData } from "./advancedEnumVa
 export { default as getCanImageCapture } from "./getCanImageCapture";
 export { default as useDocumentBody } from "./useDocumentBody";
 export { default as useImageZoomPan } from "./useImageZoomPan";
+export type { UseImageZoomPanResult } from "./useImageZoomPan";
 export type { DistributiveOmit, PartialExcept } from "./distributiveOmit";

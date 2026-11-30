@@ -5,5 +5,6 @@ export * from "./ConfirmDialog";
 export * from "./InputDialog";
 export * from "./FormDialog";
 export * from "./Utils";
+export * from "./showSignDialog";
 export * from "./SignPadDialog";
 export * from "./DialogTitle";

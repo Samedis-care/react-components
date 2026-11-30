@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Week",
+			"choose-week": "{{WEEK}}, week kiezen",
 			"today": "Vandaag",
 			"prev-week": "Vorige week",
 			"next-week": "Volgende week",
@@ -79,6 +80,7 @@
 				"set-filter": {
 					"label": "Waarden",
 					"search": "Zoeken…",
+					"search-label": "Waarden zoeken",
 					"select-all": "Selecteer alles",
 					"invert": "Toon alles behalve…"
 				},
@@ -115,7 +117,12 @@
 					"date": "Datum",
 					"date-time": "Datum en tijd",
 					"from": "Van",
-					"to": "Tot"
+					"to": "Tot",
+					"value": "Waarde"
+				},
+				"filter-condition": {
+					"label": "Voorwaarde",
+					"numbered": "Voorwaarde {{NUMBER}}"
 				},
 				"no-data-filters": "Er zijn geen gegevens die aan uw filters voldoen.",
 				"no-data-reset-filters": "Filters wissen",
@@ -132,8 +139,6 @@
 				"more-options": "Meer opties",
 				"custom-filter-button": "Filter",
 				"custom-filter-button-label": "Filter selecteren",
-				"delete": "Verwijderen",
-				"edit": "Bewerken",
 				"reset-options": {
 					"refresh": "Vernieuwen",
 					"filter": "Filter resetten",
@@ -151,6 +156,9 @@
 				"pin": "Pin",
 				"pin-hidden": "Verborgen kolommen kunnen niet worden vastgezet",
 				"pin-forced": "Deze kolom is altijd vastgezet",
+				"sort-asc": "Sortering {{ORDER}}: oplopend",
+				"sort-desc": "Sortering {{ORDER}}: aflopend",
+				"filtered": "Gefilterd",
 				"close": "Sluiten"
 			},
 			"custom-filters": {
@@ -164,15 +172,8 @@
 				"edit": "Bewerken",
 				"delete": "Verwijderen",
 				"more": "Meer",
-				"select-all": "Allen",
-				"select-first": "Eerste {{NUM}}",
-				"first-page": "Eerste pagina",
-				"last-page": "Laatste pagina",
-				"next-page": "Volgende pagina",
-				"page-of": "van",
-				"page-size": "Pagina grootte:",
-				"page-size-tooltip": "Aantal records per pagina",
-				"prev-page": "Vorige pagina"
+				"select-all": "Alle",
+				"select-first": "Eerste {{NUM}}"
 			}
 		},
 		"selector": {
@@ -211,6 +212,10 @@
 			"upload": "Uploaden",
 			"remove-file": "{{NAME}} verwijderen",
 			"restore-file": "{{NAME}} herstellen",
+			"change": {
+				"added": "Toegevoegd",
+				"removed": "Verwijderd"
+			},
 			"upload-modern": "Bestand via drag & drop of klik hier",
 			"no-files": "Geen bijlagen beschikbaar",
 			"formats": "Bestandsindelingen",
@@ -289,10 +294,18 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Laatste vernieuwing: {{AGE}}",
-			"refresh": "Vernieuwen"
+			"refresh": "Vernieuwen",
+			"refreshed": "Vernieuwd",
+			"refresh-failed": "Vernieuwen mislukt"
 		},
 		"toast": {
-			"close": "Sluiten"
+			"close": "Sluiten",
+			"severity": {
+				"success": "Succes:",
+				"info": "Info:",
+				"warning": "Waarschuwing:",
+				"error": "Fout:"
+			}
 		},
 		"info-box": {
 			"status": {
@@ -326,7 +339,8 @@
 		"language-switcher": {
 			"load-error": "De taal kon niet worden geladen. Controleer uw internetverbinding, laad de pagina opnieuw en probeer het nog eens.",
 			"title": "Selecteer uw land en taal",
-			"no-locales": "Geen enkele locatie komt overeen met uw zoekopdracht",
+			"no-matches": "Geen land of taal komt overeen met uw zoekopdracht",
+			"no-languages": "Geen talen beschikbaar",
 			"results": "Resultaten: {{COUNT}}"
 		}
 	},
@@ -381,7 +395,8 @@
 				"color": {
 					"validation-error": "Gelieve een correcte kleur in te voeren, bijvoorbeeld #336699"
 				}
-			}
+			},
+			"validation-failed": "Het veld {{attribute}} kon niet worden gevalideerd"
 		}
 	},
 	"backend-components": {
@@ -462,6 +477,8 @@
 				"step2": "Gegevens verbinden",
 				"step3": "Validatie & Beoordeling",
 				"step4": "Data importeren",
+				"step_heading": "Stap {{INDEX}} van {{TOTAL}}: {{STEP}}",
+				"step_completed": "voltooid",
 				"source_fields": "Bronvelden",
 				"source_field": "Veld",
 				"source_field_type": "Gegevenstypen",

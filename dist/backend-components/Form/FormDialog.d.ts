@@ -52,12 +52,12 @@ export interface FormDialogProps {
      */
     children?: React.ReactNode;
     /**
-     * Called when the X, Escape or a backdrop click closes the dialog, after "Leave form
-     * page?" when a form page inside is dirty. A dialog shown with pushDialog then closes
-     * itself, unless onClose closed it already, so `onClose={popDialog}` closes only this
-     * dialog. A dialog rendered without pushDialog closes only through onClose, which has to
-     * stop rendering it. Not called when the content closes the dialog (useCloseThisDialog,
-     * popDialog, a goBack).
+     * Called when the X, Escape, a backdrop click or the content's
+     * `FormDialogDispatch.close` closes the dialog, after "Leave form page?" when a form page
+     * inside is dirty. A dialog shown with pushDialog then closes itself, unless onClose closed
+     * it already, so `onClose={popDialog}` closes only this dialog. A dialog rendered without
+     * pushDialog closes only through onClose, which has to stop rendering it. Not called when
+     * the content closes the dialog without asking (useCloseThisDialog, popDialog).
      */
     onClose?: () => void;
     /**
@@ -103,6 +103,16 @@ export interface FormDialogDispatch {
      * - "dispatch": title set via setTitle takes priority over dialogTitle prop
      */
     setTitlePriorityMode: Dispatch<SetStateAction<FormDialogTitlePriorityMode>>;
+    /**
+     * Closes the dialog the way its X does, for content that offers a close of its own (a
+     * Done button, the back action of a page layout): while a form page in the dialog holds
+     * unsaved changes it asks "Leave form page?" first and closes only after Yes; then it calls
+     * the dialog's `onClose` and closes the dialog (one rendered without pushDialog closes
+     * through `onClose`). A Form's goBack asks itself: one that closes the dialog with this
+     * does not ask about its form a second time. useCloseThisDialog closes without asking.
+     * @returns Resolves once the dialog was closed or the user chose to stay
+     */
+    close: () => Promise<void>;
 }
 export declare const IsInFormDialogContext: React.Context<boolean>;
 export declare const FormDialogDispatchContext: React.Context<FormDialogDispatch | undefined>;

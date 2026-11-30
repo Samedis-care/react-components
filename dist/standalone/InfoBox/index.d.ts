@@ -1,5 +1,5 @@
 import React from "react";
-import { AccordionProps, TypographyProps } from "@mui/material";
+import { AccordionProps, SxProps, Theme, TypographyProps } from "@mui/material";
 /**
  * Keys of the theme's `components.CcInfoBox.styleOverrides`, also the keys of
  * the `classes` prop:
@@ -16,6 +16,14 @@ import { AccordionProps, TypographyProps } from "@mui/material";
  *   every `headingVariant`. It sets `overflow-wrap: anywhere`, so a word
  *   wider than the header breaks inside it
  * - `statusName`: the visually hidden status name read before the heading
+ * - `expandIcon`: the `<span>` around the chevron (`expandIcon`) at the end of
+ *   the toggle, in the heading's color. It is in MUI's
+ *   `MuiAccordionSummary-expandIconWrapper`, which turns it by 180° in place
+ *   while the box is open, and whose margin keeps it 8px after the heading.
+ *   A margin set on this slot turns with it (it is on the chevron's right
+ *   while the box is open); set the gap on the wrapper instead, e.g.
+ *   `summary: { "& .MuiAccordionSummary-expandIconWrapper": { marginLeft } }`.
+ *   A forced box (`alwaysExpanded`) and `expandIcon={null}` have none.
  * - `details`: the bordered message panel (`AccordionDetails`). It sets
  *   `white-space: pre-line` and `overflow-wrap: anywhere`, which the message
  *   inherits
@@ -40,15 +48,30 @@ import { AccordionProps, TypographyProps } from "@mui/material";
  */
 export type InfoBoxClassKey = "root" | "summary" | "summaryRoot" | "iconButton" | "heading"
 /** The visually hidden status name read before the heading */
- | "statusName" | "details" | "detailsText";
-export interface InfoBoxProps {
+ | "statusName"
+/** The `<span>` around the chevron at the end of the toggle */
+ | "expandIcon" | "details" | "detailsText";
+/**
+ * The HTML attributes InfoBox sets on its root, the `<div>` of MUI's
+ * `Accordion` around the header and the message: those of a `div`, except
+ * `children` and `onChange`, which InfoBox takes itself.
+ */
+export type InfoBoxHTMLProps = Omit<React.ComponentPropsWithoutRef<"div">, "children" | "onChange">;
+/**
+ * @remarks Every HTML attribute the box does not take itself is set on its
+ *          root, the `<div>` around the header and the message, e.g. `id`,
+ *          `role`, `aria-live`, `aria-label`, `style`, `data-*` and event
+ *          handlers. A `ref` gets the root.
+ */
+export interface InfoBoxProps extends InfoBoxHTMLProps {
     /**
      * Title of the info box, shown in the header: text, or any node that may
      * stand inside a button, such as a `<Trans>` element or text with
      * emphasis. The whole header is a button, which must not hold a link or
      * another control (assistive technology reads its content as plain
-     * text): put those into `message`. It names the header button, so it
-     * must not be empty (`""`, `null`, `undefined`).
+     * text): put those into `message`. It names the header button, and the
+     * message's region while the box is open, so it must not be empty (`""`,
+     * `null`, `undefined`).
      * For a `warning`, `success` or `error` status the translated status is
      * read before it (e.g. "Warning: Please review"), so don't repeat the
      * status here.
@@ -89,8 +112,10 @@ export interface InfoBoxProps {
      * collapse it. The header is static then: the heading, still in the box's
      * heading element (`headingComponent`), without a toggle button, so it has
      * no `aria-expanded`, is no tab stop, its text can be selected and copied,
-     * and a click on it calls no `onChange`. For a box the user may close,
-     * pass `expanded` with `onChange`, or `defaultExpanded`, instead.
+     * and a click on it calls no `onChange`. It shows no chevron
+     * (`expandIcon`), so it does not look like a box that hides content. For
+     * a box the user may close, pass `expanded` with `onChange`, or
+     * `defaultExpanded`, instead.
      *
      * `false` is the same as not set: the box shows `expanded`, or, without
      * it, the user opens and closes it starting at `defaultExpanded`, so a
@@ -112,6 +137,12 @@ export interface InfoBoxProps {
      * phone, also where the box sits in a flex row or a grid cell. A `"\n"` in
      * text starts a new line (the panel has `white-space: pre-line`). Both
      * rules are inherited by nested elements.
+     *
+     * While the box is open, the message is a region (`role="region"`) named
+     * by the header, e.g. "Warning: Please review", which the toggle
+     * references with `aria-controls`: a landmark that screen readers list and
+     * can jump to. Give boxes that are open on the same page different
+     * headings, so their landmarks can be told apart.
      */
     message: React.ReactNode;
     /**
@@ -124,6 +155,23 @@ export interface InfoBoxProps {
      * @param expanded The requested expanded state: `true` to open the box
      */
     onChange?: AccordionProps["onChange"];
+    /**
+     * The icon at the end of the header of a box the user can toggle, like
+     * MUI AccordionSummary's `expandIcon`: it shows that the header opens and
+     * closes the box. It points down while the box is closed, and turns by
+     * 180° to point up while it is open, with the transition of MUI's
+     * Accordion, which follows the theme's `motion.reducedMotion` (e.g.
+     * `"system"` drops it when the OS asks for reduced motion). It is drawn
+     * in the heading's color and hidden from assistive technology, which
+     * reads the header's `aria-expanded` instead. A forced box
+     * (`alwaysExpanded`) shows none, as it has nothing to toggle.
+     *
+     * Any node: an icon that points down when closed, as MUI's Accordion
+     * demos use. `null` shows no icon. A theme sets it for every box through
+     * `components.CcInfoBox.defaultProps.expandIcon`.
+     * @default <ExpandMore /> (from `@mui/icons-material`)
+     */
+    expandIcon?: React.ReactNode;
     /**
      * Typography variant of the heading: any variant MUI's `Typography`
      * takes, including `"inherit"` and the variants a theme adds through
@@ -153,6 +201,32 @@ export interface InfoBoxProps {
      */
     headingComponent?: React.ElementType;
     /**
+     * The id of the root, the `<div>` around the header and the message. A
+     * field whose `aria-describedby` points at it is described by the box:
+     * the status name, the heading and, while the box is open, the message,
+     * e.g. "Error: Saving failed The name is taken." The ids of the header
+     * and of the message's region are InfoBox's own, whatever this is.
+     */
+    id?: string;
+    /**
+     * The ARIA role of the root. Not set by default, as a box is mostly
+     * static content, read where it stands. A notice that appears after an
+     * action, e.g. an error below a Save button while the focus stays on the
+     * button, is announced only as a live region:
+     * - `"alert"` for an error or a warning the user must notice: screen
+     *   readers announce the box as soon as it appears, interrupting what
+     *   they read.
+     * - `"status"` for an advisory notice, e.g. a success: announced when
+     *   the screen reader is idle, but only for content that changes inside
+     *   a status already on the page. Keep the box rendered and change its
+     *   heading and message, or render it into an element with
+     *   `role="status"` that is on the page from the start.
+     *
+     * `aria-live`, `aria-atomic` and the other ARIA attributes are set on the
+     * root as well.
+     */
+    role?: React.AriaRole;
+    /**
      * custom class name to apply to root
      */
     className?: string;
@@ -160,6 +234,11 @@ export interface InfoBoxProps {
      * Custom styles
      */
     classes?: Partial<Record<InfoBoxClassKey, string>>;
+    /**
+     * System styles for the root, as on MUI components. They apply after the
+     * theme's `styleOverrides.root`.
+     */
+    sx?: SxProps<Theme>;
     /**
      * For which status InfoBox used. It sets the header's color, which stays
      * while the header has keyboard focus; the focused header shows a 2px
@@ -176,5 +255,5 @@ export interface InfoBoxProps {
      */
     status?: "info" | "warning" | "success" | "error";
 }
-declare const _default: React.MemoExoticComponent<(inProps: InfoBoxProps) => React.JSX.Element>;
+declare const _default: React.NamedExoticComponent<InfoBoxProps & React.RefAttributes<HTMLDivElement>>;
 export default _default;

@@ -318,8 +318,8 @@ const ignoreActiveChange = () => undefined;
  *   new tab with a modified or middle click, copy its address.
  * - without `href` (an action) as a button with its `onClick`.
  * - a group as a button that shows and hides its children, with
- *   `aria-expanded` from the menu's own state, kept expanded while
- *   `forceExpand` is set.
+ *   `aria-expanded` from the menu's own state, expanded as IRoutedMenuEntry's
+ *   `forceExpand` says and collapsed by a click all the same.
  *
  * Entries rendered as buttons that call `onClick` work too: a Ctrl, Meta or
  * Shift click and a middle click open `href` in a new tab.
@@ -383,12 +383,14 @@ export const useRoutedMenuLogic = (props) => {
 };
 /**
  * A MenuBase driven by the URL: the shown entry whose `route` matches the
- * current path best is highlighted and the groups above it are expanded (see
- * IRoutedMenuItemDefinition's `route`; groups with `forceExpand` are
- * expanded on every page), and a click on an entry runs its `onClick` and
+ * current path best is highlighted, and the groups above it are expanded on
+ * the first page and after each navigation to another entry inside them (see
+ * IRoutedMenuItemDefinition's `route`; groups with `forceExpand` are expanded
+ * from the start). A click on an entry runs its `onClick` and
  * navigates to its route, replacing the history entry when the route is the
  * current location, as a link does. A click on a group only expands or
- * collapses it (and runs its `onClick`): a group has no page of its own, its
+ * collapses it (and runs its `onClick`), the group of the current page too:
+ * a group has no page of its own, its
  * `route` is ignored. A Ctrl, Meta or Shift click and a middle click open
  * the URL of that navigation in a new tab instead, as the history writes it
  * (`#/users` with a hash history). The highlight follows

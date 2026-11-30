@@ -55,7 +55,9 @@ const isPaletteColor = (color) => {
  * the library's language. It leaves no color alone: a field that needs one
  * gets `validate: validatePresence`. A color is stored as it was typed or
  * stored before (`#00788A`, `rgb(8, 105, 179)`); the picker reports lowercase
- * `#rrggbb`.
+ * `#rrggbb`, or `#rrggbbaa` for a color with an alpha. A field whose colors
+ * should be opaque hides the picker's alpha controls with
+ * `new ModelDataTypeColorRendererCC({ disableAlpha: true })`.
  */
 class TypeColor {
     /**

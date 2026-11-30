@@ -6,12 +6,13 @@ import { DistributiveOmit } from "../../../../utils/distributiveOmit";
 /**
  * The params of ModelDataTypeEnumSelectRenderer: the props of the SingleSelect
  * it renders while the field is editable (placeholder, enableIcons, grouped,
- * noOptionsText and the like). It sets label, required, dirty, error, warning
- * and autocompleteId from the field, over the ones given here.
+ * noOptionsText and the like), except those it takes from the field or sets
+ * itself (label, required, dirty, error, warning, autocompleteId, autoFocus,
+ * disabled, selected, onLoad, onSelect).
  * disableClearable defaults to true unless the enum starts empty (its default
  * value is `""`).
  */
-export type RendererEnumSelectProps = DistributiveOmit<BaseSelectorProps<BaseSelectorData, false>, "selected" | "onLoad" | "onSelect" | "disabled" | "autoFocus">;
+export type RendererEnumSelectProps = DistributiveOmit<BaseSelectorProps<BaseSelectorData, false>, "label" | "required" | "dirty" | "error" | "warning" | "autocompleteId" | "selected" | "onLoad" | "onSelect" | "disabled" | "autoFocus">;
 /**
  * One value of ModelDataTypeEnumSelectRenderer: the enum value's value,
  * getLabel, invisible and invisibleInGridFilter, plus the fields of a selector

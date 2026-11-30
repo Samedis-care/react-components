@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, } from "react";
 /**
  * The class MUI puts on the root of a picker's desktop popup
  * (`pickerPopperClasses.root`)
  */
 const POPPER_ROOT_SELECTOR = ".MuiPickerPopper-root";
+/**
+ * The attribute that marks a picker's mobile dialog, on the dialog's root,
+ * with an id of the picker's own as its value. MUI gives the mobile dialog no
+ * class of its own.
+ */
+const DIALOG_ATTRIBUTE = "data-cc-picker-dialog";
 /**
  * The blur event for focus that leaves from the open popup, shaped like the
  * field's own: React reports no blur to the field for it, the popup being
@@ -34,34 +40,33 @@ const popupBlurEvent = (field, lostFocus, focusIn) => ({
     persist: () => { },
 });
 /**
- * Follows focus once it has entered a picker's open desktop popup, and reports
- * when it arrives somewhere outside the field and the popup.
+ * Follows focus once it has entered a picker's open calendar (the desktop
+ * popup or the mobile dialog), and reports when it arrives somewhere outside
+ * the field and the calendar.
  *
- * It follows focus that enters the popup from anywhere: from the field, and
- * from outside it, as when a controlled `open` opens the popup while focus is
- * elsewhere. A picker popup that gets focus while the picker's own popup is
- * open is taken to be that popup. Focus that moves inside the popup keeps it
- * following, and so does focus that goes to no element (the window losing
- * focus): the next element to get focus decides. Focus that comes back to the
- * field (the popup hands it back when it closes) ends it without a report, the
- * field's own blur taking over.
- * @param getOpenField Returns the field's input root while the picker's
- * desktop popup is open, `null` otherwise
- * @param onLeave Called once focus arrives outside the field and the popup,
+ * It follows focus that enters the calendar from anywhere: from the field, and
+ * from outside it, as when a controlled `open` opens the calendar while focus
+ * is elsewhere. Focus that moves inside the calendar keeps it following, and
+ * so does focus that goes to no element (the window losing focus, or a closing
+ * mobile dialog that hands focus back to none): the next element to get focus
+ * decides. Focus that comes back to the field (the calendar hands it back when
+ * it closes) ends it without a report, the field's own blur taking over.
+ * @param findOwnPopup Returns the picker's open calendar an element is in,
+ * with the field, or `null` for an element in none
+ * @param onLeave Called once focus arrives outside the field and the calendar,
  * with the blur event to report
  * @returns The watch, listening to nothing yet
  */
-const createPopupFocusWatch = (getOpenField, onLeave) => {
+const createPopupFocusWatch = (findOwnPopup, onLeave) => {
     let watched = null;
     const handleFocusIn = (event) => {
         const next = event.target;
         if (!watched) {
             if (!(next instanceof Element))
                 return;
-            const popup = next.closest(POPPER_ROOT_SELECTOR);
-            const field = popup && getOpenField();
-            if (popup && field)
-                watched = { field, popup, lastFocused: next };
+            const own = findOwnPopup(next);
+            if (own)
+                watched = { ...own, lastFocused: next };
             return;
         }
         const { field, popup, lastFocused } = watched;
@@ -122,15 +127,18 @@ const forkFieldRef = (fieldRef, callerRef) => (element) => {
  * which holds the sections and the adornments) instead, only when focus goes
  * somewhere outside it.
  *
- * The open popup counts as part of the field: it takes focus when it opens and
- * hands it back to the field when it closes. Focus that leaves from inside the
- * open desktop popup for another element (a click on another control while the
- * calendar is open) calls `onBlur` too, once that element gets focus; focus
- * that goes to no element meanwhile (the window losing focus) is not leaving.
- * That holds however the popup was opened: a controlled `open` that opens it
- * while focus is outside the field, too. When such a popup closes, it hands
- * focus back to the element that had it, which is leaving as well.
- * The mobile dialog is modal, so focus only leaves it by closing it.
+ * The open calendar, the desktop popup or the mobile dialog, counts as part of
+ * the field: it takes focus when it opens and hands it back to the field when
+ * it closes. Focus that leaves from inside the open desktop popup for another
+ * element (a click on another control while the calendar is open) calls
+ * `onBlur` too, once that element gets focus; focus that goes to no element
+ * meanwhile (the window losing focus) is not leaving. That holds however the
+ * calendar was opened: a controlled `open` that opens it while focus is
+ * outside the field, too. When such a calendar closes, it hands focus back to
+ * the element that had it, which is leaving as well. The mobile dialog is
+ * modal, so focus only leaves it by closing it; it is known by a mark that
+ * `withMobileDialogMark` puts into the picker's `dialog` slot props, which a
+ * dialog of the caller's (`slots.dialog`) has to pass on to its root.
  *
  * The handler receives the root's focus event: `currentTarget` is the input
  * root, `target` the section or button that lost focus. The input root carries
@@ -148,21 +156,40 @@ const forkFieldRef = (fieldRef, callerRef) => (element) => {
  * `options.onFieldFocus`, if given, is called from the input root's focus, whenever
  * focus enters the field or moves within it; a focus handler the caller set on
  * the input root is kept.
- * @returns The function to resolve the `textField` slot props with, the same
- * for the life of the component
+ * @returns The functions to resolve the `textField` and the `dialog` slot
+ * props with
  */
 const useFieldBlur = () => {
-    // focus that leaves from the popup is reported later, to the latest onBlur
+    // focus that leaves from the calendar is reported later, to the latest
+    // onBlur
     const onBlurRef = useRef(undefined);
     // the field's input root, and whether its desktop popup is open, as of the
     // latest render
     const fieldRef = useRef(null);
     const popupOpenRef = useRef(false);
-    const [popupWatch] = useState(() => createPopupFocusWatch(() => (popupOpenRef.current ? fieldRef.current : null), (event) => onBlurRef.current?.(event)));
+    // the mobile dialog is known by a mark rather than a ref: the calendar in it
+    // takes focus as it mounts, before a ref on the dialog is attached
+    const dialogId = useId();
+    const [popupWatch] = useState(() => createPopupFocusWatch((element) => {
+        const field = fieldRef.current;
+        if (!field)
+            return null;
+        const dialog = element.closest(`[${DIALOG_ATTRIBUTE}]`);
+        if (dialog?.getAttribute(DIALOG_ATTRIBUTE) === dialogId) {
+            return { field, popup: dialog };
+        }
+        // a picker popup that gets focus while this picker's popup is open
+        // is taken to be that popup
+        const popup = popupOpenRef.current
+            ? element.closest(POPPER_ROOT_SELECTOR)
+            : null;
+        return popup && { field, popup };
+    }, (event) => onBlurRef.current?.(event)));
     useEffect(() => popupWatch.listen(fieldRef.current?.ownerDocument ?? document), [popupWatch]);
     // one ref per ref the caller set on the input root, so it stays the same
     const [forkedFieldRefs] = useState(() => new WeakMap());
-    return useCallback((ownerState, textFieldProps, options = {}) => {
+    const withMobileDialogMark = useCallback((dialogProps) => ({ ...dialogProps, [DIALOG_ATTRIBUTE]: dialogId }), [dialogId]);
+    const withFieldBlur = useCallback((ownerState, textFieldProps, options = {}) => {
         const { onFieldFocus } = options;
         const { onBlur, slotProps: slotPropsProp, name = options.name, } = textFieldProps;
         onBlurRef.current = onBlur;
@@ -189,12 +216,11 @@ const useFieldBlur = () => {
             if (next instanceof Node && field.contains(next))
                 return;
             if (ownerState.isPickerOpen) {
-                // the mobile dialog is modal: while it is open, focus can only go
-                // into it, and it hands focus back to the field when it closes
+                // focus that goes into the open calendar is followed from there,
+                // see createPopupFocusWatch; the mobile dialog is modal, so while it
+                // is open focus can only go into it
                 if (ownerState.pickerVariant === "mobile")
                     return;
-                // focus that goes into the open popup is followed from there, see
-                // createPopupFocusWatch
                 if (next?.closest(POPPER_ROOT_SELECTOR))
                     return;
             }
@@ -228,5 +254,6 @@ const useFieldBlur = () => {
             },
         };
     }, [forkedFieldRefs]);
+    return useMemo(() => ({ withFieldBlur, withMobileDialogMark }), [withFieldBlur, withMobileDialogMark]);
 };
 export default useFieldBlur;

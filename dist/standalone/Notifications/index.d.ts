@@ -19,11 +19,16 @@ export interface Notification {
      */
     origin?: React.ReactNode;
     /**
-     * The timestamp of creation of this notification
+     * When the notification was created. The default row shows its age, e.g.
+     * "5 minutes ago", which advances while the row is shown.
      */
     created: Date;
     /**
-     * When the notification expires (hides)
+     * When the notification expires. From then on it is left out of the list
+     * and of the unread count the badge infers (an `unreadCount` you pass is
+     * not reduced): Notifications renders again at that time, so it leaves
+     * also while nothing else changes. An invalid date counts as expired; a
+     * notification without `expires` does not expire.
      */
     expires?: Date;
     /**
@@ -83,6 +88,13 @@ export interface NotificationsProps {
     IconButtonProps?: Omit<IconButtonProps, "onClick" | "aria-haspopup" | "aria-expanded" | "aria-controls">;
     /**
      * Callback which is fired by the infinite scroll to load old notifications
+     *
+     * Called while the popover is open and the list is near its bottom (see
+     * InfiniteScroll's `loadMoreBottom`): when it is scrolled there, and when
+     * the popover opens or a new `notifications` array arrives while the
+     * notifications do not fill the list. Not called while the popover is
+     * closed or closes: a call that still waits then is dropped. Return
+     * early once there is nothing more to load.
      */
     loadRead: NonNullable<InfiniteScrollProps["loadMoreBottom"]>;
     /**
@@ -93,12 +105,15 @@ export interface NotificationsProps {
      * opens and the notifications fill the list (see InfiniteScroll's
      * `loadMoreTop`). Add what it loads to the start of `notifications`: the
      * new notifications stay out of view above the ones shown until the user
-     * scrolls up. Pass `undefined` while there is nothing more to load.
+     * scrolls up. Pass `undefined` while there is nothing more to load. Like
+     * `loadRead`, it is only called while the popover is open.
      */
     loadUnread: InfiniteScrollProps["loadMoreTop"] | undefined;
     /**
      * Load the latest notifications. Called on mount, at `refreshInterval` and
-     * on window focus.
+     * on window focus. Each call uses the latest function passed: a new
+     * function (e.g. an inline one on every render) neither calls it nor
+     * restarts the interval, so it need not be stable.
      *
      * Return the promise of the load (an async function does): the unread
      * count the first load (the call on mount) brings is then not announced
@@ -129,11 +144,23 @@ export interface NotificationsProps {
      * A renderer that shows whether a notification is read (dimmed, bold, a
      * dot) has to say it in text too, as the default row does: e.g. a visually
      * hidden "Unread" at the start of an unread row.
+     *
+     * A renderer that shows the notification's age, computed during render
+     * (e.g. with `timestampToAge`), calls `useAgeTick(created)` as the default
+     * row does, so the age advances while the row is shown: Notifications
+     * itself does not keep the ages current.
      * @param notification The notification to render
      */
     notificationRenderer?: React.ComponentType<Notification>;
     /**
      * The notifications to display (should be updated by loadMore)
+     *
+     * The rows render again when this array, `notificationRenderer` or the
+     * list's `classes` change, or a notification expires; other renders of
+     * Notifications leave them as they are. Pass a new array, with a new
+     * object for a notification that changed, rather than changing one in
+     * place. Keep the array while nothing changed: a new one lets the list
+     * check again whether it needs more (see `loadRead`).
      */
     notifications: Notification[];
     /**

@@ -2,11 +2,14 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import { Grid as VGrid, } from "react-window";
 import { styled, useThemeProps } from "@mui/material";
+import useKeepFocusInside from "../../utils/internal/useKeepFocusInside";
 const Root = styled("div", { name: "CcMultiGrid", slot: "root" })({
     position: "absolute",
 });
 // the class of the pane that is the tab stop
 const TAB_STOP_CLASS = "CcMultiGrid-tabStop";
+/** the pane of the grid `root` that is the tab stop */
+const findTabStop = (root) => root.querySelector(`:scope > .${TAB_STOP_CLASS}`);
 // The tab stop draws no outline of its own: the browser paints the outline of
 // a scroll container under its cells, which are positioned, so opaque cells
 // hide it. The focusRing slot draws the ring above them instead.
@@ -66,7 +69,7 @@ const withCellAria = (cell, ariaAttributes) => {
 };
 const MultiGrid = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcMultiGrid" });
-    const { width, height, columnCount, columnWidth, rowCount, rowHeight, onCellsRendered, fixedColumnCount, fixedRowCount, styleTopLeftGrid, styleTopRightGrid, styleBottomLeftGrid, styleBottomRightGrid, children: CellRenderer, noContentRenderer: NoContentRenderer, label, globalScrollListener, } = props;
+    const { width, height, columnCount, columnWidth, rowCount, rowHeight, onCellsRendered, fixedColumnCount, fixedRowCount, styleTopLeftGrid, styleTopRightGrid, styleBottomLeftGrid, styleBottomRightGrid, children: CellRenderer, noContentRenderer: NoContentRenderer, disableNoContentStatus, label, globalScrollListener, } = props;
     const fixedWidth = useMemo(() => Array.from(new Array(fixedColumnCount).keys()).reduce((p, c) => p + columnWidth(c), 0), [columnWidth, fixedColumnCount]);
     const fixedHeight = useMemo(() => Array.from(new Array(fixedRowCount).keys()).reduce((p, c) => p + rowHeight(c), 0), [fixedRowCount, rowHeight]);
     // The cell components of the four panes: each calls the renderer with
@@ -100,6 +103,10 @@ const MultiGrid = (inProps) => {
             rowStopIndex: allCells.rowStopIndex + fixedRowCount,
         });
     }, [fixedColumnCount, fixedRowCount, onCellsRendered]);
+    // the focus that scrolling takes from an element of a cell it unrenders
+    // goes to the tab stop, not to the page
+    const rootRef = useRef(null);
+    useKeepFocusInside(rootRef, findTabStop);
     const topLeftGrid = useRef(null);
     const topRightGrid = useRef(null);
     const bottomLeftGrid = useRef(null);
@@ -248,7 +255,7 @@ const MultiGrid = (inProps) => {
         width: Math.max(width - fixedWidth, 0),
         height: height - fixedHeight,
     };
-    return (_jsxs(Root, { style: { width, height }, children: [_jsx(VGrid, { gridRef: topLeftGrid, columnWidth: (index) => columnWidth(index), rowHeight: (index) => rowHeight(index), columnCount: fixedColumnCount, rowCount: fixedRowCount, style: {
+    return (_jsxs(Root, { ref: rootRef, style: { width, height }, children: [_jsx(VGrid, { gridRef: topLeftGrid, columnWidth: (index) => columnWidth(index), rowHeight: (index) => rowHeight(index), columnCount: fixedColumnCount, rowCount: fixedRowCount, style: {
                     ...styleTopLeftGrid,
                     position: "absolute",
                     top: 0,
@@ -274,7 +281,7 @@ const MultiGrid = (inProps) => {
                     left: 0,
                     width: Math.min(fixedWidth, width),
                     height: Math.max(height - fixedHeight - bodyScrollbars.horizontal, 0),
-                }, cellComponent: CellRendererBottomLeft, cellProps: {} }), bottomRightRendered ? (_jsx(BottomRightVariableSizeGrid, { gridRef: handleBottomRightGridRef, columnWidth: (index) => columnWidth(index + fixedColumnCount), rowHeight: (index) => rowHeight(index + fixedRowCount), columnCount: columnCount - fixedColumnCount, rowCount: rowCount - fixedRowCount, onScroll: handleScroll, 
+                }, cellComponent: CellRendererBottomLeft, cellProps: {} }), bottomRightRendered && (_jsx(BottomRightVariableSizeGrid, { gridRef: handleBottomRightGridRef, columnWidth: (index) => columnWidth(index + fixedColumnCount), rowHeight: (index) => rowHeight(index + fixedRowCount), columnCount: columnCount - fixedColumnCount, rowCount: rowCount - fixedRowCount, onScroll: handleScroll, 
                 // the pane that actually scrolls in both directions: making it a
                 // tab stop is what gives the grid a keyboard scrolling path, and
                 // its onScroll keeps the two pinned panes in sync
@@ -284,13 +291,15 @@ const MultiGrid = (inProps) => {
                     overflowY: "auto",
                     position: "absolute",
                     ...bottomRightBox,
-                }, onCellsRendered: onCellsRendered ? handleCellsRendered : undefined, cellComponent: CellRendererBottomRight, cellProps: {} })) : (_jsx("div", { style: {
-                    ...styleBottomRightGrid,
-                    position: "absolute",
-                    top: fixedHeight,
-                    left: fixedWidth,
-                    width: width - fixedWidth,
-                    height: height - fixedHeight,
-                }, children: _jsx(NoContentRenderer, {}) })), _jsx(FocusRing, { style: bottomRightRendered ? bottomRightBox : topRightBox })] }));
+                }, onCellsRendered: onCellsRendered ? handleCellsRendered : undefined, cellComponent: CellRendererBottomRight, cellProps: {} })), _jsx("div", { role: disableNoContentStatus ? undefined : "status", style: bottomRightRendered
+                    ? undefined
+                    : {
+                        ...styleBottomRightGrid,
+                        position: "absolute",
+                        top: fixedHeight,
+                        left: fixedWidth,
+                        width: width - fixedWidth,
+                        height: height - fixedHeight,
+                    }, children: !bottomRightRendered && _jsx(NoContentRenderer, {}) }), _jsx(FocusRing, { style: bottomRightRendered ? bottomRightBox : topRightBox })] }));
 };
 export default React.memo(MultiGrid);

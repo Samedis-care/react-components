@@ -1,5 +1,6 @@
 import React from "react";
-import { MultiSelectProps, MultiSelectorData, SelectorLruOptions } from "../../standalone";
+import { SelectorLruOptions } from "../../standalone/Selector/BaseSelector";
+import { MultiSelectProps, MultiSelectorData } from "../../standalone/Selector/MultiSelect";
 import { ModelRecord, ModelUnknown } from "../../backend-integration/Model/Model";
 import { DataGridSortSetting } from "../../standalone/DataGrid/DataGrid";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
@@ -67,7 +68,8 @@ export type BackendMultiSelectProps<M extends ModelUnknown, DataT extends MultiS
      */
     searchResultLimit?: number;
     /**
-     * Selection change handler
+     * Selection change handler: called when the user changes the selection in the field,
+     * and without user action when `onLoadError` drops selected ids (see there)
      * @param value The ids of the new selection, in order
      * @param raw The entries of these ids, in the same order. An id whose record is still
      *        loading (listed as "Loading…") has no entry yet and is left out, so match the
@@ -79,8 +81,9 @@ export type BackendMultiSelectProps<M extends ModelUnknown, DataT extends MultiS
      * matching `additionalOptions` entry (never looked up, never dropped by
      * `onLoadError`), an `initialData` record or an entry picked in this field without a
      * request, otherwise loaded through `modelFetch`; until then it is listed as a
-     * translated "Loading…" entry. An id `onLoadError` dropped is not listed, also while
-     * `selected` keeps it.
+     * translated "Loading…" entry, and the field is busy (`aria-busy`, see `busy`). Each
+     * entry is listed as soon as its own record has loaded. An id `onLoadError` dropped is
+     * not listed, also while `selected` keeps it.
      *
      * The listed entries follow the props: a new `modelToSelectorData` converts them
      * again from the records this field listed or loaded for their ids, without a
@@ -108,22 +111,38 @@ export type BackendMultiSelectProps<M extends ModelUnknown, DataT extends MultiS
      */
     lru?: BackendMultiSelectLruOptions<DataT>;
     /**
-     * Load error event
+     * Load error event: what the field lists for a selected id whose record fails to load
      * @param error The error that has been raised while loading, or by `modelToSelectorData`
-     *        while converting the loaded or `initialData` record
+     *        while converting the loaded or `initialData` record.
+     *        `isRecordNotFoundError(error)` tells whether the backend has no such record,
+     *        with and without request batching.
+     * @param id The selected id whose record failed to load
      * @return string Label for entry which failed loading
-     * @return null To remove the entry: `onSelect` reports the current selection without
-     *         its id, so a pick or removal made while it loaded is kept (an id picked
-     *         again meanwhile stays). Not reported once the field has unmounted. The id
-     *         is then no longer listed, also while `selected` keeps it (without
-     *         `onSelect`, or a parent that does not apply the report), so the next change
-     *         the user makes reports the selection without it.
+     * @return undefined or "" The default label (see remarks)
+     * @return null To remove the entry, for a reference to a record that no longer
+     *         exists (e.g. when `isRecordNotFoundError(error)`): `onSelect` reports the
+     *         current selection without its id, so a pick or removal made while it loaded
+     *         is kept (an id picked again meanwhile stays). Not reported once the field
+     *         has unmounted. This changes the value without user action, while the field
+     *         mounts: a form (the model renderers) takes it as a change of the field and
+     *         is dirty, so its next save unlinks the reference. The id is no longer
+     *         listed as soon as its lookup has failed, also while `selected` keeps it
+     *         (without `onSelect`, or a parent that does not apply the report), so the
+     *         next change the user makes reports the selection without it. `onSelect`
+     *         reports it once the lookups that started with it have finished, together
+     *         with the other ids dropped among them, and with the entries they loaded in
+     *         `raw`. While the field is mounted the id is not looked up or reported
+     *         again, also when `selected` keeps it or comes back to it (a parent that
+     *         brings it back, such as a form reset to the stored value, keeps it in its
+     *         value while the field does not list it), until a new load key (`modelFetch`
+     *         with other react-query keys, a new `refreshToken`) loads it again.
      * @remarks Without it, the entry is labelled "Unknown entry" if the backend did not
      *          return its record, else "Error while fetching data". While an entry
      *          that failed to load is listed, with either label, the field is marked as
-     *          erroneous (`error`, so `aria-invalid="true"`).
+     *          erroneous (`error`, so `aria-invalid="true"`). A record the backend did
+     *          not return is not reported to error tracking.
      */
-    onLoadError?: (error: Error) => string | null;
+    onLoadError?: (error: Error, id: string) => string | null | undefined;
 };
 interface UseSelectedCacheResult<M extends ModelUnknown, DataT extends MultiSelectorData> {
     /**
@@ -142,6 +161,11 @@ interface UseSelectedCacheResult<M extends ModelUnknown, DataT extends MultiSele
      * to be marked as erroneous
      */
     loadError: boolean;
+    /**
+     * Whether a selected id is listed as "Loading…" while its record loads: the field is
+     * then to be marked as busy
+     */
+    loading: boolean;
     /**
      * Converts a record for the list (an option, an LRU entry) with modelToSelectorData and
      * keeps the record, so a pick of its entry is converted again by a new

@@ -1,5 +1,9 @@
 import React from "react";
 import type { FileData } from "../../../../../standalone/FileUpload/Generic";
+/**
+ * Props of FilesGridMenu
+ * @internal
+ */
 export interface FilesGridMenuProps {
     /**
      * The files to list, two or more

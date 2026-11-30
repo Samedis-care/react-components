@@ -4,12 +4,14 @@ import { alpha, styled, Tooltip } from "@mui/material";
 import { Add } from "@mui/icons-material";
 import combineClassNames from "../../utils/combineClassNames";
 import { columnVariantClass, cssVar, matrixClasses, matrixVars, } from "./matrixClasses";
-import { cellBorders, columnTintStyles } from "./matrixTints";
+import { cellBorders, columnTintStyles, selectionTint } from "./matrixTints";
 import { isCellSelectableIn, ownEntryOf, useMatrixConfig, } from "./MatrixGridContext";
 import useMatrixActivation from "./useMatrixActivation";
-import { MATRIX_CELL_ADD_HINT, MATRIX_CELL_SELECTED, useMatrixInteraction, } from "./MatrixInteractionContext";
+import { MATRIX_CELL_ADD_HINT, MATRIX_CELL_RANGE_END, MATRIX_CELL_RANGE_START, MATRIX_CELL_SELECTED, useMatrixInteraction, } from "./MatrixInteractionContext";
 import { columnNameOf, isNamePart } from "./matrixNames";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
+/** A side of the frame around the range the pointer is sweeping */
+const selectionLine = `2px solid ${cssVar(matrixVars.selectionColor)}`;
 export const MatrixBodyCellRoot = styled("div", {
     name: "CcMatrixGrid",
     slot: "cell",
@@ -38,7 +40,28 @@ export const MatrixBodyCellRoot = styled("div", {
     },
     // after the column tints, so a selected cell wins over its column
     [`&.${matrixClasses.cellSelected}`]: {
-        backgroundColor: alpha(theme.palette.info.main, theme.palette.mode === "dark" ? 0.35 : 0.25),
+        backgroundColor: selectionTint(theme),
+        // The frame around the range, which sets it apart from the cells
+        // around it (the tint alone is 1.0-1.5:1): a line along the top and
+        // the bottom of every cell of the range, and one on each of its ends.
+        // A layer over the contents, so it runs on through a cell the range
+        // covers with entries, and lets the pointer through to them. Below
+        // the add hint and chip.
+        "&::after": {
+            content: '""',
+            position: "absolute",
+            inset: 0,
+            zIndex: 2,
+            pointerEvents: "none",
+            borderTop: selectionLine,
+            borderBottom: selectionLine,
+        },
+    },
+    [`&.${matrixClasses.cellRangeStart}::after`]: {
+        borderInlineStart: selectionLine,
+    },
+    [`&.${matrixClasses.cellRangeEnd}::after`]: {
+        borderInlineEnd: selectionLine,
     },
 }));
 /**
@@ -195,6 +218,44 @@ export const MatrixAddChipLabel = styled("span", {
     slot: "addChipLabel",
 })(visuallyHidden);
 /**
+ * What the contents of a cell can render that takes a press itself: links,
+ * buttons, form fields and their labels, anything focusable, native drag
+ * sources, editable text, and the elements whose ARIA role makes them a widget
+ * one clicks (a MUI Select's combobox, a tab, a menu item, a switch, …). A
+ * press on one of these, or on anything inside one, starts no range.
+ */
+const INTERACTIVE_CONTENTS = [
+    "a",
+    "button",
+    "input",
+    "select",
+    "textarea",
+    "label",
+    "summary",
+    "[tabindex]",
+    "[draggable=true]",
+    "[contenteditable]:not([contenteditable=false])",
+    ...[
+        "button",
+        "checkbox",
+        "combobox",
+        "link",
+        "menuitem",
+        "menuitemcheckbox",
+        "menuitemradio",
+        "option",
+        "radio",
+        "scrollbar",
+        "searchbox",
+        "slider",
+        "spinbutton",
+        "switch",
+        "tab",
+        "textbox",
+        "treeitem",
+    ].map((role) => `[role=${role}]`),
+].join(",");
+/**
  * One body cell. Everything but its own row and column comes from the grid's
  * contexts, and its pointer state comes as a bit mask from the interaction
  * store — so a sweep re-renders the handful of cells whose state changed and
@@ -203,7 +264,7 @@ export const MatrixAddChipLabel = styled("span", {
 const MatrixBodyCell = (props) => {
     const { row, column, columnIndex } = props;
     const config = useMatrixConfig();
-    const { renderCell, renderCellWrapper, selectable, addLabel, occupiedAddAffordance, touch, classes, } = config;
+    const { renderCell, renderCellWrapper, addLabel, occupiedAddAffordance, touch, classes, } = config;
     const store = useMatrixInteraction();
     const cell = ownEntryOf(row.cells, column.key);
     const context = useMemo(() => ({ row, column, columnIndex }), [row, column, columnIndex]);
@@ -217,10 +278,18 @@ const MatrixBodyCell = (props) => {
         if (event.button !== 0)
             return; // right/middle click is not a range
         // Anything interactive the contents render wins: swallowing the
-        // default here would kill a native drag, and take focus-on-click
-        // away from a button, a link or an input inside the cell.
-        if (event.target instanceof Element &&
-            event.target.closest("[draggable=true],button,a,input,select,textarea,[role=button],[contenteditable=true]"))
+        // default here would kill a native drag, take focus-on-click away
+        // from a button, a link or a field inside the cell, and have the
+        // widget and onSelectRange both act on one click.
+        const interactive = event.target instanceof Element
+            ? event.target.closest(INTERACTIVE_CONTENTS)
+            : null;
+        // Only what lies between the target and the cell counts. The cell
+        // itself and what the grid sits in do not: the grid's scroller (a
+        // tab stop), a dialog (tabindex -1) or a draggable card. A widget
+        // in a popup the contents opened (a Select's menu) is in a portal,
+        // outside the cell and its ancestors, and still theirs.
+        if (interactive && !interactive.contains(event.currentTarget))
             return;
         event.preventDefault(); // no text selection while sweeping
         store.begin(row.key, column.key);
@@ -272,12 +341,17 @@ const MatrixBodyCell = (props) => {
             columnVariantClass(column.variant),
             cellSelectable && matrixClasses.cellSelectable,
             !!(state & MATRIX_CELL_SELECTED) && matrixClasses.cellSelected,
+            !!(state & MATRIX_CELL_RANGE_START) && matrixClasses.cellRangeStart,
+            !!(state & MATRIX_CELL_RANGE_END) && matrixClasses.cellRangeEnd,
         ]), onMouseDown: cellSelectable ? handleMouseDown : undefined, 
         // A range can only START on a selectable cell, but it has to hear
         // about every cell the pointer reaches: a fast drag skips cells
         // (pointer events are sampled), and the store resolves the range
-        // from the anchor to wherever the pointer is now.
-        onMouseEnter: selectable ? handleMouseEnter : undefined, onMouseLeave: selectable ? handleMouseLeave : undefined, children: [content, chip && (_jsxs(MatrixAddChip, { "data-cc-matrix-add-chip": "", className: combineClassNames([
+        // from the anchor to wherever the pointer is now. It hears them
+        // while selection is off too: the hint follows the hovered cell the
+        // store keeps, which has to be where the pointer is once selection
+        // is back, not where it was when selection went off.
+        onMouseEnter: handleMouseEnter, onMouseLeave: handleMouseLeave, children: [content, chip && (_jsxs(MatrixAddChip, { "data-cc-matrix-add-chip": "", className: combineClassNames([
                     classes?.addChip,
                     touch && matrixClasses.touch,
                 ]), title: chipTitle, ...chipActivation, onMouseDown: stopPress, children: [_jsx(Add, { fontSize: "small" }), _jsxs(MatrixAddChipLabel, { className: classes?.addChipLabel, children: [addLabel, isNamePart(addLabel) && chipWhere ? ", " : null, chipWhere] })] })), !chip && cellSelectable && !!(state & MATRIX_CELL_ADD_HINT) && (_jsxs(MatrixAddHint, { className: combineClassNames([

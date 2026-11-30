@@ -12,7 +12,9 @@ import addSlotAttributes from "../../../../../utils/internal/addSlotAttributes";
  * input, the one for a new entry, is required; once it has entries, no input is.
  * Its frame shows that it is required, with or without entries (GroupBox's
  * `required`): an asterisk after the label, and "Required" before the message in
- * the group's description.
+ * the group's description. An error or a warning draws the frame and its label in
+ * the message's colour (GroupBox's `error` and `warning`), and the message is shown
+ * below the frame, as below the frame of a files or image field.
  */
 class RendererStringArray extends TypeStringArray {
     props;
@@ -58,6 +60,6 @@ const RendererStringArrayComponent = (props) => {
                 ? t("backend-integration.model.types.renderers.string-array.new-entry", { LABEL: label })
                 : t("backend-integration.model.types.renderers.string-array.entry", { LABEL: label, NUM: idx + 1 }),
         }) }, "input_" + idx));
-    return (_jsxs(GroupBox, { label: label, id: id, "aria-describedby": describedBy, required: visibility.required, children: [value.map((_, idx) => textField(idx)).concat(textField(value.length)), _jsx(FormHelperTextCC, { id: messageId, error: !!errorMsg, warning: !!warningMsg, children: errorMsg || warningMsg })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(GroupBox, { label: label, id: id, "aria-describedby": describedBy, required: visibility.required, error: !!errorMsg, warning: !!warningMsg, children: value.map((_, idx) => textField(idx)).concat(textField(value.length)) }), _jsx(FormHelperTextCC, { id: messageId, error: !!errorMsg, warning: !!warningMsg, children: errorMsg || warningMsg })] }));
 };
 export default RendererStringArray;

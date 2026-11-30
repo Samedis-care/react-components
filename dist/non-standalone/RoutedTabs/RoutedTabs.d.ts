@@ -135,5 +135,34 @@ export interface RoutedTabsBaseProps extends Omit<TabsProps, "value" | "onChange
  */
 export type RoutedTabsProps = RoutedTabsBaseProps & RoutedTabsNameProps;
 export type RoutedTabsClassKey = "root";
-declare const _default: React.MemoExoticComponent<(inProps: RoutedTabsProps) => React.JSX.Element>;
+declare const _default: React.NamedExoticComponent<(Omit<RoutedTabsBaseProps & {
+    /**
+     * The tablist's name: a translated text that says what the tabs switch
+     * between, e.g. "User details" for a user's Main, Roles and Permissions
+     * tabs. Set on the `role="tablist"` element. Required unless
+     * `aria-labelledby` is set, which takes precedence when both are.
+     */
+    "aria-label": string;
+    /**
+     * The id of the element that names the tablist, such as a visible
+     * heading above the bar, or several ids separated by spaces. Set on the
+     * `role="tablist"` element. Takes precedence over `aria-label`.
+     * Default: none, the tablist is named by `aria-label`.
+     */
+    "aria-labelledby"?: string;
+}, "ref"> | Omit<RoutedTabsBaseProps & {
+    /**
+     * The tablist's name: a translated text that says what the tabs switch
+     * between. Optional next to `aria-labelledby`, which takes precedence:
+     * screen readers then ignore it. Default: none.
+     */
+    "aria-label"?: string;
+    /**
+     * The id of the element that names the tablist, such as a visible
+     * heading above the bar (the record's title above a record form's tabs),
+     * or several ids separated by spaces. Set on the `role="tablist"`
+     * element. Required unless `aria-label` is set.
+     */
+    "aria-labelledby": string;
+}, "ref">) & React.RefAttributes<HTMLDivElement>>;
 export default _default;

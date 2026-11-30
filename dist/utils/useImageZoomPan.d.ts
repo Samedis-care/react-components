@@ -1,11 +1,18 @@
 import React from "react";
+/**
+ * What {@link useImageZoomPan} returns: the refs and handlers to attach to the image and its
+ * container, and the zoom, rotation and keyboard controls for a viewer's buttons
+ */
 export interface UseImageZoomPanResult {
     /**
      * Callback ref to attach to the zoomable image element
      */
     imgRef: (node: HTMLImageElement | null) => void;
     /**
-     * Callback ref to attach to the container element (used for pan clamping and wheel listener)
+     * Callback ref to attach to the container element (used for pan clamping and the wheel
+     * listener). Sets the container's inline `touch-action`, which wins over its CSS:
+     * `pan-x pan-y` at 1×, `none` while zoomed in, so a pinch over the image never zooms
+     * the page.
      */
     containerRef: (node: HTMLDivElement | null) => void;
     /**
@@ -66,7 +73,9 @@ export interface UseImageZoomPanResult {
  * At zoom 1x, single-finger touch and single-pointer drag events are not
  * intercepted, allowing parent scroll-based interactions (e.g. swipe
  * navigation) to work normally. Pinch gestures and mouse wheel zoom always
- * work regardless of zoom level.
+ * work regardless of zoom level, and zoom the image only: the container's
+ * `touch-action` (set by the hook) keeps the browser's own pinch and
+ * double-tap zoom off over it.
  *
  * Keyboard and buttons: attach `handleKeyDown` to the element that holds the
  * focus (the dialog), and offer `zoomIn`, `zoomOut` and `resetZoom` as buttons,

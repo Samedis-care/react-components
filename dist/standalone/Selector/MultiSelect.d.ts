@@ -8,7 +8,11 @@ export interface MultiSelectorData extends BaseSelectorData {
      */
     onClick?: () => void;
     /**
-     * Can the entry be unselected?
+     * Can the entry be unselected? Asked when the user removes it; while it is pending
+     * the entry stays selected. Once it allows the removal, the entry is removed from the
+     * selection as it is by then and reported to the `onSelect` passed last, so removals
+     * whose checks overlap all apply. Nothing is reported if the entry has left the
+     * selection meanwhile.
      * @param data The data entry to be unselected
      * @param evt The click or key event that asks to remove it: the remove button's click,
      *            or whatever a selectedEntryRenderer calls handleDelete from, e.g. a Chip's
@@ -22,7 +26,11 @@ export interface MultiSelectorData extends BaseSelectorData {
 }
 export type MultiSelectProps<DataT extends MultiSelectorData> = DistributiveOmit<BaseSelectorProps<DataT, false>, "multiple" | "onSelect" | "selected" | "classes"> & {
     /**
-     * Extended selection change handler
+     * Extended selection change handler. A pick reports `selected` with the picked
+     * entry appended. An entry whose id (`getIdOfData`) is already selected is not
+     * added again and reports nothing, e.g. one picked again from a list that has not
+     * reloaded since its first pick. With `freeSolo`, text that is the `value` of a
+     * selected entry is not added again either.
      * @param data The selected data entry/entries
      */
     onSelect?: (value: DataT[]) => void;

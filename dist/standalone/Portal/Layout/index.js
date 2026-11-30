@@ -114,14 +114,18 @@ const RenderLayout = (props) => {
     useResetScrollOnNavigation(mainRef);
     const { t } = useCCTranslations();
     const toggleMenu = useCallback(() => setMenuOpen((prevState) => !prevState), [setMenuOpen]);
-    // closes, never toggles: a second click while the drawer slides out keeps it closed
+    // closes, never toggles: a second click on the close button or the backdrop
+    // while the drawer slides out keeps it closed
     const closeMenu = useCallback(() => setMenuOpen(false), [setMenuOpen]);
+    // the burger opens the drawer, so in mobile view with a menu the header is
+    // rendered for it also without headerContent
+    const showBurger = mobile && !!menuContent;
     const portalContext = useMemo(() => ({
         mobile,
         menuOpen,
         setMenuOpen,
     }), [mobile, menuOpen, setMenuOpen]);
-    return (_jsxs(PortalLayoutContext.Provider, { value: portalContext, children: [!props.mobile && props.variant === "basic" && (_jsx(RenderLayoutTopLeft, { children: props.topLeft })), _jsx(RenderLayoutHeader, { id: props.headerId, children: headerContent && (_jsx(Header, { contents: headerContent, toggleMenu: toggleMenu, mobile: mobile && !!menuContent, drawerId: drawerId, customClasses: props.customClasses?.header })) }), _jsx(RenderLayoutMenu, { children: menuContent && (_jsx(Menu, { menuOpen: menuOpen, drawerWidth: drawerWidth, toggleMenu: toggleMenu, mobile: mobile, drawerId: drawerId, items: _jsxs(_Fragment, { children: [mobile && (_jsx(RenderLayoutCloseMenuButton, { onClick: closeMenu, size: "large", "aria-label": t("standalone.portal.close-menu"), children: _jsx(CloseIcon, {}) })), mobile && props.variant === "basic" && (_jsx(RenderLayoutMobileTopLeft, { children: props.topLeft })), _jsx(RenderLayoutNav, { id: props.menuId, "aria-label": t("standalone.portal.main-menu"), children: menuContent })] }) })) }), _jsx(RenderLayoutMain, { id: props.mainId, ref: mainRef, tabIndex: -1, children: content })] }));
+    return (_jsxs(PortalLayoutContext.Provider, { value: portalContext, children: [!props.mobile && props.variant === "basic" && (_jsx(RenderLayoutTopLeft, { children: props.topLeft })), _jsx(RenderLayoutHeader, { id: props.headerId, children: (!!headerContent || showBurger) && (_jsx(Header, { contents: headerContent, toggleMenu: toggleMenu, mobile: showBurger, drawerId: drawerId, customClasses: props.customClasses?.header })) }), _jsx(RenderLayoutMenu, { children: menuContent && (_jsx(Menu, { menuOpen: menuOpen, drawerWidth: drawerWidth, closeMenu: closeMenu, mobile: mobile, drawerId: drawerId, items: _jsxs(_Fragment, { children: [mobile && (_jsx(RenderLayoutCloseMenuButton, { onClick: closeMenu, size: "large", "aria-label": t("standalone.portal.close-menu"), children: _jsx(CloseIcon, {}) })), mobile && props.variant === "basic" && (_jsx(RenderLayoutMobileTopLeft, { children: props.topLeft })), _jsx(RenderLayoutNav, { id: props.menuId, "aria-label": t("standalone.portal.main-menu"), children: menuContent })] }) })) }), _jsx(RenderLayoutMain, { id: props.mainId, ref: mainRef, tabIndex: -1, children: content })] }));
 };
 const RenderLayoutMemo = React.memo(RenderLayout);
 const PortalLayout = (inProps) => {
@@ -146,7 +150,8 @@ const PortalLayout = (inProps) => {
  *
  * Below `collapseBreakpoint`, with `collapseMenu`, or while
  * `mobileViewCondition` matches, the menu moves into a drawer that a burger
- * button in the header opens. Descendants read the mode and the drawer state
- * with {@link usePortalLayoutContext}.
+ * button in the header opens; the header is then rendered for the burger also
+ * without `headerContent`. Descendants read the mode and the drawer state with
+ * {@link usePortalLayoutContext}.
  */
 export default React.memo(PortalLayout);

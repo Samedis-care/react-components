@@ -10,6 +10,17 @@ import { TextFieldWithHelpProps } from "../UIKit/TextFieldWithHelp";
  * the adapter's locale (`L` with moment for the default views), or in
  * `format`.
  *
+ * Its texts (the names of the field's sections, of the button that opens the
+ * calendar and of the calendar's controls, the mobile dialog's title and
+ * buttons) are MUI's for the components-care language, English for a
+ * language MUI ships none for. A text the app sets for MUI's pickers, in the
+ * theme (`components.MuiLocalizationProvider.defaultProps.localeText`) or on
+ * a `LocalizationProvider` above the picker, takes the place of the
+ * language's, as it takes the place of MUI's English one for MUI's own
+ * pickers, and the picker's `localeText` goes over both. The texts the app
+ * does not set follow the language when it changes (see
+ * `usePickerLocaleText`).
+ *
  * While the picker's own validation rejects the date the field shows
  * (`minDate`, `maxDate`, `disablePast`, `disableFuture`, `shouldDisableDate`,
  * an impossible date such as 02/31), the field says why in a message under it,
@@ -31,6 +42,14 @@ import { TextFieldWithHelpProps } from "../UIKit/TextFieldWithHelp";
  * the default `slots.openPickerButton`, which a caller's own button replaces,
  * and goes into `slotProps.layout.sx`, which keeps a caller's layout slot
  * props and puts a caller's `sx` after it.
+ *
+ * The content of the mobile dialog takes the width the dialog has: where the
+ * dialog scrolls up and down with a scrollbar that takes room (classic
+ * scrollbars, as on Windows), its calendar takes the width the scrollbar
+ * leaves of a 320px dialog, where MUI's would scroll sideways (see
+ * `mobileDialogFitSlotProps`). This goes into `slotProps.mobilePaper.sx`,
+ * which keeps a caller's mobile paper slot props and puts a caller's `sx`
+ * after it.
  *
  * Without `fullWidth` the field is as wide as its sections need, at least
  * MUI's 182px: where the date needs more (a long `format`, or the user's

@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Woche",
+			"choose-week": "{{WEEK}}, Woche auswählen",
 			"today": "Heute",
 			"prev-week": "Vorherige Woche",
 			"next-week": "Nächste Woche",
@@ -79,6 +80,7 @@
 				"set-filter": {
 					"label": "Werte",
 					"search": "Suche…",
+					"search-label": "Werte durchsuchen",
 					"select-all": "Alle auswählen",
 					"invert": "Alle anzeigen außer…"
 				},
@@ -115,7 +117,12 @@
 					"date": "Datum",
 					"date-time": "Datum und Uhrzeit",
 					"from": "Von",
-					"to": "Bis"
+					"to": "Bis",
+					"value": "Wert"
+				},
+				"filter-condition": {
+					"label": "Bedingung",
+					"numbered": "Bedingung {{NUMBER}}"
 				},
 				"no-data-reset-filters": "Filter löschen",
 				"no-data-filters": "Mit den eingestellten Filtern wurden keine Daten gefunden.",
@@ -132,8 +139,6 @@
 				"more-options": "Weitere Optionen",
 				"custom-filter-button": "Filter",
 				"custom-filter-button-label": "Filter auswählen",
-				"delete": "Löschen",
-				"edit": "Bearbeiten",
 				"reset-options": {
 					"refresh": "Neu laden",
 					"filter": "Filter zurücksetzen",
@@ -151,6 +156,9 @@
 				"pin": "Anheften",
 				"pin-hidden": "Ausgeblendete Spalten können nicht angeheftet werden",
 				"pin-forced": "Diese Spalte ist immer angeheftet",
+				"sort-asc": "Sortierung {{ORDER}}: aufsteigend",
+				"sort-desc": "Sortierung {{ORDER}}: absteigend",
+				"filtered": "Gefiltert",
 				"close": "Schließen"
 			},
 			"custom-filters": {
@@ -165,14 +173,7 @@
 				"delete": "Löschen",
 				"more": "Mehr",
 				"select-all": "Alle",
-				"select-first": "Erste {{NUM}}",
-				"first-page": "Erste Seite",
-				"last-page": "Letzte Seite",
-				"next-page": "Nächste Seite",
-				"page-of": "von",
-				"page-size": "Seitengröße:",
-				"page-size-tooltip": "Anzahl Einträge pro Seite",
-				"prev-page": "Vorherige Seite"
+				"select-first": "Erste {{NUM}}"
 			}
 		},
 		"selector": {
@@ -211,6 +212,10 @@
 			"upload": "Hochladen",
 			"remove-file": "{{NAME}} entfernen",
 			"restore-file": "{{NAME}} wiederherstellen",
+			"change": {
+				"added": "Hinzugefügt",
+				"removed": "Entfernt"
+			},
 			"upload-modern": "Datei per Drag & Drop ablegen oder hier klicken",
 			"no-files": "Keine Anhänge verfügbar",
 			"formats": "Dateiformate",
@@ -289,10 +294,18 @@
 		},
 		"signal-portlet": {
 			"last-updated": "Letzte Aktualisierung: {{AGE}}",
-			"refresh": "Aktualisieren"
+			"refresh": "Aktualisieren",
+			"refreshed": "Aktualisiert",
+			"refresh-failed": "Aktualisierung fehlgeschlagen"
 		},
 		"toast": {
-			"close": "Schließen"
+			"close": "Schließen",
+			"severity": {
+				"success": "Erfolg:",
+				"info": "Info:",
+				"warning": "Warnung:",
+				"error": "Fehler:"
+			}
 		},
 		"info-box": {
 			"status": {
@@ -326,7 +339,8 @@
 		"language-switcher": {
 			"load-error": "Die Sprache konnte nicht geladen werden. Prüfe deine Internetverbindung, lade die Seite neu und versuche es noch einmal.",
 			"title": "Wähle das Land und die Sprache",
-			"no-locales": "Keine Gebietsschemas entsprechen Ihrer Suchanfrage",
+			"no-matches": "Kein Land und keine Sprache passen zu deiner Suche",
+			"no-languages": "Keine Sprachen verfügbar",
 			"results": "Ergebnisse: {{COUNT}}"
 		}
 	},
@@ -381,7 +395,8 @@
 				"color": {
 					"validation-error": "Gib eine gültige Farbe ein, z. B. #336699"
 				}
-			}
+			},
+			"validation-failed": "Das Feld {{attribute}} konnte nicht geprüft werden"
 		}
 	},
 	"backend-components": {
@@ -462,6 +477,8 @@
 				"step2": "Daten verbinden",
 				"step3": "Validierung & Überprüfung",
 				"step4": "Daten importieren",
+				"step_heading": "Schritt {{INDEX}} von {{TOTAL}}: {{STEP}}",
+				"step_completed": "abgeschlossen",
 				"source_fields": "Quellfelder",
 				"source_field": "Feld",
 				"source_field_type": "Datentypen",

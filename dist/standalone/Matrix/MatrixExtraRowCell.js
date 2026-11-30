@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useId, useRef } from "react";
 import { styled } from "@mui/material";
 import { Add } from "@mui/icons-material";
 import combineClassNames from "../../utils/combineClassNames";
+import readableFill from "../../utils/internal/readableFill";
 import { columnVariantClass, cssVar, matrixClasses, matrixVars, } from "./matrixClasses";
 import { cellBorders, columnTintStyles } from "./matrixTints";
 import { ownEntryOf, useMatrixConfig } from "./MatrixGridContext";
@@ -22,7 +23,11 @@ export const MatrixExtraCellRoot = styled("div", {
     [`&.${matrixClasses.extraCellClickable}`]: {
         cursor: "pointer",
         "&:hover": { backgroundColor: theme.palette.action.hover },
-        "&:hover .MuiSvgIcon-root": { opacity: 1 },
+        // The "+" says what a click does, and on keyboard focus what Enter
+        // does: the focus ring alone does not.
+        "&:hover .MuiSvgIcon-root, &:focus-visible .MuiSvgIcon-root": {
+            opacity: 1,
+        },
         // No hover on a touch device, so the hint has to be there from the
         // start: without it the cell is an empty button.
         [`&.${matrixClasses.touch} .MuiSvgIcon-root`]: { opacity: 1 },
@@ -32,6 +37,20 @@ export const MatrixExtraCellRoot = styled("div", {
         },
     },
 }));
+/**
+ * The fill of the badges, as the custom property the badge reads:
+ * palette.warning.main, darkened (behind dark text: lightened) just enough
+ * that the badge's text reaches 4.5:1 on it. The badge's text is 0.72rem,
+ * normal-size text, and MUI picks warning.contrastText against 3:1 only.
+ * @param theme The theme
+ * @returns The custom property and its value
+ * @remarks Set on the aggregate row rather than in the badge's style: the
+ * search for the fill would otherwise run in the style of every badge, up to
+ * one per column.
+ */
+export const badgeColorVars = (theme) => ({
+    [matrixVars.badgeBackground]: readableFill(theme.palette.warning.main, theme.palette.warning.contrastText),
+});
 export const MatrixBadge = styled("div", {
     name: "CcMatrixGrid",
     slot: "badge",
@@ -40,7 +59,8 @@ export const MatrixBadge = styled("div", {
     height: 22,
     padding: theme.spacing(0, 0.5),
     borderRadius: 11,
-    backgroundColor: theme.palette.warning.main,
+    // see badgeColorVars
+    backgroundColor: cssVar(matrixVars.badgeBackground),
     color: theme.palette.warning.contrastText,
     fontSize: "0.72rem",
     fontWeight: 700,
@@ -54,7 +74,10 @@ export const MatrixExtraCellAddHint = styled(Add, {
 })(({ theme }) => ({
     fontSize: 15,
     opacity: 0,
-    color: theme.palette.text.disabled,
+    // The color of MUI's default IconButton: the "+" is all that shows the
+    // action, so it needs 3:1 on the cell (WCAG 1.4.11), on its hover and on
+    // the column tints.
+    color: theme.palette.action.active,
 }));
 const MatrixExtraRowCell = (props) => {
     const { extraRow, column, addName } = props;
@@ -63,9 +86,10 @@ const MatrixExtraRowCell = (props) => {
     const activate = useCallback(() => {
         onCellClick?.(column.key);
     }, [onCellClick, column.key]);
-    // Zero is a value: only a missing (or null) badge means "nothing known".
+    // No badge for what React renders as nothing (null, a boolean, ""), so
+    // `count > 0 && count` leaves a column blank. Zero is a value: it stays a badge.
     const badge = ownEntryOf(extraRow.badges, column.key);
-    const hasBadge = badge != null;
+    const hasBadge = badge != null && typeof badge !== "boolean" && badge !== "";
     // The cell in words: getCellLabel, else the row's and the column's names
     // ("Open demand, Thursday, March 5, 2026"), so that the cells of a row do
     // not all sound alike. Without any of them a cell with a badge is named by

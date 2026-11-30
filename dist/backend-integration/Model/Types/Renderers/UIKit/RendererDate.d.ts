@@ -3,6 +3,10 @@ import ModelRenderParams from "../../../RenderParams";
 import TypeDate from "../../TypeDate";
 import { IDataGridColumnDef } from "../../../../../standalone/DataGrid/DataGrid";
 import { RendererDateNullableProps } from "./RendererDateNullable";
+/**
+ * The params of ModelDataTypeDateRendererCC: the same as those of
+ * ModelDataTypeDateNullableRendererCC (RendererDateNullableProps)
+ */
 export type RendererDateProps = RendererDateNullableProps;
 /**
  * Renders a non-nullable Date with Date Selector

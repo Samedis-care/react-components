@@ -15,12 +15,12 @@ const TOOLTIP_SLOTS = { transition: FormPageSaveButtonTransition };
  * render it: an ActionButton that says why the form is read-only.
  *
  * While the Form is read-only and at least one of its read-only reasons has a text
- * (FormProps.readOnlyReasons, a CRUD's editPermissionHint, "The form is currently being
- * saved" while it saves), those texts, joined with ", ", are the button's accessible
- * description and show in a tooltip while the pointer is on the button. Reasons without a
- * text are left out; with none left, the button has no description and no tooltip. A tooltip
- * that is open when its reasons go away (a save ends) closes, and keeps its text while it
- * fades out.
+ * (FormProps.readOnlyReasons, a CRUD's editPermissionHint or newPermissionHint, "The form
+ * is currently being saved" while it saves), those texts, joined with ", ", are the
+ * button's accessible description and show in a tooltip while the pointer is on the
+ * button. Reasons without a text are left out; with none left, the button has no
+ * description and no tooltip. A tooltip that is open when its reasons go away (a save
+ * ends) closes, and keeps its text while it fades out.
  *
  * It neither saves nor disables itself: pass `onClick` and `disabled` (DefaultFormPage and
  * FlowEngineSaveButton disable it while the form has nothing to save, saves or is

@@ -310,7 +310,7 @@ const ImageSelector = (inProps) => {
     const previewDialog = variant === "modern" && (_jsx(ImagePreviewDialog, { src: src ?? "", alt: props.alt, open: showPreviewDialog, onClose: handlePreviewDialogClose, disableRotation: disableRotation }));
     // render component
     if (variant === "normal") {
-        return (_jsx(Frame, { label: props.label, smallLabel: props.smallLabel, required: props.required, dirty: props.dirty, className: className, children: _jsxs(RootClassic, { container: true, spacing: 2, sx: {
+        return (_jsx(Frame, { label: props.label, smallLabel: props.smallLabel, required: props.required, dirty: props.dirty, error: props.error, warning: props.warning, className: className, children: _jsxs(RootClassic, { container: true, spacing: 2, sx: {
                     flexDirection: "column",
                     alignContent: "flex-start",
                     alignItems: "stretch",
@@ -320,7 +320,7 @@ const ImageSelector = (inProps) => {
     }
     else if (variant === "modern") {
         const modernUploadLabel = (_jsx(ModernUploadLabel, { component: "span", variant: "h5", className: classes?.modernUploadLabel, align: "center", children: props.uploadLabel ?? t("standalone.file-upload.upload-modern") ?? "" }));
-        return (_jsxs(_Fragment, { children: [previewDialog, _jsx(Frame, { label: props.label, smallLabel: props.smallLabel, required: props.required, dirty: props.dirty, className: className, children: _jsxs(RootModern, { container: true, spacing: 0, sx: {
+        return (_jsxs(_Fragment, { children: [previewDialog, _jsx(Frame, { label: props.label, smallLabel: props.smallLabel, required: props.required, dirty: props.dirty, error: props.error, warning: props.warning, className: className, children: _jsxs(RootModern, { container: true, spacing: 0, sx: {
                             flexDirection: "column",
                             alignContent: "flex-start",
                             alignItems: "stretch",

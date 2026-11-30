@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { usePickerAdapter } from "@mui/x-date-pickers";
 /**
  * Whether two picker values are the same to the field: the same object, the
@@ -95,8 +95,15 @@ const usePickerDraft = (value, onChange, publishIntermediateValues, defaultValue
     const [state, setState] = useState(() => ({
         draft: value ?? null,
         committed: isControlled ? value : defaultValue,
-        held: null,
     }));
+    // The last value the picker accepted since the last report, `null` while
+    // there is none, also while the field shows an entry the picker rejects.
+    // Nothing renders from it, so holding a date back re-renders nothing: an
+    // uncontrolled picker, which renders from the field's own state, does not
+    // re-render while the user types. A controlled picker's held change is its
+    // draft, the very object the field shows; once the draft is another object,
+    // as when the consumer's value moves on, the change has given way with it.
+    const heldRef = useRef(null);
     // The consumer's value now means a different moment in time than the one the
     // draft was typed over, or the same one in another timezone, so the draft is
     // stale. Comparing by value rather than by reference is what tolerates the
@@ -105,36 +112,42 @@ const usePickerDraft = (value, onChange, publishIntermediateValues, defaultValue
     // draft from being painted once first.
     if (holdsDraft &&
         !isSameValue(adapter, state.committed ?? null, value ?? null)) {
-        setState({ draft: value ?? null, committed: value, held: null });
+        setState({ draft: value ?? null, committed: value });
     }
     const handleChange = useCallback((newValue, context) => {
         if (publishIntermediateValues) {
             onChange?.(newValue, context);
             return;
         }
-        // the field follows what was typed either way, so no keystroke is lost;
         // an accepted value waits for the user to be done, see finish
-        setState((prev) => ({
-            ...prev,
-            draft: newValue,
-            held: context.validationError ? null : { value: newValue, context },
-        }));
-    }, [onChange, publishIntermediateValues]);
-    const { committed, held } = state;
+        heldRef.current = context.validationError
+            ? null
+            : { value: newValue, context };
+        // a controlled field follows what was typed either way, so no keystroke
+        // is lost; an uncontrolled one shows its own state
+        if (holdsDraft)
+            setState((prev) => ({ ...prev, draft: newValue }));
+    }, [onChange, publishIntermediateValues, holdsDraft]);
+    const { draft, committed } = state;
     const report = useCallback((newValue, context) => {
-        setState((prev) => ({ ...prev, committed: newValue, held: null }));
+        heldRef.current = null;
+        setState((prev) => ({ ...prev, committed: newValue }));
         if (isSameValue(adapter, committed ?? null, newValue))
             return;
         onChange?.(newValue, context);
         onAccept?.(newValue, context);
     }, [adapter, committed, onChange, onAccept]);
-    // reads held from this render: focus leaving the field and Enter come after
-    // the change that set it has rendered
+    // compares with the draft of this render: focus leaving the field and Enter
+    // come after the change that set it has rendered
     const finish = useCallback(() => {
+        const held = heldRef.current;
         if (!held)
             return;
+        // a controlled picker's held change went with its draft, see heldRef
+        if (holdsDraft && held.value !== draft)
+            return;
         report(held.value, held.context);
-    }, [held, report]);
+    }, [holdsDraft, draft, report]);
     const accept = useCallback((newValue, context) => {
         if (publishIntermediateValues) {
             onAccept?.(newValue, context);
@@ -148,16 +161,24 @@ const usePickerDraft = (value, onChange, publishIntermediateValues, defaultValue
         report(newValue, context);
     }, [publishIntermediateValues, report, onAccept]);
     const settle = useCallback(() => {
-        setState((prev) => ({
-            ...prev,
-            draft: prev.held ? prev.held.value : (prev.committed ?? null),
-        }));
-    }, []);
+        // an uncontrolled picker renders from the field's own state, not a draft
+        if (!holdsDraft)
+            return;
+        const held = heldRef.current;
+        setState((prev) => {
+            // the field shows the date held back or the consumer's value: keeping the
+            // state object keeps React from rendering the picker again
+            if (prev.draft === held?.value || prev.draft === (prev.committed ?? null))
+                return prev;
+            return { ...prev, draft: prev.committed ?? null };
+        });
+    }, [holdsDraft]);
     const clear = useCallback(() => {
-        setState({ draft: null, committed: null, held: null });
+        heldRef.current = null;
+        setState({ draft: null, committed: null });
     }, []);
     return {
-        value: holdsDraft ? state.draft : value,
+        value: holdsDraft ? draft : value,
         onChange: handleChange,
         settle,
         finish,

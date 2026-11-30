@@ -34,14 +34,16 @@ const LocaleList = styled(Grid, {
         outlineOffset: -2,
     },
 }));
+// looks like MUI's Autocomplete "No options": the secondary text color, and the
+// search box's side padding (the dialog content has none)
 const NoLocalesMessage = styled("div", {
     name: "CcLocaleSelectorDialogContent",
     slot: "noLocalesMessage",
-})({
-    textAlign: "center",
-    width: "100%",
-});
-// states the number of rows the search leaves, or that none match (a live
+})(({ theme }) => ({
+    color: theme.palette.text.secondary,
+    padding: theme.spacing(1.75, 2),
+}));
+// states the number of rows the search leaves, or why there is none (a live
 // region must exist before its text changes, so it is always rendered)
 const SearchStatus = styled("div", {
     name: "CcLocaleSelectorDialogContent",
@@ -296,16 +298,21 @@ const LocaleSelectorDialogContent = (inProps) => {
             return;
         moveTo(Math.min(Math.max(index, 0), last), "auto");
     }, [filteredData, activeIndex, switching, moveTo]);
+    // what replaces the rows when there are none: a list without rows before any
+    // search (supportedLocales matches nothing) has nothing to search in
+    const emptyListText = data.length === 0
+        ? t("non-standalone.language-switcher.no-languages")
+        : t("non-standalone.language-switcher.no-matches");
     const searchLabel = t("standalone.data-grid.header.search");
     const searchSlotProps = useMemo(() => ({
         input: SearchInputProps,
         htmlInput: { "aria-label": searchLabel, onKeyDown: handleSearchKeyDown },
     }), [searchLabel, handleSearchKeyDown]);
     return (_jsxs(Grid, { container: true, className: className, children: [_jsx(Grid, { size: 12, children: _jsxs(Box, { sx: { px: 2, pb: 1 }, children: [_jsx(TextFieldWithHelp, { value: filter, onChange: handleFilterChange, fullWidth: true, placeholder: searchLabel, slotProps: searchSlotProps }), _jsx(SearchStatus, { role: "status", children: filteredData.length === 0
-                                ? t("non-standalone.language-switcher.no-locales")
+                                ? emptyListText
                                 : t("non-standalone.language-switcher.results", {
                                     COUNT: filteredData.length,
-                                }) })] }) }), _jsxs(LocaleList, { size: 12, children: [_jsx(FormLoaderOverlay, { visible: switching }), filteredData.length === 0 ? (_jsx(NoLocalesMessage, { children: t("non-standalone.language-switcher.no-locales") })) : (_jsx(ListFocusKeeperContext.Provider, { value: focusKeeper, children: _jsx(List, { listRef: listRef, role: "listbox", "aria-label": t("non-standalone.language-switcher.title"), 
+                                }) })] }) }), _jsxs(LocaleList, { size: 12, children: [_jsx(FormLoaderOverlay, { visible: switching }), filteredData.length === 0 ? (_jsx(NoLocalesMessage, { children: emptyListText })) : (_jsx(ListFocusKeeperContext.Provider, { value: focusKeeper, children: _jsx(List, { listRef: listRef, role: "listbox", "aria-label": t("non-standalone.language-switcher.title"), 
                             // focusable for the focus keeper; the tab stop only while the
                             // active row is scrolled away
                             tabIndex: activeRendered ? -1 : 0, onFocus: handleListFocus, onBlur: handleListBlur, onKeyDown: handleListKeyDown, onResize: handleListResize, onRowsRendered: handleRowsRendered, overscanCount: 2, rowCount: filteredData.length, rowHeight: rowHeight, rowComponent: LocaleSelectorRow, rowProps: rowProps }) }))] })] }));

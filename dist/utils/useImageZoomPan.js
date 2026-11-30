@@ -28,6 +28,14 @@ const getQuarterTurnFit = (img) => {
     return Math.min(boxWidth / (naturalHeight * contain), boxHeight / (naturalWidth * contain));
 };
 const getFit = (img, rotation) => img && rotation % 180 !== 0 ? getQuarterTurnFit(img) : 1;
+/**
+ * The browser's own touch gestures over the container. At 1× it may pan, so one finger
+ * scrolls the page or a parent's swipe; zoomed in, one finger pans the image instead. Its
+ * pinch and double-tap zoom are off throughout, as the pinch zooms the image. Set as CSS,
+ * since React's touch listeners are passive: preventDefault() in them cannot stop the
+ * browser.
+ */
+const getTouchAction = (zoom) => (zoom > 1 ? "none" : "pan-x pan-y");
 const applyTransform = (img, zoom, panX, panY, rotation) => {
     if (!img)
         return;
@@ -44,7 +52,9 @@ const applyTransform = (img, zoom, panX, panY, rotation) => {
  * At zoom 1x, single-finger touch and single-pointer drag events are not
  * intercepted, allowing parent scroll-based interactions (e.g. swipe
  * navigation) to work normally. Pinch gestures and mouse wheel zoom always
- * work regardless of zoom level.
+ * work regardless of zoom level, and zoom the image only: the container's
+ * `touch-action` (set by the hook) keeps the browser's own pinch and
+ * double-tap zoom off over it.
  *
  * Keyboard and buttons: attach `handleKeyDown` to the element that holds the
  * focus (the dialog), and offer `zoomIn`, `zoomOut` and `resetZoom` as buttons,
@@ -77,7 +87,7 @@ const useImageZoomPan = (open, src) => {
         const el = containerElRef.current;
         if (!el)
             return;
-        el.style.touchAction = isZoomed ? "none" : "";
+        el.style.touchAction = getTouchAction(zoomRef.current);
     }, []);
     const render = useCallback(() => {
         applyTransform(imgElRef.current, zoomRef.current, panRef.current.x, panRef.current.y, rotationRef.current);
@@ -199,6 +209,8 @@ const useImageZoomPan = (open, src) => {
         containerElRef.current = node;
         if (!node)
             return;
+        // also a container that mounts after the view opened, or anew while zoomed in
+        node.style.touchAction = getTouchAction(zoomRef.current);
         const onWheel = (evt) => {
             evt.preventDefault();
             evt.stopPropagation();
@@ -258,9 +270,9 @@ const useImageZoomPan = (open, src) => {
         }
     }, [getPinchDistance, getTouchCenter]);
     const handleTouchMove = useCallback((evt) => {
+        // the container's touch-action keeps the browser out of these gestures:
+        // preventDefault() would be a no-op in React's passive touch listeners
         if (evt.touches.length === 2 && lastPinchDist.current !== null) {
-            // always intercept pinch
-            evt.preventDefault();
             const dist = getPinchDistance(evt.touches);
             const scale = dist / lastPinchDist.current;
             lastPinchDist.current = dist;
@@ -272,8 +284,7 @@ const useImageZoomPan = (open, src) => {
             update(next, panRef.current.x + dx, panRef.current.y + dy);
         }
         else if (evt.touches.length === 1 && zoomRef.current > 1) {
-            // only intercept single-finger drag when zoomed in
-            evt.preventDefault();
+            // only take single-finger drag when zoomed in
             const dx = evt.touches[0].clientX - lastPointer.current.x;
             const dy = evt.touches[0].clientY - lastPointer.current.y;
             lastPointer.current = {
@@ -282,7 +293,7 @@ const useImageZoomPan = (open, src) => {
             };
             update(zoomRef.current, panRef.current.x + dx, panRef.current.y + dy);
         }
-        // at zoom 1x with single finger: don't preventDefault, let parent scroll
+        // at zoom 1x with single finger: left to the page, e.g. a parent's swipe
     }, [update, getPinchDistance, getTouchCenter]);
     const handleTouchEnd = useCallback((evt) => {
         if (evt.touches.length < 2) {

@@ -7,7 +7,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
 import React, { useCallback, useMemo, useState } from "react";
 import { DateTimePicker, LocalizationProvider, usePickerAdapter, } from "@mui/x-date-pickers";
 import { withMuiFieldState } from "../UIKit/MuiFieldState";
-import useMuiLocaleData from "./useMuiLocaleData";
+import usePickerLocaleText from "./usePickerLocaleText";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
 import usePickerDraft from "./usePickerDraft";
 import usePickerValidationError from "./usePickerValidationError";
@@ -20,6 +20,7 @@ import withFittingSections from "./withFittingSections";
 import withReportWhenDone from "./withReportWhenDone";
 import calendarNameSlotProps from "./calendarNameSlotProps";
 import calendarFocusRingSlotProps from "./calendarFocusRingSlotProps";
+import mobileDialogFitSlotProps from "./mobileDialogFitSlotProps";
 import OpenPickerButton from "./OpenPickerButton";
 import usePickerOpen from "./usePickerOpen";
 import useDateTimeOpenPickerName from "./useDateTimeOpenPickerName";
@@ -28,12 +29,14 @@ import useDateTimeOpenPickerName from "./useDateTimeOpenPickerName";
  * a fine pointer, as in MUI, and only where the popup fits. The popup puts the
  * 320px calendar next to the time columns, up to 545px wide with seconds and
  * AM/PM, so a narrow window or a zoomed-in page would scroll sideways; 600px
- * leaves room for a scrollbar. The mobile dialog fits a 320px viewport.
+ * leaves room for a scrollbar. The mobile dialog fits a 320px viewport, also
+ * with a scrollbar that takes room (see `mobileDialogFitSlotProps`).
  */
 const DESKTOP_MODE_MEDIA_QUERY = "@media (pointer: fine) and (min-width: 600px)";
 const LocalizedDateTimePicker = (props, ref) => {
     const { required, error, fullWidth, onBlur, publishIntermediateValues, "aria-label": ariaLabel, ...otherProps } = props;
-    const localeText = useMuiLocaleData();
+    // the language's texts, under the app's, see usePickerLocaleText
+    const localeText = usePickerLocaleText();
     const draft = usePickerDraft(otherProps.value, otherProps.onChange, publishIntermediateValues, otherProps.defaultValue, otherProps.onAccept);
     const validation = usePickerValidationError(otherProps.onError);
     const adapter = usePickerAdapter();
@@ -58,7 +61,7 @@ const LocalizedDateTimePicker = (props, ref) => {
                     ? adapter.getTimezone(otherProps.referenceDate)
                     : "default"),
     });
-    const withFieldBlur = useFieldBlur();
+    const { withFieldBlur, withMobileDialogMark } = useFieldBlur();
     // the date an uncontrolled picker shows, which MUI keeps: its defaultValue,
     // then each change it reports
     const isControlled = otherProps.value !== undefined;
@@ -92,18 +95,27 @@ const LocalizedDateTimePicker = (props, ref) => {
     // the caller's slots come after the open button with its focus ring, so a
     // button it passes wins
     const slots = useMemo(() => ({ openPickerButton: OpenPickerButton, ...consumerSlots }), [consumerSlots]);
+    // names the open calendar: the desktop popup and the mobile dialog's paper
+    const calendarName = calendarNameSlotProps(otherProps.slotProps, {
+        name: ariaLabel,
+        hasLabel: !!otherProps.label,
+        fallbackName: otherProps.localeText?.toolbarTitle ??
+            localeText?.dateTimePickerToolbarTitle,
+    });
     return (_jsx(LocalizationProvider, { localeText: localeText, children: _jsx(DateTimePicker, { ...otherProps, ref: ref, value: draft.value, onChange: handleChange, open: openState.open, onOpen: openState.onOpen, onClose: openState.onClose, 
             // reports a date the calendar accepted at once, and passes what is
             // reported to the caller's onAccept, see onAccept
             onAccept: draft.accept, onError: validation.onError, desktopModeMediaQuery: otherProps.desktopModeMediaQuery ?? DESKTOP_MODE_MEDIA_QUERY, slots: slots, slotProps: {
                 ...otherProps.slotProps,
-                ...calendarNameSlotProps(otherProps.slotProps, {
-                    name: ariaLabel,
-                    hasLabel: !!otherProps.label,
-                    fallbackName: otherProps.localeText?.toolbarTitle ??
-                        localeText?.dateTimePickerToolbarTitle,
-                }),
+                ...calendarName,
                 ...calendarFocusRingSlotProps(otherProps.slotProps),
+                // on the mobile dialog's paper, which carries its name
+                ...mobileDialogFitSlotProps({
+                    ...otherProps.slotProps,
+                    ...calendarName,
+                }),
+                // focus in the mobile dialog is the field's, see useFieldBlur
+                dialog: withMobileDialogMark(otherProps.slotProps?.dialog),
                 // MUI names the button after the date alone; an aria-label the
                 // caller gives comes after this one and wins
                 openPickerButton: (ownerState) => ({

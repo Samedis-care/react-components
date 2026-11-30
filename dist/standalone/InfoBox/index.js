@@ -1,6 +1,6 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useCallback, useMemo, useRef } from "react";
-import { ErrorOutlined, InfoOutlined, ReportProblemOutlined, TaskAlt, } from "@mui/icons-material";
+import React, { useCallback, useId, useMemo, useRef } from "react";
+import { ErrorOutlined, ExpandMore, InfoOutlined, ReportProblemOutlined, TaskAlt, } from "@mui/icons-material";
 import { Accordion, AccordionDetails, AccordionSummary, accordionSummaryClasses, styled, Typography, useThemeProps, } from "@mui/material";
 import { useControlled } from "@mui/material/utils";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,8 @@ import visuallyHidden from "../../utils/internal/visuallyHidden";
  * Loader's non-suspending options
  */
 const TRANSLATION_OPTIONS = { i18n: ccI18n, useSuspense: false };
+// the chevron of MUI's Accordion, see expandIcon
+const DEFAULT_EXPAND_ICON = _jsx(ExpandMore, {});
 /**
  * The box. MUI's Accordion styles accordions as a group: it rounds only the
  * top corners of the first of its element type among its siblings and the
@@ -89,6 +91,17 @@ const AccordionSummaryStyled = styled(AccordionSummary, {
     [`& .${accordionSummaryClasses.content}`]: {
         minWidth: 0,
     },
+    // MUI's wrapper around the chevron, which turns it while the box is open,
+    // draws it in the heading's color, which contrasts with the status color,
+    // where MUI's `palette.action.active` would be a grey on it. Its margin
+    // keeps the chevron 8px after the heading: a margin lies outside the box
+    // that turns, so the chevron turns in place. A margin inside the wrapper
+    // would turn with it, to the chevron's right, and move the open box's
+    // chevron 8px towards the heading.
+    [`& .${accordionSummaryClasses.expandIconWrapper}`]: {
+        color: "inherit",
+        marginLeft: theme.spacing(1),
+    },
     // A keyboard-focused header keeps its status color, where MUI's
     // AccordionSummary would replace the background with
     // `palette.action.focus`, and shows a 2px outline in the text color, 2px
@@ -105,11 +118,12 @@ const AccordionSummaryStyled = styled(AccordionSummary, {
 }));
 /**
  * The header of a forced box (`alwaysExpanded`): the toggle's look without the
- * button, so it is no tab stop, has no `aria-expanded`, and the heading can be
- * selected and copied. It lays out its content as MUI's `AccordionSummary`
- * and its content wrapper do: 16px at the sides, at least 12px above and
- * below, centered vertically. A `span`, as the box's heading element around
- * it (`headingComponent`) takes phrasing content. It is focusable but no tab
+ * button and its chevron, so it is no tab stop, has no `aria-expanded`, shows
+ * nothing to open, and the heading can be selected and copied. It lays out
+ * its content as MUI's `AccordionSummary` and its content wrapper do (but for
+ * the chevron): 16px at the sides, at least 12px above and below, centered
+ * vertically. A `span`, as the box's heading element around it
+ * (`headingComponent`) takes phrasing content. It is focusable but no tab
  * stop (`tabIndex` -1), so it can take over the keyboard focus from the
  * toggle when the box becomes forced.
  */
@@ -162,6 +176,14 @@ const StatusName = styled("span", {
     name: "CcInfoBox",
     slot: "statusName",
 })(visuallyHidden);
+/**
+ * The chevron at the end of the toggle (`expandIcon`). It sits in MUI's
+ * `expandIconWrapper`, which turns it while the box is open and keeps it 8px
+ * after the heading (see the toggle).
+ */
+const ExpandIcon = styled("span", { name: "CcInfoBox", slot: "expandIcon" })({
+    display: "flex",
+});
 const SpanIconButton = styled("span", {
     name: "CcInfoBox",
     slot: "iconButton",
@@ -220,9 +242,11 @@ const statusName = (status, t) => {
             return undefined;
     }
 };
-const InfoBox = (inProps) => {
+const InfoBox = React.forwardRef(function InfoBox(inProps, ref) {
     const props = useThemeProps({ props: inProps, name: "CcInfoBox" });
-    const { heading, onChange, expanded: expandedProp, defaultExpanded = false, alwaysExpanded, message, status, headingVariant, headingComponent = "h3", className, classes, } = props;
+    const { heading, onChange, expanded: expandedProp, defaultExpanded = false, alwaysExpanded, message, status, headingVariant, headingComponent = "h3", expandIcon = DEFAULT_EXPAND_ICON, className, classes, 
+    // the HTML attributes and sx of the root
+    ...rootProps } = props;
     const { t } = useTranslation("translation", TRANSLATION_OPTIONS);
     // The header announces the status in front of the heading, so a screen
     // reader gets what sighted users read from the color and the icon.
@@ -277,20 +301,31 @@ const InfoBox = (inProps) => {
             !!previous && previous.contains(previous.ownerDocument.activeElement);
         headerElement.current = null;
     }, []);
+    // The open message is a region named by the header, MUI's pattern: the
+    // Accordion gives its region the header's `id` as `aria-labelledby`, and
+    // the toggle's `aria-controls` as `id`. Unique per box, so two open boxes
+    // are two distinct landmarks.
+    const id = useId();
+    const headerId = `${id}-header`;
+    const regionId = `${id}-region`;
     // the element of MUI's heading slot, which holds the header
     const accordionSlotProps = useMemo(() => ({ heading: { component: headingComponent } }), [headingComponent]);
+    // the toggle's chevron, see expandIcon; MUI renders a wrapper only for one
+    const expandIconElement = useMemo(() => expandIcon ? (_jsx(ExpandIcon, { className: classes?.expandIcon, children: expandIcon })) : undefined, [expandIcon, classes?.expandIcon]);
     const headerClassName = combineClassNames([classes?.summary, stateClasses]);
     const headerContent = (_jsxs(SummaryRoot, { className: classes?.summaryRoot, children: [_jsx(SpanIconButton, { className: classes?.iconButton, children: getIcon() }), _jsxs(SummaryHeading, { variant: headingVariant ?? "caption", 
                 // the variant sets only the look, see headingVariant
                 component: "span", className: classes?.heading, children: [statusLabel && (_jsxs(_Fragment, { children: [_jsx(StatusName, { className: classes?.statusName, children: statusLabel }), " "] })), heading] })] }));
-    return (_jsxs(AccordionStyled, { className: combineClassNames([className, classes?.root, stateClasses]), 
+    return (_jsxs(AccordionStyled, { ...rootProps, ref: ref, className: combineClassNames([className, classes?.root, stateClasses]), 
         // opening the box keeps the header at 48px and adds no margin around
         // the box, where MUI's gutters grow both
-        disableGutters: true, expanded: !!alwaysExpanded || !!expanded, onChange: handleChange, slotProps: accordionSlotProps, children: [alwaysExpanded ? (_jsx(StaticHeader, { ref: headerRef, tabIndex: -1, 
+        disableGutters: true, expanded: !!alwaysExpanded || !!expanded, onChange: handleChange, slotProps: accordionSlotProps, children: [alwaysExpanded ? (_jsx(StaticHeader, { ref: headerRef, 
+                // names the region; no aria-controls, as it controls nothing
+                id: headerId, tabIndex: -1, 
                 // MUI's state class of an open header, as the toggle has it
                 className: combineClassNames([
                     headerClassName,
                     accordionSummaryClasses.expanded,
-                ]), children: headerContent })) : (_jsx(AccordionSummaryStyled, { ref: headerRef, className: headerClassName, children: headerContent })), _jsx(AccordionDetailsStyled, { className: classes?.details, children: _jsx(DetailsText, { className: classes?.detailsText, children: message }) })] }));
-};
+                ]), children: headerContent })) : (_jsx(AccordionSummaryStyled, { ref: headerRef, id: headerId, "aria-controls": regionId, className: headerClassName, expandIcon: expandIconElement, children: headerContent })), _jsx(AccordionDetailsStyled, { className: classes?.details, children: _jsx(DetailsText, { className: classes?.detailsText, children: message }) })] }));
+});
 export default React.memo(InfoBox);

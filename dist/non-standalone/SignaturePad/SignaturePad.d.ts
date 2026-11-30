@@ -6,7 +6,8 @@ import { SignPadDialogProps } from "../Dialog/SignPadDialog";
  * `disabled`, `openInfo`, `className`, `classes`, `id`, the ARIA props and
  * `required`; the dialog (SignDialog) gets `signature`, `signerName`, `name`,
  * `penColor`, `setSignature`, `onBlur` and `canvasProps`. SignPad's
- * `openSignPad` is not one of them: the field opens its own dialog.
+ * `openSignPad` is not one of them: the field opens its own dialog, and
+ * `open`, `onOpen` and `onClose` control it.
  */
 export interface SignaturePadProps extends Omit<SignPadProps, "openSignPad"> {
     /**
@@ -41,6 +42,32 @@ export interface SignaturePadProps extends Omit<SignPadProps, "openSignPad"> {
      * style them with `components.CcSignPadDialog` of a theme around the field.
      */
     classes?: SignPadProps["classes"];
+    /**
+     * Whether the field's dialog is open, to open it from code (e.g. as soon as
+     * a participant is added) as MUI Select's `open` does. The dialog shows
+     * only while the field is not `disabled`. Use it with `onClose`, which
+     * tells when to set it back to false, and `onOpen`, which tells when the
+     * user asks to open it. Default: undefined, the field keeps the open state
+     * itself: opened by the tile, closed by the dialog.
+     */
+    open?: boolean;
+    /**
+     * Called, without arguments, when the user asks to open the dialog: a
+     * click on the tile, or Enter or Space on it, while the field is enabled.
+     * With `open` set, the dialog opens only once `open` turns true. Default:
+     * none.
+     */
+    onOpen?: () => void;
+    /**
+     * Called, without arguments, when the dialog closes while the field stays:
+     * when the user closes it (Save, after `setSignature` and `onBlur`; the
+     * close button, Escape, a backdrop click that closes it), and when the
+     * field getting `disabled` closes it (nothing is saved then). With `open`
+     * set, set it to false here, or the dialog stays open (or opens again when
+     * the field is enabled again). Not called when the field unmounts.
+     * Default: none.
+     */
+    onClose?: () => void;
 }
 declare const _default: React.MemoExoticComponent<(props: SignaturePadProps) => React.JSX.Element>;
 export default _default;

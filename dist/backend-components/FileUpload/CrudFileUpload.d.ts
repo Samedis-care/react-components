@@ -19,10 +19,12 @@ export interface CrudFileUploadProps extends Omit<FileUploadProps, "files" | "de
      *          uploads the backend refused (a Form's save) with a PartialApplyError that
      *          names each by its file, as a change through any other connector does.
      *
-     *          Null renders a read-only control that lists `additionalFiles`. Read once:
-     *          the first connector passed (after null, if any) is listed and written for
-     *          as long as the control is mounted, and a later one is ignored. To show
-     *          another collection, remount the control, e.g. with a `key` per record.
+     *          Null renders a read-only control that lists `additionalFiles`. The first
+     *          connector passed (after null, if any) is listed and written for as long as
+     *          the control is mounted, also when a later render passes null: pass the same
+     *          instance on every render, e.g. from useMemo. Another connector throws while
+     *          the control renders. To show another collection, remount the control with a
+     *          `key` per collection, e.g. `key={recordId}`.
      */
     connector: Connector | null;
     /**

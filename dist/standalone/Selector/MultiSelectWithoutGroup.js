@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useCallback, useId, useMemo } from "react";
+import React, { useCallback, useId, useMemo, useRef } from "react";
 import { Cancel as RemoveIcon, RestoreFromTrash as RestoreIcon, Search as SearchIcon, } from "@mui/icons-material";
 import BaseSelector from "./BaseSelector";
 import { SmallIconButton, SmallListItemIcon } from "../Small";
@@ -86,6 +86,11 @@ const MultiSelectWithoutGroup = (inProps) => {
             ? entries.sort((a, b) => sortCompareFn(a.data, b.data))
             : entries;
     }, [added, removed, selected, sortCompareFn]);
+    // The selection and handler of the latest render. A removal that waits for canUnselect
+    // is applied to the selection as it is once that answers and reported to the handler
+    // passed last, so removals that overlap keep each other.
+    const latest = useRef({ selected, onSelect });
+    latest.current = { selected, onSelect };
     const handleDelete = useCallback(async (evt) => {
         evt.stopPropagation();
         if (!onSelect)
@@ -100,7 +105,15 @@ const MultiSelectWithoutGroup = (inProps) => {
             !(await entryToDelete.canUnselect(entryToDelete, evt))) {
             return;
         }
-        onSelect(selected.filter((entry) => entry !== entryToDelete));
+        const current = latest.current;
+        if (!current.onSelect)
+            return;
+        // by value, as the click found it: the entries may be new objects by now
+        const value = entryToDelete.value;
+        // e.g. a second click on its remove button already removed it
+        if (!current.selected.some((entry) => entry.value === value))
+            return;
+        current.onSelect(current.selected.filter((entry) => entry.value !== value));
     }, [onSelect, selected]);
     const handleRestore = useCallback((evt) => {
         evt.stopPropagation();
@@ -112,27 +125,29 @@ const MultiSelectWithoutGroup = (inProps) => {
     const multiSelectHandler = useCallback((data) => {
         if (!data)
             return;
+        // an entry is selected once: the options drop a picked one only once they reload,
+        // and free text can be typed again. Free text has no id of getIdOfData's kind,
+        // so it is compared by its value.
+        if (data.freeSolo
+            ? selected.some((entry) => entry.value === data.value)
+            : selectedIds.includes(getId(data)))
+            return;
         const selectedOptions = [...selected, data];
         if (onSelect)
             onSelect(selectedOptions);
-    }, [onSelect, selected]);
+    }, [getId, onSelect, selected, selectedIds]);
     const onLoad = useCallback(async (query) => {
         const result = await loadDataOptions(query, !!switchValue);
         return {
             ...result,
-            options: result.options.map((entry) => {
-                const id = getId(entry);
-                if (selectedIds.includes(id))
-                    return { ...entry, isDisabled: true, selected: true };
-                // a removed entry comes back through its restore button; hidden here by this
-                // field's ids, as the search field compares filterIds by value
-                if (removedIds.includes(id))
-                    return { ...entry, hidden: true };
-                return entry;
-            }),
+            options: result.options.map((entry) => selectedIds.includes(getId(entry))
+                ? { ...entry, isDisabled: true, selected: true }
+                : entry),
         };
-    }, [getId, loadDataOptions, removedIds, selectedIds, switchValue]);
-    return (_jsxs(Typography, { component: "div", className: className, children: [_jsx(BaseSelector, { ...otherProps, autocompleteId: fieldId, onLoad: onLoad, disabled: disabled, selected: null, onSelect: multiSelectHandler, refreshToken: (refreshToken ?? "") +
+    }, [getId, loadDataOptions, selectedIds, switchValue]);
+    return (_jsxs(Typography, { component: "div", className: className, children: [_jsx(BaseSelector, { ...otherProps, autocompleteId: fieldId, onLoad: onLoad, disabled: disabled, enableIcons: enableIcons, 
+                // the ids of combinedFilterIds, and the ones the LRU stores
+                getIdOfData: getId, selected: null, onSelect: multiSelectHandler, refreshToken: (refreshToken ?? "") +
                     selectedIds.join(",") +
                     (switchValue ?? false).toString(), variant: "standard", startAdornment: _jsx(SearchIcon, { color: disabled ? "disabled" : "primary" }), freeSolo: true, displaySwitch: false, filterIds: combinedFilterIds }), _jsx(StyledInlineSwitch, { visible: !!props.displaySwitch, value: !!switchValue, onChange: props.setSwitchValue ?? ignoreSwitchToggle, label: props.switchLabel, "aria-describedby": otherProps.label ? `${fieldId}-label` : undefined, disabled: disabled, className: classes?.switch, children: listed.map(({ data, changeState }, index) => {
                     // a removed entry is restored where it would be removed

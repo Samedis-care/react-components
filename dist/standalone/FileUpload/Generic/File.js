@@ -1,6 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useCallback, useMemo } from "react";
-import { Grid, IconButton, styled, Tooltip, Typography, useThemeProps, } from "@mui/material";
+import React, { useCallback, useId, useMemo } from "react";
+import { Chip, Grid, IconButton, styled, Tooltip, Typography, useThemeProps, } from "@mui/material";
 import { Cancel as CancelIconList, CancelOutlined as CancelIcon, InsertDriveFile as DefaultFileIcon, RestoreFromTrash as RestoreIconSvg, } from "@mui/icons-material";
 import { ArchiveFileIcon, AudioFileIcon, CodeFileIcon, CsvFileIcon, ExcelFileIcon, ImageFileIcon, PdfFileIcon, PowerPointFileIcon, TextFileIcon, VideoFileIcon, WordFileIcon, } from "../FileIcons";
 import dataToFile from "../../../utils/dataToFile";
@@ -94,6 +94,13 @@ const IconWrapperList = styled("div", {
         cursor: "pointer",
     },
 }));
+/**
+ * The icon or image preview of the box variant (iconWrapperList in the others)
+ * @remarks Greyed out while the file is disabled (`Mui-disabled`), as iconWrapperList is.
+ *          While a click on the icon or preview opens the file (`Mui-active`), that icon or
+ *          preview shows the pointer cursor; the rest of the wrapper, which is as wide as
+ *          the box, does not, since a click there opens nothing.
+ */
 const IconWrapper = styled("div", {
     name: "CcFile",
     slot: "iconWrapper",
@@ -102,6 +109,12 @@ const IconWrapper = styled("div", {
     height: "auto",
     marginTop: 16,
     objectFit: "contain",
+    "&.Mui-disabled": {
+        opacity: 0.5,
+    },
+    "&.Mui-active > *": {
+        cursor: "pointer",
+    },
 });
 /**
  * Marks a file as added or removed relative to the server side state
@@ -145,6 +158,35 @@ const StyledLabel = styled(Typography, {
     },
     ...changeStateStyles(theme),
 }));
+/**
+ * The size of the preview (FileProps.size), in px, on the changeState slot of a row
+ */
+const SIZE_VAR = "--CcFile-size";
+/**
+ * The text of a file's pending change ("Added", "Removed"), see FileProps.changeState: an
+ * outlined chip like MultiSelectEntry's `changeState`.
+ * @remarks In a row it keeps its width, and its middle is on the middle of the name's line,
+ *          the top `size` px of the row (the icon's line box makes the row taller). In the
+ *          box variant (`CcFile-changeState-box`) it is centred under the name and at most
+ *          as wide as the file.
+ */
+const ChangeState = styled(Chip, {
+    name: "CcFile",
+    slot: "changeState",
+})({
+    flexShrink: 0,
+    alignSelf: "flex-start",
+    position: "relative",
+    top: `calc(var(${SIZE_VAR}) / 2)`,
+    transform: "translateY(-50%)",
+    "&.CcFile-changeState-box": {
+        display: "flex",
+        width: "fit-content",
+        margin: "4px auto 0",
+        top: 0,
+        transform: "none",
+    },
+});
 // the restore icon of the box variant and of every other variant, like the
 // CloseIcon/CloseIconList pair
 const RestoreIconBox = styled(RestoreIconSvg, {
@@ -410,16 +452,25 @@ const openInNewTab = (url) => {
     window.open(url, "_blank", "noopener,noreferrer");
 };
 /**
- * One file of FileUploadGeneric: its icon or image preview, its name, and its remove or
- * restore button. The default export of this module, imported as FilePreview by apps.
+ * One file of FileUploadGeneric: its icon or image preview, its name, the text of its
+ * pending change, and its remove or restore button. The default export of this module,
+ * imported as FilePreview by apps.
  * @remarks A file with a link is opened by keyboard through its name (in icon-only its
  *          icon), see FileProps.downloadLink. The remove and restore buttons are named
  *          after the file ("Remove contract.pdf"), see FileProps.onRemove and onRestore.
+ *          A pending change is a text ("Added", "Removed") that describes the name, see
+ *          FileProps.changeState.
  */
 const File = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcFile" });
-    const { name, downloadLink, variant, className, classes, onClick } = props;
+    const { name, downloadLink, variant, className, classes, onClick, changeState, } = props;
     const { t } = useCCTranslations();
+    const changeStateId = useId();
+    // what the name (icon-only: the icon that opens the file) is described by
+    const describedBy = changeState ? changeStateId : undefined;
+    const changeStateStyle = useMemo(() => ({ [SIZE_VAR]: `${props.size}px` }), [props.size]);
+    // scales the file icon as an MUI icon's fontSize does: its box is 1em square
+    const fileIconStyle = useMemo(() => ({ fontSize: props.size }), [props.size]);
     const FileIcon = getFileIconOrDefault(props.name, props.mimeType);
     const previewSrc = useObjectUrl(props.preview);
     const downloadUrl = useObjectUrl(downloadLink);
@@ -477,11 +528,11 @@ const File = (inProps) => {
         // elsewhere a click on the icon opens the file too, for the mouse only: the name
         // is the control
         const iconClick = hasLink && !control ? openDownload : undefined;
-        return (_jsx(IconWrapperComp, { as: control?.component, ...control?.props, className: combineClassNames([
+        return (_jsx(IconWrapperComp, { as: control?.component, ...control?.props, "aria-describedby": control ? describedBy : undefined, className: combineClassNames([
                 isList ? classes?.iconWrapperList : classes?.iconWrapper,
                 props.disabled && "Mui-disabled",
                 hasLink && "Mui-active",
-            ]), children: props.preview ? (_jsx("img", { src: previewSrc, alt: props.name, onClick: iconClick, style: { height: props.size } })) : (_jsx(FileIcon, { onClick: iconClick, style: { height: props.size } })) }));
+            ]), children: props.preview ? (_jsx("img", { src: previewSrc, alt: props.name, onClick: iconClick, style: { height: props.size } })) : (_jsx(FileIcon, { onClick: iconClick, style: fileIconStyle })) }));
     };
     const renderName = () => {
         const TypographyComp = variant === "list" ? StyledLabelList : StyledLabel;
@@ -492,7 +543,8 @@ const File = (inProps) => {
                 variant === "list" ? classes?.listLabel : classes?.label,
                 hasLink && "Mui-active",
             ]),
-            "data-cc-change": props.changeState,
+            "data-cc-change": changeState,
+            "aria-describedby": describedBy,
             variant: "body2",
             style: isList
                 ? {
@@ -503,9 +555,14 @@ const File = (inProps) => {
         };
         return (_jsx(Tooltip, { title: props.name, children: openControl ? (_jsx(TypographyComp, { ...nameProps, component: openControl.component, ...openControl.props })) : (_jsx(TypographyComp, { ...nameProps })) }));
     };
+    // the pending change as a text, which the name is described by
+    const changeStateChip = changeState && (_jsx(ChangeState, { id: changeStateId, size: "small", variant: "outlined", color: changeState === "added" ? "success" : "default", label: t(`standalone.file-upload.change.${changeState}`), className: combineClassNames([
+            classes?.changeState,
+            variant === "box" && "CcFile-changeState-box",
+        ]), style: changeStateStyle }));
     // a removed file offers a restore where it used to offer a remove, in the same button:
     // keyboard focus stays on it
-    const restoring = props.changeState === "removed" && !!props.onRestore;
+    const restoring = changeState === "removed" && !!props.onRestore;
     const removing = !restoring && !!props.onRemove && !props.disabled;
     const actionLabel = restoring
         ? t("standalone.file-upload.restore-file", { NAME: name })
@@ -516,16 +573,16 @@ const File = (inProps) => {
                 variant === "box" && "CcFile-actionButton-box",
             ]), children: restoring ? (variant === "box" ? (_jsx(RestoreIconBox, { className: classes?.restoreIconBox })) : (_jsx(RestoreIcon, { className: classes?.restoreIcon, style: actionIconStyle }))) : variant === "list" ? (_jsx(CloseIconList, { className: classes?.closeIconList, style: actionIconStyle })) : variant === "box" ? (_jsx(CloseIcon, { className: classes?.closeIcon })) : (_jsx(RemoveIcon, { className: classes?.removeIcon })) }) }));
     if (variant === "box") {
-        return (_jsx(Grid, { className: className, style: { width: props.size }, children: _jsxs(Grid, { container: true, spacing: 2, children: [_jsxs(IconContainer, { size: 12, className: classes?.iconContainer, children: [actionBtn, renderIcon()] }), _jsx(Grid, { size: 12, children: renderName() })] }) }));
+        return (_jsx(Grid, { className: className, style: { width: props.size }, children: _jsxs(Grid, { container: true, spacing: 2, children: [_jsxs(IconContainer, { size: 12, className: classes?.iconContainer, children: [actionBtn, renderIcon()] }), _jsxs(Grid, { size: 12, children: [renderName(), changeStateChip] })] }) }));
     }
     else if (variant === "list") {
-        return (_jsxs(Grid, { onClick: handleListClick, container: true, spacing: 2, sx: { alignItems: "stretch" }, wrap: "nowrap", className: className, size: 12, children: [_jsx(Grid, { children: renderIcon() }), _jsx(ListEntryText, { size: "grow", className: classes?.listEntryText, children: renderName() }), actionBtn && _jsx(Grid, { children: actionBtn })] }));
+        return (_jsxs(Grid, { onClick: handleListClick, container: true, spacing: 2, sx: { alignItems: "stretch" }, wrap: "nowrap", className: className, size: 12, children: [_jsx(Grid, { children: renderIcon() }), _jsx(ListEntryText, { size: "grow", className: classes?.listEntryText, children: renderName() }), changeStateChip, actionBtn && _jsx(Grid, { children: actionBtn })] }));
     }
     else if (variant === "compact-list") {
-        return (_jsx(CompactListWrapper, { onClick: handleListClick, className: combineClassNames([className, classes?.compactListWrapper]), children: _jsxs(Grid, { container: true, spacing: 2, sx: { alignItems: "stretch" }, wrap: "nowrap", children: [_jsx(Grid, { children: renderIcon() }), _jsx(ListEntryText, { className: classes?.listEntryText, children: renderName() }), actionBtn && _jsx(Grid, { children: actionBtn })] }) }));
+        return (_jsx(CompactListWrapper, { onClick: handleListClick, className: combineClassNames([className, classes?.compactListWrapper]), children: _jsxs(Grid, { container: true, spacing: 2, sx: { alignItems: "stretch" }, wrap: "nowrap", children: [_jsx(Grid, { children: renderIcon() }), _jsx(ListEntryText, { className: classes?.listEntryText, children: renderName() }), changeStateChip, actionBtn && _jsx(Grid, { children: actionBtn })] }) }));
     }
     else if (variant === "icon-only") {
-        return (_jsx(CompactListWrapper, { onClick: handleListClick, className: combineClassNames([className, classes?.compactListWrapper]), children: _jsxs(Grid, { container: true, spacing: 2, sx: { alignItems: "stretch" }, wrap: "nowrap", children: [_jsx(Grid, { children: _jsx(Tooltip, { title: props.name, children: openControl ? renderIcon() : _jsx("span", { children: renderIcon() }) }) }), actionBtn && _jsx(Grid, { children: actionBtn })] }) }));
+        return (_jsx(CompactListWrapper, { onClick: handleListClick, className: combineClassNames([className, classes?.compactListWrapper]), children: _jsxs(Grid, { container: true, spacing: 2, sx: { alignItems: "stretch" }, wrap: "nowrap", children: [_jsx(Grid, { children: _jsx(Tooltip, { title: props.name, children: openControl ? renderIcon() : _jsx("span", { children: renderIcon() }) }) }), changeStateChip, actionBtn && _jsx(Grid, { children: actionBtn })] }) }));
     }
     else {
         throw new Error("Invalid variant passed");

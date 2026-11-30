@@ -41,10 +41,17 @@ export interface ScrollableScheduleProps {
     /**
      * Optional filter. A change calls the filter's `onChange` and starts the
      * list over at the current week, as on mount (see LoadWeekCallback).
+     * A single filter (and no action) renders in the header bar. With two or
+     * more filters and actions in total, all of them are in the settings popup
+     * behind the gear button ("Filter settings"): a dialog that takes the focus
+     * on its first control, keeps Tab and Shift+Tab inside, and closes on
+     * Escape or a click outside, which puts the focus back on the gear.
      */
     filters?: Record<string, ScheduleFilterDefinition>;
     /**
-     * Optional actions
+     * Optional actions: header buttons. A single action (and no filter)
+     * renders in the header bar, otherwise all of them are in the settings
+     * popup, after the filters (see `filters`).
      */
     actions?: ScheduleAction[];
     /**

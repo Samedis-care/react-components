@@ -1,10 +1,12 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import React, { useCallback, useEffect, useRef } from "react";
 import { FormControlLabel, styled, Typography, useThemeProps, } from "@mui/material";
-import combineClassNames from "../../utils/combineClassNames";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 const StyledFormControlLabel = styled(FormControlLabel, {
     name: "CcComponentWithLabel",
     slot: "root",
+    // FormControlLabel applies `classes`, which a root slot would keep back
+    shouldForwardProp: wrapperRootShouldForwardProp,
 })({});
 const Label = styled(Typography, {
     name: "CcComponentWithLabel",
@@ -57,6 +59,9 @@ const ComponentWithLabel = (inProps) => {
         labelText, labelVariant, labelDisplay, labelAlign, 
         // eslint-disable-next-line prefer-const
         ...propsCopy } = props;
+        // `label` is the caption's; FormControlLabel would put it on the
+        // Typography it wraps the caption in as well
+        const { label: labelClassName, ...formControlLabelClasses } = propsCopy.classes ?? {};
         const labelPlacement = props.labelPlacement || "end";
         labelVariant = labelVariant ?? "caption";
         labelDisplay = labelDisplay ?? "block";
@@ -68,12 +73,12 @@ const ComponentWithLabel = (inProps) => {
                     top: "center",
                     bottom: "center",
                 }[labelPlacement];
-        label = (_jsx(Label, { variant: labelVariant, sx: { display: labelDisplay }, align: labelAlign, className: propsCopy.classes?.label, children: labelText }));
-        props = { ...propsCopy, label: "" };
+        label = (_jsx(Label, { variant: labelVariant, sx: { display: labelDisplay }, align: labelAlign, className: labelClassName, children: labelText }));
+        props = { ...propsCopy, classes: formControlLabelClasses, label: "" };
     }
     else {
         label = props.label;
     }
-    return (_jsx(StyledFormControlLabel, { ...props, className: combineClassNames([props.className, props.classes?.root]), label: label, onClick: onClick && handleClick }));
+    return (_jsx(StyledFormControlLabel, { ...props, label: label, onClick: onClick && handleClick }));
 };
 export default React.memo(ComponentWithLabel);

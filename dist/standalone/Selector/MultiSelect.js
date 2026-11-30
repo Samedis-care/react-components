@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useCallback, useContext, useId, useMemo } from "react";
+import React, { useCallback, useContext, useId, useMemo, useRef } from "react";
 import BaseSelector from "./BaseSelector";
 import { Grid, InputLabel, List, Paper, styled, Typography, useThemeProps, } from "@mui/material";
 import MultiSelectEntry from "./MultiSelectEntry";
@@ -57,7 +57,7 @@ const StyledBaseSelector = styled(BaseSelector, {
 const NO_ENTRIES = [];
 const MultiSelect = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcMultiSelect" });
-    const { onLoad, onSelect, selected, added, enableIcons, selectedEntryRenderer, disabled, readOnly, label, error, dirty, getIdOfData, selectedSort, confirmDelete, className, classes, filterIds, refreshToken, } = props;
+    const { onLoad, onSelect, selected, added, enableIcons, selectedEntryRenderer, disabled, readOnly, label, error, dirty, busy, getIdOfData, selectedSort, confirmDelete, className, classes, filterIds, refreshToken, } = props;
     const { t } = useCCTranslations();
     const labelId = useId();
     const getIdDefault = useCallback((data) => data.value, []);
@@ -86,10 +86,17 @@ const MultiSelect = (inProps) => {
     const multiSelectHandler = useCallback((data) => {
         if (!data)
             return;
+        // an entry is selected once: the options drop a picked one only once they reload,
+        // and free text can be typed again. Free text has no id of getIdOfData's kind,
+        // so it is compared by its value.
+        if (data.freeSolo
+            ? selected.some((entry) => entry.value === data.value)
+            : selectedIds.includes(getId(data)))
+            return;
         const selectedOptions = [...selected, data];
         if (onSelect)
             onSelect(selectedOptions);
-    }, [onSelect, selected]);
+    }, [getId, onSelect, selected, selectedIds]);
     const multiSelectLoadHandler = useCallback(async (query, switchValue) => {
         const result = await onLoad(query, switchValue);
         return {
@@ -116,22 +123,30 @@ const MultiSelect = (inProps) => {
             textButtonNo: t("standalone.selector.multi-select.delete-confirm.no"),
         });
     }, [dialogContext, t]);
+    // The selection and handler of the latest render. A removal that waits for canUnselect
+    // or the confirmDelete question is applied to the selection as it is once that answers
+    // and reported to the handler passed last, so removals that overlap keep each other.
+    const latest = useRef({ selected, onSelect });
+    latest.current = { selected, onSelect };
     const handleDelete = useCallback((entry, evt) => {
         evt.stopPropagation(); // don't trigger onClick event on item itself
-        let canDelete = true;
         void (async () => {
+            let canDelete = true;
             if (entry.canUnselect) {
                 canDelete = await entry.canUnselect(entry, evt);
             }
             else if (confirmDelete) {
                 canDelete = await genericDeleteConfirm(evt);
             }
-            if (canDelete && onSelect) {
-                const selectedOptions = selected.filter((s) => s.value !== entry.value);
-                onSelect(selectedOptions);
-            }
+            const current = latest.current;
+            if (!canDelete || !current.onSelect)
+                return;
+            // e.g. a second click on its remove button already removed it
+            if (!current.selected.some((s) => s.value === entry.value))
+                return;
+            current.onSelect(current.selected.filter((s) => s.value !== entry.value));
         })();
-    }, [onSelect, selected, genericDeleteConfirm, confirmDelete]);
+    }, [genericDeleteConfirm, confirmDelete]);
     const handleRestore = useCallback((entry, evt) => {
         evt.stopPropagation(); // don't trigger onClick event on item itself
         if (!onSelect)
@@ -154,7 +169,7 @@ const MultiSelect = (inProps) => {
         onSelect(selected.map((entry) => getId(entry) === getId(newValue) ? newValue : entry));
     }, [getId, onSelect, selected]);
     const locked = disabled || readOnly;
-    const entries = listed.length > 0 && (_jsx(List, { disablePadding: true, "aria-labelledby": readOnly && label ? labelId : undefined, children: listed.map(({ data, changeState }, index) => (_jsx(EntryRender, { enableDivider: listed.length === index - 1, enableIcons: enableIcons, handleDelete: locked || data.noDelete || changeState === "removed"
+    const entries = listed.length > 0 && (_jsx(List, { disablePadding: true, "aria-labelledby": readOnly && label ? labelId : undefined, "aria-busy": busy || undefined, children: listed.map(({ data, changeState }, index) => (_jsx(EntryRender, { enableDivider: listed.length === index - 1, enableIcons: enableIcons, handleDelete: locked || data.noDelete || changeState === "removed"
                 ? undefined
                 : entryHandlers[index].remove, changeState: changeState, handleRestore: locked || changeState !== "removed"
                 ? undefined

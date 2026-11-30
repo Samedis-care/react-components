@@ -78,8 +78,16 @@ export interface BackendDataGridProps<M extends ModelUnknown> extends Omit<DataG
      */
     additionalNewButtons?: IDataGridAddButton[];
     /**
-     * Custom delete error handler
-     * @param error The error
+     * Custom delete error handler, called once a delete failed, instead of the
+     * built-in error dialog ("Failed deleting the selected entries: " and the
+     * error's message, or "No further details are available. Try again." for an
+     * Error without one). The delete handler waits for a returned promise.
+     * @param error Why the delete failed, as the model's connector rejected. Any
+     *              rejection is a failure, also one with undefined. A reason that
+     *              is not an Error arrives wrapped in one, with the reason as its
+     *              cause: its message is the reason if it is a non-empty string,
+     *              and common.dialogs.error-no-details ("No further details are
+     *              available. Try again.") in the user's language otherwise.
      * @remarks Usually shows an error dialog for the user
      */
     customDeleteErrorHandler?: (error: Error) => Promise<void> | void;
@@ -99,10 +107,15 @@ export interface BackendDataGridProps<M extends ModelUnknown> extends Omit<DataG
      * @param inverted IDs inverted? (all except ids)
      * @param ids The IDs deleted (or not deleted)
      * @param filter Complex filter (see DataGridProps.onDelete)
-     * @param error Why the delete failed, undefined if it succeeded
+     * @param error Why the delete failed, undefined if it succeeded: the same
+     *              Error customDeleteErrorHandler gets, so a delete rejected with
+     *              undefined or a string arrives here as an Error too
      * @remarks A failed delete may still have deleted some records. Called after
      *          the grid refreshes and before the error is shown, not when the
-     *          user cancels the confirmation.
+     *          user cancels the confirmation. If it throws, the delete handler
+     *          rejects with what it threw, so the grid keeps the selection; a
+     *          failed delete is still reported first (customDeleteErrorHandler or
+     *          the built-in error dialog).
      */
     onDeleteSettled?: (inverted: boolean, ids: string[], filter: DataGridFilterParameters | undefined, error: Error | undefined) => void;
 }
@@ -115,15 +128,20 @@ type BackendDataGridDeleteProps<M extends ModelUnknown> = Pick<BackendDataGridPr
  * The delete handler BackendDataGrid passes to DataGrid as onDelete: it asks for
  * confirmation (customDeleteConfirm or the built-in dialog), deletes through the
  * model, calls refreshGrid, announces the delete (customDeleteSuccessHandler or a
- * toast such as "2 entries deleted"), calls onDeleteSettled, and reports a failure
- * (customDeleteErrorHandler or the built-in error dialog). It needs the Framework
+ * toast such as "2 entries deleted"), calls onDeleteSettled, and reports a failure,
+ * which is any rejection of the delete (customDeleteErrorHandler or the built-in
+ * error dialog). It needs the Framework
  * (its dialogs and toasts).
  * @param props The delete props of BackendDataGrid
  * @param refreshGrid Called after the delete ran, failed or not, to reload the rows
  * @returns The handler, or undefined without enableDelete. The handler resolves false
  *          when the user cancels the confirmation: nothing was deleted, so the grid
  *          keeps the selection. It resolves true once the delete ran, also when it
- *          failed (a failed delete may have deleted some of the records).
+ *          failed (a failed delete may have deleted some of the records). It
+ *          rejects with what onDeleteSettled throws (after a failed delete, once
+ *          the failure is reported).
+ * @throws Error during render when enableDelete and enableDeleteAll are set and the
+ *         model's connector has no deleteAdvanced
  */
 export declare const useBackendDataGridDeleteHandler: <M extends ModelUnknown>(props: BackendDataGridDeleteProps<M>, refreshGrid: () => void) => ((invert: boolean, ids: string[], filter?: DataGridFilterParameters) => Promise<boolean>) | undefined;
 /**

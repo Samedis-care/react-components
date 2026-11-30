@@ -10,6 +10,7 @@ import ImageDots from "./ImageDots";
 import useImageZoomPan from "../../../utils/useImageZoomPan";
 import useObjectUrl from "../../../utils/useObjectUrl";
 import focusRing from "../../../utils/internal/focusRing";
+import useFileActionButtonFocus from "../Generic/useFileActionButtonFocus";
 const swipeWidth = 30;
 const Root = styled("div", { name: "CcImageBox", slot: "root" })(({ theme, ownerState: { background, dragging, clickable } }) => ({
     borderRadius: theme.shape.borderRadius,
@@ -246,59 +247,101 @@ const StyledImageDots = styled(ImageDots, {
 })({
     justifyContent: "center",
 });
+/**
+ * Swiping through the images on the swipe pane. At rest the pane is centred: scrolled past
+ * the swipe room on the left while there is a previous image. A scroll to its left or right
+ * edge shows the previous or next image, one per swipe: after a switch the pane ignores
+ * scrolling until the swipe is over, and then it is centred again. A touch swipe is over
+ * when the finger lifts, a wheel or trackpad swipe when no wheel or scroll event has come
+ * for 200ms (a trackpad keeps sending wheel events while the pane rests at its edge), and
+ * any other scroll (the arrow keys, a script) once the image has changed, or 200ms after
+ * its last scroll event.
+ */
 const useScrollSwipe = (params) => {
-    const { onPrevImage, onNextImage } = params;
+    const { image, onPrevImage, onNextImage } = params;
+    const containerRef = useRef(null);
+    // the swipe going on has shown another image
+    const scrolled = useRef(false);
+    // a finger is on the pane
+    const touching = useRef(false);
+    // wheel events have come in the last 200ms
+    const wheeling = useRef(false);
+    // whether there is a previous image, as of the latest render: the debounced reset may
+    // run after a render that changed it
+    const hasPrevImage = useRef(!!onPrevImage);
+    hasPrevImage.current = !!onPrevImage;
     const handleResetScroll = useCallback(() => {
-        const ref = containerRef.current;
-        if (!ref)
-            return;
-        const scrollBase = onPrevImage ? swipeWidth : 0;
-        ref.scrollTo(scrollBase, 0);
         scrolled.current = false;
-    }, [onPrevImage]);
-    const [debouncedHandleResetScroll, cancelResetScroll] = useDebounce(handleResetScroll, 200);
+        containerRef.current?.scrollTo(hasPrevImage.current ? swipeWidth : 0, 0);
+    }, []);
+    // the scrolling has stopped: centre the pane, unless a finger still holds it
+    const handleScrollEnd = useCallback(() => {
+        wheeling.current = false;
+        if (!touching.current)
+            handleResetScroll();
+    }, [handleResetScroll]);
+    const [debouncedHandleScrollEnd] = useDebounce(handleScrollEnd, 200);
     const handleScroll = useCallback((evt) => {
         const x = evt.currentTarget.scrollLeft;
         const scrollTarget = onPrevImage ? swipeWidth * 2 : swipeWidth;
-        let resetScroll = false;
-        if (scrolled.current) {
-            resetScroll = true;
-        }
-        else {
+        if (!scrolled.current) {
             if (x <= 1 && onPrevImage) {
                 onPrevImage();
-                resetScroll = true;
+                scrolled.current = true;
             }
             if (x >= scrollTarget - 1 && onNextImage) {
                 onNextImage();
-                resetScroll = true;
+                scrolled.current = true;
             }
         }
-        if (resetScroll) {
-            scrolled.current = true;
-            cancelResetScroll();
-        }
-        else {
-            debouncedHandleResetScroll();
-        }
-    }, [cancelResetScroll, debouncedHandleResetScroll, onNextImage, onPrevImage]);
-    useEffect(() => {
-        handleResetScroll();
-    }, [onPrevImage, onNextImage, handleResetScroll]);
-    const scrolled = useRef(false);
-    const containerRef = useRef(null);
-    useEffect(() => {
-        handleResetScroll();
-        cancelResetScroll();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        debouncedHandleScrollEnd();
+    }, [debouncedHandleScrollEnd, onNextImage, onPrevImage]);
+    const handleWheel = useCallback(() => {
+        wheeling.current = true;
+        debouncedHandleScrollEnd();
+    }, [debouncedHandleScrollEnd]);
+    const handleTouchStart = useCallback(() => {
+        touching.current = true;
+    }, []);
+    const handleTouchEnd = useCallback((evt) => {
+        touching.current = evt.touches.length > 0;
+        if (!touching.current)
+            handleResetScroll();
     }, [handleResetScroll]);
-    return { containerRef, handleScroll, handleTouchEnd: handleResetScroll };
+    // another image, or the swipe room changed: centre the pane, unless the touch or wheel
+    // swipe that switched goes on (the pane is centred when it is over)
+    useEffect(() => {
+        if (scrolled.current && (touching.current || wheeling.current))
+            return;
+        handleResetScroll();
+    }, [image, onPrevImage, onNextImage, handleResetScroll]);
+    return {
+        containerRef,
+        handleScroll,
+        handleWheel,
+        handleTouchStart,
+        handleTouchEnd,
+    };
 };
+/**
+ * An image with an optional full-screen preview (see onClick) and Previous and Next buttons
+ * (see onPrevImage and onNextImage). A Previous or Next button that goes away while it has
+ * the keyboard focus, as Next does at the last image and Previous at the first, hands the
+ * focus to the other one; with neither left, to the button that opens the full-screen
+ * preview, or in the full-screen preview to Close.
+ */
 const ImageBox = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcImageBox" });
     const { t } = useCCTranslations();
     const { image, width, height, onClick, onFilesDropped, onNextImage, onPrevImage, disableBackground, disableRotation, fileName, imageDots, className, classes, } = props;
     const src = useObjectUrl(image);
+    const openButtonRef = useRef(null);
+    const closeButtonRef = useRef(null);
+    // Previous (position 0) and Next (1) of the box and of the full-screen preview, each pair
+    // handled as a list of two buttons: the one that goes away with the focus hands it to the
+    // other one, and once neither is left to the open button or Close
+    const getBoxNavButtonRef = useFileActionButtonFocus(openButtonRef);
+    const getFullScreenNavButtonRef = useFileActionButtonFocus(closeButtonRef);
     const { handleDragOver, handleDrop, dragging } = useDropZone(onFilesDropped);
     const [dialogOpen, setDialogOpen] = useState(false);
     const openDialog = useCallback(() => {
@@ -317,8 +360,8 @@ const ImageBox = (inProps) => {
         if (onNextImage)
             onNextImage();
     }, [onNextImage]);
-    const { containerRef: containerRefImage, handleScroll: handleScrollImage, handleTouchEnd: handleTouchEndImage, } = useScrollSwipe(props);
-    const { containerRef: containerRefFS, handleScroll: handleScrollFS, handleTouchEnd: handleTouchEndFS, } = useScrollSwipe(props);
+    const { containerRef: containerRefImage, handleScroll: handleScrollImage, handleWheel: handleWheelImage, handleTouchStart: handleTouchStartImage, handleTouchEnd: handleTouchEndImage, } = useScrollSwipe(props);
+    const { containerRef: containerRefFS, handleScroll: handleScrollFS, handleWheel: handleWheelFS, handleTouchStart: handleTouchStartFS, handleTouchEnd: handleTouchEndFS, } = useScrollSwipe(props);
     const { imgRef: zoomImgRef, containerRef: zoomContainerRef, containerProps: zoomContainerProps, rotateLeft, rotateRight, zoomIn, zoomOut, resetZoom, zoomed, handleKeyDown: handleZoomKeyDown, } = useImageZoomPan(dialogOpen, src);
     const boxImage = (_jsx(Tooltip, { title: fileName ?? "", disableTouchListener: !fileName, disableHoverListener: !fileName, disableFocusListener: !fileName, children: _jsx(StyledImage, { src: src, alt: "", ownerState: {
                 swipeLeft: !!onPrevImage,
@@ -329,7 +372,7 @@ const ImageBox = (inProps) => {
                     clickable: !!onClick,
                     dragging,
                     background: !disableBackground,
-                }, className: combineClassNames([className, classes?.root]), children: [_jsx(SwipeListener, { className: classes?.swipeListener, onScroll: handleScrollImage, ref: containerRefImage, onTouchEnd: handleTouchEndImage, children: onClick === undefined ? (_jsx(OpenButton, { "aria-label": fileName
+                }, className: combineClassNames([className, classes?.root]), children: [_jsx(SwipeListener, { className: classes?.swipeListener, onScroll: handleScrollImage, ref: containerRefImage, onWheel: handleWheelImage, onTouchStart: handleTouchStartImage, onTouchEnd: handleTouchEndImage, onTouchCancel: handleTouchEndImage, children: onClick === undefined ? (_jsx(OpenButton, { ref: openButtonRef, "aria-label": fileName
                                 ? t("standalone.file-upload.multi-image.open-full-screen", {
                                     NAME: fileName,
                                 })
@@ -337,14 +380,14 @@ const ImageBox = (inProps) => {
                                 onPrevImage && openButtonClasses.swipeLeft,
                                 onNextImage && openButtonClasses.swipeRight,
                                 classes?.openButton,
-                            ]), children: boxImage })) : (boxImage) }), onPrevImage && (_jsx(PrevButton, { onClick: handlePrevImage, className: classes?.prevBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.prev-image"), children: _jsx(PrevIcon, {}) })), onNextImage && (_jsx(NextButton, { onClick: handleNextImage, className: classes?.nextBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.next-image"), children: _jsx(NextIcon, {}) }))] }), !onClick && (_jsx(StyledDialog, { open: dialogOpen, fullScreen: true, onClose: closeDialog, onKeyDown: handleZoomKeyDown, children: _jsx(DialogContent, { children: _jsxs(FullScreenImageWrapper, { className: classes?.fullScreenImageWrapper, children: [_jsx(SwipeListener, { className: classes?.swipeListener, onScroll: handleScrollFS, ref: containerRefFS, onTouchEnd: handleTouchEndFS, children: _jsx(FullScreenZoomContainer, { ref: zoomContainerRef, ...zoomContainerProps, className: combineClassNames([
+                            ]), children: boxImage })) : (boxImage) }), onPrevImage && (_jsx(PrevButton, { ref: getBoxNavButtonRef(0), onClick: handlePrevImage, className: classes?.prevBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.prev-image"), children: _jsx(PrevIcon, {}) })), onNextImage && (_jsx(NextButton, { ref: getBoxNavButtonRef(1), onClick: handleNextImage, className: classes?.nextBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.next-image"), children: _jsx(NextIcon, {}) }))] }), !onClick && (_jsx(StyledDialog, { open: dialogOpen, fullScreen: true, onClose: closeDialog, onKeyDown: handleZoomKeyDown, children: _jsx(DialogContent, { children: _jsxs(FullScreenImageWrapper, { className: classes?.fullScreenImageWrapper, children: [_jsx(SwipeListener, { className: classes?.swipeListener, onScroll: handleScrollFS, ref: containerRefFS, onWheel: handleWheelFS, onTouchStart: handleTouchStartFS, onTouchEnd: handleTouchEndFS, onTouchCancel: handleTouchEndFS, children: _jsx(FullScreenZoomContainer, { ref: zoomContainerRef, ...zoomContainerProps, className: combineClassNames([
                                         classes?.fullScreenZoomContainer,
                                         zoomed && zoomContainerClasses.zoomed,
                                     ]), children: _jsx(StyledImage, { ref: zoomImgRef, src: src, alt: "", draggable: false, ownerState: {
                                             swipeLeft: !!onPrevImage,
                                             swipeRight: !!onNextImage,
                                             imageDots: !imageDots,
-                                        }, className: classes?.image }) }) }), _jsx(RemoveButton, { onClick: closeDialog, className: classes?.removeBtn, size: "large", "aria-label": t("standalone.file-upload.close"), children: _jsx(CloseIcon, {}) }), _jsxs(FullScreenToolbar, { className: classes?.fullScreenToolbar, children: [!disableRotation && (_jsxs(FullScreenRotateButtons, { className: classes?.fullScreenRotateButtons, children: [_jsx(RotateLeftButton, { onClick: rotateLeft, className: classes?.rotateLeftBtn, size: "large", "aria-label": t("standalone.file-upload.rotate-left"), children: _jsx(RotateLeftIcon, {}) }), _jsx(RotateRightButton, { onClick: rotateRight, className: classes?.rotateRightBtn, size: "large", "aria-label": t("standalone.file-upload.rotate-right"), children: _jsx(RotateRightIcon, {}) })] })), _jsxs(FullScreenZoomButtons, { className: classes?.fullScreenZoomButtons, children: [_jsx(ZoomInButton, { onClick: zoomIn, className: classes?.zoomInBtn, size: "large", "aria-label": t("standalone.file-upload.zoom-in"), children: _jsx(ZoomInIcon, {}) }), _jsx(ZoomOutButton, { onClick: zoomOut, className: classes?.zoomOutBtn, size: "large", "aria-label": t("standalone.file-upload.zoom-out"), children: _jsx(ZoomOutIcon, {}) }), _jsx(ResetZoomButton, { onClick: resetZoom, className: classes?.resetZoomBtn, size: "large", "aria-label": t("standalone.file-upload.reset-zoom"), children: _jsx(ResetZoomIcon, {}) })] })] }), onPrevImage && (_jsx(PrevButton, { onClick: handlePrevImage, className: classes?.prevBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.prev-image"), children: _jsx(PrevIcon, {}) })), onNextImage && (_jsx(NextButton, { onClick: handleNextImage, className: classes?.nextBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.next-image"), children: _jsx(NextIcon, {}) })), imageDots && (_jsx(ImageDotsWrapper, { className: classes?.imageDotsWrapper, children: _jsx(StyledImageDots, { ...imageDots, className: combineClassNames([
+                                        }, className: classes?.image }) }) }), _jsx(RemoveButton, { ref: closeButtonRef, onClick: closeDialog, className: classes?.removeBtn, size: "large", "aria-label": t("standalone.file-upload.close"), children: _jsx(CloseIcon, {}) }), _jsxs(FullScreenToolbar, { className: classes?.fullScreenToolbar, children: [!disableRotation && (_jsxs(FullScreenRotateButtons, { className: classes?.fullScreenRotateButtons, children: [_jsx(RotateLeftButton, { onClick: rotateLeft, className: classes?.rotateLeftBtn, size: "large", "aria-label": t("standalone.file-upload.rotate-left"), children: _jsx(RotateLeftIcon, {}) }), _jsx(RotateRightButton, { onClick: rotateRight, className: classes?.rotateRightBtn, size: "large", "aria-label": t("standalone.file-upload.rotate-right"), children: _jsx(RotateRightIcon, {}) })] })), _jsxs(FullScreenZoomButtons, { className: classes?.fullScreenZoomButtons, children: [_jsx(ZoomInButton, { onClick: zoomIn, className: classes?.zoomInBtn, size: "large", "aria-label": t("standalone.file-upload.zoom-in"), children: _jsx(ZoomInIcon, {}) }), _jsx(ZoomOutButton, { onClick: zoomOut, className: classes?.zoomOutBtn, size: "large", "aria-label": t("standalone.file-upload.zoom-out"), children: _jsx(ZoomOutIcon, {}) }), _jsx(ResetZoomButton, { onClick: resetZoom, className: classes?.resetZoomBtn, size: "large", "aria-label": t("standalone.file-upload.reset-zoom"), children: _jsx(ResetZoomIcon, {}) })] })] }), onPrevImage && (_jsx(PrevButton, { ref: getFullScreenNavButtonRef(0), onClick: handlePrevImage, className: classes?.prevBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.prev-image"), children: _jsx(PrevIcon, {}) })), onNextImage && (_jsx(NextButton, { ref: getFullScreenNavButtonRef(1), onClick: handleNextImage, className: classes?.nextBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.next-image"), children: _jsx(NextIcon, {}) })), imageDots && (_jsx(ImageDotsWrapper, { className: classes?.imageDotsWrapper, children: _jsx(StyledImageDots, { ...imageDots, className: combineClassNames([
                                         classes?.imageDots,
                                         imageDots.className,
                                     ]) }) }))] }) }) }))] }));

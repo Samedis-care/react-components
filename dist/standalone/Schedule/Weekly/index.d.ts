@@ -13,14 +13,20 @@ export interface WeekViewProps {
      */
     loadData: (weekOffset: number, filter: Record<string, string | boolean>) => IDayData[][] | Promise<IDayData[][]>;
     /**
-     * Optional filter
+     * Optional filters by name. The first renders left of the week navigation,
+     * the second on the right, after the inline action. With more than two
+     * filters or more than one action, all filters but the first are in the
+     * settings popup behind the gear button ("Filter settings"): a dialog that
+     * takes the focus on its first control, keeps Tab and Shift+Tab inside,
+     * and closes on Escape or a click outside, which puts the focus back on
+     * the gear.
      */
     filters?: Record<string, ScheduleFilterDefinition>;
     /**
      * Buttons in the header. With at most one action and at most two filters,
      * the action renders inline on the right; otherwise all actions are listed,
-     * in order, in the settings menu (gear button), after the filters it holds.
-     * Default: no actions.
+     * in order, in the settings popup (see `filters`), after the filters it
+     * holds. Default: no actions.
      */
     actions?: ScheduleAction[];
     /**
@@ -32,6 +38,6 @@ export interface WeekViewProps {
      */
     classes?: Partial<Record<WeekViewClassKey, string>>;
 }
-export type WeekViewClassKey = "root" | "todayBtn" | "loadWrapper" | "filterWrapper" | "week" | "picker";
+export type WeekViewClassKey = "root" | "todayBtn" | "loadWrapper" | "filterWrapper" | "week";
 declare const _default: React.MemoExoticComponent<(inProps: WeekViewProps) => React.JSX.Element>;
 export default _default;
