@@ -20,6 +20,7 @@ One file per change, so this never grows into a single unreadable log.
 
 | Date       | Change                                                                                                                         | Kind     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 2026-11-30 | [HowToBox's labels is required and takes no undefined or null](2026-11-30-how-to-box-labels-required.md) | type |
 | 2026-11-27 | [BackendDataGrid: any rejected delete is a failure, and its reason always arrives as an Error](2026-11-27-data-grid-delete-any-rejection-is-a-failure.md) | behavior |
 | 2026-11-27 | [InfoBox takes any HTML attribute, `sx` and `ref` for its root](2026-11-27-info-box-html-attributes.md) | behavior, type |
 | 2026-11-27 | [An open InfoBox's message is a region named by its heading](2026-11-27-info-box-region-named-by-heading.md) | behavior |

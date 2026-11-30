@@ -80,9 +80,9 @@ export const DefaultTitle: Story = {
 };
 
 export const NoLabels: Story = {
-	// labels is undefined — component renders nothing
+	// no entries (an empty array) — component renders nothing
 	args: {
-		labels: undefined,
+		labels: [],
 	},
 };
 

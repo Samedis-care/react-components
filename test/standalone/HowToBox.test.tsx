@@ -83,6 +83,7 @@ const renderParent = (counted: Theme, child: () => React.ReactNode) => {
 
 describe("HowToBox", () => {
 	it("renders nothing when labels is undefined", () => {
+		// @ts-expect-error labels takes no undefined; a caller without types still gets no box
 		const { container } = renderHowToBox(<HowToBox labels={undefined} />);
 		expect(container.firstChild).toBeNull();
 	});
@@ -660,13 +661,19 @@ describe("HowToBox", () => {
 			).toHaveAttribute("href", "/template.xlsx");
 		});
 
-		it("[ISSUE-3463-ITEM-13] takes labels as an optional prop: without it the box renders nothing, as for undefined", () => {
-			const { container, rerender } = renderHowToBox(
-				<HowToBox titleLabel="Steps" labels={["x"]} />,
-			);
-			expect(fieldsetOf(container)).toBeInTheDocument();
-			rerender(withTheme(<HowToBox titleLabel="Steps" />));
-			expect(container).toBeEmptyDOMElement();
+		it("[ISSUE-3463-ITEM-13] requires labels, which takes no undefined or null (checked by tsc -p tsconfig-test.json)", () => {
+			const boxes = [
+				// @ts-expect-error labels is required: a caller without entries leaves the box out
+				<HowToBox key="omitted" titleLabel="Steps" />,
+				// @ts-expect-error labels takes no undefined
+				<HowToBox key="undefined" labels={undefined} />,
+				// @ts-expect-error labels takes no null
+				<HowToBox key="null" labels={null} />,
+				<HowToBox key="array" labels={["one", "two"]} />,
+				<HowToBox key="single" labels="one" />,
+				<HowToBox key="node" labels={<span>one</span>} />,
+			];
+			for (const box of boxes) expect(box.type).toBe(HowToBox);
 		});
 
 		it("[ISSUE-3463-ITEM-13] splits only an array into entries, also a readonly one: another iterable, such as a Set, is one entry", () => {

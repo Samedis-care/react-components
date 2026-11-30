@@ -48,6 +48,10 @@ export interface HowToBoxProps extends GroupBoxHTMLProps {
 	 * iterable, such as a `Set`, is a single item in which its values run
 	 * together, so spread it into an array (`[...steps]`) first.
 	 *
+	 * Required, and neither `undefined` nor `null`: a caller that may have no
+	 * entries renders the box conditionally
+	 * (`{steps && <HowToBox labels={steps} />}`).
+	 *
 	 * Entries that React renders as nothing (`undefined`, `null`, `""`, `false`
 	 * and `true`) are skipped, so a conditional step (`[a, isAdmin && b, c]`)
 	 * or an empty string in a translated array leaves no empty bullet. `0` is
@@ -55,8 +59,7 @@ export interface HowToBoxProps extends GroupBoxHTMLProps {
 	 * entry, even if its component renders nothing.
 	 *
 	 * Without entries the box renders nothing, not even its frame and title:
-	 * an omitted `labels`, a skipped value, an empty array and an array of
-	 * skipped values hide it.
+	 * a skipped value, an empty array and an array of skipped values hide it.
 	 *
 	 * A line break `"\n"` in an entry starts a new line inside the same item,
 	 * which is the only way to break a line in a translated string. Other runs
@@ -77,7 +80,7 @@ export interface HowToBoxProps extends GroupBoxHTMLProps {
 	 * an array with one entry left after skipping) shows without a bullet or
 	 * number and without the list's indent; it is still a list of one item.
 	 */
-	labels?: readonly React.ReactNode[] | React.ReactNode;
+	labels: readonly React.ReactNode[] | NonNullable<React.ReactNode>;
 	/**
 	 * Numbers the entries, as the steps of a procedure: the list is an `<ol>`
 	 * numbered 1., 2., 3., so a step can be referred to by its number.
