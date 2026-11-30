@@ -1138,6 +1138,12 @@ const turnOf = (el: Element, until: Element) => {
 	return Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI);
 };
 
+/** the center of a rect, from the top left corner of another (its header) */
+const centerIn = (rect: DOMRect, outer: DOMRect) => ({
+	x: rect.left + rect.width / 2 - outer.left,
+	y: rect.top + rect.height / 2 - outer.top,
+});
+
 /** the chevron of a toggle header: its second icon, after the status icon */
 const chevronOf = (header: HTMLElement) => {
 	const chevron = header.querySelectorAll("svg")[1];
@@ -1151,7 +1157,7 @@ export const Issue3464Item14ToggleShowsChevron: Story = {
 		docs: {
 			description: {
 				story:
-					"ISSUE-3464-ITEM-14: a box the user can toggle (top two) shows the chevron of MUI's Accordion at its header's end, in the heading's color. It points down while the box is closed and up while it is open. A long heading wraps 8px before it. A forced box (`alwaysExpanded`, bottom) has nothing to toggle and shows none.",
+					"ISSUE-3464-ITEM-14: a box the user can toggle (top two) shows the chevron of MUI's Accordion at its header's end, in the heading's color. It points down while the box is closed and turns in place to point up while it is open: the same spot at the header's end, on the heading's line. A long heading wraps 8px before it. A forced box (`alwaysExpanded`, bottom) has nothing to toggle and shows none.",
 			},
 		},
 	},
@@ -1188,6 +1194,15 @@ export const Issue3464Item14ToggleShowsChevron: Story = {
 		await expect([rect.width, rect.height]).toEqual([24, 24]);
 		await expect(box.right - rect.right).toBe(16);
 		await expect(rect.top - box.top).toBe(box.bottom - rect.bottom);
+		// on the heading's line: the same vertical center
+		const closed = centerIn(rect, box);
+		const heading = elementOf(
+			toggle.querySelector("[class*=CcInfoBox-heading]"),
+		);
+		await expect(closed.y).toBeCloseTo(
+			centerIn(heading.getBoundingClientRect(), box).y,
+			1,
+		);
 		// the heading's color, which contrasts with the status color
 		await expect(getComputedStyle(chevron).color).toBe(WHITE);
 		await expect(getComputedStyle(toggle).color).toBe(WHITE);
@@ -1197,6 +1212,14 @@ export const Issue3464Item14ToggleShowsChevron: Story = {
 		await expect(toggle).toHaveAttribute("aria-expanded", "true");
 		await transitionsDone(toggle);
 		await expect(turnOf(chevron, toggle)).toBe(180);
+		// it turns in place: the same center as while closed, so it stays 16px
+		// inside the header's end and on the heading's line
+		const openBox = toggle.getBoundingClientRect();
+		const openRect = chevron.getBoundingClientRect();
+		const open = centerIn(openRect, openBox);
+		await expect(open.x).toBeCloseTo(closed.x, 1);
+		await expect(open.y).toBeCloseTo(closed.y, 1);
+		await expect(openBox.right - openRect.right).toBeCloseTo(16, 1);
 		// a long heading wraps before the chevron, 8px away from it, also a
 		// word that fills the line (it breaks anywhere)
 		const wrapping = canvas.getByRole("button", { name: /SN-4711/ });
@@ -1207,11 +1230,17 @@ export const Issue3464Item14ToggleShowsChevron: Story = {
 		await expect(
 			chevronOf(wrapping).getBoundingClientRect().left - text.right,
 		).toBeGreaterThanOrEqual(8);
-		// a forced box: the status icon only
+		// a forced box: the status icon only, its heading on the same line as
+		// the toggle's
+		const forced = canvas.getByRole("heading", { name: "Success: Saved" });
+		await expect(forced.querySelectorAll("svg")).toHaveLength(1);
 		await expect(
-			canvas
-				.getByRole("heading", { name: "Success: Saved" })
-				.querySelectorAll("svg"),
-		).toHaveLength(1);
+			centerIn(
+				elementOf(
+					forced.querySelector("[class*=CcInfoBox-heading]"),
+				).getBoundingClientRect(),
+				elementOf(forced.firstElementChild).getBoundingClientRect(),
+			).y,
+		).toBeCloseTo(closed.y, 1);
 	},
 };

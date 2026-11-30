@@ -123,9 +123,14 @@ const AccordionSummaryStyled = styled(AccordionSummary, {
 	},
 	// MUI's wrapper around the chevron, which turns it while the box is open,
 	// draws it in the heading's color, which contrasts with the status color,
-	// where MUI's `palette.action.active` would be a grey on it
+	// where MUI's `palette.action.active` would be a grey on it. Its margin
+	// keeps the chevron 8px after the heading: a margin lies outside the box
+	// that turns, so the chevron turns in place. A margin inside the wrapper
+	// would turn with it, to the chevron's right, and move the open box's
+	// chevron 8px towards the heading.
 	[`& .${accordionSummaryClasses.expandIconWrapper}`]: {
 		color: "inherit",
+		marginLeft: theme.spacing(1),
 	},
 	// A keyboard-focused header keeps its status color, where MUI's
 	// AccordionSummary would replace the background with
@@ -211,15 +216,13 @@ const StatusName = styled("span", {
 })(visuallyHidden);
 
 /**
- * The chevron at the end of the toggle (`expandIcon`), 8px after the heading.
- * It sits in MUI's `expandIconWrapper`, which turns it while the box is open.
+ * The chevron at the end of the toggle (`expandIcon`). It sits in MUI's
+ * `expandIconWrapper`, which turns it while the box is open and keeps it 8px
+ * after the heading (see the toggle).
  */
-const ExpandIcon = styled("span", { name: "CcInfoBox", slot: "expandIcon" })(
-	({ theme }) => ({
-		display: "flex",
-		marginLeft: theme.spacing(1),
-	}),
-);
+const ExpandIcon = styled("span", { name: "CcInfoBox", slot: "expandIcon" })({
+	display: "flex",
+});
 
 const SpanIconButton = styled("span", {
 	name: "CcInfoBox",
@@ -273,10 +276,13 @@ const DetailsText = styled("div", { name: "CcInfoBox", slot: "detailsText" })(
  *   wider than the header breaks inside it
  * - `statusName`: the visually hidden status name read before the heading
  * - `expandIcon`: the `<span>` around the chevron (`expandIcon`) at the end of
- *   the toggle, 8px after the heading, in the heading's color. It is in MUI's
- *   `MuiAccordionSummary-expandIconWrapper`, which turns it by 180° while the
- *   box is open. A forced box (`alwaysExpanded`) and `expandIcon={null}`
- *   have none.
+ *   the toggle, in the heading's color. It is in MUI's
+ *   `MuiAccordionSummary-expandIconWrapper`, which turns it by 180° in place
+ *   while the box is open, and whose margin keeps it 8px after the heading.
+ *   A margin set on this slot turns with it (it is on the chevron's right
+ *   while the box is open); set the gap on the wrapper instead, e.g.
+ *   `summary: { "& .MuiAccordionSummary-expandIconWrapper": { marginLeft } }`.
+ *   A forced box (`alwaysExpanded`) and `expandIcon={null}` have none.
  * - `details`: the bordered message panel (`AccordionDetails`). It sets
  *   `white-space: pre-line` and `overflow-wrap: anywhere`, which the message
  *   inherits

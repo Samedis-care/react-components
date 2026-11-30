@@ -8,8 +8,8 @@
 
 - The header of a box the user can toggle (`alwaysExpanded` not `true`) shows the chevron of
   MUI's Accordion (`ExpandMore`) at its end, 8px after the heading, in the heading's color. It
-  points down while the box is closed and turns to point up while it is open, with MUI's
-  Accordion transition. It is hidden from assistive technology, which reads the header's
+  points down while the box is closed and turns in place to point up while it is open, with
+  MUI's Accordion transition. It is hidden from assistive technology, which reads the header's
   `aria-expanded`. A forced box (`alwaysExpanded`) shows none.
 - The heading of a box the user can toggle is 32px narrower (the chevron and its gap), so a
   long heading can wrap one word earlier.
