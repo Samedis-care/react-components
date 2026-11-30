@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import React, { useCallback, useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import useInputCursorFix from "../../src/utils/useInputCursorFix";
+import type { InputCursorFixHook } from "../../src/utils/useInputCursorFix";
+import type * as PackageRoot from "../../src";
 
 afterEach(cleanup);
 
@@ -64,5 +66,18 @@ describe("useInputCursorFix", () => {
 		expect(input).toHaveValue("ABC DEF");
 		expect(input.selectionStart).toBe(2);
 		expect(input.selectionEnd).toBe(2);
+	});
+});
+
+describe("useInputCursorFix: package root", () => {
+	it("[TOOLING-MODEL-TYPES-ROOT-EXPORTS-2] exports the type of its result, InputCursorFixHook, from the package root", () => {
+		// checked by tsc (tsconfig-test.json), not at runtime
+		expectTypeOf<PackageRoot.InputCursorFixHook>().toEqualTypeOf<InputCursorFixHook>();
+		expectTypeOf<typeof PackageRoot.useInputCursorFix>().toEqualTypeOf<
+			typeof useInputCursorFix
+		>();
+		expectTypeOf<
+			ReturnType<typeof PackageRoot.useInputCursorFix>
+		>().toEqualTypeOf<PackageRoot.InputCursorFixHook>();
 	});
 });
