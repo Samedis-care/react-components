@@ -118,10 +118,14 @@ export interface CrudMultiImageProps extends Omit<
 	 * Called with the new primary image's id, which the owner stores, e.g. with the parent
 	 * record
 	 * @remarks Called when the user makes an image primary or drops images on the page
-	 *          preview, when the primary is not listed (with the first image, or null when
-	 *          there is none), and with null when a change removed the primary image. With
-	 *          a LazyConnector, a new image's id is client-side, also after the queue was
-	 *          written: `LazyConnector.mapId` gives the server's.
+	 *          preview, when the primary is null or not listed (with the first image, or null
+	 *          when there is none: the repair of a reference whose image is gone, see
+	 *          MultiImageProps.primary), and with null when a change removed the primary
+	 *          image. An image dropped on the page preview is reported under its temporary
+	 *          id (`MultiImageNewIdPrefix`) first, and again under the id it was created with
+	 *          once it is, or as null when its upload was refused. With a LazyConnector, a new
+	 *          image's id is client-side, also after the queue was written:
+	 *          `LazyConnector.mapId` gives the server's.
 	 */
 	onPrimaryChange?: MultiImageProps["onPrimaryChange"];
 }
@@ -242,6 +246,9 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 		imagesRef.current = next;
 		setImages(next);
 	}, []);
+	// The id each image the user added was created with, by its temporary id (null: its
+	// upload was refused), for a primary that names an added image by its temporary id
+	const createdIds = useRef(new Map<string, string | null>());
 	const pendingChange = useRef<Promise<unknown>>(Promise.resolve());
 	// the changes handed in that have not settled yet: while there are any, the field is
 	// busy
@@ -342,6 +349,9 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 			});
 
 			const deletedIds = removedIds.filter((id) => !refusedIds.includes(id));
+			added.forEach((img) =>
+				createdIds.current.set(img.id, written.get(img)?.id ?? null),
+			);
 			commitImages([
 				// a refused replacement keeps the image it was to replace
 				...latest
@@ -499,6 +509,17 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 		if ((connector && loading) || loadError) return;
 		onChangeRef.current?.(name, images);
 	}, [connector, images, loadError, loading, name]);
+
+	// An image dropped on the page preview is made primary under its temporary id, which
+	// this control never lists. Once the owner passes that primary and the image's write is
+	// done, in either order, the owner gets the id the image was created with, or null when
+	// its upload was refused.
+	const onPrimaryChangeRef = useRef(onPrimaryChange);
+	onPrimaryChangeRef.current = onPrimaryChange;
+	useEffect(() => {
+		if (primary === null || !createdIds.current.has(primary)) return;
+		onPrimaryChangeRef.current?.(name, createdIds.current.get(primary) ?? null);
+	}, [images, name, primary]);
 
 	if ((connector && loading) || loadError || !shownAdditional)
 		return (

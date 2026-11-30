@@ -324,6 +324,19 @@ const dropOn = (entry: HTMLElement, files: File[]) =>
 		await tick();
 		await tick();
 	});
+/** Drops files on the page preview, which adds them and makes the first one primary */
+const dropOnPage = (container: HTMLElement, files: File[]) =>
+	act(async () => {
+		const target = container.querySelector<HTMLElement>(
+			'[class*="CcMultiImage-root"] [class*="CcImageBox-root"]',
+		)!;
+		fireEvent(
+			target,
+			createEvent.drop(target, { dataTransfer: { files: fileList(files) } }),
+		);
+		await tick();
+		await tick();
+	});
 // Remove is named after its image too, so it is found by its label
 const removeEntry = (dialog: HTMLElement, index: number) =>
 	act(async () => {
@@ -765,6 +778,139 @@ describe("CrudMultiImage: bugs", () => {
 
 		// which image is shown as primary then is ISSUE-3491-ITEM-40
 		expect(log.reported[before]).toBe(null);
+	});
+
+	it("[ISSUE-3491-ITEM-6] images loaded without a primary make the first one primary once they are loaded, which repairs a reference to a deleted image", async () => {
+		const backend = new Backend(OWN);
+		const loading = gate();
+		backend.indexGate = loading.promise;
+		const { container, log } = renderOwner({
+			connector: backend,
+			initialPrimary: null,
+		});
+		await settle();
+		expect(log.reported).toEqual([]);
+
+		await act(async () => {
+			loading.release();
+			await tick();
+		});
+		await ready(container);
+		await settle();
+
+		expect(log.reported).toEqual(["1"]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] the first image added to an empty field becomes primary under the id it was created with", async () => {
+		usePassThroughImages();
+		const backend = new Backend([]);
+		const { container, log } = renderOwner({
+			connector: backend,
+			initialPrimary: null,
+		});
+		await ready(container);
+
+		await pick(container, [png("c.png")]);
+		await waitFor(() => expect(backend.creates).toHaveLength(1));
+		await settle();
+
+		expect(log.reported).toEqual(["1"]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] an image dropped on the page preview stays primary, under the id it was created with", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const { container, log } = renderOwner({
+			connector: backend,
+			initialPrimary: "2",
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png")]);
+		await waitFor(() => expect(backend.creates).toHaveLength(1));
+		await settle();
+
+		expect(log.reported).toEqual([
+			expect.stringMatching(/^MultiImage-New-/),
+			"3",
+		]);
+		expect(log.current).toBe("3");
+	});
+
+	it("[ISSUE-3491-ITEM-6] an image dropped on the page preview stays primary while its upload runs, and then under the id it was created with", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const uploading = gate();
+		backend.createGates.push(uploading.promise);
+		const { container, log } = renderOwner({
+			connector: backend,
+			initialPrimary: "2",
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png")]);
+		await settle();
+		const droppedId = log.current!;
+		expect(droppedId).toMatch(/^MultiImage-New-/);
+
+		await act(async () => {
+			uploading.release();
+			await tick();
+		});
+		await waitFor(() => expect(backend.creates).toHaveLength(1));
+		await settle();
+
+		expect(log.reported).toEqual([droppedId, "3"]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] an image dropped on the page preview of a LazyConnector field is primary under its queued id, which the queue maps to the stored one", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const lazy = new LazyConnector(backend as unknown as ApiConnector, false);
+		const { container, log } = renderOwner({
+			connector: lazy,
+			initialPrimary: "2",
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png")]);
+		await waitFor(() => expect(lazy.isQueueEmpty()).toBe(false));
+		await settle();
+		const queuedId = log.current!;
+		expect(log.reported).toEqual([
+			expect.stringMatching(/^MultiImage-New-/),
+			expect.stringMatching(/^fake-id-/),
+		]);
+
+		await act(async () => {
+			await lazy.workQueue();
+		});
+
+		expect(lazy.mapId(queuedId)).toBe("3");
+	});
+
+	it("[ISSUE-3491-ITEM-6] an image dropped on the page preview whose upload is refused is reported as null, which the first image then replaces", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		backend.rejectCreates.add("c.png");
+		const { container, log } = renderOwner({
+			connector: backend,
+			initialPrimary: "2",
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png")]);
+		await waitFor(() =>
+			expect(screen.getByTestId("error")).toBeInTheDocument(),
+		);
+		await settle();
+
+		expect(log.reported).toEqual([
+			expect.stringMatching(/^MultiImage-New-/),
+			null,
+			"1",
+		]);
+		expect(log.current).toBe("1");
 	});
 
 	it("[ISSUE-3511-ITEM-13] two removals in a row both leave the list", async () => {

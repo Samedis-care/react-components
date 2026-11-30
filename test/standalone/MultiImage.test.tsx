@@ -164,6 +164,11 @@ const mk = (id: string, name = `${id}.png`): MultiImageImage => ({
 	name,
 });
 const png = (name: string) => new File([name], name, { type: "image/png" });
+// ImageDialogEntry reads a dropped list with files.item(0)
+const fileList = (files: File[]) =>
+	Object.assign([...files], {
+		item: (i: number) => files[i] ?? null,
+	}) as unknown as FileList;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const flush = () => act(tick);
 const deferred = <T,>() => {
@@ -179,6 +184,13 @@ const ids = (list: MultiImageImage[]) => list.map((img) => img.id);
 
 const fileInput = (container: HTMLElement) =>
 	container.querySelector<HTMLInputElement>('input[type="file"]')!;
+// the image the page shows (the first ImageBox inside the field's frame)
+const pageImg = (container: HTMLElement) =>
+	container.querySelector<HTMLImageElement>(
+		'[class*="CcMultiImage-root"] img',
+	)!;
+const boxOf = (img: Element) =>
+	img.closest<HTMLElement>('[class*="CcImageBox-root"]')!;
 const entries = (dialog: HTMLElement) =>
 	Array.from(
 		dialog.querySelectorAll<HTMLElement>('[class*="CcImageDialogEntry-root"]'),
@@ -195,6 +207,17 @@ const openEdit = () => {
 		screen.getByText(t("standalone.file-upload.multi-image.edit")),
 	);
 	return screen.getByRole("dialog");
+};
+const drop = async (target: HTMLElement, files: File[]) => {
+	let evt!: Event;
+	await act(async () => {
+		evt = createEvent.drop(target, {
+			dataTransfer: { files: fileList(files) },
+		});
+		fireEvent(target, evt);
+		await tick();
+	});
+	return evt;
 };
 
 const renderPlain = (props: Partial<MultiImageProps>, activeTheme?: Theme) => {
@@ -563,5 +586,120 @@ describe("MultiImage — replacing an image", () => {
 			await tick();
 		});
 		expect(log.changes).toHaveLength(1);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// The primary image
+// ---------------------------------------------------------------------------
+
+describe("MultiImage — primary image", () => {
+	it.each([
+		{ primary: null, images: [mk("a"), mk("b")], reported: "a" },
+		{ primary: "gone", images: [mk("a"), mk("b")], reported: "a" },
+		{ primary: "gone", images: [], reported: null },
+	])(
+		"[ISSUE-3491-ITEM-6] primary $primary with $images.length images is reported as $reported on mount, which repairs a reference to a deleted image",
+		({ primary, images, reported }) => {
+			const onPrimaryChange = vi.fn();
+			renderPlain({ name: "photos", images, primary, onPrimaryChange });
+			expect(onPrimaryChange.mock.calls).toEqual([["photos", reported]]);
+		},
+	);
+
+	it("[ISSUE-3491-ITEM-6] a primary whose image the owner stops listing is reported as the first image", () => {
+		const onPrimaryChange = vi.fn();
+		const { container, update } = renderPlain({
+			images: [mk("a"), mk("b")],
+			primary: "a",
+			onPrimaryChange,
+		});
+		expect(onPrimaryChange).not.toHaveBeenCalled();
+		// e.g. the image was deleted elsewhere and the images were loaded again
+		update({ images: [mk("b")] });
+		expect(pageImg(container)).toHaveAttribute("src", "b.png");
+		expect(onPrimaryChange.mock.calls).toEqual([[undefined, "b"]]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] an empty field does not report null on mount or on later renders", () => {
+		const calls: (string | null)[] = [];
+		const ui = (label: string) => (
+			<ThemeProvider theme={theme}>
+				<MultiImage
+					label={label}
+					uploadImage={UPLOAD}
+					captureImage={CAPTURE}
+					images={[]}
+					primary={null}
+					onPrimaryChange={(_name, id) => calls.push(id)}
+				/>
+			</ThemeProvider>
+		);
+		const { rerender } = render(ui("one"));
+		rerender(ui("two"));
+		rerender(ui("three"));
+		expect(calls).toEqual([]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] the first image is reported once, not again on renders that only pass a new handler", () => {
+		const calls: (string | null)[] = [];
+		const images = [mk("a"), mk("b")];
+		// an owner that does not store what is reported, with an inline handler
+		const ui = (label: string) => (
+			<ThemeProvider theme={theme}>
+				<MultiImage
+					label={label}
+					uploadImage={UPLOAD}
+					captureImage={CAPTURE}
+					images={images}
+					primary={"gone"}
+					onPrimaryChange={(_name, id) => calls.push(id)}
+				/>
+			</ThemeProvider>
+		);
+		const { rerender } = render(ui("one"));
+		rerender(ui("two"));
+		rerender(ui("three"));
+		expect(calls).toEqual(["a"]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] a handler passed after mount gets the first image", () => {
+		const onPrimaryChange = vi.fn();
+		const { update } = renderPlain({
+			images: [mk("a"), mk("b")],
+			primary: "gone",
+		});
+		update({ onPrimaryChange });
+		expect(onPrimaryChange.mock.calls).toEqual([[undefined, "a"]]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] a drop on the page preview stays primary while the owner applies the images later", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const { container, log } = renderOwner({
+			initial: [mk("a"), mk("b")],
+			initialPrimary: "b",
+			deferImages: true,
+		});
+		await drop(boxOf(pageImg(container)), [png("c.png")]);
+		const droppedId = last(log.changes)[2].id;
+		act(() => log.applyImages());
+		expect(log.primary).toEqual([droppedId]);
+	});
+
+	it("[ISSUE-3491-ITEM-6] a dropped image the owner has listed is replaced by the first image once the user removes it", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const { container, log } = renderOwner({
+			initial: [mk("a"), mk("b")],
+			initialPrimary: "b",
+		});
+		await drop(boxOf(pageImg(container)), [png("c.png")]);
+		const droppedId = last(log.changes)[2].id;
+		expect(log.primary).toEqual([droppedId]);
+
+		fireEvent.click(removeButtonOf(entries(openEdit())[2]));
+		await flush();
+
+		expect(ids(last(log.changes))).toEqual(["a", "b"]);
+		expect(log.primary).toEqual([droppedId, "a"]);
 	});
 });
