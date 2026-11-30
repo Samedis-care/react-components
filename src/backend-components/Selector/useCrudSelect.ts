@@ -27,13 +27,25 @@ export interface UseCrudSelectParams<
 	DataT extends BaseSelectorData,
 > {
 	/**
-	 * The backend connector used as CRUD interface
-	 * @remarks A LazyConnector queues the writes until its queue is sent (a Form's save). If
+	 * The backend connector used as CRUD interface: the collection whose rows the control
+	 * lists, and to which it writes the changes of the selection
+	 * @remarks The first connector passed that is not null is the control's for as long as it
+	 *          is mounted: its rows are loaded once, and every write goes to it. A render that
+	 *          passes another connector throws an Error, for the app's error boundary to show.
+	 *          Pass the same instance on every render (e.g. built in `useMemo`, or a module
+	 *          constant), and to show another collection, remount the control with a `key` per
+	 *          collection, e.g. `key={recordId}`.
+	 *
+	 *          Null while the app has no connector yet: the control loads until the first
+	 *          one comes (disabled and busy), and an `addToSelection` made meanwhile waits for
+	 *          its rows. A null passed after a connector is ignored.
+	 *
+	 *          A LazyConnector queues the writes until its queue is sent (a Form's save). If
 	 *          the backend refuses a write of the queue while the control is mounted, the
 	 *          queue rejects with a PartialApplyError that names it by the entry's label, as
 	 *          a refused write is named in `error` with any other connector.
 	 */
-	connector: Connector;
+	connector: Connector | null;
 	/**
 	 * Callback for serializing data before passing it to the backend connector
 	 * @param data The selector data to serialize
@@ -357,12 +369,22 @@ interface SelectionChange<DataT extends BaseSelectorData> {
 	restoredEntries: DataT[];
 }
 
+/**
+ * The selection of a CRUD select: the rows of its connector, and the changes of the
+ * selection written to it
+ * @param params The connector and the callbacks
+ * @param ref Receives addToSelection
+ * @param controlName The control's name, for the error that another connector throws
+ * @throws During render, when a render passes another connector than the control's (see
+ *         UseCrudSelectParams.connector)
+ */
 const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 	params: UseCrudSelectParams<M, DataT>,
 	ref: ForwardedRef<CrudSelectDispatch<DataT>>,
+	controlName = "useCrudSelect",
 ): UseCrudSelectResult<M, DataT> => {
 	const {
-		connector,
+		connector: connectorProp,
 		serialize,
 		deserialize,
 		deserializeModel,
@@ -372,6 +394,17 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 		field,
 		getIdOfData,
 	} = params;
+	// The first connector that is not null is the collection this control lists and writes
+	// for as long as it is mounted: its rows, queued removals and the changes in flight all
+	// belong to it. Another one throws: another collection takes a remount (a `key` per
+	// collection), and the same collection the same instance.
+	const pinnedConnector = useRef(connectorProp);
+	pinnedConnector.current ??= connectorProp;
+	const connector = pinnedConnector.current;
+	if (connectorProp && connectorProp !== connector)
+		throw new Error(
+			`[Components-Care] ${controlName}: its connector changed. A CRUD select lists and writes one connector for as long as it is mounted: to show another collection, remount it with a key per collection (e.g. key={recordId}); otherwise pass the same connector on every render (e.g. from useMemo).`,
+		);
 	const disabled = !!params.disabled || !!params.blockWrites;
 	// read when a write would start, so a change queued or a handleSelect kept from an
 	// earlier render does not write after the control was disabled
@@ -384,8 +417,8 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 	// Only a queued write is pending: a LazyConnector sends it when the Form saves, any other
 	// connector has written it by the time it returns.
 	const lazyConnector = connector instanceof LazyConnector ? connector : null;
-	// what a change works with once its turn comes: the connector and callbacks of the latest
-	// render, not those of the render it was made in
+	// what a change works with once its turn comes: the connector (the control's, see above)
+	// and the callbacks of the latest render, not those of the render it was made in
 	const latest = useRef({
 		connector,
 		lazyConnector,
@@ -482,6 +515,12 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
+			// The changes still waiting for the rows go once the control has unmounted, and
+			// write nothing. StrictMode runs this too, but mounts the control again before a
+			// microtask runs.
+			queueMicrotask(() => {
+				if (!mounted.current) openChanges.current();
+			});
 		};
 	}, []);
 	// What the changes made and not applied yet are going to write: a later change leaves it
@@ -514,6 +553,8 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 				prepareNewEntry,
 				getIdOfData,
 			} = latest.current;
+			// there is one once the rows have loaded, which a change waits for
+			if (!connector) throw new Error("CrudSelect has no connector");
 			const {
 				listed,
 				keptEntries,
@@ -818,8 +859,13 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 		[deserialize, deserializeModel, getIdOfData, initialRawData],
 	);
 
-	// initial load: the selection is the connector's rows, and loading it writes nothing
+	// initial load: the selection is the connector's rows, and loading it writes nothing. The
+	// connector is the control's (see above): this loads once it is there, once per mount.
 	useEffect(() => {
+		if (!connector) return;
+		// set once the control unmounts, or StrictMode runs the effect again: this load's
+		// result is then dropped
+		let cancelled = false;
 		void (async () => {
 			setLoading(true);
 
@@ -829,6 +875,8 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 					rows: Number.MAX_SAFE_INTEGER,
 				});
 
+				// the deserializer passed last
+				const { deserialize } = latest.current;
 				const initialSelected = await Promise.all(
 					currentlySelected[0].map((record) =>
 						Promise.resolve(deserialize(record)),
@@ -841,6 +889,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 				const removedEntries = await Promise.all(
 					removedRecords.map((record) => Promise.resolve(deserialize(record))),
 				);
+				if (cancelled) return;
 
 				// the removed records too: a restored entry is listed from its record
 				setInitialRawData([...currentlySelected[0], ...removedRecords]);
@@ -848,6 +897,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 				setSelected(currentSelected.current);
 				setRemoved(removedEntries);
 			} catch (e) {
+				if (cancelled) return;
 				// the field says that the load failed; the error's message is technical
 				// eslint-disable-next-line no-console
 				console.warn(
@@ -857,12 +907,17 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 				loadFailed.current = true;
 				setLoadError(e as Error);
 			} finally {
-				setLoading(false);
-				openChanges.current();
+				// the changes made meanwhile wait for the load that counts (or the unmount)
+				if (!cancelled) {
+					setLoading(false);
+					openChanges.current();
+				}
 			}
 		})();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+		return () => {
+			cancelled = true;
+		};
+	}, [connector, lazyConnector]);
 
 	// on change event
 	useEffect(() => {

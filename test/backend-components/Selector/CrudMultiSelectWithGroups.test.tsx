@@ -515,3 +515,71 @@ describe("CrudMultiSelectWithGroups with a LazyConnector", () => {
 		});
 	});
 });
+
+/** an app's error boundary: shows the message of what it caught */
+class ShowCaught extends React.Component<
+	{ children?: React.ReactNode },
+	{ error: Error | null }
+> {
+	state = { error: null as Error | null };
+	static getDerivedStateFromError(error: Error) {
+		return { error };
+	}
+	render() {
+		return this.state.error ? (
+			<p data-testid={"caught"}>{this.state.error.message}</p>
+		) : (
+			this.props.children
+		);
+	}
+}
+
+describe("CrudMultiSelectWithGroups: one connector per mount", () => {
+	it("[ISSUE-3509-ITEM-8] given another connector, it throws during render, and the app's error boundary shows a message that names it", async () => {
+		// React reports the error its boundary caught on the console
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const a = makeDeferredBackend();
+		const b = makeDeferredBackend();
+		const app = (connector: Connector) => (
+			<Framework>
+				<ShowCaught>
+					<CrudMultiSelectWithGroups<
+						ModelUnknown,
+						ModelUnknown,
+						BaseSelectorData,
+						JoinData
+					>
+						title={"Members"}
+						searchInputLabel={"Add a person"}
+						groupModel={model}
+						dataModel={model}
+						connector={connector}
+						errorComponent={ErrorSink}
+						convGroup={convGroup}
+						getGroupDataEntries={getGroupDataEntries}
+						serialize={serialize}
+						deserialize={deserialize}
+						deserializeModel={deserializeModel}
+						getIdOfData={getIdOfData}
+						groupSearchDebounceTime={0}
+						dataSearchDebounceTime={0}
+					/>
+				</ShowCaught>
+			</Framework>
+		);
+		const { rerender } = render(app(a.connector));
+		await act(async () => {
+			a.resolve([{ id: "j1", source_id: "1" }]);
+			await Promise.resolve();
+		});
+		expect(await screen.findByText("L1")).toBeInTheDocument();
+		await settle();
+
+		rerender(app(b.connector));
+		await settle();
+
+		expect(screen.getByTestId("caught")).toHaveTextContent(
+			/^\[Components-Care\] CrudMultiSelectWithGroups: its connector changed\. .* remount it with a key per collection/,
+		);
+	});
+});

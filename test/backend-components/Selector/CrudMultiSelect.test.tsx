@@ -583,3 +583,77 @@ describe("CrudMultiSelect: renders after the load", () => {
 		}
 	});
 });
+
+/** an app's error boundary: shows the message of what it caught */
+class ShowCaught extends React.Component<
+	{ children?: React.ReactNode },
+	{ error: Error | null }
+> {
+	state = { error: null as Error | null };
+	static getDerivedStateFromError(error: Error) {
+		return { error };
+	}
+	render() {
+		return this.state.error ? (
+			<p data-testid={"caught"}>{this.state.error.message}</p>
+		) : (
+			this.props.children
+		);
+	}
+}
+
+describe("CrudMultiSelect: one connector per mount", () => {
+	it("[ISSUE-3509-ITEM-8] given another connector, it throws during render: the app's error boundary shows a message that names it and says that another collection takes a key", async () => {
+		// React reports the error its boundary caught on the console
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const a = makeBackend([{ id: "j1", source_id: "1" }]);
+		const b = makeBackend([{ id: "k9", source_id: "9" }]);
+		const app = (be: Backend) => (
+			<Framework>
+				<ShowCaught>{selector(be)}</ShowCaught>
+			</Framework>
+		);
+		const { rerender } = render(app(a));
+		expect(
+			await screen.findByRole("button", { name: "Remove L1" }),
+		).toBeInTheDocument();
+		await settle();
+
+		rerender(app(b));
+		await settle();
+
+		expect(screen.getByTestId("caught")).toHaveTextContent(
+			"[Components-Care] CrudMultiSelect: its connector changed. A CRUD select lists and writes one connector for as long as it is mounted: to show another collection, remount it with a key per collection (e.g. key={recordId}); otherwise pass the same connector on every render (e.g. from useMemo).",
+		);
+		expect(screen.queryByRole("combobox")).toBeNull();
+		expect(b.index).not.toHaveBeenCalled();
+		expect([...a.calls, ...b.calls]).toEqual([]);
+	});
+
+	it("[ISSUE-3509-ITEM-8] with a null connector the field is disabled and busy, without an error, until the connector comes; then it lists the connector's rows", async () => {
+		const a = makeBackend([{ id: "j1", source_id: "1" }]);
+		const { container, rerender } = render(
+			<Framework>{selector(a, { connector: null })}</Framework>,
+		);
+		await settle();
+		const disabledWithoutConnector = screen.getByRole<HTMLInputElement>(
+			"combobox",
+			{ name: "Members" },
+		).disabled;
+		const busyWithoutConnector = busy(container);
+		const alertWithoutConnector = screen.queryByRole("alert");
+
+		rerender(<Framework>{selector(a)}</Framework>);
+		expect(
+			await screen.findByRole("button", { name: "Remove L1" }),
+		).toBeInTheDocument();
+		await settle();
+
+		expect(disabledWithoutConnector).toBe(true);
+		expect(busyWithoutConnector).toBe(true);
+		expect(alertWithoutConnector).toBeNull();
+		expect(screen.getByRole("combobox", { name: "Members" })).toBeEnabled();
+		expect(busy(container)).toBe(false);
+		expect(a.index).toHaveBeenCalledTimes(1);
+	});
+});

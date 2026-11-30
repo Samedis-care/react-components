@@ -1,9 +1,16 @@
 import React from "react";
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { renderHook, act, waitFor, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
+import {
+	renderHook,
+	render,
+	act,
+	waitFor,
+	cleanup,
+} from "@testing-library/react";
 import useCrudSelect, {
 	CrudSelectDispatch,
 	UseCrudSelectParams,
+	UseCrudSelectResult,
 } from "../../../src/backend-components/Selector/useCrudSelect";
 import { Connector, ModelUnknown } from "../../../src/backend-integration";
 import { BaseSelectorData, getStringLabel } from "../../../src/standalone";
@@ -484,7 +491,7 @@ const joinDeserialize = (record: Record<string, unknown>): SourceJoinData => ({
 	note: record.note as string | undefined,
 });
 const joinParams = (
-	connector: Connector,
+	connector: Connector | null,
 	overrides: Partial<UseCrudSelectParams<ModelUnknown, SourceJoinData>> = {},
 ): UseCrudSelectParams<ModelUnknown, SourceJoinData> => ({
 	connector,
@@ -1417,6 +1424,241 @@ describe("useCrudSelect: blocked writes", () => {
 		expect(outcome).toBeInstanceOf(Error);
 		expect(callsWhileBlocked).toEqual([]);
 		expect(result.current.disabled).toBe(false);
+		expect(be.calls).toEqual(["create:s2"]);
+		expect(values(result.current.selected)).toEqual(["j1", "100"]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// One connector per mount: the first connector that is not null is the collection the
+// control lists and writes. A render that passes another one throws, for the app's error
+// boundary to show; a key per collection switches collections.
+// ---------------------------------------------------------------------------
+
+/** an app's error boundary: hands on what it caught, and renders nothing then */
+class Catch extends React.Component<
+	{ onError: (error: Error) => void; children?: React.ReactNode },
+	{ failed: boolean }
+> {
+	state = { failed: false };
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+	componentDidCatch(error: Error) {
+		this.props.onError(error);
+	}
+	render() {
+		return this.state.failed ? null : this.props.children;
+	}
+}
+
+/**
+ * Renders the hook as the control "Joins" under an app's error boundary
+ * @returns the hook's latest result, what the boundary caught, and a rerender with another
+ *          connector, and key
+ */
+const renderJoins = (connector: Connector | null, key = "joins") => {
+	const shown: {
+		current: UseCrudSelectResult<ModelUnknown, SourceJoinData> | null;
+	} = { current: null };
+	const caught: Error[] = [];
+	const Joins = (props: { connector: Connector | null }) => {
+		shown.current = useCrudSelect(joinParams(props.connector), null, "Joins");
+		return null;
+	};
+	const app = (next: Connector | null, nextKey: string) =>
+		React.createElement(
+			Catch,
+			{ onError: (error: Error) => caught.push(error) },
+			React.createElement(Joins, { key: nextKey, connector: next }),
+		);
+	const view = render(app(connector, key));
+	return {
+		shown,
+		caught,
+		rerender: (next: Connector | null, nextKey = key) =>
+			view.rerender(app(next, nextKey)),
+	};
+};
+
+describe("useCrudSelect: one connector per mount", () => {
+	it("[ISSUE-3509-ITEM-8] a render that passes another connector throws, the app's error boundary gets the error, and the other connector is neither loaded nor written", async () => {
+		// React reports the error its boundary caught on the console
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => {});
+		onTestFinished(() => consoleError.mockRestore());
+		const a = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const b = makeBackend([{ id: "k9", source_id: "s9" }]);
+		const joins = renderJoins(a.connector);
+		await waitFor(() =>
+			expect(values(joins.shown.current!.selected)).toEqual(["j1"]),
+		);
+		expect(joins.caught).toEqual([]);
+
+		joins.rerender(b.connector);
+		await flush();
+
+		expect(joins.caught.map((error) => error.message)).toEqual([
+			"[Components-Care] Joins: its connector changed. A CRUD select lists and writes one connector for as long as it is mounted: to show another collection, remount it with a key per collection (e.g. key={recordId}); otherwise pass the same connector on every render (e.g. from useMemo).",
+		]);
+		expect(b.index).not.toHaveBeenCalled();
+		expect([...a.calls, ...b.calls]).toEqual([]);
+	});
+
+	it("[ISSUE-3509-ITEM-8] the same connector on every render, or null after it, throws nothing, loads the rows once, and the writes go to it", async () => {
+		const a = makeBackend([
+			{ id: "j1", source_id: "s1" },
+			{ id: "j2", source_id: "s2" },
+		]);
+		const joins = renderJoins(a.connector);
+		await waitFor(() =>
+			expect(values(joins.shown.current!.selected)).toEqual(["j1", "j2"]),
+		);
+
+		joins.rerender(a.connector);
+		joins.rerender(null);
+		await flush();
+		const [, j2] = joins.shown.current!.selected;
+		await act(() => joins.shown.current!.handleSelect(["j2"], [j2]));
+
+		expect(joins.caught).toEqual([]);
+		expect(a.index).toHaveBeenCalledTimes(1);
+		expect(a.calls).toEqual(["delete:j1"]);
+		expect(values(joins.shown.current!.selected)).toEqual(["j2"]);
+		expect(joins.shown.current!.error).toBeNull();
+	});
+
+	it("[ISSUE-3509-ITEM-8] a connector passed after null is loaded, also under StrictMode, and a pick made while it was null waits for its rows and goes to it", async () => {
+		const a = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const ref = React.createRef<CrudSelectDispatch<SourceJoinData>>();
+		const { result, rerender } = renderHook(
+			({ connector }: { connector: Connector | null }) =>
+				useCrudSelect(joinParams(connector), ref),
+			{
+				initialProps: { connector: null as Connector | null },
+				wrapper: React.StrictMode,
+			},
+		);
+		let settled = false;
+		const pending = startAdd(ref, pick("s2")).finally(() => {
+			settled = true;
+		});
+		await flush();
+		expect(result.current.loading).toBe(true);
+		expect(result.current.loadError).toBeNull();
+		expect(settled).toBe(false);
+
+		rerender({ connector: a.connector });
+		await pending;
+		await flush();
+		expect(result.current.loading).toBe(false);
+		expect(values(result.current.selected)).toEqual(["j1", "100"]);
+		const [, picked] = result.current.selected;
+		await act(() => result.current.handleSelect(["100"], [picked]));
+
+		expect(a.calls).toEqual(["create:s2", "delete:j1"]);
+		expect(values(result.current.selected)).toEqual(["100"]);
+	});
+
+	it("[ISSUE-3509-ITEM-8] addToSelection made while the connector is null waits, and rejects with an AbortError once the control unmounts", async () => {
+		const ref = React.createRef<CrudSelectDispatch<SourceJoinData>>();
+		const { unmount } = renderHook(() => useCrudSelect(joinParams(null), ref));
+		let outcome: unknown = "pending";
+		void startAdd(ref, pick("s1")).then(
+			() => {
+				outcome = null;
+			},
+			(e: unknown) => {
+				outcome = e;
+			},
+		);
+		await flush();
+		const beforeUnmount = outcome;
+
+		unmount();
+		await flush();
+
+		expect(beforeUnmount).toBe("pending");
+		expect(outcome).toBeInstanceOf(Error);
+		expect((outcome as Error).name).toBe("AbortError");
+	});
+
+	it("[ISSUE-3509-ITEM-8] a key per collection switches collections: the control mounted again lists the other connector's rows, and the writes go to it", async () => {
+		const a = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const b = makeBackend([{ id: "k9", source_id: "s9" }]);
+		const joins = renderJoins(a.connector, "a");
+		await waitFor(() =>
+			expect(values(joins.shown.current!.selected)).toEqual(["j1"]),
+		);
+
+		joins.rerender(b.connector, "b");
+		await waitFor(() =>
+			expect(values(joins.shown.current!.selected)).toEqual(["k9"]),
+		);
+		await act(() => joins.shown.current!.handleSelect([], []));
+
+		expect(joins.caught).toEqual([]);
+		expect(b.calls).toEqual(["delete:k9"]);
+		expect(a.calls).toEqual([]);
+		expect(joins.shown.current!.selected).toEqual([]);
+	});
+
+	it("[ISSUE-3509-ITEM-8] under StrictMode, the load of the effect's first run is dropped: answered late, it does not take back a pick made since", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const indexImpl = be.index.getMockImplementation()!;
+		let answerFirst!: () => void;
+		be.index.mockImplementationOnce(() => {
+			// the rows as they were when it was asked
+			const rows = indexImpl();
+			return new Promise<void>((resolve) => (answerFirst = resolve)).then(
+				() => rows,
+			);
+		});
+		const { result } = renderHook(
+			() => useCrudSelect(joinParams(be.connector), { current: null }),
+			{ wrapper: React.StrictMode },
+		);
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		const [j1] = result.current.selected;
+		await act(() =>
+			result.current.handleSelect(["j1", "to-create-s2"], [j1, pick("s2")]),
+		);
+		expect(values(result.current.selected)).toEqual(["j1", "100"]);
+
+		answerFirst();
+		await flush();
+
+		expect(values(result.current.selected)).toEqual(["j1", "100"]);
+		expect(result.current.initialRawData.map((row) => row.id)).toEqual([
+			"j1",
+			"100",
+		]);
+	});
+
+	it("[ISSUE-3509-ITEM-8] under StrictMode, the load of the effect's first run is dropped: failing late, it does not fail the control", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		let failFirst!: () => void;
+		be.index.mockImplementationOnce(
+			() =>
+				new Promise((_resolve, reject) => {
+					failFirst = () => reject(new Error("timed out"));
+				}),
+		);
+		const ref = React.createRef<CrudSelectDispatch<SourceJoinData>>();
+		const { result } = renderHook(
+			() => useCrudSelect(joinParams(be.connector), ref),
+			{ wrapper: React.StrictMode },
+		);
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		failFirst();
+		await flush();
+
+		expect(result.current.loadError).toBeNull();
+		expect(values(result.current.selected)).toEqual(["j1"]);
+		await startAdd(ref, pick("s2"));
+		await flush();
 		expect(be.calls).toEqual(["create:s2"]);
 		expect(values(result.current.selected)).toEqual(["j1", "100"]);
 	});

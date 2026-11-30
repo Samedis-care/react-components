@@ -89,7 +89,7 @@ const CrudMultiSelectWithGroups = <
 		initialRawData,
 		handleSelect,
 		modelToSelectorData,
-	} = useCrudSelect(props, ref);
+	} = useCrudSelect(props, ref, "CrudMultiSelectWithGroups");
 	// an explicit prop wins, as over the other states the field takes from its props
 	const dirty =
 		props.dirty ?? (props.showDirtyState ? pendingChanges : undefined);

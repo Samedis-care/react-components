@@ -84,6 +84,7 @@ const CrudMultiSelect = <
 	const crudSelect = useCrudSelect(
 		{ ...props, blockWrites: props.blockWrites || props.readOnly },
 		ref,
+		"CrudMultiSelect",
 	);
 	const {
 		loading,
