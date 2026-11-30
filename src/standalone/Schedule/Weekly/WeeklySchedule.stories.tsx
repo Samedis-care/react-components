@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 /* eslint-disable import/no-unresolved */
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 /* eslint-enable import/no-unresolved */
+import { Box, createTheme, TextField, ThemeProvider } from "@mui/material";
 import WeeklySchedule from "./index";
 import type { WeekViewProps } from "./index";
 import type { IDayData, ScheduleFilterDefinition } from "../Common/DayContents";
@@ -553,5 +554,100 @@ export const Issue3477Item20SelectFilterHasName: Story = {
 		await expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
 			select.getBoundingClientRect().top + 1,
 		);
+	},
+};
+
+/** a theme whose caption is 1rem, larger than MUI's, as for labels it shows at 75 % */
+const LARGE_CAPTION_THEME = createTheme({
+	typography: { caption: { fontSize: "1rem" } },
+});
+
+/** a select filter in the header and one in the settings popup */
+const HEADER_AND_SETTINGS_SELECTS: Record<string, ScheduleFilterDefinition> = {
+	status: {
+		type: "select",
+		label: "Status",
+		options: { all: "All", open: "Open", done: "Done" },
+		defaultValue: "all",
+	},
+	mine: { type: "checkbox", label: "Only mine", defaultValue: false },
+	priority: {
+		type: "select",
+		label: "Priority",
+		options: { all: "All", high: "High", low: "Low" },
+		defaultValue: "all",
+	},
+};
+
+/** how a label is drawn: its font size and height with its transform applied, its font and color */
+const drawnLabel = (label: Element) => {
+	const style = getComputedStyle(label);
+	return {
+		fontSize: parseFloat(style.fontSize) * new DOMMatrix(style.transform).a,
+		height: label.getBoundingClientRect().height,
+		font: `${style.fontWeight} ${style.fontFamily}`,
+		color: style.color,
+	};
+};
+
+/** the label is drawn as large as the reference, in its font and color, right above its select */
+const expectDrawnLike = async (
+	label: Element,
+	reference: ReturnType<typeof drawnLabel>,
+) => {
+	const drawn = drawnLabel(label);
+	await expect(drawn.fontSize).toBeCloseTo(reference.fontSize, 1);
+	await expect(drawn.height).toBeCloseTo(reference.height, 0);
+	await expect(drawn.font).toBe(reference.font);
+	await expect(drawn.color).toBe(reference.color);
+	// it takes as much height in the layout as it is drawn in, so the select follows
+	// right below it, not a quarter line further down
+	await expect(
+		(label as HTMLElement).offsetHeight +
+			parseFloat(getComputedStyle(label).marginBottom),
+	).toBeCloseTo(drawn.height, 0);
+};
+
+export const Issue3477Item44SelectFilterLabelIsAShrunkFieldLabel: Story = {
+	args: { filters: HEADER_AND_SETTINGS_SELECTS },
+	decorators: [
+		(Story) => (
+			<ThemeProvider theme={LARGE_CAPTION_THEME}>
+				<Box sx={{ p: 2 }}>
+					<TextField label="Text field" defaultValue="Value" />
+				</Box>
+				<Story />
+			</ThemeProvider>
+		),
+	],
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-44: in a theme whose caption is 1rem, the select filter's label is drawn like the shrunk label of the text field above: in the header and in the settings popup, at the same size, in the same font and color, with the select right below it.",
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("Team standup 09:00");
+		const reference = drawnLabel(
+			canvas.getByText("Text field", { selector: "label" }),
+		);
+		// the text field's label is MUI's shrunk label: body1 (16px) at 75 %
+		await expect(reference.fontSize).toBeCloseTo(12, 1);
+		await expectDrawnLike(canvas.getByText("Status"), reference);
+
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Filter settings" }),
+		);
+		const label = await within(document.body).findByText("Priority");
+		// axe runs after play: leave the popup open and fully shown
+		await waitFor(() =>
+			expect(getComputedStyle(label.closest(".MuiPaper-root")!).opacity).toBe(
+				"1",
+			),
+		);
+		await expectDrawnLike(label, reference);
 	},
 };

@@ -21,6 +21,7 @@ One file per change, so this never grows into a single unreadable log.
 | Date       | Change                                                                                                                         | Kind     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | 2026-11-30 | [ScrollableSchedule reads a week's days Sunday-first, as WeeklySchedule](2026-11-30-scrollable-schedule-days-sunday-first.md) | behavior |
+| 2026-11-30 | [A schedule's select filter label is drawn like a text field's label](2026-11-30-schedule-select-filter-label-like-field-label.md) | behavior, theme |
 | 2026-11-30 | [A CRUD select throws when its connector changes: another collection takes a `key`](2026-11-30-crud-select-throws-on-connector-change.md) | behavior |
 | 2026-11-30 | [CrudFileUpload and CrudMultiImage throw when their connector changes](2026-11-30-crud-upload-throws-on-connector-change.md) | behavior |
 | 2026-11-30 | [A backend selector's onLoadError drops an id only for `null`](2026-11-30-backend-select-load-error-drops-only-for-null.md) | behavior |

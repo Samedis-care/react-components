@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 /* eslint-disable import/no-unresolved */
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 /* eslint-enable import/no-unresolved */
-import { Box } from "@mui/material";
+import { Box, createTheme, TextField, ThemeProvider } from "@mui/material";
 import { ScrollableSchedule, WeeklySchedule } from "./index";
 import type { IDayData, ScheduleFilterDefinition } from "./Common/DayContents";
 import type { LoadWeekCallback, ScrollableScheduleProps } from "./Scrollable";
@@ -905,5 +905,152 @@ export const Issue3478Item17WeeksAndDaysHaveStructure: Story = {
 				"the full date is outside the day's label",
 			).toBe(true);
 		}
+	},
+};
+
+/**
+ * A theme whose caption is 1rem and whose field labels are 1rem too, so 12px
+ * when shrunk, over a body1 of 13px
+ */
+const FIELD_LABEL_THEME = createTheme({
+	typography: {
+		body1: { fontSize: "0.8125rem" },
+		caption: { fontSize: "1rem" },
+	},
+	components: {
+		MuiInputLabel: { styleOverrides: { root: { fontSize: "1rem" } } },
+	},
+});
+
+/** a text field above the schedule, in FIELD_LABEL_THEME */
+const withFieldLabelTheme: NonNullable<Story["decorators"]> = [
+	(Story) => (
+		<ThemeProvider theme={FIELD_LABEL_THEME}>
+			<Box sx={{ p: 2 }}>
+				<TextField label="Text field" defaultValue="Value" />
+			</Box>
+			<Story />
+		</ThemeProvider>
+	),
+];
+
+/** how a label is drawn: its font size and height with its transform applied, its font */
+const drawnLabel = (label: Element) => {
+	const style = getComputedStyle(label);
+	return {
+		fontSize: parseFloat(style.fontSize) * new DOMMatrix(style.transform).a,
+		height: label.getBoundingClientRect().height,
+		font: `${style.fontWeight} ${style.fontFamily}`,
+	};
+};
+
+/** the label is drawn as large as the text field's label, in its font, right above its select */
+const expectDrawnLikeFieldLabel = async (
+	canvas: HTMLElement,
+	label: Element,
+) => {
+	const reference = drawnLabel(
+		within(canvas).getByText("Text field", { selector: "label" }),
+	);
+	// the theme's shrunk label: 1rem (16px) at 75 %
+	await expect(reference.fontSize).toBeCloseTo(12, 1);
+	const drawn = drawnLabel(label);
+	await expect(drawn.fontSize).toBeCloseTo(reference.fontSize, 1);
+	await expect(drawn.height).toBeCloseTo(reference.height, 0);
+	await expect(drawn.font).toBe(reference.font);
+	// it takes as much height in the layout as it is drawn in, so the select follows
+	// right below it, not a quarter line further down
+	await expect(
+		(label as HTMLElement).offsetHeight +
+			parseFloat(getComputedStyle(label).marginBottom),
+	).toBeCloseTo(drawn.height, 0);
+};
+
+export const Issue3477Item44HeaderBarFilterLabelIsAShrunkFieldLabel: Story = {
+	args: { filters: { status: STATUS_FILTER } },
+	decorators: withFieldLabelTheme,
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-44: in a theme whose caption and field labels are 1rem, the select filter's label in the header bar is drawn like the shrunk label of the text field above, at the same size and in the same font, with the select right below it, and keeps the select's color, the header bar's text color.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		const label = canvas.getByText("Status");
+		await expectDrawnLikeFieldLabel(canvasElement, label);
+		await expect(getComputedStyle(label).color).toBe(
+			getComputedStyle(canvas.getByRole("combobox", { name: "Status" })).color,
+		);
+		await expect(textContrast(label)).toBeGreaterThanOrEqual(4.5);
+	},
+};
+
+export const Issue3477Item44SettingsFilterLabelIsAShrunkFieldLabel: Story = {
+	args: { filters: DASHBOARD_FILTERS },
+	decorators: withFieldLabelTheme,
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-44: in a theme whose caption and field labels are 1rem, the select filter's label in the settings popup is drawn like the shrunk label of the text field above, at the same size, in the same font and color, with the select right below it.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Filter settings" }),
+		);
+		const label = await within(document.body).findByText("Status");
+		// axe runs after play: leave the popup open and fully shown
+		await waitFor(() =>
+			expect(getComputedStyle(label.closest(".MuiPaper-root")!).opacity).toBe(
+				"1",
+			),
+		);
+		await expectDrawnLikeFieldLabel(canvasElement, label);
+		await expect(getComputedStyle(label).color).toBe(
+			getComputedStyle(canvas.getByText("Text field", { selector: "label" }))
+				.color,
+		);
+	},
+};
+
+export const Issue3477Item44LongFilterLabelFillsItsPlaceOnAPhone: Story = {
+	args: {
+		filters: {
+			department: {
+				...STATUS_FILTER,
+				label: "Responsible department of the device under maintenance",
+			},
+		},
+	},
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-44: on a phone, a select filter's label too long for the header bar is drawn as wide as the select below it and ends in an ellipsis, as a text field's label does; the page doesn't scroll sideways.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		const select = canvas.getByRole("combobox", {
+			name: "Responsible department of the device under maintenance",
+		});
+		const label = (select as HTMLSelectElement).labels[0];
+		const drawn = label.getBoundingClientRect();
+		const place = select.getBoundingClientRect();
+		await expect(drawn.left).toBeCloseTo(place.left, 0);
+		await expect(Math.abs(drawn.right - place.right)).toBeLessThanOrEqual(2);
+		const page = document.scrollingElement!;
+		await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
 	},
 };

@@ -3,7 +3,7 @@ import {
 	ScheduleFilterDefinitionSelect,
 	ScheduleFilterDefinitionSwitch,
 } from "./DayContents";
-import { styled } from "@mui/material";
+import { InputLabel, styled } from "@mui/material";
 import combineClassNames from "../../../utils/combineClassNames";
 
 const ScheduleFilterRenderer = (
@@ -41,13 +41,16 @@ const StyledSelect = styled("select", {
 	},
 }));
 
-const StyledSelectLabel = styled("label", {
+// the theme's InputLabel, shrunk: looks like the label of a text field that has a value
+const StyledSelectLabel = styled(InputLabel, {
 	name: "CcScheduleFilterRendererSelect",
 	slot: "label",
 })(({ theme }) => ({
-	...theme.typography.caption,
-	display: "block",
-	color: theme.palette.text.secondary,
+	// the shrink transform draws the label at 75 % of its box: the box is 133 % wide, as
+	// MUI lets a shrunk label be, so the drawn label is as wide as its place, and the
+	// select starts below the drawn label, not a quarter line further down
+	width: "133%",
+	marginBottom: "-0.25lh",
 	"&.Cc-scrollable": {
 		color: theme.palette.primary.contrastText,
 	},
@@ -84,7 +87,12 @@ const ScheduleFilterRendererSelect = (
 	]);
 	return (
 		<>
-			<StyledSelectLabel htmlFor={id} className={className}>
+			<StyledSelectLabel
+				htmlFor={id}
+				shrink
+				disableAnimation
+				className={className}
+			>
 				{props.label}
 			</StyledSelectLabel>
 			<StyledSelect
