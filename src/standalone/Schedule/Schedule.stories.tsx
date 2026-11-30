@@ -122,6 +122,7 @@ const loadSampleWeek = (
 
 const STATUS_FILTER: ScheduleFilterDefinition = {
 	type: "select",
+	label: "Status",
 	options: { all: "All", open: "Open", done: "Done" },
 	defaultValue: "all",
 };
@@ -609,16 +610,7 @@ export const Issue3478Item11SettingsPopupByKeyboard: Story = {
 		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
 	},
 	parameters: {
-		a11y: {
-			test: "error",
-			config: {
-				rules: [
-					// the select filter has no accessible name until ISSUE-3477-ITEM-20
-					// is fixed (the shared filter renderer)
-					{ id: "select-name", enabled: false },
-				],
-			},
-		},
+		a11y: { test: "error" },
 		docs: {
 			description: {
 				story:

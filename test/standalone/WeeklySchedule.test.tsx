@@ -471,6 +471,7 @@ describe("accessibility", () => {
 					a: { type: "checkbox", label: "Alpha", defaultValue: false },
 					b: {
 						type: "select",
+						label: "Beta",
 						options: { x: "X", y: "Y" },
 						defaultValue: "x",
 					},

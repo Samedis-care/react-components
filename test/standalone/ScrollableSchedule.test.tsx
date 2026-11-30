@@ -228,6 +228,7 @@ const ONE_CHECKBOX: Record<string, ScheduleFilterDefinition> = {
 const DASHBOARD_FILTERS: Record<string, ScheduleFilterDefinition> = {
 	status: {
 		type: "select",
+		label: "Status",
 		options: { all_open: "All open", all: "All" },
 		defaultValue: "all_open",
 	},

@@ -75,6 +75,7 @@ const MANY_FILTERS: Record<string, ScheduleFilterDefinition> = {
 	highlights: { type: "checkbox", label: "Highlights", defaultValue: false },
 	status: {
 		type: "select",
+		label: "Status",
 		options: { all: "All", open: "Open", done: "Done" },
 		defaultValue: "all",
 	},
@@ -289,16 +290,7 @@ export const Issue3477Item16SettingsPopupByKeyboard: Story = {
 		],
 	},
 	parameters: {
-		a11y: {
-			test: "error",
-			config: {
-				rules: [
-					// the select filter has no accessible name until ISSUE-3477-ITEM-20
-					// is fixed (the shared filter renderer)
-					{ id: "select-name", enabled: false },
-				],
-			},
-		},
+		a11y: { test: "error" },
 		docs: {
 			description: {
 				story:
