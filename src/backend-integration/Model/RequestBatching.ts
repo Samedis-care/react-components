@@ -33,6 +33,8 @@ class RequestBatching {
 	 *                   stands in for a show (the model's enableRequestBatching), "overview"
 	 *                   where the caller asked for a batch
 	 * @returns The deserialized record
+	 * @throws RequestBatchingError if the batch did not return the record: the backend has no
+	 *         record with that id, or none the user may see (see isRecordNotFoundError)
 	 * @remarks Gets of both visibilities share one request: the batch holds the records as the
 	 *          connector returns them, and each get deserializes its own.
 	 */

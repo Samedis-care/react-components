@@ -18,14 +18,20 @@ import BackendSingleSelect, {
 	BackendSingleSelectProps,
 } from "../../../src/backend-components/Selector/BackendSingleSelect";
 import {
+	BackendError,
+	isRecordNotFoundError,
 	Model,
 	ModelDataTypeStringRendererMUI,
 	ModelUnknown,
 	ModelVisibilityEdit,
 	ModelVisibilityHidden,
+	RequestBatchingError,
 } from "../../../src/backend-integration";
-import BackendError from "../../../src/backend-integration/Connector/BackendError";
 import Connector from "../../../src/backend-integration/Connector/Connector";
+import {
+	configureErrorReporting,
+	getErrorReportingConfig,
+} from "../../../src/framework/ErrorReporting";
 import ModelDataStore from "../../../src/backend-integration/Store";
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import { MultiSelectorData } from "../../../src/standalone";
@@ -232,6 +238,7 @@ describe("BackendMultiSelect, a selected record that fails to load", () => {
 		expect(await screen.findByText("Own label")).toBeInTheDocument();
 		expect(onLoadError).toHaveBeenCalledWith(
 			expect.objectContaining({ name: "RequestBatchingError" }),
+			"2",
 		);
 	});
 
@@ -293,5 +300,84 @@ describe("BackendSingleSelect, a selected record that fails to load", () => {
 		});
 
 		await waitFor(() => expect(onSelect).toHaveBeenCalledWith(null));
+	});
+});
+
+describe("A selected record that fails to load: the error onLoadError gets", () => {
+	const reporting = { ...getErrorReportingConfig() };
+	afterEach(() => configureErrorReporting(reporting));
+
+	/** the error onLoadError gets for record 2, which the model's backend fails to load */
+	const loadError = async (
+		connector: Connector,
+		disableRequestBatching = false,
+	): Promise<Error> => {
+		const onLoadError = vi.fn<(error: Error, id: string) => string>(
+			() => "Own label",
+		);
+		renderSingle({
+			model: makeModel(connector),
+			onLoadError,
+			disableRequestBatching,
+		});
+		await waitFor(() => expect(onLoadError).toHaveBeenCalled());
+		return onLoadError.mock.calls[0][0];
+	};
+
+	it("[ISSUE-3510-ITEM-21] isRecordNotFoundError tells a missing record apart, with and without request batching", async () => {
+		const batched = await loadError(new MockConnector(RECORDS));
+		expect(batched).toBeInstanceOf(RequestBatchingError);
+		expect(isRecordNotFoundError(batched)).toBe(true);
+		cleanup();
+		expect(
+			isRecordNotFoundError(
+				await loadError(new FailingConnector(notFound()), true),
+			),
+		).toBe(true);
+		cleanup();
+		expect(
+			isRecordNotFoundError(
+				await loadError(new FailingConnector(serverError()), true),
+			),
+		).toBe(false);
+		expect(isRecordNotFoundError(new Error("Record not found"))).toBe(false);
+	});
+
+	it("[ISSUE-3510-ITEM-21] a missing record is not reported to error tracking, with and without request batching", async () => {
+		const report = vi.fn();
+		configureErrorReporting({ report });
+		renderMulti({ model: makeModel(new MockConnector(RECORDS)) });
+		expect(await screen.findByText("Unknown entry")).toBeInTheDocument();
+		cleanup();
+		renderSingle({ model: makeModel(new MockConnector(RECORDS)) });
+		expect(
+			await screen.findByDisplayValue("Unknown entry"),
+		).toBeInTheDocument();
+		cleanup();
+		renderSingle({
+			model: makeModel(new FailingConnector(notFound())),
+			disableRequestBatching: true,
+		});
+		expect(
+			await screen.findByDisplayValue("Unknown entry"),
+		).toBeInTheDocument();
+		expect(report).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3510-ITEM-21] a record that fails to load for another reason is still reported", async () => {
+		const report = vi.fn();
+		configureErrorReporting({ report });
+		const failure = new TypeError("Failed to read the response");
+		renderSingle({
+			model: makeModel(new FailingConnector(failure)),
+			disableRequestBatching: true,
+		});
+		expect(
+			await screen.findByDisplayValue("Error while fetching data"),
+		).toBeInTheDocument();
+		expect(report).toHaveBeenCalledWith(
+			failure,
+			expect.objectContaining({ source: "Model.getRaw" }),
+		);
 	});
 });

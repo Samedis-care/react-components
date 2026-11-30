@@ -15,10 +15,27 @@ import { Framework } from "../../../src/framework";
 import BackendSingleSelect, {
 	BackendSingleSelectProps,
 } from "../../../src/backend-components/Selector/BackendSingleSelect";
-import { Model, type ModelUnknown } from "../../../src/backend-integration";
+import {
+	Model,
+	ModelDataTypeBackendSingleSelectRenderer,
+	ModelVisibilityDisabled,
+	ModelVisibilityEdit,
+	type ModelUnknown,
+} from "../../../src/backend-integration";
+import FormField from "../../../src/backend-components/Form/Field";
+import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import type { BaseSelectorData } from "../../../src/standalone";
 import { PartialExcept } from "../../../src/utils/distributiveOmit";
-import { setupFormTests } from "../Form/formFixture";
+import {
+	capture,
+	loaded,
+	makeModel,
+	mountForm,
+	recordData,
+	setupFormTests,
+	type Sink,
+	trySubmit,
+} from "../Form/formFixture";
 import {
 	combobox,
 	conv,
@@ -795,5 +812,163 @@ describe("BackendSingleSelect: the shown entry follows modelToSelectorData, mode
 		await release();
 		expect(combobox().value).toBe("CAROL");
 		expect(lookups(connector)).toEqual(["read:3"]);
+	});
+});
+
+/**
+ * A form (formFixture's model) whose record "1" has the optional field person, a
+ * BackendSingleSelect over people() that drops a record it cannot load, set to "9",
+ * which people() does not have
+ * @returns the form's model and connector, and the connector of people()
+ */
+const personForm = () => {
+	const relation = peopleModel();
+	const formConnector = new MockConnector(
+		recordData().map((record) => ({ ...record, person: "9" })),
+	);
+	const model = makeModel({}, formConnector, {
+		person: {
+			type: new ModelDataTypeBackendSingleSelectRenderer({
+				modelToSelectorData: conv,
+				onLoadError: () => null,
+				searchDebounceTime: 0,
+				disableRequestBatching: true,
+			}),
+			getLabel: () => "Person",
+			getRelationModel: () => relation.model,
+			visibility: {
+				overview: ModelVisibilityDisabled,
+				edit: ModelVisibilityEdit,
+				create: ModelVisibilityEdit,
+			},
+			customData: null,
+		},
+	});
+	return { model, formConnector, connector: relation.connector };
+};
+
+describe("BackendSingleSelect: onLoadError's contract", () => {
+	it("[ISSUE-3510-ITEM-21] onLoadError gets the id whose record failed to load", async () => {
+		const { model } = peopleModel();
+		const onLoadError = vi.fn(() => null);
+		render(ui({ model, selected: "9", onLoadError }));
+		await waitFor(() => expect(onLoadError).toHaveBeenCalled());
+		expect(onLoadError).toHaveBeenCalledWith(
+			expect.objectContaining({ name: "RequestBatchingError" }),
+			"9",
+		);
+	});
+
+	it("[ISSUE-3510-ITEM-21] an empty label from onLoadError does not drop the record: it gets the default label", async () => {
+		const { model } = peopleModel();
+		const onSelect = vi.fn();
+		render(ui({ model, selected: "9", onSelect, onLoadError: () => "" }));
+		await waitFor(() => expect(combobox().value).toBe("Unknown entry"));
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3510-ITEM-21] an onLoadError that returns nothing leaves the default label", async () => {
+		const { model, connector } = peopleModel();
+		connector.fail["2"] = new Error("down");
+		const onSelect = vi.fn();
+		render(
+			ui({
+				model,
+				selected: "2",
+				onSelect,
+				onLoadError: () => undefined,
+				disableRequestBatching: true,
+			}),
+		);
+		await waitFor(() =>
+			expect(combobox().value).toBe("Error while fetching data"),
+		);
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3510-ITEM-21] an id onLoadError dropped is neither looked up nor reported again when selected comes back to it; a new refreshToken looks it up again", async () => {
+		const { model, connector } = peopleModel();
+		const onLoadError = vi.fn(() => null);
+		const onSelect = vi.fn();
+		const props = {
+			model,
+			onLoadError,
+			onSelect,
+			disableRequestBatching: true,
+		};
+		const { rerender } = render(ui({ ...props, selected: "9" }));
+		await flush();
+		rerender(ui({ ...props, selected: "2" }));
+		await waitFor(() => expect(combobox().value).toBe("Bob"));
+		// e.g. a form reset brings the stored id back
+		rerender(ui({ ...props, selected: "9" }));
+		await flush();
+		expect(lookups(connector)).toEqual(["read:9", "read:2"]);
+		expect(onLoadError).toHaveBeenCalledTimes(1);
+		expect(onSelect).toHaveBeenCalledTimes(1);
+		expect(combobox().value).toBe("");
+		rerender(ui({ ...props, selected: "9", refreshToken: "again" }));
+		await flush();
+		expect(lookups(connector)).toEqual(["read:9", "read:2", "read:9"]);
+		expect(onLoadError).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3510-ITEM-21] an id onLoadError dropped is looked up again when selected comes back to it after a new refreshToken", async () => {
+		const { model, connector } = peopleModel();
+		const onLoadError = vi.fn(() => null);
+		const props = { model, onLoadError, disableRequestBatching: true };
+		const { rerender } = render(ui({ ...props, selected: "9" }));
+		await flush();
+		rerender(ui({ ...props, selected: null }));
+		await flush();
+		rerender(ui({ ...props, selected: null, refreshToken: "again" }));
+		await flush();
+		rerender(ui({ ...props, selected: "9", refreshToken: "again" }));
+		await flush();
+		expect(lookups(connector)).toEqual(["read:9", "read:9"]);
+		expect(onLoadError).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3510-ITEM-21] an id onLoadError dropped and then picked from the list is shown again when selected comes back to it", async () => {
+		const { model, connector } = peopleModel();
+		connector.fail["2"] = new Error("down");
+		const onSelect = vi.fn();
+		const props = {
+			model,
+			onSelect,
+			onLoadError: () => null,
+			disableRequestBatching: true,
+		};
+		const { rerender } = render(ui({ ...props, selected: "2" }));
+		await waitFor(() => expect(onSelect).toHaveBeenCalledWith(null));
+		rerender(ui({ ...props, selected: null }));
+		delete connector.fail["2"];
+		await openList();
+		await pickOption("Bob");
+		rerender(ui({ ...props, selected: "2" }));
+		await flush();
+		expect(combobox().value).toBe("Bob");
+		rerender(ui({ ...props, selected: "1" }));
+		await waitFor(() => expect(combobox().value).toBe("Alice"));
+		// e.g. a form reset brings the id back
+		rerender(ui({ ...props, selected: "2" }));
+		await waitFor(() => expect(combobox().value).toBe("Bob"));
+	});
+
+	it("[ISSUE-3510-ITEM-21] a record dropped while the form opens is a change of the form: the value loses the id, the form is dirty, and its next save unlinks the reference", async () => {
+		const { model, formConnector, connector } = personForm();
+		const sink: Sink = {};
+		mountForm(
+			model,
+			capture(sink, () => <FormField name={"person"} />),
+		);
+		await loaded(sink);
+		await flush();
+		expect(connector.log).toContain("read:9");
+		expect(combobox().value).toBe("");
+		expect(sink.ctx!.values.person).toBe(null);
+		expect(sink.ctx!.dirty).toBe(true);
+		expect(await trySubmit(sink)).toBe(null);
+		expect(formConnector.read("1")[0].person).toBe(null);
 	});
 });

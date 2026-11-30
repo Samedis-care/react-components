@@ -18,10 +18,25 @@ import BackendMultiSelect, {
 } from "../../../src/backend-components/Selector/BackendMultiSelect";
 import BackendMultipleSelect from "../../../src/backend-components/Selector/BackendMultipleSelect";
 import BackendMultiSelectWithTags from "../../../src/backend-components/Selector/BackendMultiSelectWithTags";
-import type { ModelUnknown } from "../../../src/backend-integration";
+import {
+	ModelDataTypeBackendMultiSelectRenderer,
+	type ModelUnknown,
+} from "../../../src/backend-integration";
+import FormField from "../../../src/backend-components/Form/Field";
+import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import type { MultiSelectorData } from "../../../src/standalone";
 import { PartialExcept } from "../../../src/utils/distributiveOmit";
-import { setupFormTests } from "../Form/formFixture";
+import {
+	capture,
+	editRequired,
+	loaded,
+	makeModel,
+	mountForm,
+	recordData,
+	setupFormTests,
+	type Sink,
+	trySubmit,
+} from "../Form/formFixture";
 import {
 	combobox,
 	conv,
@@ -1030,5 +1045,139 @@ describe("BackendMultiSelect: the listed entries follow modelToSelectorData, mod
 		await flush();
 		expect(removeButtons()).toEqual(["Remove BOB", "Remove Dave (Team A)"]);
 		expect(lookups(data.connector)).toEqual([]);
+	});
+});
+
+/**
+ * A form (formFixture's model) whose record "1" has the field people, a
+ * BackendMultiSelect over people() that drops a record it cannot load, set to ["9", "2"]:
+ * people() has no record 9
+ * @returns the form's model and connector, and the connector of people()
+ */
+const peopleForm = () => {
+	const relation = peopleModel();
+	const formConnector = new MockConnector(
+		recordData().map((record) => ({ ...record, people: ["9", "2"] })),
+	);
+	const model = makeModel({}, formConnector, {
+		people: {
+			type: new ModelDataTypeBackendMultiSelectRenderer({
+				modelToSelectorData: conv,
+				onLoadError: () => null,
+				searchDebounceTime: 0,
+				disableRequestBatching: true,
+			}),
+			getLabel: () => "People",
+			getRelationModel: () => relation.model,
+			visibility: editRequired,
+			customData: null,
+		},
+	});
+	return { model, formConnector, connector: relation.connector };
+};
+
+describe("BackendMultiSelect: onLoadError's contract", () => {
+	it("[ISSUE-3510-ITEM-21] onLoadError gets the id whose record failed to load, and labels or keeps the default label per id", async () => {
+		const { model } = peopleModel();
+		const onSelect = vi.fn();
+		// an empty label and no label both leave the default one
+		const onLoadError = vi.fn((_error: Error, id: string) =>
+			id === "8" ? "" : undefined,
+		);
+		render(ui({ model, selected: ["1", "8", "9"], onSelect, onLoadError }));
+		await waitFor(() => expect(onLoadError).toHaveBeenCalledTimes(2));
+		expect(onLoadError.mock.calls.map(([, id]) => id).sort()).toEqual([
+			"8",
+			"9",
+		]);
+		await waitFor(() =>
+			expect(removeButtons()).toEqual([
+				"Remove Alice",
+				"Remove Unknown entry",
+				"Remove Unknown entry",
+			]),
+		);
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3510-ITEM-21] an id dropped while the parent keeps it is looked up and reported once, also when the parent passes a new array on every render; a new refreshToken looks it up again", async () => {
+		const { model, connector } = peopleModel();
+		const onLoadError = vi.fn(() => null);
+		const onSelect = vi.fn();
+		/** keeps its ids, passes them as a new array on every render and renders on every onSelect */
+		const Keeping = ({ refreshToken }: { refreshToken?: string }) => {
+			const [, setReports] = useState(0);
+			return field({
+				model,
+				selected: ["9", "2"],
+				onLoadError,
+				disableRequestBatching: true,
+				refreshToken,
+				onSelect: (...args) => {
+					onSelect(...args);
+					setReports((reports) => reports + 1);
+				},
+			});
+		};
+		const { rerender } = render(
+			<Framework>
+				<Keeping />
+			</Framework>,
+		);
+		await flush();
+		expect(lookups(connector)).toEqual(["read:9", "read:2"]);
+		expect(onLoadError).toHaveBeenCalledTimes(1);
+		expect(onSelect).toHaveBeenCalledTimes(1);
+		expect(removeButtons()).toEqual(["Remove Bob"]);
+		rerender(
+			<Framework>
+				<Keeping refreshToken={"again"} />
+			</Framework>,
+		);
+		await flush();
+		expect(lookups(connector).filter((entry) => entry === "read:9")).toEqual([
+			"read:9",
+			"read:9",
+		]);
+		expect(onLoadError).toHaveBeenCalledTimes(2);
+		expect(onSelect).toHaveBeenCalledTimes(2);
+		expect(removeButtons()).toEqual(["Remove Bob"]);
+	});
+
+	it("[ISSUE-3510-ITEM-21] an id onLoadError dropped is looked up again when selected comes back to it after a new refreshToken", async () => {
+		const { model, connector } = peopleModel();
+		const onLoadError = vi.fn(() => null);
+		const props = { model, onLoadError, disableRequestBatching: true };
+		const { rerender } = render(ui({ ...props, selected: ["9", "2"] }));
+		await flush();
+		rerender(ui({ ...props, selected: ["2"] }));
+		await flush();
+		rerender(ui({ ...props, selected: ["2"], refreshToken: "again" }));
+		await flush();
+		// e.g. a form reset brings the stored ids back
+		rerender(ui({ ...props, selected: ["9", "2"], refreshToken: "again" }));
+		await flush();
+		expect(lookups(connector).filter((entry) => entry === "read:9")).toEqual([
+			"read:9",
+			"read:9",
+		]);
+		expect(onLoadError).toHaveBeenCalledTimes(2);
+	});
+
+	it("[ISSUE-3510-ITEM-21] an id dropped while the form opens is a change of the form: the value loses the id, the form is dirty, and its next save unlinks the reference", async () => {
+		const { model, formConnector, connector } = peopleForm();
+		const sink: Sink = {};
+		mountForm(
+			model,
+			capture(sink, () => <FormField name={"people"} />),
+		);
+		await loaded(sink);
+		await flush();
+		expect(connector.log).toContain("read:9");
+		expect(removeButtons()).toEqual(["Remove Bob"]);
+		expect(sink.ctx!.values.people).toEqual(["2"]);
+		expect(sink.ctx!.dirty).toBe(true);
+		expect(await trySubmit(sink)).toBe(null);
+		expect(formConnector.read("1")[0].people).toEqual(["2"]);
 	});
 });

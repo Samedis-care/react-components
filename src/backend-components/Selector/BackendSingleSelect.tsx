@@ -116,8 +116,10 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		 */
 		searchResultLimit?: number;
 		/**
-		 * Selection change handler
-		 * @param data The selected data entry/entries values
+		 * Selection change handler: called when the user changes the selection in the field,
+		 * and without user action with `null` when `onLoadError` drops the selected id (see
+		 * there)
+		 * @param value The id of the new selection, or null
 		 */
 		onSelect?: (value: string | null) => void;
 		/**
@@ -155,19 +157,33 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		 */
 		lru?: BackendSingleSelectLruOptions<BaseSelectorData>;
 		/**
-		 * Load error event
-		 * @param error The error that has been raised while loading
+		 * Load error event: what the field shows for the selected id when its record fails
+		 * to load
+		 * @param error The error that has been raised while loading.
+		 *        `isRecordNotFoundError(error)` tells whether the backend has no such record,
+		 *        with and without request batching.
+		 * @param id The selected id whose record failed to load
 		 * @return string Label for entry which failed loading
-		 * @return null To remove the entry: `onSelect(null)`, unless `selected` changed
-		 *         meanwhile (a pick, a clear) or the field has unmounted. The field is then
-		 *         empty, also while `selected` keeps the id (without `onSelect`, or a parent
-		 *         that does not apply `null`).
+		 * @return undefined or "" The default label (see remarks)
+		 * @return null To remove the entry, for a reference to a record that no longer
+		 *         exists (e.g. when `isRecordNotFoundError(error)`): `onSelect(null)`, unless
+		 *         `selected` changed meanwhile (a pick, a clear) or the field has unmounted.
+		 *         This changes the value without user action, while the field mounts: a form
+		 *         (the model renderers) takes `null` as a change of the field and is dirty,
+		 *         so its next save unlinks the reference. The field is then empty, also while
+		 *         `selected` keeps the id (without `onSelect`, or a parent that does not apply
+		 *         `null`). While the field is mounted the id is not looked up or reported
+		 *         again, also when `selected` comes back to it (a parent that brings it back,
+		 *         such as a form reset to the stored value, keeps it in its value while the
+		 *         field is empty), until a new load key (`modelFetch` with other react-query
+		 *         keys, a new `refreshToken`) loads it again.
 		 * @remarks Without it, the entry is labelled "Unknown entry" if the backend did not
 		 *          return its record, else "Error while fetching data". While an entry
 		 *          that failed to load is shown, with either label, the field is marked as
-		 *          erroneous (`error`, so `aria-invalid="true"`).
+		 *          erroneous (`error`, so `aria-invalid="true"`). A record the backend did
+		 *          not return is not reported to error tracking.
 		 */
-		onLoadError?: (error: Error) => string | null;
+		onLoadError?: (error: Error, id: string) => string | null | undefined;
 		/**
 		 * Disable request batching
 		 */
@@ -271,15 +287,12 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 	// the record of each id this field listed, loaded or converted, by id: a new
 	// modelToSelectorData converts the shown entry again from it, without a request
 	const recordsById = useRef(new Map<string, ModelRecord<M>>());
-	// the id and load key the effect below last ran for: an id onLoadError dropped is
-	// looked up again for a new id or load key, not for a new modelToSelectorData
-	const lastRun = useRef<{ selected: string | null; loadKey: string } | null>(
-		null,
-	);
-	// the ids onLoadError dropped: while one is selected without an entry, the field is
-	// empty, also when the parent keeps it (no onSelect, or one that does not apply null)
-	const [droppedIds, setDroppedIds] = useState<ReadonlySet<string>>(
-		() => new Set(),
+	// the ids onLoadError dropped, with the load key of the lookup that dropped each: while
+	// one is selected without an entry, the field is empty, also when the parent keeps it
+	// (no onSelect, or one that does not apply null). It is looked up again only under
+	// another load key, not for a new modelToSelectorData or when selected comes back to it.
+	const [droppedIds, setDroppedIds] = useState<ReadonlyMap<string, string>>(
+		() => new Map(),
 	);
 
 	const { t } = useCCTranslations();
@@ -357,11 +370,16 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 	// the entry of selected: taken or loaded once per id, converted again by a new
 	// modelToSelectorData and loaded again for a new load key
 	useEffect(() => {
-		const retryDropped =
-			lastRun.current?.selected !== selected ||
-			lastRun.current.loadKey !== loadKey;
-		lastRun.current = { selected, loadKey };
 		if (selected == null) return;
+		// an id onLoadError dropped that has an entry again (picked, or loaded under another
+		// load key) is no longer dropped: selected coming back to it looks it up again
+		const undrop = () =>
+			setDroppedIds((oldDropped) => {
+				if (!oldDropped.has(selected)) return oldDropped;
+				const newDropped = new Map(oldDropped);
+				newDropped.delete(selected);
+				return newDropped;
+			});
 		const cached =
 			selectedCache?.entry.value === selected ? selectedCache : null;
 		// a modelFetch with other keys or a new refreshToken loads the shown entry again,
@@ -399,10 +417,11 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 					loadKey,
 				});
 				setPicked(null);
+				undrop();
 				return;
 			}
 
-			if (droppedIds.has(selected) && !retryDropped) return;
+			if (droppedIds.get(selected) === loadKey) return;
 		}
 
 		// set when selected, modelToSelectorData or the load key change again, or the field
@@ -430,6 +449,8 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 					record ??= (
 						await modelFetch.getCached(selected, {
 							batch: !disableRequestBatching,
+							// a record the backend did not return is labelled or dropped here
+							dontReportNotFoundInBatch: true,
 						})
 					)[0];
 					newEntry = await modelToSelectorData(record);
@@ -442,9 +463,11 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 						t,
 					);
 					// if we should drop the record...
-					if (!label) {
+					if (label === null) {
 						// unselect it, and stop showing the entry it had
-						setDroppedIds((oldDropped) => new Set(oldDropped).add(selected));
+						setDroppedIds((oldDropped) =>
+							new Map(oldDropped).set(selected, loadKey),
+						);
 						if (cached) setSelectedCache(null);
 						if (onSelect) onSelect(null);
 						return;
@@ -466,6 +489,7 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 				convertedBy: modelToSelectorData,
 				loadKey,
 			});
+			undrop();
 		})();
 		return () => {
 			discarded = true;

@@ -22,6 +22,9 @@ One file per change, so this never grows into a single unreadable log.
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | 2026-11-30 | [A CRUD select throws when its connector changes: another collection takes a `key`](2026-11-30-crud-select-throws-on-connector-change.md) | behavior |
 | 2026-11-30 | [CrudFileUpload and CrudMultiImage throw when their connector changes](2026-11-30-crud-upload-throws-on-connector-change.md) | behavior |
+| 2026-11-30 | [A backend selector's onLoadError drops an id only for `null`](2026-11-30-backend-select-load-error-drops-only-for-null.md) | behavior |
+| 2026-11-30 | [A backend selector looks an id its onLoadError dropped up again only for a new load key](2026-11-30-backend-select-dropped-id-not-looked-up-again.md) | behavior |
+| 2026-11-30 | [A backend selector no longer reports a missing selected record to error tracking; isRecordNotFoundError tells it apart](2026-11-30-backend-select-missing-record-not-reported.md) | behavior |
 | 2026-11-30 | [An image dropped on MultiImage's page preview stays primary](2026-11-30-multi-image-dropped-image-stays-primary.md) | behavior |
 | 2026-11-30 | [HowToBox's labels is required and takes no undefined or null](2026-11-30-how-to-box-labels-required.md) | type |
 | 2026-11-28 | [A toast that closes with focus in it gives the focus back](2026-11-28-toast-close-returns-focus.md) | behavior |

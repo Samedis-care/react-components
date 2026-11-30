@@ -126,7 +126,8 @@ export type BackendMultiSelectProps<
 		 */
 		searchResultLimit?: number;
 		/**
-		 * Selection change handler
+		 * Selection change handler: called when the user changes the selection in the field,
+		 * and without user action when `onLoadError` drops selected ids (see there)
 		 * @param value The ids of the new selection, in order
 		 * @param raw The entries of these ids, in the same order. An id whose record is still
 		 *        loading (listed as "Loading…") has no entry yet and is left out, so match the
@@ -168,25 +169,38 @@ export type BackendMultiSelectProps<
 		 */
 		lru?: BackendMultiSelectLruOptions<DataT>;
 		/**
-		 * Load error event
+		 * Load error event: what the field lists for a selected id whose record fails to load
 		 * @param error The error that has been raised while loading, or by `modelToSelectorData`
-		 *        while converting the loaded or `initialData` record
+		 *        while converting the loaded or `initialData` record.
+		 *        `isRecordNotFoundError(error)` tells whether the backend has no such record,
+		 *        with and without request batching.
+		 * @param id The selected id whose record failed to load
 		 * @return string Label for entry which failed loading
-		 * @return null To remove the entry: `onSelect` reports the current selection without
-		 *         its id, so a pick or removal made while it loaded is kept (an id picked
-		 *         again meanwhile stays). Not reported once the field has unmounted. The id
-		 *         is no longer listed as soon as its lookup has failed, also while `selected`
-		 *         keeps it (without `onSelect`, or a parent that does not apply the report),
-		 *         so the next change the user makes reports the selection without it.
-		 *         `onSelect` reports it once the lookups that started with it have finished,
-		 *         together with the other ids dropped among them, and with the entries they
-		 *         loaded in `raw`.
+		 * @return undefined or "" The default label (see remarks)
+		 * @return null To remove the entry, for a reference to a record that no longer
+		 *         exists (e.g. when `isRecordNotFoundError(error)`): `onSelect` reports the
+		 *         current selection without its id, so a pick or removal made while it loaded
+		 *         is kept (an id picked again meanwhile stays). Not reported once the field
+		 *         has unmounted. This changes the value without user action, while the field
+		 *         mounts: a form (the model renderers) takes it as a change of the field and
+		 *         is dirty, so its next save unlinks the reference. The id is no longer
+		 *         listed as soon as its lookup has failed, also while `selected` keeps it
+		 *         (without `onSelect`, or a parent that does not apply the report), so the
+		 *         next change the user makes reports the selection without it. `onSelect`
+		 *         reports it once the lookups that started with it have finished, together
+		 *         with the other ids dropped among them, and with the entries they loaded in
+		 *         `raw`. While the field is mounted the id is not looked up or reported
+		 *         again, also when `selected` keeps it or comes back to it (a parent that
+		 *         brings it back, such as a form reset to the stored value, keeps it in its
+		 *         value while the field does not list it), until a new load key (`modelFetch`
+		 *         with other react-query keys, a new `refreshToken`) loads it again.
 		 * @remarks Without it, the entry is labelled "Unknown entry" if the backend did not
 		 *          return its record, else "Error while fetching data". While an entry
 		 *          that failed to load is listed, with either label, the field is marked as
-		 *          erroneous (`error`, so `aria-invalid="true"`).
+		 *          erroneous (`error`, so `aria-invalid="true"`). A record the backend did
+		 *          not return is not reported to error tracking.
 		 */
-		onLoadError?: (error: Error) => string | null;
+		onLoadError?: (error: Error, id: string) => string | null | undefined;
 	};
 
 /**
@@ -277,10 +291,12 @@ export const useSelectedCache = <
 	);
 
 	const [selectedCache, setSelectedCache] = useState<Record<string, DataT>>({});
-	// the ids onLoadError dropped: not listed while they are selected without an entry,
-	// also when the selection is not updated (no onSelect, or a parent that keeps them)
-	const [droppedIds, setDroppedIds] = useState<ReadonlySet<string>>(
-		() => new Set(),
+	// the ids onLoadError dropped, with the load key of the lookup that dropped each: not
+	// listed while they are selected without an entry, also when the selection is not
+	// updated (no onSelect, or a parent that keeps them), and looked up again only under
+	// another load key
+	const [droppedIds, setDroppedIds] = useState<ReadonlyMap<string, string>>(
+		() => new Map(),
 	);
 	// the record of each id this field listed, loaded or converted, by id: a new
 	// modelToSelectorData converts the listed entries again from them, without a request
@@ -291,8 +307,9 @@ export const useSelectedCache = <
 	// loaded: the effect below then makes it again
 	const [revision, setRevision] = useState(0);
 	// the selection and load key the effect below last ran for: ids without an entry are
-	// looked up for a new selection or load key; when only modelToSelectorData (or the
-	// revision) changed, they are loading already or onLoadError dropped them
+	// looked up for a new selection or load key (those onLoadError dropped only under
+	// another load key); when only modelToSelectorData (or the revision) changed, they are
+	// loading already or onLoadError dropped them
 	const lastRun = useRef<{ selected: string[]; loadKey: string } | null>(null);
 
 	// the selection, entries, handler and props of the latest render: a drop by
@@ -432,7 +449,7 @@ export const useSelectedCache = <
 						delete nextCache[value];
 						return nextCache;
 					});
-				setDroppedIds((oldDropped) => new Set(oldDropped).add(value));
+				setDroppedIds((oldDropped) => new Map(oldDropped).set(value, loadKey));
 			};
 			// an additionalOptions entry is not a record: listed as it is, never looked up
 			additionalOptions?.forEach((option) => {
@@ -446,7 +463,14 @@ export const useSelectedCache = <
 			});
 			const isIdNotInCache = (value: string): boolean =>
 				!(value in selectedCache) && !(value in newCache);
-			const missing = loadMissing ? selected.filter(isIdNotInCache) : [];
+			// an id onLoadError dropped is looked up again only under another load key, not
+			// while selected keeps it or comes back to it
+			const missing = loadMissing
+				? selected.filter(
+						(value) =>
+							isIdNotInCache(value) && droppedIds.get(value) !== loadKey,
+					)
+				: [];
 			// listed entries made with props that changed since
 			const outdated = selected.filter(
 				(value) => value in selectedCache && !isCurrent(selectedCache[value]),
@@ -455,6 +479,8 @@ export const useSelectedCache = <
 				(
 					await modelFetch.getCached(value, {
 						batch: !disableRequestBatching,
+						// a record the backend did not return is labelled or dropped here
+						dontReportNotFoundInBatch: true,
 					})
 				)[0];
 			const convertSelected = async (
@@ -477,7 +503,7 @@ export const useSelectedCache = <
 					onLoadError,
 					t,
 				);
-				if (!label) return null;
+				if (label === null) return null;
 				const entry = makeSelectedLoadErrorEntry(value, label);
 				origins.current.set(entry, { convertedBy: null, loadKey });
 				return entry;
@@ -553,7 +579,7 @@ export const useSelectedCache = <
 		(): DataT[] =>
 			selected
 				// an id onLoadError dropped is left out until it has an entry: a pick from
-				// the list, or a later lookup that loads or labels it
+				// the list, or a lookup under another load key that loads or labels it
 				.filter((value) => {
 					if (!droppedIds.has(value)) return true;
 					const entry = selectedCache[value] as DataT | undefined;
