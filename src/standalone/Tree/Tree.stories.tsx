@@ -576,6 +576,9 @@ export const Issue3476Item15FocusStaysWithItsEntry: Story = {
 	},
 	play: async ({ canvas, canvasElement }) => {
 		await canvas.findByText("package.json", {}, { timeout: 5000 });
+		// the tree settles (its tab stop and the scroll position the list reports) after the first rows
+		// render; focusing before that can lose the focus under load
+		await waitFor(() => expect(tabStopsOf(canvasElement)).toEqual(["root"]));
 		checkboxOf(canvasElement, "package.json").focus();
 		// a data update that does not move focus (fireEvent does not focus the button)
 		await fireEvent.click(
