@@ -1,5 +1,10 @@
 # The backend selectors convert their shown entries again for a new modelToSelectorData, and load them again for another modelFetch or a new refreshToken
 
+> **Changed on 2026-11-30:** an id `onLoadError` dropped is no longer looked up again for a
+> new selection, only under a new load key (another `modelFetch` or a new `refreshToken`).
+> See
+> [A backend selector looks an id its onLoadError dropped up again only for a new load key](2026-11-30-backend-select-dropped-id-not-looked-up-again.md).
+
 - **Date:** 2026-11-27
 - **Kind:** behavior
 - **Scope:** `backend-components/Selector` (`BackendSingleSelect`, `BackendMultiSelect`,

@@ -34,4 +34,6 @@ number, showed none of them right. Some translations put the number after the no
 Nothing to do; expect the new texts in screenshots. An app that overrides
 `backend-components.data-grid.delete.confirm-dialog.message` or `.messageInverted` in the
 components-care i18n instance: rename the overrides to the plural keys above and use
-`{{count}}`, or they no longer have an effect.
+`{{count}}`, or they no longer have an effect. An app that renders these texts itself
+through the components-care i18n instance: translate the plural keys and pass the number as
+`count`; the old keys no longer exist, so asking for them shows the key itself.
