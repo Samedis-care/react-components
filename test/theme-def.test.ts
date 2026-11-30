@@ -1608,7 +1608,6 @@ describe("theme-def", () => {
 		const theme = createTheme({
 			components: {
 				CcToast: {
-					defaultProps: { autoHideDurations: { error: 6000 } },
 					variants: [
 						{
 							props: ({ anchorOrigin }) => anchorOrigin?.vertical === "top",
@@ -1619,7 +1618,7 @@ describe("theme-def", () => {
 							style: { borderTopColor: "rgb(4, 5, 6)" },
 						},
 						{
-							props: { open: true, autoHideDuration: 6000 },
+							props: { open: true, autoHideDuration: 4000 },
 							style: { borderBottomColor: "rgb(7, 8, 9)" },
 						},
 					],
@@ -1653,12 +1652,12 @@ describe("theme-def", () => {
 		expect((await root("Saved")).outlineColor).toBe("rgb(1, 2, 3)");
 		expect((await root("Kept")).outlineColor).not.toBe("rgb(1, 2, 3)");
 		expect((await root("Kept")).borderTopColor).toBe("rgb(4, 5, 6)");
-		// a toast without a duration stays until closed, as MUI's Snackbar does
-		expect((await root("Saved")).borderTopColor).toBe("rgb(4, 5, 6)");
-		// the theme's autoHideDurations give an error toast 6 s
-		expect((await root("Failed")).borderTopColor).not.toBe("rgb(4, 5, 6)");
-		expect((await root("Failed")).borderBottomColor).toBe("rgb(7, 8, 9)");
-		expect((await root("Saved")).borderBottomColor).not.toBe("rgb(7, 8, 9)");
+		// an info toast closes after 4 s by default, an error toast stays until
+		// it is closed
+		expect((await root("Saved")).borderTopColor).not.toBe("rgb(4, 5, 6)");
+		expect((await root("Saved")).borderBottomColor).toBe("rgb(7, 8, 9)");
+		expect((await root("Failed")).borderTopColor).toBe("rgb(4, 5, 6)");
+		expect((await root("Failed")).borderBottomColor).not.toBe("rgb(7, 8, 9)");
 	});
 	it("[ISSUE-3462-ITEM-19] styles ImageBox from its flags: variants match the root's, and style override functions get each slot's", () => {
 		const theme = createTheme({

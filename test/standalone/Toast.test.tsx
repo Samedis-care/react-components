@@ -1173,11 +1173,26 @@ describe("Toast: focus", () => {
 });
 
 describe("Toast: auto-hide", () => {
-	it.each([undefined, "success", "info", "warning", "error"] as const)(
-		"[ISSUE-3470-ITEM-23] a toast of severity %s stays until it is closed by default, as MUI's Snackbar does",
+	it.each([undefined, "success", "info"] as const)(
+		"[ISSUE-3470-ITEM-23] a toast of severity %s closes by itself after 4 s by default",
 		(severity) => {
 			vi.useFakeTimers();
 			// undefined, as the ToastContext passes an unset duration
+			const { onClose } = renderToast({
+				severity,
+				autoHideDuration: undefined,
+			});
+			tick(3999);
+			expect(onClose).not.toHaveBeenCalled();
+			tick(1);
+			expect(onClose).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it.each(["warning", "error"] as const)(
+		"[ISSUE-3470-ITEM-23] a toast of severity %s stays until it is closed by default, as MUI's Snackbar does",
+		(severity) => {
+			vi.useFakeTimers();
 			const { onClose } = renderToast({
 				severity,
 				autoHideDuration: undefined,
@@ -1187,7 +1202,7 @@ describe("Toast: auto-hide", () => {
 		},
 	);
 
-	it("[ISSUE-3470-ITEM-23] a context toast shown without a duration stays until the user closes it", () => {
+	it("[ISSUE-3470-ITEM-23] a context error toast shown without a duration stays until the user closes it", () => {
 		vi.useFakeTimers();
 		const [showToast] = renderToasts();
 		act(() => showToast({ severity: "error", message: "Not saved." }));
@@ -1200,30 +1215,70 @@ describe("Toast: auto-hide", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
-	it("[ISSUE-3470-ITEM-23] the theme's autoHideDurations make a severity close by itself, the severities it leaves out stay", () => {
+	it("[ISSUE-3470-ITEM-23] a context success toast shown without a duration leaves the page after 4 s", () => {
+		vi.useFakeTimers();
+		const [showToast] = renderToasts();
+		act(() => showToast({ severity: "success", message: "2 entries deleted" }));
+		advance(3950);
+		expect(screen.getByRole("status")).toHaveTextContent("2 entries deleted");
+		advance(50 + EXIT_MS + 300);
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("[ISSUE-3470-ITEM-23] the theme's autoHideDurations set the duration of the severities they name, null included, and the others keep their default", () => {
 		vi.useFakeTimers();
 		const t = createTheme({
 			components: {
-				CcToast: { defaultProps: { autoHideDurations: { success: 4000 } } },
+				CcToast: {
+					defaultProps: { autoHideDurations: { error: 2000, success: null } },
+				},
 			},
 		});
-		const success = renderToast({ severity: "success" }, t);
-		tick(3999);
-		expect(success.onClose).not.toHaveBeenCalled();
+		const error = renderToast({ severity: "error" }, t);
+		tick(1999);
+		expect(error.onClose).not.toHaveBeenCalled();
 		tick(1);
-		expect(success.onClose).toHaveBeenCalledTimes(1);
+		expect(error.onClose).toHaveBeenCalledTimes(1);
+		cleanup();
+
+		const success = renderToast({ severity: "success" }, t);
+		tick(600_000);
+		expect(success.onClose).not.toHaveBeenCalled();
 		cleanup();
 
 		const info = renderToast({ severity: "info" }, t);
-		tick(600_000);
+		tick(3999);
 		expect(info.onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(info.onClose).toHaveBeenCalledTimes(1);
+		cleanup();
+
+		const warning = renderToast({ severity: "warning" }, t);
+		tick(600_000);
+		expect(warning.onClose).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3470-ITEM-23] an autoHideDuration passed to the toast wins over the default, null included", () => {
+		vi.useFakeTimers();
+		const kept = renderToast({ severity: "success", autoHideDuration: null });
+		tick(600_000);
+		expect(kept.onClose).not.toHaveBeenCalled();
+		cleanup();
+
+		const quick = renderToast({ severity: "warning", autoHideDuration: 500 });
+		tick(499);
+		expect(quick.onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(quick.onClose).toHaveBeenCalledTimes(1);
 	});
 
 	it("[ISSUE-3470-ITEM-23] an autoHideDuration passed to the toast wins over the theme's autoHideDurations, null included", () => {
 		vi.useFakeTimers();
 		const t = createTheme({
 			components: {
-				CcToast: { defaultProps: { autoHideDurations: { error: 1000 } } },
+				CcToast: {
+					defaultProps: { autoHideDurations: { error: 1000, info: null } },
+				},
 			},
 		});
 		const kept = renderToast({ severity: "error", autoHideDuration: null }, t);
@@ -1231,11 +1286,44 @@ describe("Toast: auto-hide", () => {
 		expect(kept.onClose).not.toHaveBeenCalled();
 		cleanup();
 
-		const quick = renderToast({ severity: "error", autoHideDuration: 500 }, t);
+		const quick = renderToast({ severity: "info", autoHideDuration: 500 }, t);
 		tick(499);
 		expect(quick.onClose).not.toHaveBeenCalled();
 		tick(1);
 		expect(quick.onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3470-ITEM-23] the timer waits while the pointer is over the toast, and closes it half its duration after the pointer left, as MUI's Snackbar does", () => {
+		vi.useFakeTimers();
+		const { onClose } = renderToast({ severity: "success" });
+		tick(3000);
+		fireEvent.mouseEnter(screen.getByRole("status"));
+		tick(600_000);
+		expect(onClose).not.toHaveBeenCalled();
+
+		fireEvent.mouseLeave(screen.getByRole("status"));
+		tick(1999);
+		expect(onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3470-ITEM-23] the timer waits while focus is in the toast, and closes it half its duration after focus left, as MUI's Snackbar does", () => {
+		vi.useFakeTimers();
+		const { onClose } = renderToast({ severity: "info" });
+		tick(3000);
+		const close = within(screen.getByRole("status")).getByRole("button", {
+			name: "Close",
+		});
+		act(() => close.focus());
+		tick(600_000);
+		expect(onClose).not.toHaveBeenCalled();
+
+		act(() => close.blur());
+		tick(1999);
+		expect(onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 });
 

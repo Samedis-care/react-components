@@ -59,22 +59,27 @@ export interface ToastProps {
 	message: React.ReactNode;
 	/**
 	 * Milliseconds until the toast closes by itself (calls onClose), null keeps
-	 * it open until it is closed. Unset, it is autoHideDurations[severity], and
-	 * null where that has none: like MUI's Snackbar, the toast then stays until
-	 * it is closed (see Toast). The timer pauses while the pointer is over the
-	 * toast or focus is in it, and then runs for half the duration
-	 * @default autoHideDurations[severity], else null
+	 * it open until it is closed (see Toast). Unset, it is the theme's
+	 * autoHideDurations[severity], else the severity's default. As with MUI's
+	 * Snackbar, the timer waits while the pointer is over the toast, focus is
+	 * in it or the window is in the background, and then runs for half the
+	 * duration
+	 * @default autoHideDurations[severity], else 4000 for success and info and
+	 * null (stays until closed) for warning and error
 	 * @remarks A toast that closes by itself can be gone before a keyboard user
-	 * reaches it or a screen reader user has read it
+	 * reaches it or a screen reader user has read it: null keeps a toast the
+	 * user must be able to read again
 	 */
 	autoHideDuration?: number | null;
 	/**
 	 * The default autoHideDuration per severity, for use in the theme
-	 * (`components.CcToast.defaultProps.autoHideDurations`), e.g.
-	 * `{ success: 4000, info: 4000 }` for success and info toasts that close by
-	 * themselves after 4 s. A severity left out, or null, stays until closed.
-	 * Ignored where autoHideDuration is set
-	 * @default {} (every severity stays until closed)
+	 * (`components.CcToast.defaultProps.autoHideDurations`): milliseconds, or
+	 * null for toasts that stay until closed, e.g. `{ success: null }` to keep
+	 * success toasts too, or `{ error: 6000 }` to have error toasts close after
+	 * 6 s. A severity left out keeps its default. Ignored where
+	 * autoHideDuration is set
+	 * @default 4000 for success and info, null (stays until closed) for warning
+	 * and error
 	 */
 	autoHideDurations?: Partial<Record<AlertColor, number | null>>;
 	/**
@@ -145,6 +150,19 @@ export interface ToastProps {
  * message
  */
 export type ToastClassKey = "root" | "alert" | "severityName";
+
+/**
+ * How long a toast of each severity stays without a duration of its own or
+ * from the theme. Errors and warnings stay until they are closed, so keyboard
+ * and screen reader users can still get to them and read them; success and
+ * info close by themselves, after screen readers have announced them
+ */
+const DEFAULT_AUTO_HIDE_DURATIONS: Record<AlertColor, number | null> = {
+	success: 4000,
+	info: 4000,
+	warning: null,
+	error: null,
+};
 
 const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = {
 	vertical: "bottom",
@@ -279,11 +297,14 @@ const ToastRaw = (inProps: ToastProps) => {
 		[phone, anchorOrigin, phoneVertical],
 	);
 
-	// like MUI's Snackbar, the toast closes by itself only with a duration
+	// the toast's own, else the theme's for the severity, else the default; a
+	// null set by the toast or the theme keeps the toast until it is closed
 	const duration =
 		autoHideDuration !== undefined
 			? autoHideDuration
-			: (autoHideDurations?.[severity] ?? null);
+			: autoHideDurations?.[severity] !== undefined
+				? autoHideDurations[severity]
+				: DEFAULT_AUTO_HIDE_DURATIONS[severity];
 
 	const handleSnackbarClose = useCallback(
 		(_evt: unknown, reason: SnackbarCloseReason) => {
@@ -421,13 +442,16 @@ const ToastRaw = (inProps: ToastProps) => {
  * A short, non-blocking notice: a MUI Alert in a Snackbar, rendered in a portal
  * at the end of the page. Apps usually show it through useToastContext.
  *
- * Like MUI's Snackbar, the toast stays until it is closed: with its close
- * button, with Escape, by the app, or by the next toast of the ToastContext,
- * which replaces it. Keyboard users reach it only after the rest of the page,
- * and screen reader users read it when they get to it: a toast that closes by
- * itself can be gone by then. To have toasts close by themselves anyway, set
- * an autoHideDuration, or one per severity app-wide in the theme
- * (`components.CcToast.defaultProps.autoHideDurations`).
+ * Error and warning toasts stay until they are closed, as MUI's Snackbar does
+ * by default: with their close button, with Escape, by the app, or by the next
+ * toast of the ToastContext, which replaces them. Keyboard users reach a toast
+ * only after the rest of the page, and screen reader users read it when they
+ * get to it: a toast that closes by itself can be gone by then. Success and
+ * info toasts close by themselves after 4 s; screen readers announce them as
+ * they show (see below). The timer waits while the pointer is over the toast
+ * or focus is in it. autoHideDuration sets the time for one toast, the theme's
+ * autoHideDurations (`components.CcToast.defaultProps.autoHideDurations`) for
+ * a severity app-wide; null keeps the toast until it is closed.
  *
  * Screen readers announce it: errors and warnings at once (role="alert"),
  * success and info when the user is idle (role="status"). They announce the
