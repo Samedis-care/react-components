@@ -54,6 +54,12 @@ export interface FlowStageContextType<StageT extends string> {
 	 *         running stage change finished, and that one's stage is shown. The error is
 	 *         neither shown by the form's errorComponent nor reported.
 	 * @remarks this calls FormEngine submitForm and if it submitted sets the stage
+	 * @remarks The submit validates the fields the shown stage renders and alwaysSubmitFields,
+	 *          stages their values and those of hidden fields, and resets every other value
+	 *          to the staged record. A value set from code for a field the shown stage does
+	 *          not render is lost then and never saved, unless alwaysSubmitFields (the Form's
+	 *          or the stage config's) lists the field or the stage config turns
+	 *          onlySubmitMounted off. See FormProps.flowEngine and FormFlowEngineStageConfig.
 	 */
 	goToStage: (
 		nextStage: StageT,

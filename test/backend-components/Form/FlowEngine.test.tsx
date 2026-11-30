@@ -23,8 +23,10 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory } from "history";
 import FormField from "../../../src/backend-components/Form/Field";
 import Form, {
+	FormFlowEngineStageConfig,
 	PageProps,
 	useFormContext,
+	useFormFlowEngineStageConfig,
 } from "../../../src/backend-components/Form/Form";
 import FlowEngine, {
 	FlowEngineProps,
@@ -37,6 +39,7 @@ import FlowEngineSaveButton from "../../../src/backend-components/Form/FlowEngin
 import FlowEngineBackButton from "../../../src/backend-components/Form/FlowEngine/FlowEngineBackButton";
 import { FormDirtyEvent } from "../../../src/backend-components/Form/FormEvents";
 import DefaultErrorComponent from "../../../src/backend-components/Form/DefaultErrorComponent";
+import { isValidationError } from "../../../src/backend-components/Form/ValidationError";
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import { ModelUnknown } from "../../../src/backend-integration";
 import {
@@ -50,6 +53,7 @@ import {
 	makeModel,
 	mountForm,
 	recordData,
+	required,
 	settle,
 	setupFormTests,
 	Sink,
@@ -226,6 +230,31 @@ const TITLE: StageBody = () => <FormField name={"title"} />;
 const NOTE: StageBody = () => <FormField name={"note"} />;
 
 /**
+ * Sets a stage config while mounted (configs are module constants, as the hook wants)
+ */
+const StageConfig = (props: { config: FormFlowEngineStageConfig }) => {
+	useFormFlowEngineStageConfig(props.config);
+	return null;
+};
+const CONFIG_ALL: FormFlowEngineStageConfig = { onlySubmitMounted: false };
+const CONFIG_LISTS_NOTE: FormFlowEngineStageConfig = {
+	alwaysSubmitFields: ["note"],
+};
+
+/**
+ * A stage body that renders Title, with the stage config when one is given
+ */
+const titleStage = (config?: FormFlowEngineStageConfig): StageBody =>
+	function TitleStage(p: StageProps) {
+		return (
+			<>
+				{config && <StageConfig config={config} />}
+				{TITLE(p)}
+			</>
+		);
+	};
+
+/**
  * A FlowEngineFormPage stage with the field and the buttons (customProps.buttons)
  */
 const pageStage = (
@@ -370,6 +399,131 @@ const memoryHistory = () => {
 	vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 	return history;
 };
+
+describe("FlowEngine: what a stage change keeps", () => {
+	it("[ISSUE-3504-ITEM-13] a stage change resets a value set from code for a field the stage does not render, and the save does not send it, also with the Form's onlySubmitMounted={false}", async () => {
+		const { sink, flow, update } = setup(
+			{ a: TITLE },
+			{ formProps: { onlySubmitMounted: false } },
+		);
+		await loaded(sink);
+		await set(sink, "title", "x");
+		await set(sink, "note", "from code");
+		expect(await go(flow, "b", false)).toBeNull();
+		expect(sink.ctx!.values.title).toBe("x");
+		expect(sink.ctx!.values.note).toBe("N1");
+		expect(await go(flow, "c", true)).toBeNull();
+		expect(sent(update)).toEqual([{ id: "1", title: "x" }]);
+	});
+
+	it.each([
+		{
+			where: "the Form's alwaysSubmitFields",
+			form: ["note"],
+			stage: undefined,
+		},
+		{
+			where: "the stage config's alwaysSubmitFields",
+			form: undefined,
+			stage: CONFIG_LISTS_NOTE,
+		},
+	])(
+		"[ISSUE-3504-ITEM-13] a value set from code for a field the stage does not render is staged and saved when $where lists it",
+		async ({ form, stage }) => {
+			const { sink, flow, update } = setup(
+				{ a: titleStage(stage) },
+				{ formProps: { alwaysSubmitFields: form } },
+			);
+			await loaded(sink);
+			await set(sink, "note", "from code");
+			expect(await go(flow, "b", false)).toBeNull();
+			expect(sink.ctx!.values.note).toBe("from code");
+			expect(sink.ctx!.stagedDirty).toBe(true);
+			expect(await go(flow, "c", true)).toBeNull();
+			expect(sent(update)).toEqual([{ id: "1", note: "from code" }]);
+		},
+	);
+
+	it("[ISSUE-3504-ITEM-13] a stage config with onlySubmitMounted: false stages and saves values set from code", async () => {
+		const { sink, flow, update } = setup({ a: titleStage(CONFIG_ALL) });
+		await loaded(sink);
+		await set(sink, "title", "x");
+		await set(sink, "note", "from code");
+		expect(await go(flow, "b", true)).toBeNull();
+		expect(sink.ctx!.values.note).toBe("from code");
+		expect(sent(update)).toEqual([
+			expect.objectContaining({ id: "1", title: "x", note: "from code" }),
+		]);
+	});
+
+	it("[ISSUE-3504-ITEM-13] a stage change validates the fields the stage renders and alwaysSubmitFields, also with the Form's onlyValidateMounted={false}", async () => {
+		const extra = { reason: { validate: required } };
+		const unlisted = setup(
+			{ a: TITLE, b: NOTE },
+			{ formProps: { onlyValidateMounted: false }, extra },
+		);
+		await loaded(unlisted.sink);
+		await set(unlisted.sink, "reason", "");
+		expect(await go(unlisted.flow, "b", false)).toBeNull();
+		expect(unlisted.flow.props!.stage).toBe("b");
+		unlisted.unmount();
+
+		const listed = setup(
+			{ a: TITLE, b: NOTE },
+			{ formProps: { alwaysSubmitFields: ["reason"] }, extra },
+		);
+		await loaded(listed.sink);
+		await set(listed.sink, "reason", "");
+		const error = await go(listed.flow, "b", false);
+		expect(error).not.toBeNull();
+		expect(isValidationError(error as Error)).toBe(true);
+		expect(listed.flow.props!.stage).toBe("a");
+	});
+
+	it.each([
+		{ flowEngine: true, dirty: true },
+		{ flowEngine: false, dirty: false },
+	])(
+		"[ISSUE-3504-ITEM-13] a nested form with flowEngine=$flowEngine and onlySubmitNestedIfMounted: its edits keep the parent dirty once it is hidden: $dirty",
+		async ({ flowEngine, dirty }) => {
+			const childModel = makeModel({}, new MockConnector(recordData()));
+			const parent: Sink = {};
+			const child: Sink = {};
+			const toggle: { setShow?: (show: boolean) => void } = {};
+			const ChildPage = () => {
+				child.ctx = useFormContext<ModelUnknown>();
+				return <FormField name={"title"} />;
+			};
+			const Page = () => {
+				parent.ctx = useFormContext<ModelUnknown>();
+				const [show, setShow] = useState(true);
+				toggle.setShow = setShow;
+				return show ? (
+					<Form
+						model={childModel}
+						id={"2"}
+						nestedFormName={"child"}
+						flowEngine={flowEngine}
+						onlySubmitNestedIfMounted
+						errorComponent={DefaultErrorComponent}
+						customProps={undefined}
+					>
+						{ChildPage}
+					</Form>
+				) : null;
+			};
+			mountForm(makeModel(), Page as never);
+			await loaded(parent);
+			await waitFor(() => expect(child.ctx?.values.title).toBe("T2"));
+			await set(child, "title", "child edit");
+			expect(parent.ctx!.dirty).toBe(true);
+
+			act(() => toggle.setShow!(false));
+			await settle();
+			expect(parent.ctx!.dirty, "with the nested form hidden").toBe(dirty);
+		},
+	);
+});
 
 describe("FlowEngine: bugs", () => {
 	it("[ISSUE-3504-ITEM-1] staged edits of an earlier stage set stagedDirty and keep the form guarded and savable", async () => {
