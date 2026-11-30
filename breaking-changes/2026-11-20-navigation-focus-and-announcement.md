@@ -1,5 +1,9 @@
 # After a navigation the focus moves to the new page's heading, and the new page is announced
 
+> **Changed on 2026-11-30:** a `PageTitle` that gets the focus shows no focus ring, after a
+> keyboard navigation and after a mouse click. See
+> [A page or dialog title that takes the focus shows no focus ring](2026-11-30-focused-title-shows-no-focus-ring.md).
+
 - **Date:** 2026-11-20
 - **Kind:** behavior
 - **Scope:** `standalone/Routes` (`HistoryRouter`), `non-standalone/PageTitle`
@@ -19,7 +23,8 @@ navigation and a navigation made while the router mounts (a redirect) are left a
   still loading, gets the focus when it appears, unless the user clicked, typed or
   scrolled meanwhile. The heading gets `tabindex="-1"`, which makes it focusable
   without adding it to the tab order. After a keyboard navigation the browser draws its
-  focus ring around the heading; after a mouse click it doesn't.
+  focus ring around the heading, and, depending on the browser, also after a mouse click
+  on a link or menu entry that went away with the navigation.
 - **The focus stays** when it rests on an element in view (a menu link, a tab, a button
   outside the replaced content), and the new page title (the one `PageTitle` or
   `usePageTitle` sets) is announced in a polite live region, if it differs from the

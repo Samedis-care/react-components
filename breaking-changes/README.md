@@ -30,6 +30,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-11-30 | [An image dropped on MultiImage's page preview stays primary](2026-11-30-multi-image-dropped-image-stays-primary.md) | behavior |
 | 2026-11-30 | [Error and warning toasts stay until they are closed](2026-11-30-toast-errors-and-warnings-stay-until-closed.md) | behavior |
 | 2026-11-30 | [HowToBox's labels is required and takes no undefined or null](2026-11-30-how-to-box-labels-required.md) | type |
+| 2026-11-30 | [A page or dialog title that takes the focus shows no focus ring](2026-11-30-focused-title-shows-no-focus-ring.md) | behavior |
 | 2026-11-28 | [A toast that closes with focus in it gives the focus back](2026-11-28-toast-close-returns-focus.md) | behavior |
 | 2026-11-28 | [MultiGrid's no-content placeholder is a status message](2026-11-28-multi-grid-placeholder-is-a-status.md) | behavior |
 | 2026-11-28 | [TreeData's `focus` flag is now `selected`, and TreeView exposes and shows the selected entry](2026-11-28-tree-data-selected.md) | type, behavior |

@@ -64,7 +64,8 @@ export interface DialogTitleProps {
 	className?: string;
 	/**
 	 * CSS classes per slot: `root` (the title row), `textWrapper` (the box
-	 * around the heading), `text` (the heading, not rendered with `noTitle`),
+	 * around the heading), `text` (the heading, not rendered with `noTitle`; no
+	 * outline when it has the focus),
 	 * `controls` (the box around `action` and the close button, rendered only
 	 * with one of them), `action` (the box around `action`, rendered only with
 	 * it), `closeButton`
@@ -118,6 +119,10 @@ const TextWrapper = styled("div", {
 const Text = styled(MuiDialogTitle, { name: "CcDialogTitle", slot: "text" })({
 	padding: 0,
 	overflowWrap: "anywhere",
+	// FullFormDialog moves the focus to a title that shows late (tabindex -1, not
+	// a tab stop): no focus ring, which would read as a stray outline around the
+	// title
+	outline: "none",
 });
 
 const CloseButton = styled(IconButton, {
@@ -205,7 +210,9 @@ const DialogTitleRaw = (inProps: DialogTitleProps) => {
  * the controls and the close button are not part of that name. The heading
  * gets the id that the `Dialog` points `aria-labelledby` at: to give it an id
  * of your own, e.g. to refer to the title from elsewhere, pass that id as
- * `aria-labelledby` to the `Dialog`. With `noTitle` there is no heading, only
+ * `aria-labelledby` to the `Dialog`. The heading shows no focus ring when code
+ * focuses it (FullFormDialog moves the focus to a title that shows late): it
+ * is not a control. With `noTitle` there is no heading, only
  * the controls and the close button, and the dialog needs a name from
  * elsewhere.
  * Theme: `CcDialogTitle` (slots `root`, `textWrapper`, `text`, `controls`,

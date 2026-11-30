@@ -1,5 +1,8 @@
 # A FullFormDialog title that shows after loading takes the focus
 
+> **Changed on 2026-11-30:** the title that gets the focus shows no focus ring. See
+> [A page or dialog title that takes the focus shows no focus ring](2026-11-30-focused-title-shows-no-focus-ring.md).
+
 - **Date:** 2026-11-24
 - **Kind:** behavior
 - **Scope:** `backend-components/Form` (`FullFormDialog`, `FormDialogDefaultRenderer`,

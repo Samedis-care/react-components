@@ -1058,6 +1058,44 @@ export const FollowupDialogLateTitleTakesFocus: StoryObj<LateTitleArgs> = {
 	},
 };
 
+/**
+ * ISSUE-3503-ITEM-36: the dialog of FollowupDialogLateTitleTakesFocus, opened with the keyboard.
+ * The title that shows after loading takes the focus, and the browser draws its focus ring
+ * around it, which reads as a stray outline. The title takes the focus without a ring; Tab goes
+ * on to the close button, which shows its ring.
+ */
+export const Issue3503Item36LateDialogTitleShowsNoRing: StoryObj<LateTitleArgs> =
+	{
+		args: { loadDelay: 1000, goBack: fn(), onClose: fn() },
+		parameters: { a11y: { test: "error" } },
+		render: (args) => <LateTitleOpener {...args} />,
+		play: async ({ canvas, userEvent }) => {
+			canvas.getByRole("button", { name: "Open person" }).focus();
+			await userEvent.keyboard("{Enter}");
+			// the dialog is in a portal, outside the story's canvas
+			const dialog = await within(document.body).findByRole(
+				"dialog",
+				undefined,
+				LOAD,
+			);
+			const heading = await within(dialog).findByRole(
+				"heading",
+				{ name: "Edit person" },
+				LOAD,
+			);
+			await waitFor(() => expect(heading).toHaveFocus());
+			// the browser draws its ring here by default
+			await expect(heading.matches(":focus-visible")).toBe(true);
+			await expect(getComputedStyle(heading).outlineStyle).toBe("none");
+
+			await userEvent.tab();
+			const close = within(dialog).getByRole("button", { name: "Close" });
+			await expect(close).toHaveFocus();
+			await waitFor(() => expect(close).toHaveClass("Mui-focusVisible"));
+			await expect(getComputedStyle(close).outlineStyle).toBe("solid");
+		},
+	};
+
 interface TitleActionArgs extends LateTitleArgs {
 	/**
 	 * Called by the Edit button in the dialog's title row, with the e-mail of the form's record

@@ -392,7 +392,8 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
  * keyboard focus on the dialog when it opens, and screen readers announce it with its name. A
  * title that the content sets only once it has loaded comes after that announcement: when it
  * shows while the focus is still on the dialog itself, the focus moves on to the title, so
- * screen readers read it. Focus the user moved elsewhere stays there.
+ * screen readers read it. The title shows no focus ring there, as MUI's Dialog shows none on
+ * itself: it is not a control. Focus the user moved elsewhere stays there.
  * Theme: `CcFormDialog` (default props, the slots of `FormDialogClassKey`).
  * @param inProps The props
  */

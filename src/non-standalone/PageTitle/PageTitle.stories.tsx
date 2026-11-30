@@ -260,6 +260,83 @@ export const Issue3475Item22FocusGoesToTheDeepestPageTitle: Story = {
 	},
 };
 
+// ─── No focus ring on a PageTitle that takes the focus ──────────────────────
+
+/** A device page with its PageTitle and a link back to the list after it */
+const DevicePageWithBackLink = () => (
+	<>
+		<PageTitle>Device 2</PageTitle>
+		<MuiLink component={Link} to="/devices">
+			Back to the devices
+		</MuiLink>
+	</>
+);
+
+/**
+ * Checks that the heading has the focus and draws no focus ring, also where the
+ * browser draws one by default (it matches `:focus-visible`)
+ * @param heading The heading
+ */
+const expectFocusedWithoutRing = async (heading: HTMLElement) => {
+	await waitFor(() => expect(heading).toHaveFocus());
+	await expect(heading.matches(":focus-visible")).toBe(true);
+	await expect(getComputedStyle(heading).outlineStyle).toBe("none");
+};
+
+export const Issue3503Item36KeyboardNavigationTitleShowsNoRing: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3503-ITEM-36: a keyboard navigation moves the focus to the new page's PageTitle, and the browser draws its focus ring around the title, which reads as a stray outline. The title takes the focus without a ring; Tab goes on to the next control, which shows its ring.",
+			},
+		},
+	},
+	render: () => (
+		<DeviceNavigation
+			withListTitle={false}
+			devicePage={<DevicePageWithBackLink />}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		canvas.getByRole("link", { name: "Open device 2" }).focus();
+		await userEvent.keyboard("{Enter}");
+		const heading = await canvas.findByRole("heading", { name: "Device 2" });
+		await expectFocusedWithoutRing(heading);
+
+		await userEvent.tab();
+		const back = canvas.getByRole("link", { name: "Back to the devices" });
+		await expect(back).toHaveFocus();
+		await expect(getComputedStyle(back).outlineStyle).not.toBe("none");
+	},
+};
+
+export const Issue3503Item36ClickedLinkGoneTitleShowsNoRing: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3503-ITEM-36: a click on a link that the navigation removes moves the focus to the new page's PageTitle. With the clicked link gone, the browser can treat that focus as a keyboard focus (`:focus-visible`) and draw its focus ring around the title. The title takes the focus without a ring.",
+			},
+		},
+	},
+	render: () => (
+		<DeviceNavigation
+			withListTitle={false}
+			devicePage={<DevicePageWithBackLink />}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		// this click focuses the link by script, so the title's focus matches
+		// `:focus-visible`: the case in which the browser draws its ring
+		await userEvent.click(canvas.getByRole("link", { name: "Open device 2" }));
+		const heading = await canvas.findByRole("heading", { name: "Device 2" });
+		await expectFocusedWithoutRing(heading);
+	},
+};
+
 // ─── A HistoryRouter inside another one ─────────────────────────────────────
 
 /**
