@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, act, within } from "@testing-library/react";
 import { ThemeProvider, createTheme, Theme, Link } from "@mui/material";
 import i18next, { Resource } from "i18next";
 import { Trans } from "react-i18next";
@@ -46,6 +46,39 @@ const makeAppI18n = async (resources: Resource) => {
 	const inst = i18next.createInstance();
 	await inst.init({ lng: "en", resources, initAsync: false });
 	return inst;
+};
+
+// useThemeProps reads theme.components.CcHowToBox.defaultProps once per
+// HowToBox render, so a counting getter counts the renders.
+const countingTheme = () => {
+	const counted = createTheme({ components: { CcHowToBox: {} } });
+	const counter = { renders: 0 };
+	const entry = counted.components?.CcHowToBox;
+	if (!entry) throw new Error("theme entry missing");
+	Object.defineProperty(entry, "defaultProps", {
+		get() {
+			counter.renders++;
+			return undefined;
+		},
+	});
+	return { counted, counter };
+};
+
+/** renders child() in a parent that bump() re-renders */
+const renderParent = (counted: Theme, child: () => React.ReactNode) => {
+	const handle = { bump: () => {} };
+	const Parent = () => {
+		const [n, setN] = useState(0);
+		handle.bump = () => setN((x) => x + 1);
+		return (
+			<ThemeProvider theme={counted}>
+				<span>parent {n}</span>
+				{child()}
+			</ThemeProvider>
+		);
+	};
+	render(<Parent />);
+	return handle;
 };
 
 describe("HowToBox", () => {
@@ -625,6 +658,38 @@ describe("HowToBox", () => {
 			expect(
 				within(box).getByRole("link", { name: "template" }),
 			).toHaveAttribute("href", "/template.xlsx");
+		});
+
+		it("[ISSUE-3463-ITEM-13] takes labels as an optional prop: without it the box renders nothing, as for undefined", () => {
+			const { container, rerender } = renderHowToBox(
+				<HowToBox titleLabel="Steps" labels={["x"]} />,
+			);
+			expect(fieldsetOf(container)).toBeInTheDocument();
+			rerender(withTheme(<HowToBox titleLabel="Steps" />));
+			expect(container).toBeEmptyDOMElement();
+		});
+
+		it("[ISSUE-3463-ITEM-13] splits only an array into entries, also a readonly one: another iterable, such as a Set, is one entry", () => {
+			const STEPS = ["one", "two"] as const;
+			const { rerender } = renderHowToBox(<HowToBox labels={STEPS} />);
+			expect(itemTexts()).toEqual(["one", "two"]);
+			rerender(withTheme(<HowToBox labels={new Set(["one", "two"])} />));
+			expect(itemTexts()).toEqual(["onetwo"]);
+		});
+
+		it("[ISSUE-3463-ITEM-13] does not re-render when the parent re-renders with the same props", () => {
+			const LABELS = ["one", "two"];
+			const { counted, counter } = countingTheme();
+			const parent = renderParent(counted, () => (
+				<HowToBox titleLabel="Steps" labels={LABELS} />
+			));
+			expect(itemTexts()).toEqual(["one", "two"]);
+			const before = counter.renders;
+			expect(before).toBeGreaterThan(0);
+			act(() => parent.bump());
+			act(() => parent.bump());
+			expect(screen.getByText("parent 2")).toBeInTheDocument();
+			expect(counter.renders - before).toBe(0);
 		});
 	});
 });
