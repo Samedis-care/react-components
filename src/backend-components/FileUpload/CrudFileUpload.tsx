@@ -25,6 +25,7 @@ import namedQueueErrorFactory from "./namedQueueErrorFactory";
 import describeFrameBy from "./describeFrameBy";
 import { ErrorComponentProps } from "../Form";
 import CrudLoadStatus from "./CrudLoadStatus";
+import useFirstConnector from "./useFirstConnector";
 import { FileSelectorError } from "../../standalone/FileUpload/Generic/Errors";
 
 /**
@@ -47,10 +48,12 @@ export interface CrudFileUploadProps extends Omit<
 	 *          uploads the backend refused (a Form's save) with a PartialApplyError that
 	 *          names each by its file, as a change through any other connector does.
 	 *
-	 *          Null renders a read-only control that lists `additionalFiles`. Read once:
-	 *          the first connector passed (after null, if any) is listed and written for
-	 *          as long as the control is mounted, and a later one is ignored. To show
-	 *          another collection, remount the control, e.g. with a `key` per record.
+	 *          Null renders a read-only control that lists `additionalFiles`. The first
+	 *          connector passed (after null, if any) is listed and written for as long as
+	 *          the control is mounted, also when a later render passes null: pass the same
+	 *          instance on every render, e.g. from useMemo. Another connector throws while
+	 *          the control renders. To show another collection, remount the control with a
+	 *          `key` per collection, e.g. `key={recordId}`.
 	 */
 	connector: Connector | null;
 	/**
@@ -196,6 +199,8 @@ export interface BackendFileMeta extends FileMeta {
  *          Through the ref, `addFile` resolves once the file is listed, before it is
  *          uploaded or queued: what became of it arrives through `onChange` and
  *          `errorComponent`. The ref is null while the files load and after a failed load.
+ * @throws While it renders, when a render passes another `connector` than the first one
+ *         (see CrudFileUploadProps.connector)
  */
 const CrudFileUpload = (
 	props: CrudFileUploadProps & RefAttributes<FileUploadDispatch>,
@@ -211,13 +216,10 @@ const CrudFileUpload = (
 		onDirtyChange,
 		...otherProps
 	} = props;
-	// Read once: the first connector is the collection this control lists and writes for
-	// as long as it is mounted, and a later one is ignored. Its list, pending changes and
-	// uploads in flight all belong to the first, so another collection takes a remount (a
-	// `key` per record).
-	const pinnedConnector = useRef(connectorProp);
-	pinnedConnector.current ??= connectorProp;
-	const connector = pinnedConnector.current;
+	// the first connector is the collection this control lists and writes for as long as it
+	// is mounted: its list, pending changes and uploads in flight all belong to it, so
+	// another connector throws, and another collection takes a remount
+	const connector = useFirstConnector(connectorProp, "CrudFileUpload");
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<Error | null>(null);
 	// for the field to reference the error while it is shown

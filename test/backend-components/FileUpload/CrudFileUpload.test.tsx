@@ -298,6 +298,10 @@ const renderUpload = (
 	};
 };
 
+/** What CrudFileUpload throws when a render passes another connector than its first */
+const CONNECTOR_CHANGED =
+	"[Components-Care] CrudFileUpload: its connector changed. A CrudFileUpload lists and writes one connector for as long as it is mounted: to show another collection, remount it with a key per collection (e.g. key={recordId}); otherwise pass the same connector on every render (e.g. from useMemo).";
+
 const loaded = async (ui: Harness) => {
 	await waitFor(() => expect(ui.names()).toContain("document.pdf"));
 };
@@ -2083,7 +2087,7 @@ describe("CrudFileUpload: bugs", () => {
 		expect(ui.hasRemove("document.pdf")).toBe(true);
 	});
 
-	it("[ISSUE-3511-ITEM-9] a later connector changes neither the list nor where writes go", async () => {
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] another connector after the first throws while the control renders, naming the control and a key, and is neither loaded nor written", async () => {
 		const first = new StrictConnector(SERVER_FILES);
 		const second = new StrictConnector([
 			{ id: "1", name: "other.txt", type: "text/plain", downloadLink: "#o" },
@@ -2091,15 +2095,53 @@ describe("CrudFileUpload: bugs", () => {
 		const ui = renderUpload({ connector: first });
 		await loaded(ui);
 
-		ui.rerender({ connector: second });
+		expect(() => ui.rerender({ connector: second })).toThrow(CONNECTOR_CHANGED);
+		await ui.settle();
+
+		expect(second.indexParams).toEqual([]);
+		expect(second.createCalls).toEqual([]);
+		expect(second.deleteCalls).toEqual([]);
+	});
+
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] null after a connector throws nothing, and the control keeps listing and writing that connector", async () => {
+		const connector = new StrictConnector(SERVER_FILES);
+		const ui = renderUpload({ connector });
+		await loaded(ui);
+
+		ui.rerender({ connector: null });
 		await ui.settle();
 		await ui.remove("document.pdf");
 		await ui.settle();
 
 		expect(ui.names()).toEqual(["image.png"]);
-		expect(first.deleteCalls).toEqual(["1"]);
-		expect(second.deleteCalls).toEqual([]);
-		expect(second.indexParams).toEqual([]);
+		expect(connector.deleteCalls).toEqual(["1"]);
+		expect(connector.indexParams).toHaveLength(1);
+	});
+
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] the same connector passed again neither throws nor loads again", async () => {
+		const connector = new StrictConnector(SERVER_FILES);
+		const ui = renderUpload({ connector });
+		await loaded(ui);
+
+		ui.rerender({ connector, label: "Documents" });
+		await ui.settle();
+
+		expect(ui.names()).toEqual(["document.pdf", "image.png"]);
+		expect(connector.indexParams).toHaveLength(1);
+	});
+
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] null, then a connector, then that connector again lists its files without throwing", async () => {
+		const connector = new StrictConnector(SERVER_FILES);
+		const ui = renderUpload({ connector: null });
+		await waitFor(() => expect(screen.queryByRole("progressbar")).toBe(null));
+
+		ui.rerender({ connector });
+		await loaded(ui);
+		ui.rerender({ connector, label: "Documents" });
+		await ui.settle();
+
+		expect(ui.names()).toEqual(["document.pdf", "image.png"]);
+		expect(connector.indexParams).toHaveLength(1);
 	});
 
 	it("[ISSUE-3511-ITEM-9] a key per record shows another record's files", async () => {

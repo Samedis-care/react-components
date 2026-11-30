@@ -23,6 +23,7 @@ import describeFrameBy from "./describeFrameBy";
 import { ErrorComponentProps } from "../Form";
 import { MultiImage } from "../../standalone";
 import CrudLoadStatus from "./CrudLoadStatus";
+import useFirstConnector from "./useFirstConnector";
 
 /**
  * Props of CrudMultiImage: those of MultiImage, with the images loaded from `connector`
@@ -55,10 +56,12 @@ export interface CrudMultiImageProps extends Omit<
 	 *          with a PartialApplyError that names each by its image, as a change through
 	 *          any other connector does.
 	 *
-	 *          Null renders a read-only control that lists `additionalImages`. Read once:
-	 *          the first connector passed (after null, if any) is listed and written for
-	 *          as long as the control is mounted, and a later one is ignored. To show
-	 *          another collection, remount the control, e.g. with a `key` per record.
+	 *          Null renders a read-only control that lists `additionalImages`. The first
+	 *          connector passed (after null, if any) is listed and written for as long as
+	 *          the control is mounted, also when a later render passes null: pass the same
+	 *          instance on every render, e.g. from useMemo. Another connector throws while
+	 *          the control renders. To show another collection, remount the control with a
+	 *          `key` per collection, e.g. `key={recordId}`.
 	 */
 	connector: Connector | null;
 	/**
@@ -198,6 +201,8 @@ interface ImageChange {
  *
  *          An image the browser cannot decode is refused by MultiImage, through `onError`
  *          or its own dialog, not through `errorComponent`.
+ * @throws While it renders, when a render passes another `connector` than the first one
+ *         (see CrudMultiImageProps.connector)
  */
 const CrudMultiImage = (props: CrudMultiImageProps) => {
 	const {
@@ -212,13 +217,10 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 	} = props;
 	const { name, primary, onPrimaryChange } = otherProps;
 
-	// Read once: the first connector is the collection this control lists and writes for
-	// as long as it is mounted, and a later one is ignored. Its list, changes and uploads
-	// in flight all belong to the first, so another collection takes a remount (a
-	// `key` per record).
-	const pinnedConnector = useRef(connectorProp);
-	pinnedConnector.current ??= connectorProp;
-	const connector = pinnedConnector.current;
+	// the first connector is the collection this control lists and writes for as long as it
+	// is mounted: its list, changes and uploads in flight all belong to it, so another
+	// connector throws, and another collection takes a remount
+	const connector = useFirstConnector(connectorProp, "CrudMultiImage");
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<WriteError | null>(null);
 	// for the field to reference the error while it is shown with it

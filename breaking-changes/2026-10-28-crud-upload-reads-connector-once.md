@@ -1,5 +1,9 @@
 # CrudFileUpload and CrudMultiImage keep the first connector, also for writes
 
+> **Changed on 2026-11-30:** a later connector is no longer ignored but throws, also one
+> created anew on every render for the same record. See
+> [CrudFileUpload and CrudMultiImage throw when their connector changes](2026-11-30-crud-upload-throws-on-connector-change.md).
+
 - **Date:** 2026-10-28
 - **Kind:** behavior
 - **Scope:** `backend-components/FileUpload`

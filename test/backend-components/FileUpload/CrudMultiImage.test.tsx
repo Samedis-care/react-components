@@ -281,6 +281,10 @@ const renderOwner = (
 	};
 };
 
+/** What CrudMultiImage throws when a render passes another connector than its first */
+const CONNECTOR_CHANGED =
+	"[Components-Care] CrudMultiImage: its connector changed. A CrudMultiImage lists and writes one connector for as long as it is mounted: to show another collection, remount it with a key per collection (e.g. key={recordId}); otherwise pass the same connector on every render (e.g. from useMemo).";
+
 /** Loaded: the field (with its file input) replaced the Loader */
 const ready = (container: HTMLElement) =>
 	waitFor(() =>
@@ -594,7 +598,7 @@ describe("CrudMultiImage", () => {
 });
 
 describe("CrudMultiImage: bugs", () => {
-	it("[ISSUE-3511-ITEM-9] a later connector changes neither the list nor where writes go", async () => {
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] another connector after the first throws while the control renders, naming the control and a key, and is neither loaded nor written", async () => {
 		const first = new Backend(OWN);
 		const second = new Backend([
 			{ id: "1", name: "other", image_url: "other.png" },
@@ -602,15 +606,94 @@ describe("CrudMultiImage: bugs", () => {
 		const { container, update } = renderMI({ connector: first });
 		await ready(container);
 
-		update({ connector: second });
+		expect(() => update({ connector: second })).toThrow(CONNECTOR_CHANGED);
+		await settle();
+
+		expect(second.indexParams).toEqual([]);
+		expect(second.creates).toEqual([]);
+		expect(second.updates).toEqual([]);
+		expect(second.deleteCalls).toEqual([]);
+	});
+
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] null after a connector throws nothing, and the control keeps listing and writing that connector", async () => {
+		const backend = new Backend(OWN);
+		const { container, update } = renderMI({ connector: backend });
+		await ready(container);
+
+		update({ connector: null });
 		await settle();
 		const dialog = openEdit();
 		expect(srcs(dialog)).toEqual(["a.png", "b.png"]);
 		await removeEntry(dialog, 0);
 
-		await waitFor(() => expect(first.deleteCalls).toEqual(["1"]));
-		expect(second.deleteCalls).toEqual([]);
-		expect(second.indexParams).toEqual([]);
+		await waitFor(() => expect(backend.deleteCalls).toEqual(["1"]));
+		expect(backend.indexParams).toHaveLength(1);
+	});
+
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] the same connector passed again neither throws nor loads again", async () => {
+		const backend = new Backend(OWN);
+		const { container, update } = renderMI({ connector: backend });
+		await ready(container);
+
+		update({ connector: backend, label: "Photos" });
+		await settle();
+
+		expect(srcs(openEdit())).toEqual(["a.png", "b.png"]);
+		expect(backend.indexParams).toHaveLength(1);
+	});
+
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] null, then a connector, then that connector again lists its images without throwing", async () => {
+		const backend = new Backend(OWN);
+		const { container, update } = renderMI({ connector: null });
+
+		update({ connector: backend });
+		await ready(container);
+		update({ connector: backend, label: "Photos" });
+		await settle();
+
+		expect(srcs(openEdit())).toEqual(["a.png", "b.png"]);
+		expect(backend.indexParams).toHaveLength(1);
+	});
+
+	it("[TOOLING-CRUD-UPLOAD-CONNECTOR-THROW] a key per record lists another record's images, and writes go to its connector", async () => {
+		const first = new Backend(OWN);
+		const second = new Backend([
+			{ id: "1", name: "other", image_url: "other.png" },
+		]);
+		let showSecond!: () => void;
+		const RecordOwner = () => {
+			const [record, setRecord] = React.useState({ id: "A", connector: first });
+			showSecond = () => setRecord({ id: "B", connector: second });
+			return (
+				<CrudMultiImage
+					key={record.id}
+					label={"Images"}
+					uploadImage={"upload.png"}
+					captureImage={"capture.png"}
+					errorComponent={ErrorSink}
+					serialize={serialize}
+					deserialize={deserialize}
+					primary={null}
+					connector={record.connector}
+				/>
+			);
+		};
+		const { container } = render(
+			<Framework>
+				<RecordOwner />
+			</Framework>,
+		);
+		await ready(container);
+
+		act(() => showSecond());
+		await waitFor(() => expect(second.indexParams).toHaveLength(1));
+		await ready(container);
+		const dialog = openEdit();
+		expect(srcs(dialog)).toEqual(["other.png"]);
+		await removeEntry(dialog, 0);
+
+		await waitFor(() => expect(second.deleteCalls).toEqual(["1"]));
+		expect(first.deleteCalls).toEqual([]);
 	});
 
 	it("[ISSUE-3511-ITEM-10] onChange never reports an empty list for a field that has images", async () => {
