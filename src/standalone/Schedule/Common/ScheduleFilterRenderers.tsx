@@ -5,12 +5,16 @@ import {
 } from "./DayContents";
 import { InputLabel, styled } from "@mui/material";
 import combineClassNames from "../../../utils/combineClassNames";
+import visuallyHidden from "../../../utils/internal/visuallyHidden";
 
 const ScheduleFilterRenderer = (
 	props: Omit<
 		ScheduleFilterRendererSelectProps | ScheduleFilterRendererSwitchProps,
 		"value"
-	> & { value: string | boolean },
+	> & { value: string | boolean } & Pick<
+			ScheduleFilterRendererSelectProps,
+			"hideLabel"
+		>,
 ) => {
 	const type = props.type;
 	if (type === "select")
@@ -54,6 +58,13 @@ const StyledSelectLabel = styled(InputLabel, {
 	"&.Cc-scrollable": {
 		color: theme.palette.primary.contrastText,
 	},
+	// hidden from sight, kept as the select's name for screen readers: a 1px box in the
+	// top left corner of the nearest positioned ancestor, out of the layout's flow, not
+	// moved out of that corner by the shrink transform
+	"&.CcScheduleFilterRendererSelect-labelHidden": {
+		...visuallyHidden,
+		transform: "none",
+	},
 }));
 
 interface ScheduleFilterRendererSelectProps extends Pick<
@@ -76,6 +87,12 @@ interface ScheduleFilterRendererSelectProps extends Pick<
 	 * render inline?
 	 */
 	inline?: "scrollable" | "weekly";
+	/**
+	 * Hides the label from sight: it takes no room and stays the select's
+	 * accessible name, read by screen readers. Default: false (shown above
+	 * the select).
+	 */
+	hideLabel?: boolean;
 }
 
 const ScheduleFilterRendererSelect = (
@@ -85,13 +102,17 @@ const ScheduleFilterRendererSelect = (
 	const className = combineClassNames([
 		props.inline === "scrollable" && "Cc-scrollable",
 	]);
+	const labelClassName = combineClassNames([
+		className,
+		props.hideLabel && "CcScheduleFilterRendererSelect-labelHidden",
+	]);
 	return (
 		<>
 			<StyledSelectLabel
 				htmlFor={id}
 				shrink
 				disableAnimation
-				className={className}
+				className={labelClassName}
 			>
 				{props.label}
 			</StyledSelectLabel>

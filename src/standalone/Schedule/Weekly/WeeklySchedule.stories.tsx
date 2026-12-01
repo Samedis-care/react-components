@@ -148,6 +148,11 @@ const meta: Meta<WeeklyScheduleStoryProps> = {
 			description:
 				"Header buttons. The first renders inline on the right while there is at most one action and at most two filters; otherwise the settings popup lists them, after the filters.",
 		},
+		hideSelectLabelsInHeader: {
+			control: "boolean",
+			description:
+				"Hides the labels of the select filters in the header from sight; they take no room and screen readers still read them as the selects' names. The settings popup keeps showing its filters' labels. Default `false`.",
+		},
 		className: {
 			control: "text",
 			description: "Class of the root (header and day row).",
@@ -649,5 +654,98 @@ export const Issue3477Item44SelectFilterLabelIsAShrunkFieldLabel: Story = {
 			),
 		);
 		await expectDrawnLike(label, reference);
+	},
+};
+
+/** two select filters, both in the header: the first left of the week navigation, the second on the right */
+const TWO_HEADER_SELECTS: Record<string, ScheduleFilterDefinition> = {
+	status: {
+		type: "select",
+		label: "Status",
+		options: { all: "All", open: "Open", done: "Done" },
+		defaultValue: "all",
+	},
+	priority: {
+		type: "select",
+		label: "Priority",
+		options: { all: "All", high: "High", low: "Low" },
+		defaultValue: "all",
+	},
+};
+
+/**
+ * The label of the select named `name` is hidden from sight but not from screen
+ * readers: it still names the select, is not removed (`display: none`,
+ * `visibility: hidden`), is drawn as no more than a 1px box, and takes no room:
+ * the select is where it is without the label.
+ */
+const expectLabelOnlyForScreenReaders = async (
+	root: HTMLElement,
+	name: string,
+) => {
+	const select = within(root).getByRole("combobox", { name });
+	const label = within(root).getByText(name);
+	await expect(label).toBeVisible();
+	await expect(rectOf(label).width).toBeLessThanOrEqual(1);
+	await expect(rectOf(label).height).toBeLessThanOrEqual(1);
+	const top = rectOf(select).top;
+	label.style.display = "none";
+	const topWithoutLabel = rectOf(select).top;
+	label.style.display = "";
+	await expect(top).toBeCloseTo(topWithoutLabel, 0);
+};
+
+export const Issue3477Item45HeaderSelectLabelsOnlyForScreenReaders: Story = {
+	args: { filters: TWO_HEADER_SELECTS, hideSelectLabelsInHeader: true },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-45: with `hideSelectLabelsInHeader`, the labels of the select filters in the header, left of the week navigation and on the right, are hidden from sight and take no room; screen readers still read them as the selects' names.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("Team standup 09:00");
+		await expectLabelOnlyForScreenReaders(canvasElement, "Status");
+		await expectLabelOnlyForScreenReaders(canvasElement, "Priority");
+	},
+};
+
+export const Issue3477Item45SettingsPopupKeepsSelectLabels: Story = {
+	args: {
+		filters: HEADER_AND_SETTINGS_SELECTS,
+		hideSelectLabelsInHeader: true,
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-45: with `hideSelectLabelsInHeader`, the select filter in the header shows no label, while the one in the settings popup keeps its label above it.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("Team standup 09:00");
+		await expectLabelOnlyForScreenReaders(canvasElement, "Status");
+
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Filter settings" }),
+		);
+		const dialog = await within(document.body).findByRole("dialog", {
+			name: "Filter settings",
+		});
+		// axe runs after play: leave the popup open and fully shown
+		await waitFor(() => expect(getComputedStyle(dialog).opacity).toBe("1"));
+		const select = within(dialog).getByRole("combobox", { name: "Priority" });
+		const label = within(dialog).getByText("Priority");
+		await expect(label).toBeVisible();
+		await expect(rectOf(label).width).toBeGreaterThan(10);
+		await expect(rectOf(label).height).toBeGreaterThan(10);
+		await expect(rectOf(label).bottom).toBeLessThanOrEqual(
+			rectOf(select).top + 1,
+		);
 	},
 };
