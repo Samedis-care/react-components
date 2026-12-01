@@ -17,6 +17,12 @@ interface ScheduleFilterRendererSelectProps extends Pick<ScheduleFilterDefinitio
      * render inline?
      */
     inline?: "scrollable" | "weekly";
+    /**
+     * Hides the label from sight: it takes no room and stays the select's
+     * accessible name, read by screen readers. Default: false (shown above
+     * the select).
+     */
+    hideLabel?: boolean;
 }
 interface ScheduleFilterRendererSwitchProps extends Pick<ScheduleFilterDefinitionSwitch, "type" | "label"> {
     /**
@@ -38,5 +44,5 @@ interface ScheduleFilterRendererSwitchProps extends Pick<ScheduleFilterDefinitio
 }
 declare const _default: React.MemoExoticComponent<(props: Omit<ScheduleFilterRendererSelectProps | ScheduleFilterRendererSwitchProps, "value"> & {
     value: string | boolean;
-}) => React.JSX.Element>;
+} & Pick<ScheduleFilterRendererSelectProps, "hideLabel">) => React.JSX.Element>;
 export default _default;

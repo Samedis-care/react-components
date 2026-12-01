@@ -36,6 +36,15 @@ export interface WeekViewProps {
      */
     actions?: ScheduleAction[];
     /**
+     * Hides the labels of the select filters in the header from sight, for a
+     * compact header: each label takes no room and stays its select's
+     * accessible name, read by screen readers. Use it where the options tell
+     * what a select filters by. Select filters in the settings popup keep
+     * their labels, and checkbox filters keep theirs everywhere. Default:
+     * false (the labels are shown above the selects).
+     */
+    hideSelectLabelsInHeader?: boolean;
+    /**
      * CSS class to apply to root
      */
     className?: string;

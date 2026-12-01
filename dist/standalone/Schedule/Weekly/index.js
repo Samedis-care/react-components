@@ -65,7 +65,7 @@ const EMPTY_FILTERS = {};
 const NO_ACTIONS = [];
 const WeekView = (inProps) => {
     const props = useThemeProps({ props: inProps, name: "CcWeekView" });
-    const { loadData, className, classes } = props;
+    const { loadData, hideSelectLabelsInHeader, className, classes } = props;
     const filters = props.filters ?? EMPTY_FILTERS;
     const actions = props.actions ?? NO_ACTIONS;
     const filterCount = Object.keys(filters).length;
@@ -209,7 +209,7 @@ const WeekView = (inProps) => {
                                                 .toDate()
                                                 .toLocaleDateString(locale, ToDateLocaleStringOptions), ")"] }) }), _jsx(Grid, { children: filterCount > 0 && (_jsx(FilterWrapper, { sx: { px: 2 }, className: classes?.filterWrapper, children: (() => {
                                             const [name, filter] = Object.entries(filters)[0];
-                                            return (_jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filterValues[name], onChange: handleFilterChange, inline: "weekly" }));
+                                            return (_jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filterValues[name], onChange: handleFilterChange, inline: "weekly", hideLabel: hideSelectLabelsInHeader }));
                                         })() })) })] }) }), _jsx(Grid, { children: _jsx(Grid, { container: true, sx: { justifyContent: "center" }, children: _jsxs(Grid, { children: [_jsx(IconButton, { onClick: prevWeek, size: "large", "aria-label": t("standalone.schedule.prev-week"), children: _jsx(ArrowBackIos, {}) }), _jsx(Week, { id: weekBtnId, color: "inherit", onClick: openDatePicker, className: classes?.week, "aria-label": t("standalone.schedule.choose-week", {
                                             WEEK: weekLabel,
                                         }), "aria-haspopup": "dialog", "aria-expanded": datePickerOpen, "aria-controls": datePickerOpen ? weekPickerId : undefined, children: weekLabel }), _jsx(LocalizationProvider, { dateAdapter: AdapterMoment, adapterLocale: locale, children: _jsx(DatePicker, { open: datePickerOpen, value: shownWeek, onChange: setWeek, onClose: closeDatePicker, slots: weekPickerSlots, slotProps: weekPickerSlotProps }) }), _jsx(IconButton, { onClick: nextWeek, size: "large", "aria-label": t("standalone.schedule.next-week"), children: _jsx(ArrowForwardIos, {}) })] }) }) }), _jsx(Grid, { container: true, sx: { justifyContent: "flex-end" }, size: "grow", children: (filterCount > 1 || actions.length > 0) && (_jsx(Grid, { children: _jsx(FilterWrapper, { sx: { px: 2 }, className: classes?.filterWrapper, children: filterCount > 2 || actions.length > 1 ? (_jsxs(_Fragment, { children: [_jsx(IconButton, { id: filterSettingsBtnId, onClick: openFilterSettings, "aria-label": t("standalone.schedule.filter-settings"), "aria-haspopup": "dialog", "aria-expanded": filterSettingsOpen, "aria-controls": filterSettingsOpen ? filterSettingsPopupId : undefined, children: _jsx(SettingsIcon, {}) }), _jsx(Popover, { open: filterSettingsOpen, anchorEl: filterSettingsAnchorEl, onClose: closeFiltersMenu, anchorOrigin: settingsAnchorOrigin, transformOrigin: settingsTransformOrigin, slotProps: filterSettingsSlotProps, children: _jsx(Box, { sx: { px: 1, py: 2 }, children: _jsxs(Grid, { container: true, spacing: 1, children: [Object.entries(filters).map(([name, filter], idx) => idx !== 0 && (_jsx(Grid, { size: 12, children: _jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filter.type === "select"
@@ -222,7 +222,7 @@ const WeekView = (inProps) => {
                                         }
                                         if (filterCount > 1) {
                                             const [name, filter] = Object.entries(filters)[1];
-                                            ret.push(_jsx(Grid, { children: _jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filterValues[name], onChange: handleFilterChange, inline: "weekly" }) }, "filter-" + name));
+                                            ret.push(_jsx(Grid, { children: _jsx(ScheduleFilterRenderer, { ...filter, name: name, value: filterValues[name], onChange: handleFilterChange, inline: "weekly", hideLabel: hideSelectLabelsInHeader }) }, "filter-" + name));
                                         }
                                         return ret;
                                     })() })) }) })) })] }), loadError && (_jsx(Grid, { size: 12, children: _jsx(Typography, { align: "center", children: loadError.message }) })), !data && !loadError && (_jsx(LoadWrapper, { size: 12, children: _jsx(Grid, { container: true, sx: { justifyContent: "space-around" }, children: _jsx(CircularProgress, {}) }) })), data && (_jsx(Grid, { container: true, sx: { alignItems: "stretch", alignContent: "space-between" }, wrap: "nowrap", size: 12, children: weekdays.map((day, dayIdx) => {

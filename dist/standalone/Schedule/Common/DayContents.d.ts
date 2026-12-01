@@ -28,7 +28,8 @@ export interface ScheduleFilterDefinitionSelect {
     /**
      * Label of the filter, e.g. "Status": a `<label>` shown above the select,
      * so it is also the select's accessible name. Required, like the checkbox
-     * filter's label.
+     * filter's label. WeeklySchedule's `hideSelectLabelsInHeader` hides it
+     * from sight in its header, where it stays the select's name.
      */
     label: string;
     /**
