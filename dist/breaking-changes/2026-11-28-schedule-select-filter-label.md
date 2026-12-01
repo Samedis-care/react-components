@@ -1,5 +1,9 @@
 # A schedule's select filter needs a label, shown above the select
 
+> **Changed on 2026-11-30:** the label is drawn like a text field's label, not in the
+> theme's `caption` typography. See
+> [A schedule's select filter label is drawn like a text field's label](2026-11-30-schedule-select-filter-label-like-field-label.md).
+
 - **Date:** 2026-11-28
 - **Kind:** type, behavior
 - **Scope:** `standalone/Schedule` (`ScheduleFilterDefinitionSelect`, the filters of

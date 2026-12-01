@@ -79,7 +79,8 @@ const WeekView = (inProps) => {
     const [weekOffset, setWeekOffset] = useState(0);
     /**
      * The day contents data for this week
-     * Format: IDayData[weekday starting Monday][n]
+     * Format: IDayData[JS weekday, 0 = Sunday][n], whatever the first day of
+     * the locale's week is
      */
     const [data, setData] = useState(null);
     /**

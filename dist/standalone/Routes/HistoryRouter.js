@@ -89,7 +89,10 @@ export const useHistoryRouterContext = () => {
  *   the window to the top), it moves to the heading of the new page: the
  *   `PageTitle` of the deepest route, else the first `<h1>` of the main
  *   landmark (`<main>`). The heading gets `tabindex="-1"`, which makes it
- *   focusable without adding it to the tab order. A `PageTitle` that renders
+ *   focusable without adding it to the tab order. A `PageTitle` shows no
+ *   focus ring there (see `PageTitle`); around an `<h1>` of the app's own the
+ *   browser draws its ring, unless the app styles it with `outline: none`.
+ *   A `PageTitle` that renders
  *   later (a lazy route, a record that is still loading) gets the focus then,
  *   unless the user clicked, typed or scrolled meanwhile.
  *   A HistoryRouter inside another one moves the focus only to a `PageTitle`

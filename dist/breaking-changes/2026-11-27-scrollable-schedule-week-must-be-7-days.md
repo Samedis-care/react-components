@@ -1,5 +1,9 @@
 # ScrollableSchedule: a week result that is not 7 days fails the week
 
+> **Changed on 2026-11-30:** the 7 days are indexed by JS weekday, [0] = Sunday, in every
+> locale, not in the order of the locale's week. See
+> [ScrollableSchedule reads a week's days Sunday-first, as WeeklySchedule](2026-11-30-scrollable-schedule-days-sunday-first.md).
+
 - **Date:** 2026-11-27
 - **Kind:** behavior
 - **Scope:** `standalone/Schedule` (ScrollableSchedule, `LoadWeekCallback`)
@@ -41,7 +45,7 @@ day, an empty one for a day without entries:
 ```ts
 const loadWeekCallback: LoadWeekCallback = async (weekOffset, filters) => {
 	const response = await fetchWeek(weekOffset, filters);
-	// one array per day, in the order of the locale's week
+	// one array per day, indexed by JS weekday: [0] = Sunday in every locale
 	return Array.from({ length: 7 }, (_, day) =>
 		(response.days[day] ?? []).map(toEntry),
 	);

@@ -165,12 +165,14 @@ class ScrollableScheduleWeek extends PureComponent {
         const now = moment();
         for (let day = 0; data && day < 7; ++day) {
             const dayMoment = firstDay.clone().add(day, "days");
+            // the week is indexed by JS weekday, [0] = Sunday, in every locale
+            const dayData = data[dayMoment.day()];
             if (dayMoment.dayOfYear() === now.dayOfYear() &&
                 dayMoment.year() === now.year()) {
-                dayItems.push(_jsx(ScrollableScheduleDay, { data: data[day], ref: this.props.setTodayElement, moment: dayMoment, today: true }, day));
+                dayItems.push(_jsx(ScrollableScheduleDay, { data: dayData, ref: this.props.setTodayElement, moment: dayMoment, today: true }, day));
             }
             else {
-                dayItems.push(_jsx(ScrollableScheduleDay, { data: data[day], moment: dayMoment }, `${day}`));
+                dayItems.push(_jsx(ScrollableScheduleDay, { data: dayData, moment: dayMoment }, `${day}`));
             }
         }
         const errorId = `${idPrefix}-error`;

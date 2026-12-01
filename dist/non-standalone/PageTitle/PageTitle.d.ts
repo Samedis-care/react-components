@@ -21,6 +21,10 @@ export interface PageTitleProps extends TypographyProps {
      */
     disableAutoTitle?: boolean;
 }
+/**
+ * Slot of `CcPageTitle`, for theme `styleOverrides`: `root`, the heading (no
+ * outline when it has the focus)
+ */
 export type PageTitleClassKey = "root";
 declare const _default: React.NamedExoticComponent<Omit<PageTitleProps, "ref"> & React.RefAttributes<HTMLElement>>;
 export default _default;

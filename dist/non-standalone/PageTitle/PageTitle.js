@@ -11,7 +11,11 @@ const PageTitleRoot = styled(Typography, {
     slot: "root",
     // Typography applies `classes`, which a root slot would keep back
     shouldForwardProp: wrapperRootShouldForwardProp,
-})({});
+})({
+    // takes the focus after a navigation (tabindex -1, not a tab stop): no focus
+    // ring, which would read as a stray outline around the title
+    outline: "none",
+});
 /**
  * The text of an element, kept up to date while its content changes
  * @param element The element, null for none
@@ -49,6 +53,9 @@ const useTextContent = (element) => {
  * After a navigation that leaves the keyboard focus on no element or out of
  * view, HistoryRouter moves the focus to the page's PageTitle (the one in the
  * deepest route), see `HistoryRouter`. The heading then has `tabindex="-1"`.
+ * It shows no focus ring while it has the focus (`outline: none`): it is not a
+ * control, and the focus is there so that screen readers read the title. Tab
+ * goes on from it to the next control, which shows its ring.
  *
  * Pages without a visible heading name themselves with `usePageTitle`.
  * Theme: `CcPageTitle` (default props, style overrides of the root slot).
