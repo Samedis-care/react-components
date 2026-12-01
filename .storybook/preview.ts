@@ -9,6 +9,15 @@ import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 
+// components-care's language detector keeps the language in localStorage.i18nextLng, which
+// every story file run in the same browser shares: a file that switched the language would
+// start the files after it in that language. Each story file starts in the browser's language.
+try {
+	localStorage.removeItem("i18nextLng");
+} catch {
+	// storage is blocked, so nothing was kept either
+}
+
 const theme = createTheme();
 
 // A font face loads only once text uses it. Loading it before the first render keeps layout
