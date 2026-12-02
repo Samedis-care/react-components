@@ -222,6 +222,10 @@ import {
 } from "./standalone/Notifications";
 import { ToastClassKey, ToastProps } from "./standalone/Toast";
 import {
+	KanbanBoardClassKey,
+	KanbanBoardProps,
+} from "./standalone/KanbanBoard";
+import {
 	DayContentsButtonOwnerState,
 	DayContentsClassKey,
 	DayContentsProps,
@@ -447,6 +451,7 @@ declare module "@mui/material/styles" {
 		CcInfiniteScroll: InfiniteScrollClassKey;
 		CcNotifications: NotificationsClassKey;
 		CcToast: ToastClassKey;
+		CcKanbanBoard: KanbanBoardClassKey;
 		CcMultiSelectWithTags: MultiSelectWithTagsClassKey;
 		CcMultiSelectWithoutGroup: MultiSelectWithoutGroupClassKey;
 		CcDayContents: DayContentsClassKey;
@@ -560,6 +565,7 @@ declare module "@mui/material/styles" {
 		CcInfiniteScroll: Partial<InfiniteScrollProps>;
 		CcNotifications: Partial<NotificationsProps>;
 		CcToast: Partial<ToastProps>;
+		CcKanbanBoard: Partial<KanbanBoardProps>;
 		CcMultiSelectWithTags: PartialExcept<
 			MultiSelectWithTagsProps<MultiSelectorData, BaseSelectorData>,
 			"displaySwitch" | "switchLabel"
@@ -1089,6 +1095,12 @@ declare module "@mui/material/styles" {
 			variants?: VariantsWithoutOwnerState<
 				Pick<ToastProps, "open" | "anchorOrigin" | "autoHideDuration">
 			>;
+		};
+		// No variants: MUI matches them against the root's own props, which
+		// hold none of KanbanBoard's props.
+		CcKanbanBoard?: {
+			defaultProps?: ComponentsPropsList["CcKanbanBoard"];
+			styleOverrides?: StyleOverridesWithoutOwnerState<KanbanBoardClassKey>;
 		};
 		// No variants: MUI matches them against the root's own props, which
 		// hold none of MultiSelectWithTags' props.

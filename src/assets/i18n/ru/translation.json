@@ -328,6 +328,13 @@
 			"tile-highlighted": "выделено",
 			"tile-dimmed": "приглушено",
 			"extra-cell-add": "Добавить"
+		},
+		"kanban-board": {
+			"empty": "Нет элементов",
+			"count_one": "{{COUNT}} элемент",
+			"count_few": "{{COUNT}} элемента",
+			"count_many": "{{COUNT}} элементов",
+			"count_other": "{{COUNT}} элемента"
 		}
 	},
 	"non-standalone": {

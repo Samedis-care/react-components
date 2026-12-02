@@ -324,6 +324,11 @@
 			"tile-highlighted": "gemarkeerd",
 			"tile-dimmed": "gedimd",
 			"extra-cell-add": "Toevoegen"
+		},
+		"kanban-board": {
+			"empty": "Geen items",
+			"count_one": "{{COUNT}} item",
+			"count_other": "{{COUNT}} items"
 		}
 	},
 	"non-standalone": {

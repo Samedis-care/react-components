@@ -324,6 +324,11 @@
 			"tile-highlighted": "highlighted",
 			"tile-dimmed": "dimmed",
 			"extra-cell-add": "Add"
+		},
+		"kanban-board": {
+			"empty": "No items",
+			"count_one": "{{COUNT}} item",
+			"count_other": "{{COUNT}} items"
 		}
 	},
 	"non-standalone": {

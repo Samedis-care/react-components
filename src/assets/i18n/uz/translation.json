@@ -324,6 +324,11 @@
 			"tile-highlighted": "ajratib ko'rsatilgan",
 			"tile-dimmed": "xiralashtirilgan",
 			"extra-cell-add": "Qo'shish"
+		},
+		"kanban-board": {
+			"empty": "Elementlar yo'q",
+			"count_one": "{{COUNT}} ta element",
+			"count_other": "{{COUNT}} ta element"
 		}
 	},
 	"non-standalone": {

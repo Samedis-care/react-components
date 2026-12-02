@@ -43,3 +43,4 @@ export { default as CountryFlag } from "./CountryFlag";
 export * from "./Tree";
 export * from "./Matrix";
 export * from "./Toast";
+export * from "./KanbanBoard";
