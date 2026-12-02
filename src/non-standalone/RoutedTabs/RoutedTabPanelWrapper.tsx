@@ -192,7 +192,9 @@ const RoutedTabPanelWrapper = (inProps: RoutedTabPanelWrapperProps) => {
 		name: "CcRoutedTabPanelWrapper",
 	});
 	const { children, className, fallback = DEFAULT_FALLBACK } = props;
-	const entries = routeEntries(children);
+	// the same array while children stay: the inner Routes, a memo, then does
+	// not render again when the wrapper does from its own state (tab stop, busy)
+	const entries = useMemo(() => routeEntries(children), [children]);
 	const { pathname } = useLocation();
 	const routePrefix = useRoutePrefix();
 	const matched = findMatchingRoute(entries, routePrefix, pathname);
