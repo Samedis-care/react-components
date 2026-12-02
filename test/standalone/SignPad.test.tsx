@@ -113,6 +113,50 @@ describe("SignPad tile", () => {
 		fireEvent.click(screen.getByRole("button"));
 		expect(open).toHaveBeenCalledTimes(1);
 	});
+	it("[ISSUE-3467-ITEM-31] a theme style for the disabled tile, keyed on the root's CcSignPad-disabled class, reaches the root of a tile disabled by its prop or by the theme's default props, and of no enabled tile", () => {
+		const styleOverrides = {
+			root: { "&.CcSignPad-disabled": { opacity: 0.5 } },
+		};
+		const theme = createTheme({
+			components: { CcSignPad: { styleOverrides } },
+		});
+		const { container, rerender } = render(
+			<ThemeProvider theme={theme}>
+				<SignPad signature={null} disabled />
+			</ThemeProvider>,
+		);
+		const opacity = () => getComputedStyle(rootOf(container)).opacity;
+		expect(opacity(), "the theme's style on a disabled tile").toBe("0.5");
+
+		rerender(
+			<ThemeProvider theme={theme}>
+				<SignPad signature={null} />
+			</ThemeProvider>,
+		);
+		expect(opacity(), "the theme's style on an enabled tile").not.toBe("0.5");
+
+		const disabledByTheme = createTheme({
+			components: {
+				CcSignPad: { defaultProps: { disabled: true }, styleOverrides },
+			},
+		});
+		rerender(
+			<ThemeProvider theme={disabledByTheme}>
+				<SignPad signature={SIG} />
+			</ThemeProvider>,
+		);
+		expect(
+			opacity(),
+			"the theme's style on a tile disabled by the theme's default props",
+		).toBe("0.5");
+
+		rerender(
+			<ThemeProvider theme={disabledByTheme}>
+				<SignPad signature={SIG} disabled={false} />
+			</ThemeProvider>,
+		);
+		expect(opacity(), "the theme's style on an enabled tile").not.toBe("0.5");
+	});
 	it("[ISSUE-3467-ITEM-5] the unsigned prompt asks to sign instead of saying the field is signed", async () => {
 		// the past participle ("signed") in each locale that uses it today
 		const signedWords: Record<string, RegExp> = {

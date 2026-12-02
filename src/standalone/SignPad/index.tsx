@@ -24,9 +24,11 @@ export interface SignPadProps {
 	 * to sign, in its text and in its button's name. The button stays
 	 * focusable, so a focused tile that gets disabled keeps the focus, and the
 	 * info button keeps working. While disabled, the root has the class
-	 * `CcSignPad-disabled`. Set in the theme's
-	 * `components.CcSignPad.defaultProps`, it disables every tile,
-	 * SignaturePad's included. Default `false`.
+	 * `CcSignPad-disabled`, through which a theme styles the disabled tile:
+	 * `root: { "&.CcSignPad-disabled": { … } }` in
+	 * `components.CcSignPad.styleOverrides` (SignPad has no theme `variants`).
+	 * Set in the theme's `components.CcSignPad.defaultProps`, it disables
+	 * every tile, SignaturePad's included. Default `false`.
 	 */
 	disabled?: boolean;
 	/**
