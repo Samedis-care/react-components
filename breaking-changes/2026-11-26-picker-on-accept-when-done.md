@@ -23,6 +23,9 @@ it with `context.validationError` `"maxDate"`.
 With `publishIntermediateValues`, `onAccept` is still MUI's, as `onChange` is. The touch
 Clear button of `DateInput` reports `null` to `onChange` only, as before.
 
+> **Changed on 2026-12-02:** the touch Clear button also reports `null` to `onAccept`; see
+> [2026-12-02-date-input-touch-clear-calls-on-accept.md](2026-12-02-date-input-touch-clear-calls-on-accept.md).
+
 ## Why
 
 `onAccept` is the callback for "the user is done with the value". An app that saves or
