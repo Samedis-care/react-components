@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { styled, useThemeProps } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 import { matrixClasses } from "./matrixClasses";
@@ -101,9 +101,12 @@ const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
 		const stacked = items.length > 1 && splitDirection === "column";
 		content = items
 			.slice(0, 2)
-			.map((item) => (
+			.map((item, index) => (
 				<React.Fragment key={item.key}>
-					{wrap(item, <MatrixTileItem item={item} stacked={stacked} />)}
+					{wrap(
+						item,
+						<MatrixTileItem item={item} index={index} stacked={stacked} />,
+					)}
 				</React.Fragment>
 			));
 	} else {
@@ -119,15 +122,29 @@ const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
 	// The entries the tile has no room for, drawn as one "+N" marker
 	const leftOut = useMemo(() => items.slice(2), [items]);
 
+	// The items of the latest render, for a click: an entry whose fields stayed
+	// the same is not rendered again (sameTileItem) and still holds the object
+	// it was drawn with, but onItemClick gets the one passed now
+	const itemsRef = useRef(items);
+	useLayoutEffect(() => {
+		itemsRef.current = items;
+	}, [items]);
+	const reportItemClick = useCallback(
+		(index: number) => {
+			onItemClick?.(itemsRef.current[index]);
+		},
+		[onItemClick],
+	);
+
 	// Only what an entry reads, so a consumer mapping its items fresh on every
-	// render (the normal case) does not invalidate this and re-render them.
+	// render (the normal case) does not invalidate this. The entries get their
+	// items as props, and skip a render while their fields stay the same.
 	const context = useMemo<MatrixCellTileContextValue>(
 		() => ({
-			// typed for any entry, see MatrixCellTileContextValue.onItemClick
-			onItemClick: onItemClick as MatrixCellTileContextValue["onItemClick"],
+			onItemClick: onItemClick ? reportItemClick : undefined,
 			classes,
 		}),
-		[onItemClick, classes],
+		[onItemClick, reportItemClick, classes],
 	);
 
 	return (

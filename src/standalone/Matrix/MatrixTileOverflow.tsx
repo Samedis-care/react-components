@@ -8,6 +8,7 @@ import { highlightRing } from "./matrixTints";
 import { tileColors } from "./matrixTileDim";
 import { useMatrixCellTileProps } from "./MatrixCellTileContext";
 import { tileStateText } from "./MatrixTileStateText";
+import sameTileItem from "./sameTileItem";
 import { MatrixTileItem } from "./types";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
 
@@ -166,4 +167,11 @@ const MatrixTileOverflow = (props: MatrixTileOverflowProps) => {
 	);
 };
 
-export default React.memo(MatrixTileOverflow);
+// Rendered again only when an entry left out draws something else, see
+// MatrixTileItem
+export default React.memo(
+	MatrixTileOverflow,
+	(prev, next) =>
+		prev.items.length === next.items.length &&
+		prev.items.every((item, index) => sameTileItem(item, next.items[index])),
+);

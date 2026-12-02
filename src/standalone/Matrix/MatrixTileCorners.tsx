@@ -2,6 +2,7 @@ import React from "react";
 import { styled } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 import { matrixClasses } from "./matrixClasses";
+import { sameTileCorners } from "./sameTileItem";
 import { MatrixTileCorner, MatrixTileItem } from "./types";
 
 export const MatrixTileCornerRoot = styled("div", {
@@ -79,4 +80,12 @@ const MatrixTileCorners = (props: MatrixTileCornersProps) => {
 	);
 };
 
-export default React.memo(MatrixTileCorners);
+// Rendered again only when a corner changes: the entry around it is also
+// rendered for its other fields, with a new item
+export default React.memo(
+	MatrixTileCorners,
+	(prev, next) =>
+		prev.only === next.only &&
+		prev.className === next.className &&
+		sameTileCorners(prev.item.corners, next.item.corners),
+);

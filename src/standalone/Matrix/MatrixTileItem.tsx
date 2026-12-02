@@ -10,6 +10,7 @@ import MatrixTileFlowArrow from "./MatrixTileFlowArrow";
 import MatrixTileStateText from "./MatrixTileStateText";
 import useMatrixActivation from "./useMatrixActivation";
 import useMatrixTileFit from "./useMatrixTileFit";
+import sameTileItem from "./sameTileItem";
 import { MatrixTileItem as MatrixTileItemData } from "./types";
 
 export const MatrixTileItemRoot = styled("div", {
@@ -99,6 +100,11 @@ export interface MatrixTileItemProps {
 	 */
 	item: MatrixTileItemData;
 	/**
+	 * The entry's index in MatrixCellTileProps.items, which a click reports
+	 * (see MatrixCellTileContextValue.onItemClick)
+	 */
+	index: number;
+	/**
 	 * The entry is one of a split pair stacked one above the other
 	 * (MatrixCellTileProps.splitDirection "column"): half the row high, too
 	 * low for the vertical flow, so the secondary label goes beside the label
@@ -107,12 +113,12 @@ export interface MatrixTileItemProps {
 }
 
 const MatrixTileItem = (props: MatrixTileItemProps) => {
-	const { item, stacked } = props;
+	const { item, index, stacked } = props;
 	const { onItemClick, classes } = useMatrixCellTileProps();
 	const theme = useTheme();
 	const activate = useCallback(() => {
-		onItemClick?.(item);
-	}, [onItemClick, item]);
+		onItemClick?.(index);
+	}, [onItemClick, index]);
 	// An entry one can click has to be one a keyboard can reach too. The name
 	// comes from the label it renders, with the arrow and the state in words
 	// (visually hidden); the tooltip is its description. Its
@@ -209,4 +215,12 @@ const MatrixTileItem = (props: MatrixTileItemProps) => {
 	);
 };
 
-export default React.memo(MatrixTileItem);
+// Rendered again only when the entry draws something else: an app that maps
+// its items anew on every render passes equal entries in new objects
+export default React.memo(
+	MatrixTileItem,
+	(prev, next) =>
+		prev.index === next.index &&
+		prev.stacked === next.stacked &&
+		sameTileItem(prev.item, next.item),
+);

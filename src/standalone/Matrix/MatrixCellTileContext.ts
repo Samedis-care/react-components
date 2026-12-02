@@ -40,6 +40,15 @@ export interface MatrixCellTileProps<
 	 * An entry may carry fields of its own beyond MatrixTileItem's (see
 	 * TItem): the tile ignores them, and hands onItemClick and renderItem the
 	 * very objects passed here.
+	 *
+	 * Mapping the entries anew on every render is fine: an entry whose
+	 * MatrixTileItem fields all stay the same is not drawn again. Each field
+	 * is compared by value (Object.is), the corners corner by corner. A React
+	 * element as a label, secondaryLabel or corner is a new value each time
+	 * it is created, so an entry with one is drawn again with every new item;
+	 * create such an element once per record (memoized with it) to spare
+	 * that. onItemClick and renderItem get the objects passed in the latest
+	 * render, also for an entry that was not drawn again.
 	 */
 	items: TItem[];
 	/**
@@ -80,9 +89,9 @@ export interface MatrixCellTileProps<
 	 */
 	placeholder?: React.ReactNode;
 	/**
-	 * Called with the clicked entry: the object passed in items, with any
-	 * fields of its own. In the diagonal layout the pair reports the first
-	 * entry, since the halves are not separate targets.
+	 * Called with the clicked entry: the object passed in items in the latest
+	 * render, with any fields of its own. In the diagonal layout the pair
+	 * reports the first entry, since the halves are not separate targets.
 	 */
 	onItemClick?: (item: TItem) => void;
 	/**
@@ -110,16 +119,22 @@ export interface MatrixCellTileProps<
  *
  * Deliberately not the whole props object — it carries `items`, which a
  * consumer typically maps fresh on every render, so a context holding it would
- * change identity every time and re-render both entries, which is the opposite
- * of the point.
+ * change identity every time and re-render every entry, which is the opposite
+ * of the point. The entries get their items as props, and skip a render while
+ * their fields stay the same (sameTileItem).
  */
 export interface MatrixCellTileContextValue {
 	/**
-	 * see MatrixCellTileProps.onItemClick. Typed for any entry: the context is
-	 * not generic, and an entry calls it only with the item it was given,
-	 * which is one of the tile's items.
+	 * Reports a click on the entry at this index of MatrixCellTileProps.items
+	 * to its onItemClick, with the object passed there in the tile's latest
+	 * render. Undefined without onItemClick: the entries are then not
+	 * clickable.
+	 *
+	 * An index, not the entry's item: an entry whose fields stayed the same
+	 * was not rendered again and still holds the object it was drawn with,
+	 * whose own fields (the app's record) may be outdated.
 	 */
-	onItemClick?: (item: MatrixTileItem) => void;
+	onItemClick?: (index: number) => void;
 	/** see MatrixCellTileProps.classes */
 	classes?: MatrixCellTileProps["classes"];
 }

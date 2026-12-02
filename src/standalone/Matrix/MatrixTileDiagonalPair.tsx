@@ -8,6 +8,7 @@ import { entryFocusRing } from "./matrixTints";
 import MatrixTileCorners from "./MatrixTileCorners";
 import MatrixTileStateText from "./MatrixTileStateText";
 import useMatrixActivation from "./useMatrixActivation";
+import sameTileItem from "./sameTileItem";
 import { MatrixTileCorner, MatrixTileItem } from "./types";
 
 export const MatrixTileDiagonalRoot = styled("div", {
@@ -103,9 +104,10 @@ const MatrixTileDiagonalPair = (props: MatrixTileDiagonalPairProps) => {
 	const { a, b } = props;
 	const { onItemClick, classes } = useMatrixCellTileProps();
 	const theme = useTheme();
+	// the pair reports the first entry, items[0]
 	const activate = useCallback(() => {
-		onItemClick?.(a);
-	}, [onItemClick, a]);
+		onItemClick?.(0);
+	}, [onItemClick]);
 	// its role keeps a press from starting a range, see MatrixTileItem
 	const activation = useMatrixActivation(onItemClick ? activate : undefined);
 	// a dimmed half fades its fill, not its label, as a dimmed entry does
@@ -184,4 +186,8 @@ const MatrixTileDiagonalPair = (props: MatrixTileDiagonalPairProps) => {
 	);
 };
 
-export default React.memo(MatrixTileDiagonalPair);
+// Rendered again only when either entry draws something else, see MatrixTileItem
+export default React.memo(
+	MatrixTileDiagonalPair,
+	(prev, next) => sameTileItem(prev.a, next.a) && sameTileItem(prev.b, next.b),
+);
