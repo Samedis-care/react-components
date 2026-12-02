@@ -22,6 +22,9 @@ import { pushDialogPromise } from "./pushDialogPromise";
  * What the `show…Dialog` helpers return: the promise of the dialog's result, with `close`,
  * which closes that dialog from outside it. Await it like any promise; only this promise has
  * `close`, the ones `then`, `catch` and `finally` return don't.
+ *
+ * The dialog is closed when the promise settles, so the code after `await` sees the dialog
+ * stack without it: there, popDialog closes the dialog below it, e.g. the one that asked.
  * @example
  * const info = showInfoDialog(pushDialog, { title, message });
  * // later, e.g. when the record it is about was deleted meanwhile

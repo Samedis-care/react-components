@@ -365,17 +365,14 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 					!state.readOnlyBesidesSaving &&
 					!force
 				) {
-					const question = showConfirmDialogBool(state.pushDialog, {
+					// the question is closed once this resumes, so a goBack which closes the top
+					// dialog (popDialog) closes the form's dialog
+					const leaveForm = await showConfirmDialogBool(state.pushDialog, {
 						title: state.t("backend-components.form.back-on-dirty.title"),
 						message: state.t("backend-components.form.back-on-dirty.message"),
 						textButtonYes: state.t("backend-components.form.back-on-dirty.yes"),
 						textButtonNo: state.t("backend-components.form.back-on-dirty.no"),
 					});
-					const leaveForm = await question;
-					// the question closes once the click on its button has ended, after this
-					// resumes: close it now, so that a goBack which closes the top dialog
-					// (popDialog) closes the form's dialog, not the question
-					question.close();
 					// the user stays on the form page
 					if (!leaveForm) return;
 				}

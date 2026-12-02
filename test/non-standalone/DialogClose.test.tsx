@@ -331,6 +331,96 @@ describe("the show…Dialog helpers' close", () => {
 	);
 });
 
+describe("[ISSUE-3497-ITEM-36] a show…Dialog helper's dialog is closed when its promise settles", () => {
+	/** what code after `await` does to close the dialog it came from: popDialog */
+	const popAfter = (dlg: Promise<unknown>) => {
+		void dlg.then(
+			() => ctx[1](),
+			() => ctx[1](),
+		);
+	};
+
+	it.each(helperCases)(
+		"[ISSUE-3497-ITEM-36] %s: popDialog after the user's answer closes the dialog below, not this one",
+		async (_name, c) => {
+			const error = vi.spyOn(console, "error");
+			mount();
+			pushBelow();
+			popAfter(show(c.show));
+			c.answer();
+			await flush();
+			expect(openTitles()).toEqual([]);
+			expect(error).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each<
+		[
+			string,
+			(
+				pushDialog: DialogContextType[0],
+				props: typeof confirmProps,
+			) => DialogPromise<unknown>,
+		]
+	>([
+		["showConfirmDialogBool", showConfirmDialogBool],
+		["showConfirmDialog", showConfirmDialog],
+	])(
+		"[ISSUE-3497-ITEM-36] %s: popDialog after No closes the dialog below, not the question",
+		async (_name, helper) => {
+			mount();
+			pushBelow();
+			popAfter(show((pushDialog) => helper(pushDialog, confirmProps)));
+			fireEvent.click(btn("No"));
+			await flush();
+			expect(openTitles()).toEqual([]);
+		},
+	);
+
+	it.each(helperCases)(
+		"[ISSUE-3497-ITEM-36] %s: popDialog after Escape closes the dialog below, not this one",
+		async (_name, c) => {
+			mount();
+			pushBelow();
+			popAfter(show(c.show));
+			fireEvent.keyDown(screen.getAllByRole("dialog").at(-1)!, {
+				key: "Escape",
+			});
+			await flush();
+			expect(openTitles()).toEqual([]);
+		},
+	);
+
+	it("[ISSUE-3497-ITEM-36] a dialog opens a confirm with showConfirmDialog, awaits Yes, then calls popDialog: that dialog and the confirm are gone, the one below stays", async () => {
+		mount();
+		pushBelow();
+		push(
+			<FormDialog
+				title="Device"
+				message="m"
+				inputs={null}
+				buttons={[
+					{
+						text: "Delete",
+						// only popDialog closes it, not the end of this handler
+						dontClose: true,
+						onClick: async () => {
+							await showConfirmDialog(ctx[0], confirmProps);
+							ctx[1]();
+						},
+					},
+				]}
+			/>,
+		);
+		fireEvent.click(btn("Delete"));
+		await flush();
+		expect(openTitles()).toEqual(["Below", "Device", "Confirm"]);
+		fireEvent.click(btn("Yes"));
+		await flush();
+		expect(openTitles()).toEqual(["Below"]);
+	});
+});
+
 describe("[ISSUE-3497-ITEM-27] a button's onClick gets the dialog's close", () => {
 	/** pushes an InfoDialog titled "Dialog" with one button "Go" */
 	const pushWithButton = (
