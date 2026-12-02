@@ -16,7 +16,8 @@ import {
 } from "@mui/material";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
 import { useDialogContext } from "../../framework/DialogContextProvider";
-import { DialogTitle, showErrorDialog } from "../Dialog";
+import { DialogTitle } from "../Dialog/DialogTitle";
+import { showErrorDialog } from "../Dialog/Utils";
 import Loader from "../../standalone/Loader";
 import ccI18n from "../../i18n";
 import useCCTranslations from "../../utils/useCCTranslations";
@@ -78,9 +79,9 @@ const StyledLocaleSelectorDialogContent = styled(LocaleSelectorDialogContent, {
  * - `contentWrapper`: the MUI DialogContent (no side padding)
  * - `content`: the Grid that holds the search box and the list
  *
- * The list, the message that replaces its rows when there are none, and the rows are
- * styled through the theme only: `components.CcLocaleSelectorDialogContent` and
- * `components.CcLocaleSelectorEntry`.
+ * The search box's area, the list, the message that replaces its rows when there are
+ * none, and the rows are styled through the theme only:
+ * `components.CcLocaleSelectorDialogContent` and `components.CcLocaleSelectorEntry`.
  */
 export type LocaleSelectorDialogClassKey =
 	"root" | "paper" | "title" | "contentWrapper" | "content";

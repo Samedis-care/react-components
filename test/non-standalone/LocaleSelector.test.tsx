@@ -34,11 +34,20 @@ import { waitForCcI18n } from "../waitForCcI18n";
 // index first runs into an import cycle
 import "../../src/non-standalone/Dialog/Utils";
 import LocaleSelectorDialog, {
+	type LocaleSelectorDialogClassKey,
 	type LocaleSelectorDialogProps,
 } from "../../src/non-standalone/LocaleSelector/LocaleSelectorDialog";
 import { showLocaleSelectorDialog } from "../../src/non-standalone/LocaleSelector/showLocaleSelectorDialog";
 import type { DialogPromise } from "../../src/non-standalone/Dialog/Utils";
-import type { showLocaleSelectorDialog as RootShowLocaleSelectorDialog } from "../../src";
+import type {
+	showLocaleSelectorDialog as RootShowLocaleSelectorDialog,
+	LocaleSelectorDialogClassKey as RootLocaleSelectorDialogClassKey,
+	LocaleSelectorDialogContentClassKey as RootLocaleSelectorDialogContentClassKey,
+	LocaleSelectorDialogProps as RootLocaleSelectorDialogProps,
+	LocaleSelectorEntryClassKey as RootLocaleSelectorEntryClassKey,
+} from "../../src";
+import type { LocaleSelectorDialogContentClassKey } from "../../src/non-standalone/LocaleSelector/LocaleSelectorDialogContent";
+import type { LocaleSelectorEntryClassKey } from "../../src/non-standalone/LocaleSelector/LocaleSelectorEntry";
 
 const DE = ["de"];
 
@@ -1357,6 +1366,80 @@ describe("LocaleSelectorDialog", () => {
 				)
 				.map(([key]) => key);
 			expect(formal).toEqual([]);
+		});
+	});
+
+	describe("structure", () => {
+		it("[ISSUE-3499-ITEM-18] the dialog's props and the slot names of its theme components are exported from the package root", () => {
+			expectTypeOf<RootLocaleSelectorDialogProps>().toEqualTypeOf<LocaleSelectorDialogProps>();
+			expectTypeOf<RootLocaleSelectorDialogClassKey>().toEqualTypeOf<LocaleSelectorDialogClassKey>();
+			expectTypeOf<RootLocaleSelectorDialogContentClassKey>().toEqualTypeOf<LocaleSelectorDialogContentClassKey>();
+			expectTypeOf<RootLocaleSelectorEntryClassKey>().toEqualTypeOf<LocaleSelectorEntryClassKey>();
+		});
+
+		it("[ISSUE-3499-ITEM-18] the search box and its status sit in the theme slot CcLocaleSelectorDialogContent.search, which keeps their padding", async () => {
+			mount(
+				createTheme({
+					components: {
+						CcLocaleSelectorDialogContent: {
+							styleOverrides: { search: { backgroundColor: "rgb(1, 2, 3)" } },
+						},
+					},
+				}),
+			);
+			open(<LocaleSelectorDialog supportedLocales={DE} />);
+			await waitRows();
+			const ancestors: HTMLElement[] = [];
+			for (let el = searchInput().parentElement; el; el = el.parentElement)
+				ancestors.push(el);
+			const slot = ancestors.find(
+				(el) => getComputedStyle(el).backgroundColor === "rgb(1, 2, 3)",
+			);
+			if (!slot) throw new Error("no element has the slot's style");
+			expect(slot).toContainElement(searchStatus());
+			expect(slot).not.toContainElement(screen.getByRole("listbox"));
+			const style = getComputedStyle(slot);
+			expect([
+				style.paddingLeft,
+				style.paddingRight,
+				style.paddingBottom,
+			]).toEqual(["16px", "16px", "8px"]);
+		});
+
+		it("[ISSUE-3499-ITEM-18] a key that moves focus to the next row re-renders those two rows, not every row in view", async () => {
+			// MUI runs a style override function each time a slot of the component
+			// renders, with that slot's props: the row's own element reports its
+			// position
+			const rendered: number[] = [];
+			mount(
+				createTheme({
+					components: {
+						CcLocaleSelectorEntry: {
+							styleOverrides: {
+								root: (props) => {
+									const position = (
+										props as unknown as Record<string, unknown>
+									)["aria-posinset"];
+									if (typeof position === "number") rendered.push(position);
+									return {};
+								},
+							},
+						},
+					},
+				}),
+			);
+			open(<LocaleSelectorDialog supportedLocales={DE} />);
+			await waitRows();
+			// precondition: more rows are rendered than the two that change
+			expect(rows().length).toBeGreaterThan(4);
+			const first = rows()[0];
+			act(() => first.focus());
+			await flush();
+			rendered.length = 0;
+			fireEvent.keyDown(first, { key: "ArrowDown" });
+			await flush();
+			expect(document.activeElement).toHaveAttribute("aria-posinset", "2");
+			expect([...new Set(rendered)].sort((a, b) => a - b)).toEqual([1, 2]);
 		});
 	});
 });

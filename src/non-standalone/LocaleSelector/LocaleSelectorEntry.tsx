@@ -1,23 +1,41 @@
-import React, { useCallback, useMemo } from "react";
-import {
-	LocaleSelectorDialogContentProps,
-	LocaleSelectorEntryData,
-} from "./LocaleSelectorDialogContent";
+import React, { useCallback } from "react";
+import type { LocaleSelectorEntryData } from "./LocaleSelectorDialogContent";
 import { ListItemButton, styled, useThemeProps } from "@mui/material";
 import { Check as CheckIcon } from "@mui/icons-material";
 import CountryFlag from "../../standalone/CountryFlag";
 import focusRing from "../../utils/internal/focusRing";
-import useCurrentLocale from "../../utils/useCurrentLocale";
 import { useListFocusTarget } from "./useListFocusKeeper";
-import rowLocaleOf from "./rowLocaleOf";
 
-export interface LocaleSelectorEntryProps extends Omit<
-	LocaleSelectorDialogContentProps,
-	"handleSwitch" | "switching" | "supportedLocales"
-> {
+/**
+ * Props of one row of the locale list (theme `defaultProps` of
+ * `CcLocaleSelectorEntry` take a `Partial` of them). The list's row component
+ * sets all of them, so a theme default only applies to `className`
+ */
+export interface LocaleSelectorEntryProps {
+	/**
+	 * The row's locale and its names: the country and language in the UI
+	 * language and in the row's own language
+	 */
 	locale: LocaleSelectorEntryData;
+	/**
+	 * The current UI language without region, e.g. `"de"`: a row in another
+	 * language also shows its names in that language
+	 */
 	currentLanguage: string;
-	handleSwitch: (lang: string) => void;
+	/**
+	 * Whether the row is the current locale's: it is marked selected (MUI's
+	 * selected tint, a check at its end and `aria-selected="true"`). Default:
+	 * `false`
+	 */
+	current?: boolean;
+	/**
+	 * Called with the row's locale (`"<lang>-<COUNTRY>"`, e.g. `"de-AT"`) when
+	 * the row is clicked or picked with Enter or Space, unless it is `disabled`
+	 */
+	handleSwitch: (locale: string) => void;
+	/**
+	 * Whether the row is disabled: a picked language loads
+	 */
 	disabled: boolean;
 	/**
 	 * Whether the row stays focusable while it is `disabled`: it keeps keyboard
@@ -45,6 +63,10 @@ export interface LocaleSelectorEntryProps extends Omit<
 	 * sets it. Default: none (no `aria-setsize`)
 	 */
 	count?: number;
+	/**
+	 * Class name of the row, the root slot (an option of the list's listbox)
+	 */
+	className?: string;
 }
 
 const ListItemRoot = styled(ListItemButton, {
@@ -161,6 +183,7 @@ const LocaleSelectorEntry = (
 	const {
 		locale,
 		currentLanguage,
+		current = false,
 		handleSwitch,
 		disabled,
 		focusableWhenDisabled = false,
@@ -170,9 +193,6 @@ const LocaleSelectorEntry = (
 		className,
 	} = props;
 	const sameLang = locale.language_short === currentLanguage;
-	const currentLocale = useCurrentLocale();
-	const currentRow = useMemo(() => rowLocaleOf(currentLocale), [currentLocale]);
-	const current = locale.locale.toLowerCase() === currentRow;
 
 	const handleClick = useCallback(() => {
 		if (disabled) return;
@@ -235,5 +255,7 @@ const LocaleSelectorEntry = (
 	);
 };
 
-// virtualization remounts the component every time, so no need for memo here
-export default LocaleSelectorEntry;
+// react-window keeps a row's entry while its locale stays at the row's index,
+// and renders every row in view anew when anything of the list changes (e.g.
+// the active row): memo leaves the rows whose own props stay the same alone
+export default React.memo(LocaleSelectorEntry);

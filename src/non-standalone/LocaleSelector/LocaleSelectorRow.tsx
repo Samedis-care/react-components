@@ -1,6 +1,5 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { RowComponentProps } from "react-window";
-import Loader from "../../standalone/Loader";
 import LocaleSelectorEntry from "./LocaleSelectorEntry";
 import type { LocaleSelectorEntryData } from "./LocaleSelectorDialogContent";
 
@@ -16,6 +15,11 @@ export interface LocaleSelectorRowData {
 	 * The current UI language without region, e.g. `"de"`
 	 */
 	currentLanguage: string;
+	/**
+	 * The row the current locale shows as, lower case `language-region`
+	 * (`rowLocaleOf`), e.g. `"de-at"`
+	 */
+	currentRow: string;
 	/**
 	 * Called with the row's locale (`"<lang>-<COUNTRY>"`) when a row is activated
 	 */
@@ -41,7 +45,10 @@ export interface LocaleSelectorRowData {
  * for the module and gets everything through `rowProps`: react-window keeps its
  * rows by the component's identity, so a component created during render would
  * replace every row with a new node, and focus with it, each time it changes.
- * react-window memoizes it itself (shallowly, by its props).
+ * react-window wraps it in `React.memo` itself, comparing `rowProps`, `style`
+ * and `ariaAttributes` shallowly by their values, so it is not wrapped again
+ * here. When one of `rowProps` changes, every row in view renders again; the
+ * entry is memoized, so only the entries whose own props change do.
  *
  * The row's element only places the row; the option inside it (the entry's
  * button) carries the row's role, position and number of rows, so that the
@@ -54,6 +61,7 @@ const LocaleSelectorRow = (props: RowComponentProps<LocaleSelectorRowData>) => {
 		ariaAttributes,
 		entries,
 		currentLanguage,
+		currentRow,
 		handleSwitch,
 		disabled,
 		activated,
@@ -63,19 +71,18 @@ const LocaleSelectorRow = (props: RowComponentProps<LocaleSelectorRowData>) => {
 
 	return (
 		<div style={style}>
-			<Suspense fallback={<Loader />}>
-				<LocaleSelectorEntry
-					locale={locale}
-					currentLanguage={currentLanguage}
-					handleSwitch={handleSwitch}
-					disabled={disabled}
-					focusableWhenDisabled={locale.locale === activated}
-					active={locale.locale === activeKey}
-					position={ariaAttributes["aria-posinset"]}
-					count={ariaAttributes["aria-setsize"]}
-					key={locale.locale}
-				/>
-			</Suspense>
+			<LocaleSelectorEntry
+				locale={locale}
+				currentLanguage={currentLanguage}
+				current={locale.locale.toLowerCase() === currentRow}
+				handleSwitch={handleSwitch}
+				disabled={disabled}
+				focusableWhenDisabled={locale.locale === activated}
+				active={locale.locale === activeKey}
+				position={ariaAttributes["aria-posinset"]}
+				count={ariaAttributes["aria-setsize"]}
+				key={locale.locale}
+			/>
 		</div>
 	);
 };

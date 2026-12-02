@@ -5,13 +5,7 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import {
-	Box,
-	Grid,
-	InputAdornment,
-	styled,
-	useThemeProps,
-} from "@mui/material";
+import { Grid, InputAdornment, styled, useThemeProps } from "@mui/material";
 import { List, useDynamicRowHeight, useListRef } from "react-window";
 import supportedLanguages from "../../assets/data/supported-languages.json";
 import countryLanguages from "../../assets/data/country-languages.json";
@@ -71,6 +65,14 @@ interface LocaleSelectorEntryFilterData extends LocaleSelectorEntryData {
 	search_keys: string[];
 }
 
+// the search box and its status region, above the list
+const SearchArea = styled("div", {
+	name: "CcLocaleSelectorDialogContent",
+	slot: "search",
+})(({ theme }) => ({
+	padding: theme.spacing(0, 2, 1),
+}));
+
 const LocaleList = styled(Grid, {
 	name: "CcLocaleSelectorDialogContent",
 	slot: "localeList",
@@ -111,6 +113,8 @@ const SearchStatus = styled("div", {
 /**
  * Theme style slots of LocaleSelectorDialogContent
  * (`components.CcLocaleSelectorDialogContent.styleOverrides.<slot>`):
+ * - `search`: the area above the list that holds the search box and the
+ *   status region; 16px of padding at its sides and 8px below
  * - `localeList`: the area below the search box that holds the rows. It also
  *   draws the list's keyboard focus ring (`& [role="listbox"]:focus-visible`),
  *   shown while the list holds focus for a row that is scrolled out of view
@@ -121,7 +125,7 @@ const SearchStatus = styled("div", {
  *   states the number of rows, or the message that replaces them
  */
 export type LocaleSelectorDialogContentClassKey =
-	"localeList" | "noLocalesMessage" | "searchStatus";
+	"search" | "localeList" | "noLocalesMessage" | "searchStatus";
 
 /**
  * A locale or language as `supportedLocales` entries are compared: lower case, with
@@ -312,6 +316,7 @@ const LocaleSelectorDialogContent = (
 		() => ({
 			entries: filteredData,
 			currentLanguage: currentLang,
+			currentRow,
 			handleSwitch: handleRowSwitch,
 			disabled: switching,
 			activated,
@@ -320,6 +325,7 @@ const LocaleSelectorDialogContent = (
 		[
 			filteredData,
 			currentLang,
+			currentRow,
 			handleRowSwitch,
 			switching,
 			activated,
@@ -490,7 +496,7 @@ const LocaleSelectorDialogContent = (
 	return (
 		<Grid container className={className}>
 			<Grid size={12}>
-				<Box sx={{ px: 2, pb: 1 }}>
+				<SearchArea>
 					<TextFieldWithHelp
 						value={filter}
 						onChange={handleFilterChange}
@@ -505,7 +511,7 @@ const LocaleSelectorDialogContent = (
 									COUNT: filteredData.length,
 								})}
 					</SearchStatus>
-				</Box>
+				</SearchArea>
 			</Grid>
 			<LocaleList size={12}>
 				<FormLoaderOverlay visible={switching} />
