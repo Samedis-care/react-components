@@ -270,6 +270,7 @@ export const AsyncButtonHandlerStory: StoryObj<AsyncButtonHandlerArgs> = {
 // ─── InputDialog ─────────────────────────────────────────────────────────────
 
 interface InputDialogArgs {
+	textFieldHelperText?: string;
 	textFieldErrorText?: string;
 	onYes: (value: string) => void;
 	onNo: () => void;
@@ -278,7 +279,7 @@ interface InputDialogArgs {
 const validateName = (value: string) => value.trim().length > 0;
 
 const InputDialogDemo = (props: InputDialogArgs) => {
-	const { textFieldErrorText, onYes, onNo } = props;
+	const { textFieldHelperText, textFieldErrorText, onYes, onNo } = props;
 	const [pushDialog] = useDialogContext();
 	const open = useCallback(() => {
 		pushDialog(
@@ -290,12 +291,13 @@ const InputDialogDemo = (props: InputDialogArgs) => {
 				textFieldLabel="New Name"
 				textFieldPlaceholder="e.g. My Document"
 				textFieldValidator={validateName}
+				textFieldHelperText={textFieldHelperText}
 				textFieldErrorText={textFieldErrorText}
 				handlerButtonYes={onYes}
 				handlerButtonNo={onNo}
 			/>,
 		);
-	}, [pushDialog, textFieldErrorText, onYes, onNo]);
+	}, [pushDialog, textFieldHelperText, textFieldErrorText, onYes, onNo]);
 	return (
 		<Button variant="contained" color="primary" onClick={open}>
 			Open Input Dialog
@@ -305,7 +307,26 @@ const InputDialogDemo = (props: InputDialogArgs) => {
 
 export const InputDialogStory: StoryObj<InputDialogArgs> = {
 	name: "InputDialog",
-	args: { textFieldErrorText: "Enter a name", onYes: fn(), onNo: fn() },
+	args: {
+		textFieldHelperText: "The name shown in lists and reports",
+		textFieldErrorText: "Enter a name",
+		onYes: fn(),
+		onNo: fn(),
+	},
+	argTypes: {
+		textFieldHelperText: {
+			description:
+				"Instructions below the field, its description; the error text takes their place while the value is rejected",
+		},
+		textFieldErrorText: {
+			description:
+				"Shown below the field while the validator rejects the value",
+		},
+		onYes: {
+			description: "`handlerButtonYes`: called with the value on Rename",
+		},
+		onNo: { description: "`handlerButtonNo`: called on Cancel" },
+	},
 	render: (args) => <InputDialogDemo {...args} />,
 };
 
@@ -336,6 +357,151 @@ export const Issue3497Item16RejectedValueIsDescribed: StoryObj<InputDialogArgs> 
 				expect(page().getByText("Enter a name")).toBeVisible(),
 			);
 			await expect(args.onYes).not.toHaveBeenCalled();
+		},
+	};
+
+const validateEmail = (value: string) =>
+	/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
+
+const emailFieldSlotProps = {
+	textField: {
+		type: "email",
+		autoComplete: "email",
+		required: true,
+	},
+};
+
+type EmailInputDialogArgs = Pick<InputDialogArgs, "onYes" | "onNo">;
+
+const EmailInputDialogDemo = (props: EmailInputDialogArgs) => {
+	const { onYes, onNo } = props;
+	const [pushDialog] = useDialogContext();
+	const open = useCallback(() => {
+		pushDialog(
+			<InputDialog
+				title="Change e-mail address"
+				message="Your sign-in address changes once you confirm it."
+				textButtonYes="Change"
+				textButtonNo="Cancel"
+				textFieldLabel="New e-mail address"
+				textFieldHelperText="We send a confirmation link to this address"
+				textFieldErrorText="Enter an e-mail address, e.g. name@example.com"
+				textFieldValidator={validateEmail}
+				slotProps={emailFieldSlotProps}
+				handlerButtonYes={onYes}
+				handlerButtonNo={onNo}
+			/>,
+		);
+	}, [pushDialog, onYes, onNo]);
+	return (
+		<Button variant="contained" color="primary" onClick={open}>
+			Change e-mail address
+		</Button>
+	);
+};
+
+export const Issue3497Item24FieldHasInstructionsAndPurpose: StoryObj<EmailInputDialogArgs> =
+	{
+		args: { onYes: fn(), onNo: fn() },
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"ISSUE-3497-ITEM-24: an e-mail prompt with instructions below the field (`textFieldHelperText`), which describe it, and an e-mail field (`slotProps.textField`: `type`, `autoComplete`, `required`). While the value is rejected, the error text takes the place of the instructions.",
+				},
+			},
+		},
+		render: (args) => <EmailInputDialogDemo {...args} />,
+		play: async ({ args }) => {
+			await userEvent.click(
+				page().getByRole("button", { name: "Change e-mail address" }),
+			);
+			const input = await page().findByRole("textbox", {
+				name: "New e-mail address",
+			});
+			await expect(input).toHaveAccessibleDescription(
+				"We send a confirmation link to this address",
+			);
+			await expect(input).toHaveAttribute("type", "email");
+			await expect(input).toHaveAttribute("autocomplete", "email");
+			await expect(input).toBeRequired();
+			// the dialog may still be fading in under load (opacity below 1 counts as not visible)
+			await waitFor(() =>
+				expect(
+					page().getByText("We send a confirmation link to this address"),
+				).toBeVisible(),
+			);
+
+			await userEvent.type(input, "max@");
+			await expect(input).toHaveAttribute("aria-invalid", "true");
+			await expect(input).toHaveAccessibleDescription(
+				"Enter an e-mail address, e.g. name@example.com",
+			);
+			await expect(
+				page().queryByText("We send a confirmation link to this address"),
+			).toBeNull();
+
+			await userEvent.type(input, "example.com");
+			await expect(input).toHaveAttribute("aria-invalid", "false");
+			await expect(input).toHaveAccessibleDescription(
+				"We send a confirmation link to this address",
+			);
+			await userEvent.click(page().getByRole("button", { name: "Change" }));
+			await expect(args.onYes).toHaveBeenCalledWith("max@example.com");
+		},
+	};
+
+const alertDialogSlotProps = { dialog: { role: "alertdialog" as const } };
+
+const AlertConfirmDialogDemo = (props: ConfirmDialogArgs) => {
+	const { onYes, onNo } = props;
+	const [pushDialog] = useDialogContext();
+	const open = useCallback(() => {
+		pushDialog(
+			<ConfirmDialog
+				title="Delete records?"
+				message="Do you really want to delete 3 records?"
+				textButtonYes="Delete"
+				textButtonNo="Cancel"
+				handlerButtonYes={onYes}
+				handlerButtonNo={onNo}
+				slotProps={alertDialogSlotProps}
+			/>,
+		);
+	}, [pushDialog, onYes, onNo]);
+	return (
+		<Button variant="contained" color="primary" onClick={open}>
+			Delete records
+		</Button>
+	);
+};
+
+export const Issue3497Item24ConfirmationAsAlertDialog: StoryObj<ConfirmDialogArgs> =
+	{
+		args: { onYes: fn(), onNo: fn() },
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						'ISSUE-3497-ITEM-24: a ConfirmDialog with `slotProps.dialog.role` `"alertdialog"`: the dialog is an alert dialog, named by its title and described by its message.',
+				},
+			},
+		},
+		render: (args) => <AlertConfirmDialogDemo {...args} />,
+		play: async ({ args }) => {
+			await userEvent.click(
+				page().getByRole("button", { name: "Delete records" }),
+			);
+			const dialog = await page().findByRole("alertdialog");
+			await expect(dialog).toHaveAccessibleName("Delete records?");
+			await expect(dialog).toHaveAccessibleDescription(
+				"Do you really want to delete 3 records?",
+			);
+			await userEvent.click(page().getByRole("button", { name: "Cancel" }));
+			await expect(args.onNo).toHaveBeenCalled();
+			await waitFor(() => expect(page().queryByRole("alertdialog")).toBeNull());
 		},
 	};
 

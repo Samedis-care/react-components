@@ -1,5 +1,9 @@
 import React, { useMemo } from "react";
-import { IDialogButtonConfig, IDialogConfigConfirm } from "./Types";
+import {
+	IDialogButtonConfig,
+	IDialogConfigConfirm,
+	IDialogConfigSimple,
+} from "./Types";
 import { InfoDialog } from "./InfoDialog";
 
 const ConfirmDialogRaw = (props: IDialogConfigConfirm) => {
@@ -13,7 +17,11 @@ const ConfirmDialogRaw = (props: IDialogConfigConfirm) => {
 		handlerButtonNo,
 		className,
 		classes,
+		slotProps,
 	} = props;
+	const yesButton = slotProps?.yesButton;
+	const noButton = slotProps?.noButton;
+	const dialog = slotProps?.dialog;
 	// the handlers are called without the button's close, so that a promise's resolve or
 	// reject passed as a handler settles with undefined. A returned promise is still awaited.
 	const buttons = useMemo(
@@ -22,15 +30,28 @@ const ConfirmDialogRaw = (props: IDialogConfigConfirm) => {
 				text: textButtonYes,
 				onClick: () => handlerButtonYes(),
 				autoFocus: true,
+				slotProps: { button: yesButton },
 			},
 			{
 				text: textButtonNo,
 				onClick: () => handlerButtonNo(),
 				autoFocus: false,
 				color: "secondary",
+				slotProps: { button: noButton },
 			},
 		],
-		[textButtonYes, textButtonNo, handlerButtonYes, handlerButtonNo],
+		[
+			textButtonYes,
+			textButtonNo,
+			handlerButtonYes,
+			handlerButtonNo,
+			yesButton,
+			noButton,
+		],
+	);
+	const dialogSlotProps = useMemo(
+		(): IDialogConfigSimple["slotProps"] => ({ dialog }),
+		[dialog],
 	);
 	return (
 		<InfoDialog
@@ -40,6 +61,7 @@ const ConfirmDialogRaw = (props: IDialogConfigConfirm) => {
 			buttons={buttons}
 			className={className}
 			classes={classes}
+			slotProps={dialogSlotProps}
 		/>
 	);
 };

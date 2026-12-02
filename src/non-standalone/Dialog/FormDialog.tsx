@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useId, useMemo } from "react";
+import React, { useCallback, useContext, useId } from "react";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
 import {
 	DialogActions,
@@ -16,6 +16,7 @@ import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogCo
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 import { useReportButtonError } from "./useReportButtonError";
 import DialogButton from "./DialogButton";
+import useDialogSlotProps from "./useDialogSlotProps";
 
 // CcFormDialog is FullFormDialog's
 const Root = styled(ReflowDialog, {
@@ -47,7 +48,7 @@ const Button = styled(DialogButton, {
 
 const FormDialogRaw = (inProps: IDialogConfigForm) => {
 	const props = useThemeProps({ props: inProps, name: "CcSimpleFormDialog" });
-	const { onClose, className, classes } = props;
+	const { onClose, className, classes, slotProps } = props;
 	// not useCloseThisDialog, which throws: rendered without pushDialog (or in a
 	// FullFormDialog's content, pushed: false), the dialog closes through onClose
 	const pushedClose = useContext(PushedDialogCloseContext);
@@ -103,19 +104,20 @@ const FormDialogRaw = (inProps: IDialogConfigForm) => {
 		[getBusyButton, setBusyButton, closeThisDialog, onClose, reportButtonError],
 	);
 
-	const slotProps = useMemo(
-		() => ({ paper: { "aria-busy": busy || undefined } }),
-		[busy],
-	);
+	// described by the message, aria-busy while a button's handler runs
+	const dialogProps = useDialogSlotProps(slotProps?.dialog, messageId, busy);
 
 	return (
 		<Root
+			{...dialogProps}
 			open={true}
 			onClose={removeDialog}
 			aria-labelledby={titleId}
-			aria-describedby={messageId}
-			slotProps={slotProps}
-			className={combineClassNames([className, classes?.root])}
+			className={combineClassNames([
+				className,
+				classes?.root,
+				dialogProps.className,
+			])}
 		>
 			<Title id={titleId} className={classes?.title}>
 				{props.title}
@@ -173,6 +175,10 @@ const FormDialogRaw = (inProps: IDialogConfigForm) => {
  * URL, a long compound word) breaks in the title, the message and the button labels, and
  * buttons that do not fit in one row wrap onto further rows. The inputs keep their own
  * layout.
+ *
+ * `slotProps.dialog` takes props of the MUI Dialog, e.g. `role: "alertdialog"` or an
+ * `aria-describedby` added after the message, and a button's `slotProps.button` props of
+ * its MUI Button, e.g. an `aria-describedby`.
  *
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,

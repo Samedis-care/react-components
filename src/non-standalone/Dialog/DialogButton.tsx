@@ -36,14 +36,16 @@ export interface DialogButtonProps {
 	 */
 	onRun: (config: IDialogButtonConfig, index: number) => Promise<void>;
 	/**
-	 * CSS class of the button, e.g. the dialog's `button` slot
+	 * CSS class of the button, e.g. the dialog's `button` slot, added before the class of
+	 * `config.slotProps.button`
 	 */
 	className?: string;
 }
 
 /**
  * A button of ErrorDialog and FormDialog (internal): MUI's Button with CC's focus ring,
- * labelled `config.text`, in `config.color`, that calls `onRun` when it is clicked.
+ * labelled `config.text`, in `config.color`, that calls `onRun` when it is clicked. It takes
+ * the props of `config.slotProps.button`.
  *
  * While `busy` it looks and acts disabled (`aria-disabled`, MUI's disabled class) but stays
  * focusable, unlike `disabled`, so the focused button keeps the focus; the dialog ignores
@@ -56,17 +58,24 @@ const DialogButton = (props: DialogButtonProps) => {
 		void onRun(config, index);
 	}, [onRun, config, index]);
 
+	// the caller's props, with the busy state over them
+	const button = config.slotProps?.button;
+
 	return (
 		<FocusRingButton
+			{...button}
 			onClick={handleClick}
 			color={config.color || "primary"}
 			autoFocus={config.autoFocus}
-			aria-disabled={busy || undefined}
+			aria-disabled={busy || button?.["aria-disabled"]}
 			className={
-				combineClassNames([className, busy && buttonClasses.disabled]) ||
-				undefined
+				combineClassNames([
+					className,
+					button?.className,
+					busy && buttonClasses.disabled,
+				]) || undefined
 			}
-			startIcon={pressed ? busyIndicator : undefined}
+			startIcon={pressed ? busyIndicator : button?.startIcon}
 		>
 			{config.text}
 		</FocusRingButton>

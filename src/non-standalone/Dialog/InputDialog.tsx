@@ -22,6 +22,7 @@ import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ReflowDialog from "../../utils/internal/ReflowDialog";
 import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
+import useDialogSlotProps from "./useDialogSlotProps";
 
 const Root = styled(ReflowDialog, {
 	name: "CcInputDialog",
@@ -59,8 +60,10 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 		handlerButtonYes,
 		textFieldValidator,
 		textFieldErrorText,
+		textFieldHelperText,
 		className,
 		classes,
+		slotProps,
 	} = props;
 	const { t } = useCCTranslations();
 	// not useCloseThisDialog, which throws: rendered without pushDialog (or in a
@@ -75,6 +78,8 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 	const messageId = useId();
 	// the title names the dialog, and its message while that scrolls
 	const titleId = useId();
+	// described by the message
+	const dialogProps = useDialogSlotProps(slotProps?.dialog, messageId, false);
 
 	const updateValue = useCallback(
 		(evt: ChangeEvent<HTMLInputElement>) => {
@@ -107,11 +112,15 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 
 	return (
 		<Root
+			{...dialogProps}
 			open={true}
 			onClose={removeDialog}
 			aria-labelledby={titleId}
-			aria-describedby={messageId}
-			className={combineClassNames([className, classes?.root])}
+			className={combineClassNames([
+				className,
+				classes?.root,
+				dialogProps.className,
+			])}
 		>
 			<Title id={titleId} className={classes?.title}>
 				{props.title}
@@ -124,28 +133,55 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 				<Field
 					autoFocus
 					margin="dense"
+					type="text"
+					fullWidth
+					{...slotProps?.textField}
 					label={props.textFieldLabel}
 					placeholder={props.textFieldPlaceholder}
-					type="text"
 					value={value}
 					onChange={updateValue}
 					inputRef={inputRef}
 					error={!valid}
+					// one helper text, as MUI's: the error text takes the place of the instructions
 					helperText={
 						valid
-							? undefined
+							? textFieldHelperText
 							: textFieldErrorText ||
 								t("non-standalone.dialog.input-dialog.invalid")
 					}
-					fullWidth
-					className={classes?.textField}
+					className={
+						combineClassNames([
+							classes?.textField,
+							slotProps?.textField?.className,
+						]) || undefined
+					}
 				/>
 			</Content>
 			<Actions className={classes?.actions}>
-				<Button onClick={handleNo} color="primary" className={classes?.button}>
+				<Button
+					{...slotProps?.noButton}
+					onClick={handleNo}
+					color="primary"
+					className={
+						combineClassNames([
+							classes?.button,
+							slotProps?.noButton?.className,
+						]) || undefined
+					}
+				>
 					{props.textButtonNo}
 				</Button>
-				<Button onClick={handleYes} color="primary" className={classes?.button}>
+				<Button
+					{...slotProps?.yesButton}
+					onClick={handleYes}
+					color="primary"
+					className={
+						combineClassNames([
+							classes?.button,
+							slotProps?.yesButton?.className,
+						]) || undefined
+					}
+				>
 					{props.textButtonYes}
 				</Button>
 			</Actions>
@@ -162,6 +198,12 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
  * and described by `textFieldErrorText`, and Yes moves focus to the field instead.
  * No closes it and calls `handlerButtonNo`; Escape and a backdrop click
  * close it and call `onClose`.
+ *
+ * `textFieldHelperText` gives instructions below the field, as its description; while the
+ * validator rejects the value, `textFieldErrorText` takes their place. `slotProps.textField`
+ * says what the field asks for (`type`, `autoComplete`, `required`), and `slotProps.dialog`,
+ * `slotProps.yesButton` and `slotProps.noButton` take props of the MUI Dialog and the
+ * buttons, e.g. `role: "alertdialog"` or an `aria-describedby`.
  *
  * A message longer than the dialog scrolls in the dialog's content area. While it scrolls,
  * the area is a tab stop before the text field, so keyboard users can scroll it with the

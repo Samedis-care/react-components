@@ -1,4 +1,61 @@
 import React from "react";
+import type { ButtonProps, DialogProps, TextFieldProps } from "@mui/material";
+import type { DistributiveOmit } from "../../utils/distributiveOmit";
+
+/**
+ * Props of MUI's `Dialog` for a dialog of this folder (`slotProps.dialog`): e.g.
+ * `role: "alertdialog"` for a message that needs the user's answer at once, an
+ * `aria-describedby` for a description beside the message, `maxWidth`, or `slotProps.paper`
+ * for attributes of the element with the dialog role. Not `open`, `onClose`, `children` and
+ * `aria-labelledby`, which the dialog sets itself (its title names it).
+ *
+ * `aria-describedby` is added after the message's id, so the dialog's description is the
+ * message followed by the elements it names. While a button's handler runs, the dialog sets
+ * `aria-busy` on the paper, next to the attributes of `slotProps.paper`.
+ */
+export type DialogSlotProps = Omit<
+	DialogProps,
+	"open" | "onClose" | "children" | "aria-labelledby"
+>;
+
+/**
+ * Props of MUI's `Button` for a button of a dialog of this folder (`slotProps.button` of a
+ * button config, `slotProps.yesButton` and `slotProps.noButton`): e.g. an `aria-describedby`
+ * that names a warning next to the button, an `aria-label` for a button whose text is an
+ * icon, an `id`, `startIcon` or `variant`. Not `onClick`, `children`, `color` and
+ * `autoFocus`, which come from the button's config or the dialog.
+ *
+ * While a handler of the dialog runs, the dialog makes every button `aria-disabled` with
+ * MUI's disabled class next to `className`, and shows a progress spinner in place of the
+ * pressed button's `startIcon`.
+ */
+export type DialogButtonSlotProps = Omit<
+	ButtonProps,
+	"onClick" | "children" | "color" | "autoFocus"
+>;
+
+/**
+ * Props of MUI's `TextField` for InputDialog's field (`slotProps.textField`): e.g. the
+ * input's purpose for autofill, `type: "email"` with `autoComplete: "email"` for an e-mail
+ * address, `required: true` (marks the field required, also for screen readers), `name`, or
+ * `slotProps.htmlInput` for attributes of the input such as `maxLength` or `inputMode`. Not
+ * `value`, `defaultValue`, `onChange`, `error`, `helperText`, `label`, `placeholder`,
+ * `inputRef`, `select` and `children`, which the dialog sets itself or takes from its
+ * `textField…` props.
+ */
+export type InputDialogTextFieldProps = DistributiveOmit<
+	TextFieldProps,
+	| "value"
+	| "defaultValue"
+	| "onChange"
+	| "error"
+	| "helperText"
+	| "label"
+	| "placeholder"
+	| "inputRef"
+	| "select"
+	| "children"
+>;
 
 /**
  * Configuration for a dialog button
@@ -54,6 +111,15 @@ export interface IDialogButtonConfig {
 	 * @see onClick
 	 */
 	dontClose?: boolean;
+	/**
+	 * Props for the parts of the button. Default none.
+	 */
+	slotProps?: {
+		/**
+		 * Props of the MUI `Button`, e.g. `aria-describedby` or `id`; see DialogButtonSlotProps
+		 */
+		button?: DialogButtonSlotProps;
+	};
 }
 
 /**
@@ -88,6 +154,15 @@ export interface IDialogConfigSimple {
 	 * CSS classes per slot, see ErrorDialogClassKey. Default none.
 	 */
 	classes?: Partial<Record<ErrorDialogClassKey, string>>;
+	/**
+	 * Props for the parts of the dialog. Default none.
+	 */
+	slotProps?: {
+		/**
+		 * Props of the MUI `Dialog`, e.g. `role: "alertdialog"`; see DialogSlotProps
+		 */
+		dialog?: DialogSlotProps;
+	};
 }
 
 /**
@@ -139,6 +214,23 @@ export interface IDialogConfigConfirm {
 	 * Default none.
 	 */
 	classes?: Partial<Record<ErrorDialogClassKey, string>>;
+	/**
+	 * Props for the parts of the dialog. Default none.
+	 */
+	slotProps?: {
+		/**
+		 * Props of the MUI `Dialog`, e.g. `role: "alertdialog"`; see DialogSlotProps
+		 */
+		dialog?: DialogSlotProps;
+		/**
+		 * Props of the yes button, e.g. `aria-describedby`; see DialogButtonSlotProps
+		 */
+		yesButton?: DialogButtonSlotProps;
+		/**
+		 * Props of the no button; see DialogButtonSlotProps
+		 */
+		noButton?: DialogButtonSlotProps;
+	};
 }
 
 /**
@@ -161,7 +253,7 @@ export type IDialogConfigConfirmAsync = Omit<
  */
 export interface IDialogConfigInput extends Omit<
 	IDialogConfigConfirm,
-	"handlerButtonYes" | "classes"
+	"handlerButtonYes" | "classes" | "slotProps"
 > {
 	/**
 	 * The callback for the yes button (dialog closes automatically)
@@ -173,9 +265,18 @@ export interface IDialogConfigInput extends Omit<
 	 */
 	textFieldLabel: string;
 	/**
-	 * The input field placeholder
+	 * The input field placeholder: an example of a value, not instructions, which belong in
+	 * `textFieldHelperText`. It disappears as soon as the user types.
 	 */
 	textFieldPlaceholder?: string;
+	/**
+	 * Instructions for the field, shown below it as its description (MUI's `helperText`,
+	 * which the input's `aria-describedby` names), e.g. "We send a confirmation link to this
+	 * address". While `textFieldValidator` rejects the value, `textFieldErrorText` is shown
+	 * in its place, as MUI's TextField shows one helper text: let the error text say what the
+	 * value has to be. Text or inline content (it is rendered in a `<p>`). Default none.
+	 */
+	textFieldHelperText?: React.ReactNode;
 	/**
 	 * The validator for the input field. Runs on every change and when Yes is clicked.
 	 * While it returns false, the field is marked invalid and shows `textFieldErrorText`,
@@ -189,12 +290,24 @@ export interface IDialogConfigInput extends Omit<
 	 * `textFieldValidator` rejects the value. Say what the value has to be, e.g.
 	 * "Enter the e-mail address of your account". Default (also for an empty string): the
 	 * translation of `non-standalone.dialog.input-dialog.invalid`, "Enter a valid value".
+	 * It replaces `textFieldHelperText` while shown.
 	 */
 	textFieldErrorText?: string;
 	/**
 	 * CSS classes per slot, see InputDialogClassKey. Default none.
 	 */
 	classes?: Partial<Record<InputDialogClassKey, string>>;
+	/**
+	 * Props for the parts of the dialog. Default none.
+	 */
+	slotProps?: IDialogConfigConfirm["slotProps"] & {
+		/**
+		 * Props of the MUI `TextField`, e.g. `type: "email"`, `autoComplete: "email"` and
+		 * `required: true`; see InputDialogTextFieldProps. Set `required` when
+		 * `textFieldValidator` rejects an empty value.
+		 */
+		textField?: InputDialogTextFieldProps;
+	};
 }
 
 /**

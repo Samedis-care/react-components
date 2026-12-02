@@ -29,7 +29,11 @@ import { ErrorDialog } from "../../src/non-standalone/Dialog/ErrorDialog";
 import { InfoDialog } from "../../src/non-standalone/Dialog/InfoDialog";
 import { InputDialog } from "../../src/non-standalone/Dialog/InputDialog";
 import { FormDialog } from "../../src/non-standalone/Dialog/FormDialog";
-import type { IDialogConfigInput } from "../../src/non-standalone/Dialog/Types";
+import type {
+	IDialogButtonConfig,
+	IDialogConfigConfirm,
+	IDialogConfigInput,
+} from "../../src/non-standalone/Dialog/Types";
 import FullFormDialog from "../../src/backend-components/Form/FormDialog";
 import { runInNewContext } from "node:vm";
 import ValidationError from "../../src/backend-components/Form/ValidationError";
@@ -1277,5 +1281,387 @@ describe("message content and description", () => {
 			"Fill in the user",
 		]);
 		expect(new Set(descriptions).size).toBe(3);
+	});
+});
+
+describe("accessibility props", () => {
+	it("[ISSUE-3497-ITEM-24] textFieldHelperText describes the field, and the error text takes its place while the validator rejects the value", () => {
+		mount();
+		push(
+			<InputDialog
+				{...inputProps({
+					textFieldValidator: (v) => v.length >= 3,
+					textFieldHelperText: "Use 3 or more characters",
+					textFieldErrorText: "Enter at least 3 characters",
+				})}
+			/>,
+		);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		expect(input).toHaveAccessibleDescription("Use 3 or more characters");
+		expect(input).toHaveAttribute("aria-invalid", "false");
+
+		fireEvent.change(input, { target: { value: "ab" } });
+		expect(input).toHaveAccessibleDescription("Enter at least 3 characters");
+		expect(
+			screen.queryByText("Use 3 or more characters"),
+		).not.toBeInTheDocument();
+
+		fireEvent.change(input, { target: { value: "abc" } });
+		expect(input).toHaveAccessibleDescription("Use 3 or more characters");
+		expect(
+			screen.queryByText("Enter at least 3 characters"),
+		).not.toBeInTheDocument();
+	});
+
+	it("[ISSUE-3497-ITEM-24] slotProps.textField gives the field its type, autocomplete, required state and input attributes, and the dialog still owns its value", () => {
+		mount();
+		const yes = vi.fn();
+		push(
+			<InputDialog
+				{...inputProps({
+					textFieldLabel: "E-mail address",
+					textFieldValidator: (v) => v.includes("@"),
+					handlerButtonYes: yes,
+					slotProps: {
+						textField: {
+							type: "email",
+							autoComplete: "email",
+							required: true,
+							name: "email",
+							slotProps: { htmlInput: { maxLength: 254 } },
+						},
+					},
+				})}
+			/>,
+		);
+		const input = screen.getByRole("textbox", { name: "E-mail address" });
+		expect(input).toHaveAttribute("type", "email");
+		expect(input).toHaveAttribute("autocomplete", "email");
+		expect(input).toBeRequired();
+		expect(input).toHaveAttribute("name", "email");
+		expect(input).toHaveAttribute("maxlength", "254");
+		// the dialog's own props stay: the field is focused, controlled and validated
+		expect(input).toHaveFocus();
+		fireEvent.change(input, { target: { value: "pump@example.com" } });
+		fireEvent.click(btn("Save"));
+		expect(yes).toHaveBeenCalledWith("pump@example.com");
+	});
+
+	it("[ISSUE-3497-ITEM-24] without slotProps.textField the field is a plain text input that is not required", () => {
+		mount();
+		push(<InputDialog {...inputProps()} />);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		expect(input).toHaveAttribute("type", "text");
+		expect(input).not.toBeRequired();
+		expect(input).not.toHaveAttribute("aria-describedby");
+	});
+
+	const extraDescription = () => {
+		const element = document.createElement("p");
+		element.id = "extra-description";
+		element.textContent = "This cannot be undone.";
+		document.body.appendChild(element);
+		return () => element.remove();
+	};
+	const alertDialogSlotProps = {
+		dialog: {
+			role: "alertdialog" as const,
+			"aria-describedby": "extra-description",
+		},
+	};
+
+	it.each([
+		[
+			"ConfirmDialog",
+			() => (
+				<ConfirmDialog
+					{...confirmProps}
+					handlerButtonYes={() => {}}
+					handlerButtonNo={() => {}}
+					slotProps={alertDialogSlotProps}
+				/>
+			),
+		],
+		[
+			"InfoDialog",
+			() => (
+				<InfoDialog
+					title={confirmProps.title}
+					message={confirmProps.message}
+					buttons={[{ text: "OK" }]}
+					slotProps={alertDialogSlotProps}
+				/>
+			),
+		],
+		[
+			"ErrorDialog",
+			() => (
+				<ErrorDialog
+					title={confirmProps.title}
+					message={confirmProps.message}
+					buttons={[{ text: "OK" }]}
+					slotProps={alertDialogSlotProps}
+				/>
+			),
+		],
+		[
+			"InputDialog",
+			() => (
+				<InputDialog
+					{...inputProps({
+						title: confirmProps.title,
+						message: confirmProps.message,
+						slotProps: alertDialogSlotProps,
+					})}
+				/>
+			),
+		],
+		[
+			"FormDialog",
+			() => (
+				<FormDialog
+					title={confirmProps.title}
+					message={confirmProps.message}
+					inputs={null}
+					buttons={[{ text: "OK" }]}
+					slotProps={alertDialogSlotProps}
+				/>
+			),
+		],
+	])(
+		"[ISSUE-3497-ITEM-24] %s: slotProps.dialog sets the dialog's role and adds a description after the message",
+		(_label, make) => {
+			const removeDescription = extraDescription();
+			try {
+				mount();
+				push(make());
+				const dialog = screen.getByRole("alertdialog");
+				expect(dialog).toHaveAccessibleName("Delete records?");
+				expect(dialog).toHaveAccessibleDescription(
+					"Really delete 3 entries? This cannot be undone.",
+				);
+			} finally {
+				removeDescription();
+			}
+		},
+	);
+
+	it("[ISSUE-3497-ITEM-24] showConfirmDialog and showInfoDialog pass slotProps.dialog on", () => {
+		const removeDescription = extraDescription();
+		try {
+			mount();
+			act(() => {
+				showConfirmDialog(ctx[0], {
+					...confirmProps,
+					slotProps: alertDialogSlotProps,
+				}).catch(() => {});
+			});
+			expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+				"Really delete 3 entries? This cannot be undone.",
+			);
+			act(() => {
+				void showInfoDialog(ctx[0], {
+					title: "Saved",
+					message: "The device was saved.",
+					slotProps: { dialog: { "aria-describedby": "extra-description" } },
+				});
+			});
+			expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+				"The device was saved. This cannot be undone.",
+			);
+		} finally {
+			removeDescription();
+		}
+	});
+
+	it("[ISSUE-3497-ITEM-24] slotProps.dialog keeps the dialog's busy state on its paper", async () => {
+		mount();
+		let finish = () => {};
+		push(
+			<InfoDialog
+				title="Export"
+				message="Export the devices?"
+				buttons={[
+					{
+						text: "Export",
+						onClick: () =>
+							new Promise<void>((resolve) => {
+								finish = resolve;
+							}),
+					},
+				]}
+				slotProps={{
+					dialog: {
+						slotProps: { paper: { id: "export-dialog" } },
+					},
+				}}
+			/>,
+		);
+		const dialog = screen.getByRole("dialog");
+		expect(dialog).toHaveAttribute("id", "export-dialog");
+		expect(dialog).not.toHaveAttribute("aria-busy");
+		fireEvent.click(btn("Export"));
+		await flush();
+		expect(dialog).toHaveAttribute("aria-busy", "true");
+		expect(dialog).toHaveAttribute("id", "export-dialog");
+		act(() => finish());
+		await flush();
+		expect(dialogCount()).toBe(0);
+	});
+
+	it.each([
+		[
+			"InfoDialog",
+			(button: IDialogButtonConfig) => (
+				<InfoDialog title="T" message="M" buttons={[button]} />
+			),
+		],
+		[
+			"FormDialog",
+			(button: IDialogButtonConfig) => (
+				<FormDialog title="T" message="M" inputs={null} buttons={[button]} />
+			),
+		],
+	])(
+		"[ISSUE-3497-ITEM-24] %s: a button takes the props of its slotProps.button, also while its handler runs",
+		async (_label, make) => {
+			const removeDescription = extraDescription();
+			try {
+				mount();
+				let finish = () => {};
+				push(
+					make({
+						text: "Delete",
+						onClick: () =>
+							new Promise<void>((resolve) => {
+								finish = resolve;
+							}),
+						slotProps: {
+							button: {
+								"aria-describedby": "extra-description",
+								className: "app-delete",
+								id: "delete-button",
+							},
+						},
+					}),
+				);
+				const button = btn("Delete");
+				expect(button).toHaveAccessibleDescription("This cannot be undone.");
+				expect(button).toHaveAttribute("id", "delete-button");
+				expect(button).toHaveClass("app-delete");
+				expect(button).not.toHaveClass("Mui-disabled");
+
+				fireEvent.click(button);
+				await flush();
+				expect(button).toHaveAttribute("aria-disabled", "true");
+				expect(button).toHaveClass("app-delete");
+				expect(button).toHaveClass("Mui-disabled");
+				expect(button).toHaveAccessibleDescription("This cannot be undone.");
+
+				act(() => finish());
+				await flush();
+				expect(dialogCount()).toBe(0);
+			} finally {
+				removeDescription();
+			}
+		},
+	);
+
+	it.each([
+		[
+			"ConfirmDialog",
+			(slotProps: IDialogConfigConfirm["slotProps"]) => (
+				<ConfirmDialog
+					{...confirmProps}
+					handlerButtonYes={() => {}}
+					handlerButtonNo={() => {}}
+					slotProps={slotProps}
+				/>
+			),
+			"Yes",
+			"No",
+		],
+		[
+			"InputDialog",
+			(slotProps: IDialogConfigConfirm["slotProps"]) => (
+				<InputDialog {...inputProps({ slotProps })} />
+			),
+			"Save",
+			"Cancel",
+		],
+	])(
+		"[ISSUE-3497-ITEM-24] %s: slotProps.yesButton and slotProps.noButton reach Yes and No",
+		(_label, make, yesText, noText) => {
+			const removeDescription = extraDescription();
+			try {
+				mount();
+				push(
+					make({
+						yesButton: {
+							"aria-describedby": "extra-description",
+							id: "yes-button",
+						},
+						noButton: { id: "no-button" },
+					}),
+				);
+				expect(btn(yesText)).toHaveAttribute("id", "yes-button");
+				expect(btn(yesText)).toHaveAccessibleDescription(
+					"This cannot be undone.",
+				);
+				expect(btn(noText)).toHaveAttribute("id", "no-button");
+				expect(btn(noText)).not.toHaveAttribute("aria-describedby");
+			} finally {
+				removeDescription();
+			}
+		},
+	);
+
+	it("[ISSUE-3497-ITEM-24] the classes of slotProps are added to the dialog's own classes", () => {
+		mount();
+		push(
+			<ErrorDialog
+				title="T"
+				message="M"
+				buttons={[
+					{ text: "OK", slotProps: { button: { className: "app-button" } } },
+				]}
+				className="own-root"
+				classes={{ root: "slot-root", button: "slot-button" }}
+				slotProps={{ dialog: { className: "app-dialog" } }}
+			/>,
+		);
+		const root = screen.getByRole("dialog").closest(".MuiDialog-root");
+		expect(root).toHaveClass("own-root", "slot-root", "app-dialog");
+		expect(btn("OK")).toHaveClass("slot-button", "app-button");
+	});
+
+	it("[ISSUE-3497-ITEM-24] InputDialog adds the classes of slotProps to its field and buttons", () => {
+		mount();
+		push(
+			<InputDialog
+				{...inputProps({
+					classes: {
+						root: "slot-root",
+						textField: "slot-field",
+						button: "slot-button",
+					},
+					slotProps: {
+						dialog: { className: "app-dialog" },
+						textField: { className: "app-field" },
+						yesButton: { className: "app-yes" },
+						noButton: { className: "app-no" },
+					},
+				})}
+			/>,
+		);
+		const root = screen.getByRole("dialog").closest(".MuiDialog-root");
+		expect(root).toHaveClass("slot-root", "app-dialog");
+		expect(
+			screen
+				.getByRole("textbox", { name: "Name" })
+				.closest(".MuiTextField-root"),
+		).toHaveClass("slot-field", "app-field");
+		expect(btn("Save")).toHaveClass("slot-button", "app-yes");
+		expect(btn("Cancel")).toHaveClass("slot-button", "app-no");
 	});
 });
