@@ -588,6 +588,44 @@ describe("Notifications: rows", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("[ISSUE-3468-ITEM-8] renders block content in message and origin without putting it inside a <p>", () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const { bell } = renderN(
+			base({
+				notifications: [
+					mk({
+						id: "1",
+						message: (
+							<div>
+								<strong>Title</strong>
+								<p>Body</p>
+							</div>
+						),
+						origin: <div>Sender</div>,
+					}),
+				],
+			}),
+		);
+		fireEvent.click(bell);
+		const nested = Array.from(
+			(paperEl() as HTMLElement).querySelectorAll("p div, p p"),
+		).map((el) => el.outerHTML);
+		expect(nested, "block elements inside a <p>").toEqual([]);
+	});
+
+	it("[ISSUE-3468-ITEM-8] keeps the message's text style, and the origin and age on one line in the smaller one", () => {
+		const { bell } = renderN(
+			base({ notifications: [mk({ id: "1", origin: "Sender" })] }),
+		);
+		fireEvent.click(bell);
+		expect(screen.getByText("Message 1")).toHaveClass("MuiTypography-body1");
+		const originLine = screen
+			.getByText("5 minutes ago")
+			.closest(".MuiTypography-root");
+		expect(originLine).toHaveClass("MuiTypography-body2");
+		expect(originLine).toHaveTextContent(/^Sender 5 minutes ago$/);
+	});
+
 	it("[ISSUE-3468-ITEM-5] refreshes the ages and drops expired notifications while mounted, without new props", () => {
 		vi.useFakeTimers();
 		const rows = [

@@ -43,11 +43,16 @@ export interface Notification {
 	 */
 	image?: string;
 	/**
-	 * The main message of the notification
+	 * The main message of the notification. The default row shows it in a
+	 * `<div>` with MUI `Typography`'s `body1` text style, so it may be text or
+	 * block content, e.g. a heading and paragraphs.
 	 */
 	message: React.ReactNode;
 	/**
-	 * The sub message of the notification, shown before it's age
+	 * The sub message of the notification, e.g. the sender. The default row
+	 * shows it before the notification's age, in a `<div>` with `Typography`'s
+	 * `body2` text style, so it may be text or block content; after block
+	 * content the age starts a line of its own.
 	 */
 	origin?: React.ReactNode;
 	/**
@@ -353,11 +358,16 @@ const DefaultRenderer = (notification: Notification): React.ReactElement => {
 				<Grid size={9}>
 					<Box sx={{ py: 2 }}>
 						<Grid container spacing={2}>
+							{/* message and origin may be block content (a heading,
+							paragraphs), which a <p>, Typography's default element,
+							cannot hold: both are in a <div> with the same text style */}
 							<Grid size={12}>
-								<Typography>{notification.message}</Typography>
+								<Typography component={"div"}>
+									{notification.message}
+								</Typography>
 							</Grid>
 							<Grid size={12}>
-								<Typography variant={"body2"}>
+								<Typography component={"div"} variant={"body2"}>
 									<React.Fragment>
 										{notification.origin && <>{notification.origin} </>}
 									</React.Fragment>
