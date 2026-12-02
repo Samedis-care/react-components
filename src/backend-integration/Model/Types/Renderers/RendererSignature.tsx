@@ -1,5 +1,5 @@
 import React from "react";
-import { FormControl, FormHelperText, FormLabel, styled } from "@mui/material";
+import { FormHelperText, FormLabel, styled } from "@mui/material";
 import ModelRenderParams from "../../RenderParams";
 import ccI18n from "../../../../i18n";
 import TypeSignature from "../TypeSignature";
@@ -26,6 +26,31 @@ const SignatureFormControl = styled(FormControlCC)({
 	height: "100%",
 });
 
+// the box of a stored signature in a grid cell: the cell's content box. The
+// image inside is positioned, so it never sets the box's size
+const SignatureBox = styled("div")({
+	position: "relative",
+	height: "100%",
+});
+
+// the box in the read-only view: as the editable field's tile, 100% tall, it
+// shrinks to what the label leaves of the field, down to the tile's 100px
+const SignatureViewBox = styled(SignatureBox)({
+	flex: "1 1 auto",
+	minHeight: 100,
+});
+
+// the stored PNG's pixel size depends on the signing device (see SignPad's
+// preview): scaled down to fit its box, keeping its aspect ratio, but never
+// enlarged, in the box's top start corner, where a value starts
+const SignatureImage = styled("img")({
+	position: "absolute",
+	top: 0,
+	insetInlineStart: 0,
+	maxWidth: "100%",
+	maxHeight: "100%",
+});
+
 /**
  * Renders a signature field (for electronic signing): a label, a SignaturePad
  * tile and the field's message. Wrap FormField with
@@ -35,6 +60,15 @@ const SignatureFormControl = styled(FormControlCC)({
  * fixed height: the tile takes what the label and the message leave, at least
  * 100px. In a parent without a height the tile is 100px tall. Either way the
  * stored signature is scaled into the tile and never changes its size.
+ *
+ * The read-only view (a visibility that is not editable) shows the label and
+ * the stored signature, or "Not set" while unsigned. It takes the place of the
+ * editable field: it fills a parent of definite height, and the signature's
+ * box takes what the label leaves, at least 100px; in a parent without a
+ * height the box is 100px tall. In a grid cell the box is the cell. The
+ * signature is scaled down to fit its box, keeping its aspect ratio, and never
+ * enlarged, so its pixel size (which depends on the signing device) never
+ * changes the field's or the row's size.
  */
 class RendererSignature extends TypeSignature {
 	render(params: ModelRenderParams<string | null>): React.ReactElement {
@@ -106,23 +140,19 @@ class RendererSignature extends TypeSignature {
 			);
 		}
 
-		const content = value ? (
-			<img src={value} alt={label} />
-		) : (
-			<>
-				{ccI18n.t(
-					"backend-integration.model.types.renderers.signature.not-set",
-				)}
-			</>
+		const notSet = ccI18n.t(
+			"backend-integration.model.types.renderers.signature.not-set",
 		);
+		const image = value && <SignatureImage src={value} alt={label} />;
 
-		return visibility.grid ? (
-			content
-		) : (
-			<FormControl>
+		if (visibility.grid) {
+			return image ? <SignatureBox>{image}</SignatureBox> : <>{notSet}</>;
+		}
+		return (
+			<SignatureFormControl fullWidth>
 				<FormLabel>{label}</FormLabel>
-				{content}
-			</FormControl>
+				{image ? <SignatureViewBox>{image}</SignatureViewBox> : notSet}
+			</SignatureFormControl>
 		);
 	}
 }
