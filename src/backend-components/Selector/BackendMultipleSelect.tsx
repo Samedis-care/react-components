@@ -17,6 +17,7 @@ import {
 import useDebouncedLoad from "./useDebouncedLoad";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 
+/** Props of BackendMultipleSelect */
 export type BackendMultipleSelectProps<
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,

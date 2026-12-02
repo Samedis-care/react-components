@@ -31,6 +31,10 @@ import {
 import useDebouncedLoad from "./useDebouncedLoad";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 
+/**
+ * The `lru` option of BackendSingleSelect: SelectorLruOptions without `loadData`, as the
+ * selector loads a remembered id's record itself (through `modelFetch`, else `model`)
+ */
 export type BackendSingleSelectLruOptions<DataT extends BaseSelectorData> =
 	Omit<SelectorLruOptions<DataT>, "loadData">;
 
@@ -73,6 +77,7 @@ export type BackendSingleSelectSwitchProps = {
 	  }
 );
 
+/** Props of BackendSingleSelect */
 export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 	BaseSelectorProps<BaseSelectorData, false>,
 	| "onLoad"

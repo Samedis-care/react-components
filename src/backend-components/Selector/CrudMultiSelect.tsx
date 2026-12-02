@@ -19,6 +19,7 @@ import DialogContextProvider from "../../framework/DialogContextProvider";
 import CrudSelectLoadState from "./CrudSelectLoadState";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 
+/** Props of CrudMultiSelect */
 export type CrudMultiSelectProps<
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,

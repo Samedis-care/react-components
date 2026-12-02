@@ -63,6 +63,7 @@ export type BackendMultiSelectWithTagsSwitchProps =
 			switchLabel: React.ReactNode;
 	  };
 
+/** Props of BackendMultiSelectWithTags */
 export type BackendMultiSelectWithTagsProps<
 	GroupModelT extends ModelUnknown,
 	DataModelT extends ModelUnknown,

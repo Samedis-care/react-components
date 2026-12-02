@@ -63,6 +63,7 @@ const refuseRow = () => false;
 export type BackendDataGridMultiSelectClassKey =
 	"root" | "label" | "status" | "grid";
 
+/** Props of BackendDataGridMultiSelect */
 export interface BackendDataGridMultiSelectProps<
 	M extends ModelUnknown,
 > extends Omit<

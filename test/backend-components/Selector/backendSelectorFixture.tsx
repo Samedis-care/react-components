@@ -259,3 +259,6 @@ export const pickOption = async (name: RegExp | string) => {
 	fireEvent.click(await screen.findByRole("option", { name }));
 	await flush();
 };
+
+export const optionNames = () =>
+	screen.queryAllByRole("option").map((option) => option.textContent ?? "");

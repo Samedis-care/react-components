@@ -19,11 +19,21 @@ interface WithoutFormContext<DataT extends BaseSelectorData> {
 }
 
 interface WithFormContext<DataT extends BaseSelectorData> {
+	/**
+	 * Handler of the add-new entry, which is listed only when this is set
+	 * @param data The current values of the surrounding Form (`getFieldValues()`), e.g.
+	 *        to prefill the new record
+	 * @returns The entry of the created record, which is then selected (added to the
+	 *          selection, in a multi select), or null if the user cancelled
+	 */
 	onAddNew?: (
 		data: Record<string, unknown>,
 	) => ReturnType<NonNullable<BaseSelectorProps<DataT, false>["onAddNew"]>>;
 }
 
+/**
+ * A selector's props, with `onAddNew` called with the surrounding Form's current values
+ */
 export type WithSelectorFormContextProps<
 	PropsT,
 	DataT extends BaseSelectorData,
@@ -59,16 +69,32 @@ const WithSelectorFormContext = <
 		return <SelectorComponent {...patchedProps} />;
 	};
 
+/**
+ * Props of FormBackendSingleSelect: BackendSingleSelect's, with `onAddNew` called with
+ * the Form's current values
+ */
 export type FormBackendSingleSelectProps<M extends ModelUnknown> =
 	WithSelectorFormContextProps<BackendSingleSelectProps<M>, BaseSelectorData>;
+/**
+ * BackendSingleSelect inside a Form: `onAddNew` is called with the form's current
+ * values. Needs a Form around it, also without `onAddNew` (it throws otherwise).
+ */
 export const FormBackendSingleSelect = <M extends ModelUnknown>(
 	props: FormBackendSingleSelectProps<M>,
 ) => WithSelectorFormContext(BackendSingleSelect<M>)(props);
 
+/**
+ * Props of FormBackendMultiSelect: BackendMultiSelect's, with `onAddNew` called with
+ * the Form's current values
+ */
 export type FormBackendMultiSelectProps<
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,
 > = WithSelectorFormContextProps<BackendMultiSelectProps<M, DataT>, DataT>;
+/**
+ * BackendMultiSelect inside a Form: `onAddNew` is called with the form's current
+ * values. Needs a Form around it, also without `onAddNew` (it throws otherwise).
+ */
 export const FormBackendMultiSelect = <
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,

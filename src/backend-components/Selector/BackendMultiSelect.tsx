@@ -32,6 +32,11 @@ import {
 import useDebouncedLoad from "./useDebouncedLoad";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 
+/**
+ * The `lru` option of the backend multi selects: SelectorLruOptions without `loadData`,
+ * as the selector loads a remembered id's record itself (through `modelFetch`, else
+ * `model`)
+ */
 export type BackendMultiSelectLruOptions<DataT extends MultiSelectorData> =
 	Omit<SelectorLruOptions<DataT>, "loadData">;
 
@@ -82,6 +87,7 @@ export type BackendMultiSelectSwitchProps =
 			switchLabel: React.ReactNode;
 	  };
 
+/** Props of BackendMultiSelect */
 export type BackendMultiSelectProps<
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,
@@ -221,7 +227,8 @@ interface EntryOrigin<M extends ModelUnknown> {
 	loadKey: string | null;
 }
 
-interface UseSelectedCacheResult<
+/** What useSelectedCache returns */
+export interface UseSelectedCacheResult<
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,
 > {
@@ -254,6 +261,15 @@ interface UseSelectedCacheResult<
 	convert: (record: ModelRecord<M>) => Promise<DataT>;
 }
 
+/**
+ * The display cache of the backend multi selects (BackendMultiSelect,
+ * BackendMultipleSelect, BackendMultiSelectWithTags): turns the selected ids into the
+ * entries listed for them. An entry comes from `initialData`, `additionalOptions` or a
+ * pick (handleSelect), or is loaded through `modelFetch` (default `model`); a record
+ * that fails to load is labelled or dropped as `onLoadError` says.
+ * @param props The selector's props; only the ones listed in its type are read
+ * @returns The listed entries, the selection handler, the load state and the converter
+ */
 export const useSelectedCache = <
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,
