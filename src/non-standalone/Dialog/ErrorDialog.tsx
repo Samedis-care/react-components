@@ -1,28 +1,49 @@
-import React, { useContext, useId, useMemo } from "react";
+import React, { useCallback, useContext, useId, useMemo } from "react";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
 import {
-	buttonClasses,
-	CircularProgress,
 	DialogActions,
 	DialogContentText,
 	DialogTitle,
+	styled,
+	useThemeProps,
 } from "@mui/material";
-import { IDialogConfigSimple } from "./Types";
+import { IDialogButtonConfig, IDialogConfigSimple } from "./Types";
 import useRefState from "../../utils/useRefState";
+import combineClassNames from "../../utils/combineClassNames";
 import { dialogButtonClose } from "./dialogButtonClose";
-import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ReflowDialog from "../../utils/internal/ReflowDialog";
 import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 import { useReportButtonError } from "./useReportButtonError";
+import DialogButton from "./DialogButton";
 
-// shown before the label of the button whose handler runs; the button's aria-disabled and
-// the dialog's aria-busy tell assistive technology
-const busyIndicator = (
-	<CircularProgress color="inherit" size={16} aria-hidden />
-);
+const Root = styled(ReflowDialog, {
+	name: "CcErrorDialog",
+	slot: "root",
+	shouldForwardProp: wrapperRootShouldForwardProp,
+})({});
+const Title = styled(DialogTitle, { name: "CcErrorDialog", slot: "title" })({});
+const Content = styled(ScrollRegionDialogContent, {
+	name: "CcErrorDialog",
+	slot: "content",
+})({});
+// keeps DialogContentText's `component` prop, which styled() drops from the type
+const Message = styled(DialogContentText, {
+	name: "CcErrorDialog",
+	slot: "message",
+})({}) as typeof DialogContentText;
+const Actions = styled(DialogActions, {
+	name: "CcErrorDialog",
+	slot: "actions",
+})({});
+const Button = styled(DialogButton, {
+	name: "CcErrorDialog",
+	slot: "button",
+})({});
 
-const ErrorDialogRaw = (props: IDialogConfigSimple) => {
-	const { onClose } = props;
+const ErrorDialogRaw = (inProps: IDialogConfigSimple) => {
+	const props = useThemeProps({ props: inProps, name: "CcErrorDialog" });
+	const { onClose, className, classes } = props;
 	// not useCloseThisDialog, which throws: rendered without pushDialog (or in a
 	// FullFormDialog's content, pushed: false), the dialog closes through onClose
 	const pushedClose = useContext(PushedDialogCloseContext);
@@ -51,69 +72,72 @@ const ErrorDialogRaw = (props: IDialogConfigSimple) => {
 		removeDialog();
 	}, [getBusyButton, removeDialog]);
 
+	// a click on a button: runs its handler, then closes the dialog. While a handler runs,
+	// the buttons look and act disabled but stay focusable, and their clicks are ignored here
+	const runButton = useCallback(
+		async (data: IDialogButtonConfig, index: number) => {
+			if (getBusyButton() !== null) return;
+			const { close, end } = dialogButtonClose(closeThisDialog, onClose);
+			try {
+				if (data.onClick) {
+					setBusyButton(index);
+					try {
+						await data.onClick(close);
+					} finally {
+						setBusyButton(null);
+					}
+				}
+			} catch (error) {
+				// the dialog stays open, unless the handler closed it, so the user can try
+				// again; the error shows in an error dialog over it
+				reportButtonError(error);
+				return;
+			} finally {
+				// the handler closed the dialog: report it closed, also when the handler
+				// failed, as nothing can close the dialog anymore
+				end();
+			}
+			if (!data.dontClose) close();
+		},
+		[getBusyButton, setBusyButton, closeThisDialog, onClose, reportButtonError],
+	);
+
 	const slotProps = useMemo(
 		() => ({ paper: { "aria-busy": busy || undefined } }),
 		[busy],
 	);
 
 	return (
-		<ReflowDialog
+		<Root
 			open={true}
 			onClose={handleClose}
 			aria-labelledby={titleId}
 			aria-describedby={messageId}
 			slotProps={slotProps}
+			className={combineClassNames([className, classes?.root])}
 		>
-			<DialogTitle id={titleId}>{props.title}</DialogTitle>
-			<ScrollRegionDialogContent titleId={titleId}>
-				<DialogContentText component={"span"} id={messageId}>
+			<Title id={titleId} className={classes?.title}>
+				{props.title}
+			</Title>
+			<Content titleId={titleId} className={classes?.content}>
+				<Message component={"span"} id={messageId} className={classes?.message}>
 					{props.message}
-				</DialogContentText>
-			</ScrollRegionDialogContent>
-			<DialogActions>
+				</Message>
+			</Content>
+			<Actions className={classes?.actions}>
 				{props.buttons.map((data, index) => (
-					<FocusRingButton
+					<Button
 						key={index}
-						onClick={async () => {
-							if (getBusyButton() !== null) return;
-							const { close, end } = dialogButtonClose(
-								closeThisDialog,
-								onClose,
-							);
-							try {
-								if (data.onClick) {
-									setBusyButton(index);
-									try {
-										await data.onClick(close);
-									} finally {
-										setBusyButton(null);
-									}
-								}
-							} catch (error) {
-								// the dialog stays open, unless the handler closed it, so the user can try
-								// again; the error shows in an error dialog over it
-								reportButtonError(error);
-								return;
-							} finally {
-								// the handler closed the dialog: report it closed, also when the handler
-								// failed, as nothing can close the dialog anymore
-								end();
-							}
-							if (!data.dontClose) close();
-						}}
-						color={data.color || "primary"}
-						autoFocus={data.autoFocus}
-						// while busy the buttons look and act disabled but stay focusable (not
-						// `disabled`), so the focused one keeps focus; clicks are ignored above
-						aria-disabled={busy || undefined}
-						className={busy ? buttonClasses.disabled : undefined}
-						startIcon={busyButton === index ? busyIndicator : undefined}
-					>
-						{data.text}
-					</FocusRingButton>
+						config={data}
+						index={index}
+						busy={busy}
+						pressed={busyButton === index}
+						onRun={runButton}
+						className={classes?.button}
+					/>
 				))}
-			</DialogActions>
-		</ReflowDialog>
+			</Actions>
+		</Root>
 	);
 };
 
@@ -143,5 +167,8 @@ const ErrorDialogRaw = (props: IDialogConfigSimple) => {
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose`,
  * which has to stop rendering it.
+ * Theme: `CcErrorDialog` (`defaultProps`, and `styleOverrides` for the slots of
+ * ErrorDialogClassKey), also for InfoDialog, ConfirmDialog and showErrorDialog's dialog,
+ * which render an ErrorDialog.
  */
 export const ErrorDialog = React.memo(ErrorDialogRaw);

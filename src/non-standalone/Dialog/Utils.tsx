@@ -148,7 +148,7 @@ export const showInfoDialog = (
 	props: Omit<IDialogConfigSimple, "buttons"> &
 		Partial<Pick<IDialogConfigSimple, "buttons">>,
 ): DialogPromise<void> => {
-	const { title, message, buttons, onClose } = props;
+	const { title, message, buttons, onClose, className, classes } = props;
 	// whether onClose was called: the promise's close() can follow the dialog's own close,
 	// or come first while a button's handler still runs, which then closes it again
 	let closed = false;
@@ -174,6 +174,8 @@ export const showInfoDialog = (
 					]
 				}
 				onClose={() => handleClose(resolve)}
+				className={className}
+				classes={classes}
 			/>
 		),
 		handleClose,

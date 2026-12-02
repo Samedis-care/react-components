@@ -167,6 +167,14 @@ import {
 	DialogTitleProps,
 } from "./non-standalone/Dialog/DialogTitle";
 import {
+	ErrorDialogClassKey,
+	IDialogConfigForm,
+	IDialogConfigInput,
+	IDialogConfigSimple,
+	InputDialogClassKey,
+	SimpleFormDialogClassKey,
+} from "./non-standalone/Dialog/Types";
+import {
 	MenuItemJumboReactLightClassKey,
 	MenuItemJumboReactLightProps,
 } from "./standalone/Portal/MenuItem/JumboReact/Light";
@@ -423,6 +431,9 @@ declare module "@mui/material/styles" {
 		CcMenuItemJumboReactDark: MenuItemJumboReactDarkClassKey;
 		CcFile: FileClassKey;
 		CcDialogTitle: DialogTitleClassKey;
+		CcErrorDialog: ErrorDialogClassKey;
+		CcInputDialog: InputDialogClassKey;
+		CcSimpleFormDialog: SimpleFormDialogClassKey;
 		CcFileUpload: FileUploadClassKey;
 		CcCrudLoadStatus: CrudLoadStatusClassKey;
 		CcImageSelector: ImageSelectorClassKey;
@@ -537,6 +548,9 @@ declare module "@mui/material/styles" {
 		CcMenuItemJumboReactDark: Partial<MenuItemJumboReactDarkProps>;
 		CcFile: Partial<FileProps>;
 		CcDialogTitle: Partial<DialogTitleProps>;
+		CcErrorDialog: Partial<IDialogConfigSimple>;
+		CcInputDialog: Partial<IDialogConfigInput>;
+		CcSimpleFormDialog: Partial<IDialogConfigForm>;
 		CcFileUpload: Partial<FileUploadProps>;
 		CcCrudLoadStatus: Partial<CrudLoadStatusProps>;
 		CcImageSelector: Partial<ImageSelectorProps>;
@@ -918,6 +932,24 @@ declare module "@mui/material/styles" {
 		CcDialogTitle?: {
 			defaultProps?: ComponentsPropsList["CcDialogTitle"];
 			styleOverrides?: StyleOverridesWithoutOwnerState<DialogTitleClassKey>;
+		};
+		// ErrorDialog, also for InfoDialog, ConfirmDialog and showErrorDialog, which render
+		// one. No variants: MUI matches them against the props of the root slot, the MUI
+		// Dialog, not against ErrorDialog's.
+		CcErrorDialog?: {
+			defaultProps?: ComponentsPropsList["CcErrorDialog"];
+			styleOverrides?: StyleOverridesWithoutOwnerState<ErrorDialogClassKey>;
+		};
+		// No variants, as for CcErrorDialog
+		CcInputDialog?: {
+			defaultProps?: ComponentsPropsList["CcInputDialog"];
+			styleOverrides?: StyleOverridesWithoutOwnerState<InputDialogClassKey>;
+		};
+		// FormDialog of non-standalone/Dialog (CcFormDialog is FullFormDialog's). No
+		// variants, as for CcErrorDialog
+		CcSimpleFormDialog?: {
+			defaultProps?: ComponentsPropsList["CcSimpleFormDialog"];
+			styleOverrides?: StyleOverridesWithoutOwnerState<SimpleFormDialogClassKey>;
 		};
 		CcFileUpload?: {
 			defaultProps?: ComponentsPropsList["CcFileUpload"];

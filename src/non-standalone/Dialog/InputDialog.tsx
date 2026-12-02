@@ -13,19 +13,54 @@ import {
 	DialogActions,
 	DialogContentText,
 	DialogTitle,
+	styled,
 	TextField,
+	useThemeProps,
 } from "@mui/material";
+import combineClassNames from "../../utils/combineClassNames";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ReflowDialog from "../../utils/internal/ReflowDialog";
 import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
-const InputDialogRaw = (props: IDialogConfigInput) => {
+const Root = styled(ReflowDialog, {
+	name: "CcInputDialog",
+	slot: "root",
+	shouldForwardProp: wrapperRootShouldForwardProp,
+})({});
+const Title = styled(DialogTitle, { name: "CcInputDialog", slot: "title" })({});
+const Content = styled(ScrollRegionDialogContent, {
+	name: "CcInputDialog",
+	slot: "content",
+})({});
+// keeps DialogContentText's `component` prop, which styled() drops from the type
+const Message = styled(DialogContentText, {
+	name: "CcInputDialog",
+	slot: "message",
+})({}) as typeof DialogContentText;
+const Field = styled(TextField, {
+	name: "CcInputDialog",
+	slot: "textField",
+})({});
+const Actions = styled(DialogActions, {
+	name: "CcInputDialog",
+	slot: "actions",
+})({});
+const Button = styled(FocusRingButton, {
+	name: "CcInputDialog",
+	slot: "button",
+})({});
+
+const InputDialogRaw = (inProps: IDialogConfigInput) => {
+	const props = useThemeProps({ props: inProps, name: "CcInputDialog" });
 	const {
 		onClose,
 		handlerButtonNo,
 		handlerButtonYes,
 		textFieldValidator,
 		textFieldErrorText,
+		className,
+		classes,
 	} = props;
 	const { t } = useCCTranslations();
 	// not useCloseThisDialog, which throws: rendered without pushDialog (or in a
@@ -71,19 +106,22 @@ const InputDialogRaw = (props: IDialogConfigInput) => {
 	}, [value, handlerButtonYes, textFieldValidator, closeThisDialog, setValid]);
 
 	return (
-		<ReflowDialog
+		<Root
 			open={true}
 			onClose={removeDialog}
 			aria-labelledby={titleId}
 			aria-describedby={messageId}
+			className={combineClassNames([className, classes?.root])}
 		>
-			<DialogTitle id={titleId}>{props.title}</DialogTitle>
-			<ScrollRegionDialogContent titleId={titleId}>
+			<Title id={titleId} className={classes?.title}>
+				{props.title}
+			</Title>
+			<Content titleId={titleId} className={classes?.content}>
 				{/* a <div>, not MUI's <p>: the message may be block content */}
-				<DialogContentText component={"div"} id={messageId}>
+				<Message component={"div"} id={messageId} className={classes?.message}>
 					{props.message}
-				</DialogContentText>
-				<TextField
+				</Message>
+				<Field
 					autoFocus
 					margin="dense"
 					label={props.textFieldLabel}
@@ -100,17 +138,18 @@ const InputDialogRaw = (props: IDialogConfigInput) => {
 								t("non-standalone.dialog.input-dialog.invalid")
 					}
 					fullWidth
+					className={classes?.textField}
 				/>
-			</ScrollRegionDialogContent>
-			<DialogActions>
-				<FocusRingButton onClick={handleNo} color="primary">
+			</Content>
+			<Actions className={classes?.actions}>
+				<Button onClick={handleNo} color="primary" className={classes?.button}>
 					{props.textButtonNo}
-				</FocusRingButton>
-				<FocusRingButton onClick={handleYes} color="primary">
+				</Button>
+				<Button onClick={handleYes} color="primary" className={classes?.button}>
 					{props.textButtonYes}
-				</FocusRingButton>
-			</DialogActions>
-		</ReflowDialog>
+				</Button>
+			</Actions>
+		</Root>
 	);
 };
 
@@ -136,5 +175,8 @@ const InputDialogRaw = (props: IDialogConfigInput) => {
  * It closes the dialog it was pushed in, and only that one, also when dialogs were pushed
  * after it. Rendered without pushDialog, it is always open: it closes through `onClose` and
  * the button handlers, which have to stop rendering it.
+ *
+ * Theme: `CcInputDialog` (`defaultProps`, and `styleOverrides` for the slots of
+ * InputDialogClassKey).
  */
 export const InputDialog = React.memo(InputDialogRaw);

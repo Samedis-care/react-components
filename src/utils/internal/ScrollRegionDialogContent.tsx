@@ -25,6 +25,10 @@ export interface ScrollRegionDialogContentProps {
 	 * The dialog's content
 	 */
 	children: React.ReactNode;
+	/**
+	 * CSS class of the DialogContent, e.g. a dialog's theme slot
+	 */
+	className?: string;
 }
 
 /**
@@ -49,7 +53,7 @@ const overflows = (element: HTMLElement): boolean =>
  * content shrinks to fit meanwhile, so the focus does not fall to the page.
  */
 const ScrollRegionDialogContent = (props: ScrollRegionDialogContentProps) => {
-	const { titleId, children } = props;
+	const { titleId, children, className } = props;
 	const [content, setContent] = useState<HTMLDivElement | null>(null);
 	const [scrolls, setScrolls] = useState(false);
 	// does the region itself have the focus (not one of its controls)?
@@ -93,6 +97,7 @@ const ScrollRegionDialogContent = (props: ScrollRegionDialogContentProps) => {
 	return (
 		<FocusableDialogContent
 			ref={setContent}
+			className={className}
 			tabIndex={region ? 0 : undefined}
 			role={region ? "region" : undefined}
 			aria-labelledby={region ? titleId : undefined}

@@ -78,6 +78,16 @@ export interface IDialogConfigSimple {
 	 * The buttons of the dialog
 	 */
 	buttons: IDialogButtonConfig[];
+	/**
+	 * CSS class added to the root: the MUI Dialog root (`.MuiDialog-root`, the
+	 * full-screen modal container), the element of `classes.root`, not the visible box.
+	 * Default none.
+	 */
+	className?: string;
+	/**
+	 * CSS classes per slot, see ErrorDialogClassKey. Default none.
+	 */
+	classes?: Partial<Record<ErrorDialogClassKey, string>>;
 }
 
 /**
@@ -118,6 +128,17 @@ export interface IDialogConfigConfirm {
 	 * button's `onClick` (IDialogButtonConfig) does.
 	 */
 	handlerButtonNo: () => void;
+	/**
+	 * CSS class added to the root: the MUI Dialog root (`.MuiDialog-root`, the
+	 * full-screen modal container), the element of `classes.root`, not the visible box.
+	 * Default none.
+	 */
+	className?: string;
+	/**
+	 * CSS classes per slot, see ErrorDialogClassKey (ConfirmDialog renders an ErrorDialog).
+	 * Default none.
+	 */
+	classes?: Partial<Record<ErrorDialogClassKey, string>>;
 }
 
 /**
@@ -140,7 +161,7 @@ export type IDialogConfigConfirmAsync = Omit<
  */
 export interface IDialogConfigInput extends Omit<
 	IDialogConfigConfirm,
-	"handlerButtonYes"
+	"handlerButtonYes" | "classes"
 > {
 	/**
 	 * The callback for the yes button (dialog closes automatically)
@@ -170,6 +191,10 @@ export interface IDialogConfigInput extends Omit<
 	 * translation of `non-standalone.dialog.input-dialog.invalid`, "Enter a valid value".
 	 */
 	textFieldErrorText?: string;
+	/**
+	 * CSS classes per slot, see InputDialogClassKey. Default none.
+	 */
+	classes?: Partial<Record<InputDialogClassKey, string>>;
 }
 
 /**
@@ -184,11 +209,18 @@ export type IDialogConfigInputAsync = Omit<
  * Form dialog. State of inputs needs to be handled manually.
  * You most likely want to use this inside your own component, which handles state.
  */
-export interface IDialogConfigForm extends IDialogConfigSimple {
+export interface IDialogConfigForm extends Omit<
+	IDialogConfigSimple,
+	"classes"
+> {
 	/**
 	 * The inputs to be rendered
 	 */
 	inputs: React.ReactNode;
+	/**
+	 * CSS classes per slot, see SimpleFormDialogClassKey. Default none.
+	 */
+	classes?: Partial<Record<SimpleFormDialogClassKey, string>>;
 }
 
 /**
@@ -236,3 +268,38 @@ export interface IDialogConfigSign {
  * without `setSignature`, whose value the promise resolves with
  */
 export type IDialogConfigSignAsync = Omit<IDialogConfigSign, "setSignature">;
+
+/**
+ * Slots of ErrorDialog, for its `classes` and the theme's
+ * `components.CcErrorDialog.styleOverrides`. InfoDialog and ConfirmDialog render an
+ * ErrorDialog: they have these slots, and the theme's `CcErrorDialog` (its `defaultProps`
+ * and `styleOverrides`) applies to them too, as to the dialog of showErrorDialog.
+ * - `root`: the MUI Dialog root (`.MuiDialog-root`, the full-screen modal container), which
+ *   also gets `className`. The visible box is MUI's paper in it, e.g.
+ *   `root: { "& .MuiDialog-paper": { maxWidth: 800 } }`
+ * - `title`: MUI's DialogTitle, the heading that names the dialog
+ * - `content`: MUI's DialogContent around the message, which scrolls when the message is
+ *   longer than the dialog
+ * - `message`: MUI's DialogContentText that holds the message, the dialog's description
+ * - `actions`: MUI's DialogActions, the row of buttons
+ * - `button`: each of the buttons, an MUI Button
+ */
+export type ErrorDialogClassKey =
+	"root" | "title" | "content" | "message" | "actions" | "button";
+
+/**
+ * Slots of InputDialog, for its `classes` and the theme's
+ * `components.CcInputDialog.styleOverrides`: those of ErrorDialogClassKey (`content` holds
+ * the message and the text field, `button` is each of the two buttons) and
+ * - `textField`: MUI's TextField the value is entered in (its root, `.MuiTextField-root`)
+ */
+export type InputDialogClassKey = ErrorDialogClassKey | "textField";
+
+/**
+ * Slots of FormDialog (the message dialog with inputs, not FullFormDialog, whose theme name
+ * is `CcFormDialog`), for its `classes` and the theme's
+ * `components.CcSimpleFormDialog.styleOverrides`: those of ErrorDialogClassKey, where
+ * `content` holds the message and the `inputs`. The inputs have no slot: style them where
+ * you render them.
+ */
+export type SimpleFormDialogClassKey = ErrorDialogClassKey;
