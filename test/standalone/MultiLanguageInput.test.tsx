@@ -8,8 +8,11 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
-import { ThemeProvider, createTheme } from "@mui/material";
-import { computeAccessibleName } from "dom-accessibility-api";
+import { ThemeProvider, badgeClasses, createTheme } from "@mui/material";
+import {
+	computeAccessibleDescription,
+	computeAccessibleName,
+} from "dom-accessibility-api";
 import ccI18n from "../../src/i18n";
 import { waitForCcI18n } from "../waitForCcI18n";
 import MultiLanguageInput, {
@@ -1176,6 +1179,148 @@ describe("bugs", () => {
 			"Übersetzungen für Title anzeigen",
 		);
 	});
+
+	it("[ISSUE-3486-ITEM-13] says in text, not only by colour, that translations are missing, also while expanded", () => {
+		const props = {
+			enabledLanguages: ["en", "de"] as Lang[],
+			label: "Title",
+			onChange: noop,
+		};
+		render(
+			<>
+				<MultiLanguageInput
+					{...props}
+					name="complete"
+					values={{ en: "a", de: "b" }}
+				/>
+				<MultiLanguageInput {...props} name="incomplete" values={{ en: "a" }} />
+			</>,
+		);
+		const text = (button: HTMLElement) =>
+			`${computeAccessibleName(button)} | ${computeAccessibleDescription(button)}`;
+		const [complete, incomplete] = screen.getAllByRole("button");
+		expect(text(incomplete)).not.toBe(text(complete));
+		fireEvent.click(complete);
+		fireEvent.click(incomplete);
+		expect(text(incomplete)).not.toBe(text(complete));
+	});
+
+	it("[ISSUE-3486-ITEM-13] names the languages without text in the toggle's description until they are filled, also while expanded", () => {
+		render(<Controlled initial={{}} />);
+		expect(toggle()).toHaveAccessibleDescription(
+			"Missing translations: English, German, French",
+		);
+		type(field("title-en"), "Pump");
+		expect(toggle()).toHaveAccessibleDescription(
+			"Missing translations: German, French",
+		);
+		fireEvent.click(toggle());
+		expect(toggle()).toHaveAccessibleDescription(
+			"Missing translations: German, French",
+		);
+		type(field("title-de"), "Pumpe");
+		expect(toggle()).toHaveAccessibleDescription(
+			"Missing translations: French",
+		);
+		// whitespace is no text
+		type(field("title-fr"), "  ");
+		expect(toggle()).toHaveAccessibleDescription(
+			"Missing translations: French",
+		);
+		type(field("title-fr"), "Pompe");
+		expect(toggle()).not.toHaveAttribute("aria-describedby");
+		expect(toggle()).toHaveAccessibleDescription("");
+	});
+
+	it("[ISSUE-3486-ITEM-13] marks the toggle with a dot while a language has no text, also while expanded", () => {
+		render(<Controlled initial={{ en: "Pump" }} />);
+		const dot = () => toggle().querySelector(`.${badgeClasses.dot}`);
+		expect(dot()).not.toHaveClass(badgeClasses.invisible);
+		fireEvent.click(toggle());
+		expect(toggle()).toHaveAttribute("aria-expanded", "true");
+		expect(dot()).not.toHaveClass(badgeClasses.invisible);
+		type(field("title-de"), "Pumpe");
+		expect(dot()).not.toHaveClass(badgeClasses.invisible);
+		type(field("title-fr"), "Pompe");
+		expect(dot()).toHaveClass(badgeClasses.invisible);
+	});
+
+	it("[ISSUE-3486-ITEM-13] names the missing languages in the UI language", async () => {
+		render(
+			<MultiLanguageInput
+				enabledLanguages={["en", "de", "fr"]}
+				defaultLanguage="en"
+				label="Title"
+				name="title"
+				values={{ en: "Pump" }}
+				onChange={noop}
+			/>,
+		);
+		await setLanguage("de");
+		expect(screen.getByRole("button")).toHaveAccessibleDescription(
+			"Fehlende Übersetzungen: Deutsch, Französisch",
+		);
+	});
+
+	it("[ISSUE-3486-ITEM-13] shows the missing languages in the toggle's tooltip, which leaves the toggle's name and description as they are", async () => {
+		const props = {
+			enabledLanguages: ["en", "de", "fr"] as Lang[],
+			label: "Title",
+			name: "title",
+			onChange: noop,
+		};
+		const { rerender } = render(
+			<MultiLanguageInput {...props} values={{ en: "Pump" }} />,
+		);
+		fireEvent.mouseOver(toggle());
+		const tooltip = await screen.findByRole("tooltip");
+		expect(tooltip).toHaveTextContent(
+			/^Show translations of Title\s*Missing translations: German, French$/,
+		);
+		expect(toggle()).toHaveAccessibleName("Show translations of Title");
+		expect(toggle()).toHaveAccessibleDescription(
+			"Missing translations: German, French",
+		);
+		// every language filled: the tooltip shows the name only and describes nothing
+		rerender(
+			<MultiLanguageInput
+				{...props}
+				values={{ en: "Pump", de: "Pumpe", fr: "Pompe" }}
+			/>,
+		);
+		expect(screen.getByRole("tooltip")).toHaveTextContent(
+			/^Show translations of Title$/,
+		);
+		expect(toggle()).toHaveAccessibleName("Show translations of Title");
+		expect(toggle()).not.toHaveAttribute("aria-describedby");
+	});
+
+	it.each<[string, Partial<MultiLanguageInputProps>]>([
+		["disabled", { disabled: true }],
+		["with disableIncompleteMarker", { disableIncompleteMarker: true }],
+	])(
+		"[ISSUE-3486-ITEM-13] shows no marker for missing translations while %s",
+		async (_name, props) => {
+			render(
+				<MultiLanguageInput
+					enabledLanguages={["en", "de", "fr"]}
+					label="Title"
+					name="title"
+					values={{ en: "Pump" }}
+					onChange={noop}
+					{...props}
+				/>,
+			);
+			expect(toggle()).not.toHaveAttribute("aria-describedby");
+			expect(toggle().querySelector(`.${badgeClasses.dot}`)).toHaveClass(
+				badgeClasses.invisible,
+			);
+			fireEvent.mouseOver(toggle());
+			expect(await screen.findByRole("tooltip")).toHaveTextContent(
+				/^Show translations of Title$/,
+			);
+		},
+	);
 
 	it("[ISSUE-3486-ITEM-18] makes defaultLanguage the first, labelled and required field, whatever the UI language", async () => {
 		render(

@@ -55,9 +55,11 @@ const BetweenButtons = function BetweenButtons(props: Props) {
  * - **Single-line** shows the default language's field, with its code as start
  *   adornment. The translate button at its end shows the other enabled
  *   languages' fields below it; while any enabled language is empty, the
- *   button is red. The button says which field it belongs to ("Show
- *   translations of Title") as its name and its tooltip, and reports whether
- *   the fields are shown with `aria-expanded`.
+ *   button carries a dot (and is red while the other fields are hidden), and
+ *   its description and tooltip name the empty languages ("Missing
+ *   translations: German, French"). The button says which field it belongs
+ *   to ("Show translations of Title") as its name and its tooltip, and
+ *   reports whether the fields are shown with `aria-expanded`.
  * - **Multiline** (`multiline`) shows one textarea; the language buttons
  *   below it switch the language it edits (the pressed one is shown).
  *
@@ -158,7 +160,7 @@ const meta: Meta<typeof MultiLanguageInput> = {
 		},
 		disableIncompleteMarker: {
 			description:
-				"Single-line: keeps the translate button from turning red while an enabled language is empty",
+				"Single-line: turns off the marker for missing translations: the dot on the translate button, its red colour and the description and tooltip that name the empty languages",
 			control: "boolean",
 		},
 		disabled: {
@@ -493,6 +495,93 @@ export const Issue3486Item12ToggleFocusRingIsAnOutline: Story = {
 		const style = getComputedStyle(toggle);
 		await expect(style.outlineStyle).toBe("solid");
 		await expect(parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+	},
+};
+
+/** The declarations of the `@media (forced-colors: active)` rules that style `el` */
+const forcedColorsDeclarations = (el: Element) => {
+	const found: CSSStyleDeclaration[] = [];
+	const walk = (rules: CSSRuleList, forced: boolean) => {
+		for (const rule of Array.from(rules)) {
+			if (rule instanceof CSSMediaRule) {
+				walk(
+					rule.cssRules,
+					forced || rule.conditionText.includes("forced-colors"),
+				);
+			} else if (rule instanceof CSSStyleRule) {
+				let matches = false;
+				try {
+					matches = el.matches(rule.selectorText);
+				} catch {
+					// e.g. a pseudo-element selector
+				}
+				if (forced && matches) found.push(rule.style);
+				walk(rule.cssRules, forced);
+			}
+		}
+	};
+	for (const sheet of Array.from(document.styleSheets)) {
+		try {
+			walk(sheet.cssRules, false);
+		} catch {
+			// a cross-origin sheet
+		}
+	}
+	return found;
+};
+
+export const Issue3486Item13MissingTranslationsMarker: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3486-ITEM-13: while a language has no text, the translate button carries a dot, a mark in shape and not only in colour, also while the other languages are shown; its description and tooltip name the languages without text. The dot is drawn in the text colour in forced colors (the test reads the `@media (forced-colors: active)` rule, which the runner cannot emulate). Filling the languages removes it.",
+			},
+		},
+	},
+	play: async ({ canvas, userEvent }) => {
+		const toggle = await canvas.findByRole("button", { name: TOGGLE });
+		await expect(toggle).toHaveAccessibleDescription(
+			"Missing translations: German, French",
+		);
+		const dot = toggle.querySelector<HTMLElement>(".MuiBadge-badge")!;
+		const size = () => dot.getBoundingClientRect().width;
+		// a dot of 8px within the button, of at least 3:1 against the page
+		await waitFor(() => expect(size()).toBeGreaterThanOrEqual(8));
+		const button = toggle.getBoundingClientRect();
+		const rect = dot.getBoundingClientRect();
+		await expect(rect.left).toBeGreaterThanOrEqual(button.left);
+		await expect(rect.right).toBeLessThanOrEqual(button.right);
+		await expect(rect.top).toBeGreaterThanOrEqual(button.top);
+		await expect(rect.bottom).toBeLessThanOrEqual(button.bottom);
+		await expect(
+			getContrastRatio(getComputedStyle(dot).backgroundColor, "#fff"),
+		).toBeGreaterThanOrEqual(3);
+		const forced = forcedColorsDeclarations(dot);
+		await expect(forced.map((style) => style.forcedColorAdjust)).toContain(
+			"none",
+		);
+		await expect(forced.map((style) => style.backgroundColor)).toContain(
+			"canvastext",
+		);
+		// also while the other languages are shown
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		await expect(size()).toBeGreaterThanOrEqual(8);
+		await userEvent.type(
+			await canvas.findByRole("textbox", { name: "Title (German)" }),
+			"Infusionspumpe",
+		);
+		await expect(toggle).toHaveAccessibleDescription(
+			"Missing translations: French",
+		);
+		await expect(size()).toBeGreaterThanOrEqual(8);
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Title (French)" }),
+			"Pompe à perfusion",
+		);
+		await expect(toggle).not.toHaveAttribute("aria-describedby");
+		await waitFor(() => expect(size()).toBe(0));
 	},
 };
 

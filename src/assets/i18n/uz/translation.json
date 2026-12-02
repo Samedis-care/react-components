@@ -26,6 +26,7 @@
 			"multi-language-input": {
 				"language": "Til",
 				"language-of": "{{label}} tili",
+				"missing-translations": "Tarjimasi yo'q tillar: {{languages}}",
 				"show-translations-of": "{{label}} tarjimalarini ko'rsatish",
 				"toggle-languages": "Til maydonlarini almashtirish"
 			},

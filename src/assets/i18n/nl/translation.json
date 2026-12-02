@@ -26,6 +26,7 @@
 			"multi-language-input": {
 				"language": "Taal",
 				"language-of": "Taal van {{label}}",
+				"missing-translations": "Ontbrekende vertalingen: {{languages}}",
 				"show-translations-of": "Vertalingen van {{label}} tonen",
 				"toggle-languages": "Talinvoer wisselen"
 			},

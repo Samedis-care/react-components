@@ -26,6 +26,7 @@
 			"multi-language-input": {
 				"language": "Язык",
 				"language-of": "Язык поля «{{label}}»",
+				"missing-translations": "Нет переводов: {{languages}}",
 				"show-translations-of": "Показать переводы поля «{{label}}»",
 				"toggle-languages": "Переключить языковые поля"
 			},

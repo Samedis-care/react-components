@@ -1,5 +1,7 @@
 import React, { useCallback, useId, useMemo, useState } from "react";
 import {
+	Badge,
+	badgeClasses,
 	Grid,
 	IconButton,
 	InputAdornment,
@@ -309,7 +311,15 @@ export type MultiLanguageInputProps = Omit<
 	 */
 	label?: string;
 	/**
-	 * Disable red translate icon if translation is incomplete
+	 * Turns off the single-line field's marker for missing translations. By
+	 * default, while an enabled language has no text (empty or only
+	 * whitespace) and the field is not `disabled`, the translate button
+	 * carries a dot, also while the other languages are shown, and its icon is
+	 * red while they are hidden. Its description and its tooltip name the
+	 * languages without text in the UI language, e.g. "Missing translations:
+	 * German, French". Set this when translations are optional. Multiline mode
+	 * has no such marker.
+	 * @default false
 	 */
 	disableIncompleteMarker?: boolean;
 	/**
@@ -404,6 +414,21 @@ const LanguageLabel = styled(ToggleButton, {
 const TranslateButton = styled(IconButton)(({ theme }) => ({
 	"&.Mui-focusVisible": focusRing(theme, 0),
 }));
+
+/**
+ * The dot on the translate icon while a language has no text, so the marker
+ * is a shape and not only the icon's colour, and stays while the other
+ * languages are shown. Forced colors paint backgrounds in the canvas colour,
+ * which would hide the dot, so there it is drawn in the text colour.
+ */
+const IncompleteMarker = styled(Badge)({
+	[`& .${badgeClasses.badge}`]: {
+		"@media (forced-colors: active)": {
+			forcedColorAdjust: "none",
+			backgroundColor: "CanvasText",
+		},
+	},
+});
 
 /**
  * Whether a language's text is more than whitespace
@@ -559,10 +584,15 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 			})
 		: tCC("standalone.uikit.multi-language-input.toggle-languages");
 
-	const incomplete =
-		!textFieldProps.disabled &&
-		!disableIncompleteMarker &&
-		languages.map((lng) => (values[lng] ?? "").trim()).find((e) => !e) != null;
+	// the languages without text, while the marker is on: they are named in
+	// the toggle's description and tooltip, and a dot marks the toggle
+	const missingLanguages =
+		textFieldProps.disabled || disableIncompleteMarker
+			? []
+			: languages.filter((lng) => !hasText(values[lng]));
+	const incomplete = missingLanguages.length > 0;
+	// the hidden text that describes the toggle while languages are missing
+	const missingTranslationsId = useId();
 
 	const handleChange = useCallback(
 		(evt: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -612,6 +642,25 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 	const getFieldLanguageName = (
 		lang: MultiLanguageInputSupportedLanguages | null,
 	) => (lang ? t(lang, { defaultValue: lang }) : "");
+
+	// e.g. "Missing translations: German, French", in the UI language
+	const missingTranslations = incomplete
+		? tCC("standalone.uikit.multi-language-input.missing-translations", {
+				languages: missingLanguages.map(getFieldLanguageName).join(", "),
+			})
+		: null;
+	// the tooltip shows the toggle's name and, below it, the missing languages
+	const toggleTooltip = (
+		<>
+			{toggleLabel}
+			{missingTranslations && (
+				<>
+					<br />
+					{missingTranslations}
+				</>
+			)}
+		</>
+	);
 
 	// the default language's field and the textarea show the label; the other
 	// languages' fields show only their code, so their name is an aria-label
@@ -741,25 +790,47 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 								<>
 									{own?.endAdornment}
 									<InputAdornment position={"end"}>
-										<Tooltip title={toggleLabel}>
+										{/* the tooltip repeats the name and description the
+										    button sets itself: describeChild keeps MUI from
+										    naming the button after it, and the button's
+										    aria-describedby wins over the one MUI adds while
+										    the tooltip is open */}
+										<Tooltip title={toggleTooltip} describeChild>
 											<TranslateButton
 												onClick={toggleExpanded}
 												size="large"
 												aria-label={toggleLabel}
+												aria-describedby={
+													missingTranslations
+														? missingTranslationsId
+														: undefined
+												}
 												aria-expanded={expanded}
 												aria-controls={otherLanguagesId}
 											>
-												<Translate
-													color={
-														expanded
-															? "primary"
-															: incomplete
-																? "error"
-																: undefined
-													}
-												/>
+												<IncompleteMarker
+													variant="dot"
+													color="error"
+													overlap="circular"
+													invisible={!incomplete}
+												>
+													<Translate
+														color={
+															expanded
+																? "primary"
+																: incomplete
+																	? "error"
+																	: undefined
+														}
+													/>
+												</IncompleteMarker>
 											</TranslateButton>
 										</Tooltip>
+										{missingTranslations && (
+											<span id={missingTranslationsId} hidden>
+												{missingTranslations}
+											</span>
+										)}
 									</InputAdornment>
 								</>
 							) : (

@@ -26,6 +26,7 @@
 			"multi-language-input": {
 				"language": "Language",
 				"language-of": "Language of {{label}}",
+				"missing-translations": "Missing translations: {{languages}}",
 				"show-translations-of": "Show translations of {{label}}",
 				"toggle-languages": "Toggle language inputs"
 			},
