@@ -108,9 +108,9 @@ class LazyConnector extends Connector {
 	 * Serve reads from the queue alone, without asking the backend
 	 * @remarks For a collection whose parent record is not saved yet, so the backend has
 	 *          nothing under it (and the real connector's endpoint names no parent):
-	 *          index lists only the queued creates and updates, and read rejects for any
-	 *          other record. useLazyCrudConnector sets it for a new record and clears it
-	 *          when the save sends the queue.
+	 *          index lists only the queued creates and updates, and read and update reject
+	 *          for any other record. useLazyCrudConnector sets it for a new record and
+	 *          clears it when the save sends the queue.
 	 */
 	public fakeReads: boolean;
 	public indexEnhancement = IndexEnhancementLevel.Basic;
@@ -352,6 +352,10 @@ class LazyConnector extends Connector {
 	 *          does, and nothing is queued: the delete removes the record when the queue
 	 *          is worked, so the backend could only refuse an update of it. Cancelling the
 	 *          delete first (cancelQueuedOperation) lets the record be updated again.
+	 *          With fakeReads, a record that has nothing queued rejects as not found, as
+	 *          read does, and nothing is queued: the parent record is not saved yet, so
+	 *          there is no record under it to update, and the save would send the update to
+	 *          the saved parent, which cannot have that record either.
 	 * @remarks A record which already has a create or an update queued keeps that one
 	 *          request, which then carries this data over the data queued before: what the
 	 *          two requests would have written one after the other. An update of a queued
@@ -375,9 +379,11 @@ class LazyConnector extends Connector {
 		);
 		if (
 			!previousQueueEntry &&
-			// a backend may hand out ids that are not strings
-			typeof queueId === "string" &&
-			queueId.startsWith(this.FAKE_ID_PREFIX)
+			// with fakeReads the backend has no record under the parent, see read
+			(this.fakeReads ||
+				// a backend may hand out ids that are not strings
+				(typeof queueId === "string" &&
+					queueId.startsWith(this.FAKE_ID_PREFIX)))
 		)
 			return Promise.reject(
 				new Error(

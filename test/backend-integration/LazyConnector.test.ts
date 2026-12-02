@@ -278,8 +278,9 @@ describe("LazyConnector.cancelQueuedOperation", () => {
 
 describe("LazyConnector workQueue", () => {
 	/**
-	 * A connector whose writes fail for whatever it is told to refuse: a create or an update
-	 * by the name it carries, a delete by its id
+	 * An existing record's connector whose writes fail for whatever it is told to refuse: a
+	 * create or an update by the name it carries, a delete by its id
+	 * @remarks fakeReads false, so that the records the backend has can be updated
 	 */
 	const makeRefusingConnector = (refused: string[]) => {
 		const { connector, calls } = makeRealConnector();
@@ -309,7 +310,7 @@ describe("LazyConnector workQueue", () => {
 				: Promise.resolve();
 		});
 		return {
-			lazy: new LazyConnector(connector, true),
+			lazy: new LazyConnector(connector, false),
 			calls,
 		};
 	};
@@ -735,11 +736,18 @@ describe("LazyConnector update", () => {
 	it("[ISSUE-3505-ITEM-20] with fakeReads, read serves a queued update as it is, without asking the backend", async () => {
 		const { connector } = makeUpdatingConnector([{ id: "j1", title: "t" }]);
 		const lazy = new LazyConnector(connector, true);
+		// with fakeReads, only a record created through the connector can be updated, and
+		// the update is queued on its own once it was made while workQueue sent the create
+		const [created] = lazy.create({ name: "a" }, undefined);
+		const fakeId = (created as Record<"id", string>).id;
+		const saving = lazy.workQueue();
+		void lazy.update({ id: fakeId, note: "n" }, undefined);
+		await saving;
+		expect(lazy.getQueuedOperation(fakeId)).toBe("update");
 
-		void lazy.update({ id: "j1", note: "n" }, undefined);
-		const [read] = await lazy.read("j1", undefined);
+		const [read] = await lazy.read(fakeId, undefined);
 
-		expect(read).toStrictEqual({ id: "j1", note: "n" });
+		expect(read).toStrictEqual({ id: fakeId, name: "a", note: "n" });
 		expect(
 			(connector as unknown as Record<"read", Mock>).read,
 		).not.toHaveBeenCalled();
@@ -840,6 +848,64 @@ describe("LazyConnector update", () => {
 			"update:c:edited",
 			"update:d:edited",
 		]);
+	});
+
+	it.each([
+		["a record", "x"],
+		["a record whose id is not a string", 7],
+	])(
+		"[ISSUE-3505-ITEM-37] in a new record's connector, with fakeReads, an update of %s that is not queued rejects as not found and queues nothing",
+		async (_, id) => {
+			const { connector, calls } = makeUpdatingConnector();
+			const lazy = new LazyConnector(connector, true);
+			const onQueueChange = vi.fn();
+			lazy.addQueueChangeListener(onQueueChange);
+
+			// a rejection of the returned promise, as read gives, not a synchronous throw
+			await expect(
+				Promise.resolve(lazy.update({ id, note: "edited" }, undefined)),
+			).rejects.toThrow(`Record not found: ${id}`);
+			await expect(lazy.read(id as string, undefined)).rejects.toThrow(
+				`Record not found: ${id}`,
+			);
+			expect(lazy.getQueuedOperation(id as string)).toBeNull();
+			expect(onQueueChange).not.toHaveBeenCalled();
+			const [rows] = await lazy.index(undefined, undefined);
+			expect(rows).toStrictEqual([]);
+			await lazy.workQueue();
+			// the save of the new record sends no update of a record it cannot have
+			expect(calls).toStrictEqual([]);
+		},
+	);
+
+	it.each(queueDelete)(
+		"[ISSUE-3505-ITEM-37] in a new record's connector, with fakeReads, an update of a record whose delete is queued %s rejects as deleted, as read does",
+		async (_, queue) => {
+			const { connector } = makeUpdatingConnector();
+			const lazy = new LazyConnector(connector, true);
+			queue(lazy, "x");
+
+			await expect(
+				Promise.resolve(lazy.update({ id: "x", note: "edited" }, undefined)),
+			).rejects.toThrow("data has been deleted");
+			await expect(lazy.read("x", undefined)).rejects.toThrow(
+				"data has been deleted",
+			);
+			expect(lazy.getQueuedOperation("x")).toBe("delete");
+		},
+	);
+
+	it("[ISSUE-3505-ITEM-37] once fakeReads is cleared, as the save of the new record does, an update of a record that is not queued is queued and sent", async () => {
+		const { connector, calls } = makeUpdatingConnector([{ id: "x" }]);
+		const lazy = new LazyConnector(connector, true);
+
+		lazy.fakeReads = false;
+		void lazy.update({ id: "x", note: "edited" }, undefined);
+		const [rows] = await lazy.index(undefined, undefined);
+		await lazy.workQueue();
+
+		expect(rows).toStrictEqual([{ id: "x", note: "edited" }]);
+		expect(calls).toStrictEqual(["update:x:edited"]);
 	});
 });
 
