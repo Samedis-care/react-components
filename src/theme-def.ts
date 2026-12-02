@@ -780,7 +780,10 @@ declare module "@mui/material/styles" {
 			defaultProps?: ComponentsPropsList["CcHowToBox"];
 			styleOverrides?: StyleOverridesWithoutOwnerState<HowToBoxClassKey>;
 			variants?: VariantsWithoutOwnerState<
-				Pick<HowToBoxProps, "titleLabel" | "labels" | "ordered">
+				Pick<
+					HowToBoxProps,
+					"titleLabel" | "labels" | "ordered" | "headingLevel"
+				>
 			>;
 		};
 		// No variants: MUI matches them against the root's own props and

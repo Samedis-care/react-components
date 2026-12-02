@@ -718,6 +718,51 @@ describe("HowToBox", () => {
 			).toHaveAttribute("href", "/template.xlsx");
 		});
 
+		it("[ISSUE-3462-ITEM-10] exposes the title as a heading of headingLevel in its named frame, the default title too, and theme variants match headingLevel", () => {
+			const themed = createTheme({
+				components: {
+					CcHowToBox: {
+						variants: [
+							{
+								props: { headingLevel: 2 },
+								style: { outlineStyle: "dotted" },
+							},
+						],
+					},
+				},
+			});
+			const { container } = renderHowToBox(
+				<>
+					<HowToBox headingLevel={2} labels={["a", "b"]} />
+					<HowToBox
+						titleLabel="How to import"
+						headingLevel={4}
+						labels={["c", "d"]}
+					/>
+					<HowToBox titleLabel="Notes" labels={["e", "f"]} />
+				</>,
+				themed,
+			);
+			const [defaultTitle, named, plain] = Array.from(
+				container.querySelectorAll("fieldset"),
+			);
+			expect(defaultTitle).toHaveAccessibleName("How it works");
+			expect(
+				within(defaultTitle).getByRole("heading", {
+					level: 2,
+					name: "How it works",
+				}).parentElement?.tagName,
+			).toBe("LEGEND");
+			expect(getComputedStyle(defaultTitle).outlineStyle).toBe("dotted");
+			expect(named).toHaveAccessibleName("How to import");
+			expect(
+				within(named).getByRole("heading", { level: 4, name: "How to import" }),
+			).toBeTruthy();
+			expect(within(plain).queryByRole("heading")).toBeNull();
+			expect(getComputedStyle(plain).outlineStyle).not.toBe("dotted");
+			expect(defaultTitle).not.toHaveAttribute("headinglevel");
+		});
+
 		it("[ISSUE-3463-ITEM-13] requires labels, which takes no undefined or null (checked by tsc -p tsconfig-test.json)", () => {
 			const boxes = [
 				// @ts-expect-error labels is required: a caller without entries leaves the box out

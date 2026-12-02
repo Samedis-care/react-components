@@ -7,10 +7,11 @@ import readableTextColor from "../../utils/internal/readableTextColor";
 
 /**
  * The props the root slot gets besides the fieldset's attributes: GroupBox's
- * `label`, `smallLabel`, `required`, `dirty`, `error` and `warning`, so that
- * theme `variants` can match them. They do not reach the DOM.
+ * `label`, `headingLevel`, `smallLabel`, `required`, `dirty`, `error` and
+ * `warning`, so that theme `variants` can match them. They do not reach the
+ * DOM.
  */
-type GroupBoxRootProps = Pick<GroupBoxProps, "label"> &
+type GroupBoxRootProps = Pick<GroupBoxProps, "label" | "headingLevel"> &
 	Required<
 		Pick<
 			GroupBoxProps,
@@ -23,6 +24,7 @@ type GroupBoxRootProps = Pick<GroupBoxProps, "label"> &
  */
 const ROOT_PROPS_NOT_FORWARDED = new Set<PropertyKey>([
 	"label",
+	"headingLevel",
 	"smallLabel",
 	"required",
 	"dirty",
@@ -119,6 +121,30 @@ const GroupBoxLegend = styled("legend", {
 });
 
 /**
+ * Class of the heading that holds the title while `headingLevel` is set
+ */
+const HEADING_CLASS = "CcGroupBox-heading";
+
+/**
+ * The heading that holds the title in the legend while `headingLevel` is set,
+ * rendered as the `<h1>` to `<h6>` of that level. HTML allows a heading in a
+ * legend, and the legend still names the group.
+ */
+const GroupBoxHeading = styled("h2", {
+	name: "CcGroupBox",
+	slot: "heading",
+})({
+	// the legend's look: the legend's font instead of a heading's larger,
+	// bolder one, and no margin
+	margin: 0,
+	font: "inherit",
+	// on the legend's line, so the asterisk and the dirty marker's dot follow
+	// the title as on a frame without a heading. A long word breaks inside, as
+	// overflow-wrap is inherited from the legend.
+	display: "inline",
+});
+
+/**
  * Class of the asterisk of a required frame's legend
  */
 const ASTERISK_CLASS = "CcGroupBox-asterisk";
@@ -140,6 +166,9 @@ const GroupBoxAsterisk = styled("span", {
  *   word wider than the frame breaks inside it.
  * - `smallLabel`: the legend while `smallLabel` is set. Its theme overrides
  *   apply after those of `legend`.
+ * - `heading`: the `<h1>` to `<h6>` in the legend that holds the title while
+ *   `headingLevel` is set, with the class `CcGroupBox-heading`. It takes the
+ *   legend's font, has no margin and is inline.
  * - `asterisk`: the asterisk after the title while `required` is set, a
  *   `<span>` in the legend with the class `CcGroupBox-asterisk`
  *
@@ -150,7 +179,8 @@ const GroupBoxAsterisk = styled("span", {
  * `CcGroupBox-warning` while `warning` is set, so a `root` override restyles
  * a state with `"&.Mui-error"` (the legend with `"&.Mui-error > legend"`).
  */
-export type GroupBoxClassKey = "root" | "legend" | "smallLabel" | "asterisk";
+export type GroupBoxClassKey =
+	"root" | "legend" | "smallLabel" | "heading" | "asterisk";
 
 /**
  * The HTML attributes of the GroupBox's fieldset, e.g. `aria-busy` or `aria-describedby`
@@ -168,7 +198,8 @@ export type GroupBoxHTMLProps = Omit<
 export interface GroupBoxProps extends GroupBoxHTMLProps {
 	/**
 	 * Title drawn as the `<legend>` in the frame's top border, already
-	 * translated. It is also the group's accessible name.
+	 * translated. It is also the group's accessible name. It is no heading
+	 * unless `headingLevel` is set.
 	 *
 	 * The values React renders as nothing, `null`, `undefined`, `false`,
 	 * `true` and `""`, render no legend: the frame has no title and the
@@ -186,6 +217,30 @@ export interface GroupBoxProps extends GroupBoxHTMLProps {
 	 * scroll sideways on a phone.
 	 */
 	label: React.ReactNode;
+	/**
+	 * Exposes the title as a heading of this level, 1 to 6, for a frame that
+	 * divides a page or dialog into sections, such as the parts of a read-only
+	 * record: the title is rendered as an `<h1>` to `<h6>` in the legend, so
+	 * heading navigation (a screen reader's H key or rotor) finds the section,
+	 * and the group keeps the title as its name. Without it, a screen reader
+	 * announces the title only when focus enters the group, which never
+	 * happens in a section without focusable content. Pick the level from the
+	 * headings around the frame, e.g. 3 below a page's level 2 heading.
+	 *
+	 * The heading looks like the legend: it takes the legend's font, has no
+	 * margin and is inline, so the asterisk of `required` and the dot of
+	 * `dirty` follow it on its line, outside the heading's name. It has the
+	 * class `CcGroupBox-heading` and `classes.heading`, and gets the theme's
+	 * `styleOverrides.heading`. A frame without a title has no heading. Pass
+	 * the plain title in `label`, not a heading of its own.
+	 *
+	 * Leave it unset on a frame around a form control, such as a files field,
+	 * whose title names the control rather than a section. Theme `variants`
+	 * keyed on `headingLevel` match, with `headingLevel` `undefined` when it
+	 * is not set.
+	 * @default undefined, the title is no heading
+	 */
+	headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
 	/**
 	 * Renders the legend at 0.75em of the inherited font size. The legend
 	 * then has the class `CcGroupBox-smallLabel` and `classes.smallLabel`, and
@@ -265,8 +320,9 @@ export interface GroupBoxProps extends GroupBoxHTMLProps {
 	/**
 	 * Additional class names per {@link GroupBoxClassKey}: `root` is added to
 	 * the `<fieldset>`, `legend` to the `<legend>`, `smallLabel` to the
-	 * legend while `smallLabel` is set, and `asterisk` to the asterisk of a
-	 * required frame. As on MUI components, a `classes` prop
+	 * legend while `smallLabel` is set, `heading` to the heading of a frame
+	 * with `headingLevel`, and `asterisk` to the asterisk of a required
+	 * frame. As on MUI components, a `classes` prop
 	 * replaces the `classes` of the theme's `defaultProps` rather than adding
 	 * to them.
 	 */
@@ -290,6 +346,7 @@ const GroupBox = React.forwardRef(function GroupBox(
 	const props = useThemeProps({ props: inProps, name: "CcGroupBox" });
 	const {
 		label,
+		headingLevel,
 		children,
 		smallLabel = false,
 		required = false,
@@ -317,6 +374,7 @@ const GroupBox = React.forwardRef(function GroupBox(
 			}
 			ref={ref}
 			label={label}
+			headingLevel={headingLevel}
 			smallLabel={smallLabel}
 			required={required}
 			dirty={dirty}
@@ -337,7 +395,16 @@ const GroupBox = React.forwardRef(function GroupBox(
 						smallLabel && classes?.smallLabel,
 					])}
 				>
-					{label}
+					{headingLevel && hasTitle ? (
+						<GroupBoxHeading
+							as={`h${headingLevel}`}
+							className={combineClassNames([HEADING_CLASS, classes?.heading])}
+						>
+							{label}
+						</GroupBoxHeading>
+					) : (
+						label
+					)}
 					{required && hasTitle && (
 						<GroupBoxAsterisk
 							aria-hidden={"true"}
@@ -382,14 +449,18 @@ const GroupBox = React.forwardRef(function GroupBox(
  * it when focus enters the group. A frame without a title can be named by a
  * heading inside it with `aria-labelledby`.
  *
+ * A frame that divides a page or dialog into sections, rather than framing a
+ * form control, exposes its title as a heading with `headingLevel`, so heading
+ * navigation finds the section. The title keeps the legend's look.
+ *
  * Theme: `components.CcGroupBox.defaultProps` ({@link GroupBoxProps}),
  * `styleOverrides` per {@link GroupBoxClassKey} slot, and `variants`, which
- * apply to the fieldset. A variant's `props` match `label`, `smallLabel`,
- * `required`, `dirty`, `error`, `warning` and the fieldset's HTML attributes
- * after the theme's default props, with `smallLabel`, `required`, `dirty`,
- * `error` and `warning` `false` when they are not set. A `props` function gets
- * these props directly: there is no `ownerState`. A variant reaches the legend
- * through a nested selector.
+ * apply to the fieldset. A variant's `props` match `label`, `headingLevel`,
+ * `smallLabel`, `required`, `dirty`, `error`, `warning` and the fieldset's
+ * HTML attributes after the theme's default props, with `smallLabel`,
+ * `required`, `dirty`, `error` and `warning` `false` when they are not set.
+ * A `props` function gets these props directly: there is no `ownerState`. A
+ * variant reaches the legend through a nested selector.
  *
  * @example
  * <GroupBox
@@ -400,6 +471,13 @@ const GroupBox = React.forwardRef(function GroupBox(
  *   aria-describedby={"files-error"}
  * >…</GroupBox>
  * <FormHelperTextCC id={"files-error"} error>{errorMsg}</FormHelperTextCC>
+ *
+ * @example
+ * // sections of a read-only page below its level 2 heading, which heading
+ * // navigation finds
+ * <Typography variant={"h5"} component={"h2"}>{t("device")}</Typography>
+ * <GroupBox label={t("service")} headingLevel={3}>…</GroupBox>
+ * <GroupBox label={t("regulatory")} headingLevel={3}>…</GroupBox>
  *
  * @example
  * // frames of equal height in one Grid row

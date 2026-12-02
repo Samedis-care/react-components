@@ -472,6 +472,98 @@ export const Issue3462Item9LongWordLabelWrapsInFlexRow: Story = {
 	},
 };
 
+/** the rows of Issue3462Item10SectionTitlesAreHeadings: a title without and with headingLevel side by side */
+const ITEM_10_ROWS = [
+	{ id: "normal", label: "Service information" },
+	{ id: "marked", label: "Attachments", required: true, dirty: true },
+	{ id: "small", label: "Videos", smallLabel: true },
+	{ id: "long", label: "Medizinproduktebetreiberverordnungsanforderungen" },
+];
+
+export const Issue3462Item10SectionTitlesAreHeadings: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3462-ITEM-10: frames that divide a read-only screen into sections expose their titles as headings with `headingLevel`, here level 3 below the screen's level 2 heading, so heading navigation (a screen reader's H key or rotor) finds them. The group keeps the title as its name. In each row the left frame has a plain title and the right one a heading, which looks the same: also small, required and modified, and a long word still wraps.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 640 }}>
+			<Typography variant={"h5"} component={"h2"} gutterBottom>
+				Device model
+			</Typography>
+			<Grid container spacing={2}>
+				{ITEM_10_ROWS.map(({ id, ...row }) => (
+					<React.Fragment key={id}>
+						<Grid size={6}>
+							<GroupBox id={`${id}-plain`} {...row}>
+								<p style={{ margin: 0 }}>Interval: 12 months</p>
+							</GroupBox>
+						</Grid>
+						<Grid size={6}>
+							<GroupBox id={`${id}-heading`} headingLevel={3} {...row}>
+								<p style={{ margin: 0 }}>Interval: 12 months</p>
+							</GroupBox>
+						</Grid>
+					</React.Fragment>
+				))}
+			</Grid>
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const section = canvasElement.querySelector<HTMLElement>("#normal-heading");
+		if (!section) throw new Error("frame missing");
+		await expect(section).toHaveRole("group");
+		await expect(section).toHaveAccessibleName("Service information");
+		await expect(
+			canvas.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+		).toEqual(ITEM_10_ROWS.map((row) => row.label));
+		for (const { id, label } of ITEM_10_ROWS) {
+			const plain = canvasElement.querySelector(`#${id}-plain > legend`);
+			const legend = canvasElement.querySelector(`#${id}-heading > legend`);
+			const heading = legend?.firstElementChild ?? null;
+			await expect(heading).toHaveRole("heading");
+			await expect(heading).toHaveAccessibleName(label);
+			// the heading has the plain title's font, and its legend the plain
+			// legend's size
+			for (const prop of [
+				"fontFamily",
+				"fontSize",
+				"fontWeight",
+				"lineHeight",
+				"letterSpacing",
+				"color",
+			] as const) {
+				await expect(getComputedStyle(heading as Element)[prop]).toBe(
+					getComputedStyle(plain as Element)[prop],
+				);
+			}
+			await expectNear(rectOf(legend).width, rectOf(plain).width);
+			await expectNear(rectOf(legend).height, rectOf(plain).height);
+			// a long word wraps inside the frame
+			await expect(rectOf(legend).right).toBeLessThanOrEqual(
+				rectOf(legend?.parentElement ?? null).right,
+			);
+			// the asterisk and the dot follow the title on its line
+			const mark = heading?.nextElementSibling ?? null;
+			if (mark) {
+				await expect(rectOf(mark).top).toBeLessThan(rectOf(heading).bottom);
+				await expect(rectOf(mark).left).toBeGreaterThanOrEqual(
+					rectOf(heading).right - 0.5,
+				);
+			}
+		}
+		await expect(
+			within(section).getByRole("heading", {
+				level: 3,
+				name: "Service information",
+			}),
+		).toBeInTheDocument();
+	},
+};
+
 export const Issue3462Item11RequiredAndModified: Story = {
 	parameters: {
 		docs: {
