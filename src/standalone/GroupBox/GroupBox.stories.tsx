@@ -472,7 +472,10 @@ export const Issue3462Item9LongWordLabelWrapsInFlexRow: Story = {
 	},
 };
 
-/** the rows of Issue3462Item10SectionTitlesAreHeadings: a title without and with headingLevel side by side */
+/**
+ * the rows of Issue3462Item10SectionTitlesAreHeadings: in each, a frame
+ * without and one with headingComponent side by side
+ */
 const ITEM_10_ROWS = [
 	{ id: "normal", label: "Service information" },
 	{ id: "marked", label: "Attachments", required: true, dirty: true },
@@ -485,7 +488,7 @@ export const Issue3462Item10SectionTitlesAreHeadings: Story = {
 		docs: {
 			description: {
 				story:
-					"ISSUE-3462-ITEM-10: frames that divide a read-only screen into sections expose their titles as headings with `headingLevel`, here level 3 below the screen's level 2 heading, so heading navigation (a screen reader's H key or rotor) finds them. The group keeps the title as its name. In each row the left frame has a plain title and the right one a heading, which looks the same: also small, required and modified, and a long word still wraps.",
+					"ISSUE-3462-ITEM-10: frames that divide a read-only screen into sections expose their titles as headings with `headingComponent`, here `\"h3\"` below the screen's `<h2>`, so heading navigation (a screen reader's H key or rotor) finds them. The group keeps the title as its name. In each row the left frame has a plain title and the right one a heading, which looks the same: also small, required and modified, and a long word still wraps.",
 			},
 		},
 	},
@@ -503,7 +506,7 @@ export const Issue3462Item10SectionTitlesAreHeadings: Story = {
 							</GroupBox>
 						</Grid>
 						<Grid size={6}>
-							<GroupBox id={`${id}-heading`} headingLevel={3} {...row}>
+							<GroupBox id={`${id}-heading`} headingComponent={"h3"} {...row}>
 								<p style={{ margin: 0 }}>Interval: 12 months</p>
 							</GroupBox>
 						</Grid>

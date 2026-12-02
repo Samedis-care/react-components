@@ -782,7 +782,7 @@ declare module "@mui/material/styles" {
 			variants?: VariantsWithoutOwnerState<
 				Pick<
 					HowToBoxProps,
-					"titleLabel" | "labels" | "ordered" | "headingLevel"
+					"titleLabel" | "labels" | "ordered" | "headingComponent"
 				>
 			>;
 		};

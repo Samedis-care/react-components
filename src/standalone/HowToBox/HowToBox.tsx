@@ -34,18 +34,18 @@ export interface HowToBoxProps extends GroupBoxHTMLProps {
 	 */
 	titleLabel?: React.ReactNode;
 	/**
-	 * Exposes the title as a heading of this level, 1 to 6, as GroupBox's
-	 * `headingLevel` does: the title, the default "How it works" too, is
-	 * rendered as an `<h1>` to `<h6>` in the frame's legend, so heading
-	 * navigation (a screen reader's H key or rotor) finds the box, e.g. where
-	 * the steps are a section of a page of their own. Pick the level from the
-	 * headings around the box. It sets what the title is, not its look: the
-	 * title keeps the legend's look, which the `legend` slot styles. A box
-	 * without a title has no heading. Theme `variants` keyed on `headingLevel`
-	 * match, with `headingLevel` `undefined` when it is not set.
+	 * The heading element of the title, `"h1"` to `"h6"`, as GroupBox's
+	 * `headingComponent`: the title, the default "How it works" too, is
+	 * rendered in that element in the frame's legend, so heading navigation (a
+	 * screen reader's H key or rotor) finds the box, e.g. where the steps are
+	 * a section of a page of their own. Pick the level from the headings
+	 * around the box. It sets what the title is, not its look: the title
+	 * keeps the legend's look, which the `legend` slot styles. A box without a
+	 * title has no heading. Theme `variants` keyed on `headingComponent`
+	 * match, with `headingComponent` `undefined` when it is not set.
 	 * @default undefined, the title is no heading
 	 */
-	headingLevel?: GroupBoxProps["headingLevel"];
+	headingComponent?: GroupBoxProps["headingComponent"];
 	/**
 	 * The id of the frame, the `<fieldset>`. The list of entries gets the id
 	 * `` `${id}-list` ``: point a control's `aria-describedby` at it, and screen
@@ -311,10 +311,10 @@ const HowToBox = React.forwardRef(function HowToBox(
  * Theme: `components.CcHowToBox.defaultProps` ({@link HowToBoxProps}),
  * `styleOverrides` per {@link HowToBoxClassKey} slot, and `variants`, which
  * apply to the frame. A variant's `props` match `titleLabel`, `labels` and
- * `headingLevel` as HowToBox gets them, after the theme's default props, and
- * `ordered` as a boolean. A `props` function gets these props directly: there
- * is no `ownerState`. A variant reaches the list and its entries through
- * nested selectors.
+ * `headingComponent` as HowToBox gets them, after the theme's default props,
+ * and `ordered` as a boolean. A `props` function gets these props directly:
+ * there is no `ownerState`. A variant reaches the list and its entries
+ * through nested selectors.
  *
  * @example
  * // the upload button is described by the steps above it

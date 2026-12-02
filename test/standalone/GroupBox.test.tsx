@@ -485,11 +485,11 @@ describe("GroupBox", () => {
 			expect(getComputedStyle(box).color).toBe("rgb(0, 0, 255)");
 		});
 
-		describe("[ISSUE-3462-ITEM-10] headingLevel", () => {
-			it("[ISSUE-3462-ITEM-10] a frame with headingLevel exposes its title as a heading of that level in its legend, and its group keeps the title as its name", () => {
+		describe("[ISSUE-3462-ITEM-10] headingComponent", () => {
+			it("[ISSUE-3462-ITEM-10] a frame with headingComponent exposes its title as a heading of that element's level in its legend, and its group keeps the title as its name", () => {
 				renderGroupBox(
 					<>
-						<GroupBox label="Service information" headingLevel={3}>
+						<GroupBox label="Service information" headingComponent="h3">
 							<p>Interval: 12 months</p>
 						</GroupBox>
 						<GroupBox label="Contract">
@@ -509,7 +509,7 @@ describe("GroupBox", () => {
 				const legend = heading.parentElement;
 				expect(legend?.tagName).toBe("LEGEND");
 				expect(legend?.parentElement).toBe(section);
-				// without headingLevel the title is no heading, as before
+				// without headingComponent the title is no heading, as before
 				const field = screen.getByRole("group", { name: "Contract" });
 				expect(within(field).queryByRole("heading")).toBeNull();
 				expect(screen.getAllByRole("heading")).toEqual([heading]);
@@ -517,7 +517,7 @@ describe("GroupBox", () => {
 
 			it("[ISSUE-3462-ITEM-10] the asterisk and the dirty marker follow the heading in the legend, outside the heading's name", () => {
 				renderGroupBox(
-					<GroupBox label="Attachments" headingLevel={2} required dirty>
+					<GroupBox label="Attachments" headingComponent="h2" required dirty>
 						<button>Upload</button>
 					</GroupBox>,
 				);
@@ -531,9 +531,9 @@ describe("GroupBox", () => {
 				expect(heading.nextElementSibling).toHaveClass("CcGroupBox-asterisk");
 			});
 
-			it("[ISSUE-3462-ITEM-10] follows headingLevel changing after mount, shows label={0} as a heading, and renders no heading for a frame without a title", () => {
+			it("[ISSUE-3462-ITEM-10] follows headingComponent changing after mount, shows label={0} as a heading, and renders no heading for a frame without a title", () => {
 				const { container, rerender } = renderGroupBox(
-					<GroupBox label="Videos" headingLevel={3} />,
+					<GroupBox label="Videos" headingComponent="h3" />,
 				);
 				const rerenderWith = (ui: React.ReactElement) =>
 					rerender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
@@ -541,7 +541,7 @@ describe("GroupBox", () => {
 					screen.getByRole("heading", { level: 3, name: "Videos" }),
 				).toBeTruthy();
 
-				rerenderWith(<GroupBox label="Videos" headingLevel={4} />);
+				rerenderWith(<GroupBox label="Videos" headingComponent="h4" />);
 				expect(
 					screen.getByRole("heading", { level: 4, name: "Videos" }),
 				).toBeTruthy();
@@ -551,37 +551,43 @@ describe("GroupBox", () => {
 				expect(screen.queryByRole("heading")).toBeNull();
 				expect(screen.getByRole("group", { name: "Videos" })).toBeTruthy();
 
-				rerenderWith(<GroupBox label={0} headingLevel={3} />);
+				rerenderWith(<GroupBox label={0} headingComponent="h3" />);
 				expect(
 					screen.getByRole("heading", { level: 3, name: "0" }),
 				).toBeTruthy();
 
 				rerenderWith(
-					<GroupBox label={null} headingLevel={3} aria-label="Videos" />,
+					<GroupBox label={null} headingComponent="h3" aria-label="Videos" />,
 				);
 				expect(screen.queryByRole("heading")).toBeNull();
 				expect(container.querySelector("legend")).toBeNull();
 
 				// the legend of a modified frame without a title holds only the dot
 				rerenderWith(
-					<GroupBox label={null} headingLevel={3} dirty aria-label="Videos" />,
+					<GroupBox
+						label={null}
+						headingComponent="h3"
+						dirty
+						aria-label="Videos"
+					/>,
 				);
 				expect(container.querySelector("legend")).not.toBeNull();
 				expect(screen.queryByRole("heading")).toBeNull();
 			});
 
-			it("[ISSUE-3462-ITEM-10] the heading takes classes.heading and the theme's heading overrides, and theme variants match headingLevel, which does not reach the fieldset", () => {
+			it("[ISSUE-3462-ITEM-10] the heading takes classes.heading and the theme's heading overrides, and theme variants match headingComponent, which does not reach the fieldset", () => {
 				const themed = createTheme({
 					components: {
 						CcGroupBox: {
 							styleOverrides: { heading: { color: "rgb(255, 0, 0)" } },
 							variants: [
 								{
-									props: { headingLevel: 3 },
+									props: { headingComponent: "h3" },
 									style: { outlineStyle: "dotted" },
 								},
 								{
-									props: ({ headingLevel }) => headingLevel === undefined,
+									props: ({ headingComponent }) =>
+										headingComponent === undefined,
 									style: { borderTopStyle: "dashed" },
 								},
 							],
@@ -592,7 +598,7 @@ describe("GroupBox", () => {
 					<>
 						<GroupBox
 							label="Section"
-							headingLevel={3}
+							headingComponent="h3"
 							classes={{ heading: "my-heading" }}
 						/>
 						<GroupBox label="Field" />
@@ -611,17 +617,17 @@ describe("GroupBox", () => {
 				expect(getComputedStyle(section).borderTopStyle).toBe("solid");
 				expect(getComputedStyle(field).outlineStyle).not.toBe("dotted");
 				expect(getComputedStyle(field).borderTopStyle).toBe("dashed");
-				expect(section).not.toHaveAttribute("headinglevel");
+				expect(section).not.toHaveAttribute("headingcomponent");
 			});
 
-			it("[ISSUE-3462-ITEM-10] takes the heading levels 1 to 6 (checked by tsc -p tsconfig-test.json)", () => {
+			it("[ISSUE-3462-ITEM-10] takes the heading elements h1 to h6 (checked by tsc -p tsconfig-test.json)", () => {
 				const boxes = [
-					<GroupBox key="1" label="Page" headingLevel={1} />,
-					<GroupBox key="6" label="Deep" headingLevel={6} />,
-					// @ts-expect-error HTML has no seventh heading level
-					<GroupBox key="7" label="Deeper" headingLevel={7} />,
-					// @ts-expect-error the level is a number, as in aria-level, not an element
-					<GroupBox key="h3" label="Section" headingLevel="h3" />,
+					<GroupBox key="h1" label="Page" headingComponent="h1" />,
+					<GroupBox key="h6" label="Deep" headingComponent="h6" />,
+					// @ts-expect-error the title is a heading or none: no other element
+					<GroupBox key="div" label="Plain" headingComponent="div" />,
+					// @ts-expect-error the heading is named by its element, as InfoBox's, not by a level
+					<GroupBox key="3" label="Section" headingComponent={3} />,
 				];
 				for (const box of boxes) expect(box.type).toBe(GroupBox);
 			});

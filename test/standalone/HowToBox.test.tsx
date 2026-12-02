@@ -718,13 +718,13 @@ describe("HowToBox", () => {
 			).toHaveAttribute("href", "/template.xlsx");
 		});
 
-		it("[ISSUE-3462-ITEM-10] exposes the title as a heading of headingLevel in its named frame, the default title too, and theme variants match headingLevel", () => {
+		it("[ISSUE-3462-ITEM-10] exposes the title as a heading with headingComponent in its named frame, the default title too, and theme variants match headingComponent", () => {
 			const themed = createTheme({
 				components: {
 					CcHowToBox: {
 						variants: [
 							{
-								props: { headingLevel: 2 },
+								props: { headingComponent: "h2" },
 								style: { outlineStyle: "dotted" },
 							},
 						],
@@ -733,10 +733,10 @@ describe("HowToBox", () => {
 			});
 			const { container } = renderHowToBox(
 				<>
-					<HowToBox headingLevel={2} labels={["a", "b"]} />
+					<HowToBox headingComponent="h2" labels={["a", "b"]} />
 					<HowToBox
 						titleLabel="How to import"
-						headingLevel={4}
+						headingComponent="h4"
 						labels={["c", "d"]}
 					/>
 					<HowToBox titleLabel="Notes" labels={["e", "f"]} />
@@ -760,7 +760,7 @@ describe("HowToBox", () => {
 			).toBeTruthy();
 			expect(within(plain).queryByRole("heading")).toBeNull();
 			expect(getComputedStyle(plain).outlineStyle).not.toBe("dotted");
-			expect(defaultTitle).not.toHaveAttribute("headinglevel");
+			expect(defaultTitle).not.toHaveAttribute("headingcomponent");
 		});
 
 		it("[ISSUE-3463-ITEM-13] requires labels, which takes no undefined or null (checked by tsc -p tsconfig-test.json)", () => {
