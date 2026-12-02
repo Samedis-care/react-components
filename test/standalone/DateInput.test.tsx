@@ -743,4 +743,32 @@ describe("DateInput bugs", () => {
 		await openCalendar();
 		expect(screen.getByRole("dialog")).toHaveAccessibleName("Due");
 	});
+
+	it("[ISSUE-3474-ITEM-37] reports the touch Clear's null to onAccept once, right after onChange", async () => {
+		const report = vi.fn();
+		const onAccept = vi.fn();
+		wrap(
+			<>
+				<button type="button">outside</button>
+				<DateHost initial={DAY} report={report} onAccept={onAccept} />
+			</>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
+		expect(sections()).toBe("MM|DD|YYYY");
+		expect(reported(report)).toEqual([null]);
+		expect(onAccept).toHaveBeenCalledTimes(1);
+		expect(onAccept).toHaveBeenCalledWith(null, {
+			validationError: null,
+			source: "unknown",
+		});
+		expect(onAccept.mock.invocationCallOrder[0]).toBeGreaterThan(
+			report.mock.invocationCallOrder[0],
+		);
+		// leaving the emptied field reports nothing more
+		act(() => {
+			screen.getByRole("button", { name: "outside" }).focus();
+		});
+		expect(reported(report)).toEqual([null]);
+		expect(onAccept).toHaveBeenCalledTimes(1);
+	});
 });

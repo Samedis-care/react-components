@@ -142,8 +142,10 @@ export interface DateInputProps extends Omit<
 	 * once the user is done with the day (see `onChange`), with a day the
 	 * picker accepts or `null` for an empty field. It gets neither the days the
 	 * field passes through while the user types nor an entry the picker
-	 * rejects (see `onError`). The touch Clear button reports `null` to
-	 * `onChange` only. See `LocalizedKeyboardDatePickerProps.onAccept`.
+	 * rejects (see `onError`). Also called with the `null` of the touch Clear
+	 * button, right after `onChange`, with the context `{ validationError:
+	 * null, source: "unknown" }`, as MUI's own clear button of the field
+	 * reports it. See `LocalizedKeyboardDatePickerProps.onAccept`.
 	 * @param value the day as a date-only value (12:00 UTC), or `null` for an
 	 *              empty field
 	 * @param context MUI's context: `validationError` (`null`, the day being
@@ -330,6 +332,13 @@ const DateInput = (
 		},
 		[onChange],
 	);
+	// the touch Clear button of the components-care text field: it reports
+	// what MUI's own clear button of the field reports, an empty value being
+	// valid, to onChange and then to onAccept
+	const handleClear = useCallback(() => {
+		handleChange(null);
+		onAccept?.(null, { validationError: null, source: "unknown" });
+	}, [handleChange, onAccept]);
 	const pickerMinDate = usePickerDay(minDate);
 	const pickerMaxDate = usePickerDay(maxDate);
 	const pickerReferenceDate = usePickerDay(referenceDate);
@@ -401,7 +410,7 @@ const DateInput = (
 						// only the field that reads it gets it; another one would pass it on
 						// to the DOM and React would log an error
 						...(textField === PickersTextFieldWithHelp
-							? { customHandleClear: () => handleChange(null) }
+							? { customHandleClear: handleClear }
 							: {}),
 						...textFieldSlotPropsProp,
 						// only where the caller gave one, so a helper text or an openInfo
