@@ -21,6 +21,7 @@ import FilePreview, { FileChangeState, getFileIconOrDefault } from "./File";
 import { FileSelectorError } from "./Errors";
 import processImage, { IDownscaleProps } from "../../../utils/processImage";
 import GroupBox, { GroupBoxHTMLProps } from "../../GroupBox";
+import useGroupBoxClassName from "../../GroupBox/useGroupBoxClassName";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import isTouchDevice from "../../../utils/isTouchDevice";
 import combineClassNames from "../../../utils/combineClassNames";
@@ -221,12 +222,19 @@ export interface FileUploadProps {
 		/**
 		 * HTML attributes for the field's frame (`GroupBox`), e.g. `aria-describedby` for an
 		 * error shown next to it
-		 * @remarks `className` is added to the frame's own.
+		 * @remarks `className` is added to the frame's own, and like `className` replaces
+		 *          the class of the theme's `CcGroupBox` `defaultProps`.
 		 */
 		root?: GroupBoxHTMLProps;
 	};
 	/**
-	 * CSS class to apply to root
+	 * CSS class to apply to root, the frame's `<fieldset>`
+	 * @remarks Without a class here (also none from the theme's `CcFileUpload`
+	 *          `defaultProps`) or in `slotProps.root.className`, the frame gets the
+	 *          `className` of the theme's `CcGroupBox` `defaultProps`, as a GroupBox
+	 *          without a `className` does. A class in either replaces it, as a
+	 *          `className` replaces a GroupBox's default. `classes.root` is added in
+	 *          either case.
 	 */
 	className?: string;
 	/**
@@ -618,6 +626,10 @@ const FileUpload = (
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const { t } = useCCTranslations();
 	const locale = useCurrentLocale();
+	const frameClassName = useGroupBoxClassName(
+		className,
+		slotProps?.root?.className,
+	);
 
 	const getRemainingFileCount = useCallback(() => {
 		if (!maxFiles)
@@ -989,11 +1001,7 @@ const FileUpload = (
 				dirty={dirty}
 				error={error}
 				warning={warning}
-				className={combineClassNames([
-					className,
-					classes?.root,
-					slotProps?.root?.className,
-				])}
+				className={combineClassNames([frameClassName, classes?.root])}
 			>
 				<Dropzone
 					container
@@ -1102,11 +1110,7 @@ const FileUpload = (
 				dirty={dirty}
 				error={error}
 				warning={warning}
-				className={combineClassNames([
-					className,
-					classes?.root,
-					slotProps?.root?.className,
-				])}
+				className={combineClassNames([frameClassName, classes?.root])}
 			>
 				<Grid
 					container

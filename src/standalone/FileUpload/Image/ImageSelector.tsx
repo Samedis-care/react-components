@@ -21,6 +21,7 @@ import ImagePreviewDialog from "./ImagePreviewDialog";
 import combineClassNames from "../../../utils/combineClassNames";
 import processImage, { IDownscaleProps } from "../../../utils/processImage";
 import GroupBox from "../../GroupBox";
+import useGroupBoxClassName from "../../GroupBox/useGroupBoxClassName";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import { ImageFileIcon } from "../FileIcons";
 import replaceFileExt from "../../../utils/replaceFileExt";
@@ -155,6 +156,10 @@ export interface ImageSelectorProps {
 	downscale?: IDownscaleProps;
 	/**
 	 * CSS class to apply to root
+	 * @remarks normal and modern: the frame's `<fieldset>`. Without one (also none from
+	 *          the theme's `CcImageSelector` `defaultProps`), the frame gets the
+	 *          `className` of the theme's `CcGroupBox` `defaultProps`, as a GroupBox
+	 *          without a `className` does; a class here replaces it.
 	 */
 	className?: string;
 	/**
@@ -413,6 +418,7 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 	const fileRef = useRef<HTMLInputElement>(null);
 	const src = useObjectUrl(value);
 	const { t } = useCCTranslations();
+	const frameClassName = useGroupBoxClassName(className);
 	const handleImageError = useImageError("ImageSelector.processFile", onError);
 
 	const processFile = useCallback(
@@ -578,7 +584,7 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 				dirty={props.dirty}
 				error={props.error}
 				warning={props.warning}
-				className={className}
+				className={frameClassName}
 			>
 				<RootClassic
 					container
@@ -678,7 +684,7 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 					dirty={props.dirty}
 					error={props.error}
 					warning={props.warning}
-					className={className}
+					className={frameClassName}
 				>
 					<RootModern
 						container

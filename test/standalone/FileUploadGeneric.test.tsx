@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 import React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import userEventLib from "@testing-library/user-event";
+import { createTheme, ThemeOptions, ThemeProvider } from "@mui/material";
 import { Framework } from "../../src/framework";
 import FileUpload, {
 	FileData,
@@ -238,5 +239,66 @@ describe("FileUpload — error and warning", () => {
 			error: true,
 			warning: true,
 		});
+	});
+});
+
+describe("FileUpload — the frame's class", () => {
+	/** Renders the control in a theme whose GroupBoxes get the class t-frame */
+	const renderThemed = (
+		props: Partial<FileUploadProps>,
+		components: ThemeOptions["components"] = {},
+	) => {
+		const themed = createTheme({
+			components: {
+				CcGroupBox: { defaultProps: { className: "t-frame" } },
+				...components,
+			},
+		});
+		const el = (p?: Partial<FileUploadProps>) => (
+			<Framework>
+				<ThemeProvider theme={themed}>
+					<FileUpload
+						label={"Files"}
+						previewSize={24}
+						handleError={() => {}}
+						{...props}
+						{...p}
+					/>
+				</ThemeProvider>
+			</Framework>
+		);
+		const utils = render(el());
+		return {
+			frame: () => utils.container.querySelector("fieldset")!,
+			rerenderWith: (p: Partial<FileUploadProps>) => utils.rerender(el(p)),
+		};
+	};
+
+	it.each(["classic", "modern"] as const)(
+		"[ISSUE-3462-ITEM-21] the %s variant's frame gets the className of CcGroupBox's defaultProps, as a GroupBox does: classes.root adds to it, className and slotProps.root.className replace it",
+		(variant) => {
+			const ui = renderThemed({ variant });
+			expect(ui.frame()).toHaveClass("t-frame");
+			ui.rerenderWith({ classes: { root: "own-root" } });
+			expect(ui.frame()).toHaveClass("t-frame", "own-root");
+			ui.rerenderWith({ className: "own-frame" });
+			expect(ui.frame()).toHaveClass("own-frame");
+			expect(ui.frame()).not.toHaveClass("t-frame");
+			ui.rerenderWith({ slotProps: { root: { className: "own-slot" } } });
+			expect(ui.frame()).toHaveClass("own-slot");
+			expect(ui.frame()).not.toHaveClass("t-frame");
+			// the theme's class comes back once the own class goes
+			ui.rerenderWith({});
+			expect(ui.frame()).toHaveClass("t-frame");
+		},
+	);
+
+	it("[ISSUE-3462-ITEM-21] takes the className of CcFileUpload's defaultProps as the frame's own, over CcGroupBox's", () => {
+		const ui = renderThemed(
+			{},
+			{ CcFileUpload: { defaultProps: { className: "t-upload" } } },
+		);
+		expect(ui.frame()).toHaveClass("t-upload");
+		expect(ui.frame()).not.toHaveClass("t-frame");
 	});
 });

@@ -9,7 +9,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import userEventLib from "@testing-library/user-event";
-import { createTheme, Theme, ThemeProvider } from "@mui/material";
+import { createTheme, Theme, ThemeOptions, ThemeProvider } from "@mui/material";
 import ImageSelector, {
 	ImageSelectorProps,
 } from "../../src/standalone/FileUpload/Image/ImageSelector";
@@ -202,4 +202,39 @@ describe("ImageSelector — error and warning", () => {
 			expect(frame()).toHaveClass("CcGroupBox-warning");
 		},
 	);
+});
+
+describe("ImageSelector — the frame's class", () => {
+	const themed = (components: ThemeOptions["components"] = {}) =>
+		createTheme({
+			components: {
+				CcGroupBox: { defaultProps: { className: "t-frame" } },
+				...components,
+			},
+		});
+
+	it.each(["normal", "modern"] as const)(
+		"[ISSUE-3462-ITEM-21] the %s variant's frame gets the className of CcGroupBox's defaultProps, as a GroupBox does: className replaces it",
+		(variant) => {
+			const ui = renderSel({ variant }, themed());
+			const frame = () => ui.container.querySelector("fieldset")!;
+			expect(frame()).toHaveClass("t-frame");
+			ui.update({ className: "own-frame" });
+			expect(frame()).toHaveClass("own-frame");
+			expect(frame()).not.toHaveClass("t-frame");
+			// the theme's class comes back once the own class goes
+			ui.update({ className: undefined });
+			expect(frame()).toHaveClass("t-frame");
+		},
+	);
+
+	it("[ISSUE-3462-ITEM-21] takes the className of CcImageSelector's defaultProps as the frame's own, over CcGroupBox's", () => {
+		const ui = renderSel(
+			{},
+			themed({ CcImageSelector: { defaultProps: { className: "t-image" } } }),
+		);
+		const frame = ui.container.querySelector("fieldset")!;
+		expect(frame).toHaveClass("t-image");
+		expect(frame).not.toHaveClass("t-frame");
+	});
 });

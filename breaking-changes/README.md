@@ -26,6 +26,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-02 | [DateInput's touch Clear calls `onAccept` with `null`](2026-12-02-date-input-touch-clear-calls-on-accept.md) | behavior |
 | 2026-12-02 | [MultiLanguageInput marks missing translations with a dot and names them](2026-12-02-multi-language-input-names-missing-translations.md) | behavior, i18n |
 | 2026-12-02 | [With `fakeReads`, `LazyConnector.update` of a record with nothing queued rejects instead of queueing](2026-12-02-lazy-connector-update-with-fake-reads-rejects.md) | behavior |
+| 2026-12-02 | [The frames of FileUpload, MultiImage and ImageSelector get the `className` of `CcGroupBox`'s `defaultProps`](2026-12-02-file-and-image-frames-get-group-box-class-name.md) | behavior, theme |
 | 2026-11-30 | [ScrollableSchedule reads a week's days Sunday-first, as WeeklySchedule](2026-11-30-scrollable-schedule-days-sunday-first.md) | behavior |
 | 2026-11-30 | [A schedule's select filter label is drawn like a text field's label](2026-11-30-schedule-select-filter-label-like-field-label.md) | behavior, theme |
 | 2026-11-30 | [A CRUD select throws when its connector changes: another collection takes a `key`](2026-11-30-crud-select-throws-on-connector-change.md) | behavior |

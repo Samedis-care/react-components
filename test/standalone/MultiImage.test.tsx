@@ -703,3 +703,23 @@ describe("MultiImage — primary image", () => {
 		expect(log.primary).toEqual([droppedId, "a"]);
 	});
 });
+
+describe("MultiImage — the frame's class", () => {
+	it("[ISSUE-3462-ITEM-21] the frame gets the className of CcGroupBox's defaultProps, as a GroupBox does: slotProps.groupBox.className replaces it, the className of the root does not", () => {
+		const themed = createTheme({
+			components: { CcGroupBox: { defaultProps: { className: "t-frame" } } },
+		});
+		const ui = renderPlain({}, themed);
+		const frame = () => ui.container.querySelector("fieldset")!;
+		expect(frame()).toHaveClass("t-frame");
+		ui.update({ className: "own-root" });
+		expect(frame()).toHaveClass("t-frame");
+		expect(frame()).not.toHaveClass("own-root");
+		ui.update({ slotProps: { groupBox: { className: "own-frame" } } });
+		expect(frame()).toHaveClass("own-frame");
+		expect(frame()).not.toHaveClass("t-frame");
+		// the theme's class comes back once the own class goes
+		ui.update({ slotProps: undefined });
+		expect(frame()).toHaveClass("t-frame");
+	});
+});

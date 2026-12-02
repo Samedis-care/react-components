@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import ImageBox, { ImageBoxProps } from "./ImageBox";
 import GroupBox, { GroupBoxHTMLProps } from "../../GroupBox";
+import useGroupBoxClassName from "../../GroupBox/useGroupBoxClassName";
 import {
 	ButtonBase,
 	Dialog,
@@ -174,6 +175,10 @@ export interface MultiImageProps {
 		/**
 		 * HTML attributes for the field's frame (`GroupBox`), e.g. `aria-describedby` for an
 		 * error shown next to it
+		 * @remarks Without a `className` here, the frame gets the `className` of the theme's
+		 *          `CcGroupBox` `defaultProps`, as a GroupBox without a `className` does; a
+		 *          `className` here replaces it. MultiImage's own `className` goes to the
+		 *          root around the frame and does not replace it.
 		 */
 		groupBox?: GroupBoxHTMLProps;
 	};
@@ -348,6 +353,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 	const previewSize = props.previewSize ?? 256;
 	const { t } = useCCTranslations();
 	const handleImageError = useImageError("MultiImage.processFiles", onError);
+	const frameClassName = useGroupBoxClassName(slotProps?.groupBox?.className);
 
 	const primaryImg = useMemo(
 		(): MultiImageImage | undefined =>
@@ -569,6 +575,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 				{...slotProps?.groupBox}
 				aria-busy={busy || slotProps?.groupBox?.["aria-busy"]}
 				label={label}
+				className={frameClassName}
 			>
 				<RootContainer container spacing={1} className={classes?.rootContainer}>
 					<ImageItem size={12} className={classes?.imageItem}>

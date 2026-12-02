@@ -1,7 +1,8 @@
 import React, { useMemo } from "react";
 import GroupBox, { GroupBoxHTMLProps } from "../GroupBox";
+import useGroupBoxClassName from "../GroupBox/useGroupBoxClassName";
 import useCCTranslations from "../../utils/useCCTranslations";
-import { styled, SxProps, Theme, useTheme, useThemeProps } from "@mui/material";
+import { styled, SxProps, Theme, useThemeProps } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 
 /**
@@ -231,13 +232,7 @@ const HowToBox = React.forwardRef(function HowToBox(
 	const { titleLabel, labels, ordered, className, classes, ...frameProps } =
 		props;
 	const { t } = useCCTranslations();
-	const theme = useTheme();
-	// The frame GroupBox always gets the class of the styled root, so the
-	// className of CcGroupBox's defaultProps would never apply to it. Without
-	// a className of its own, the box passes that one on, as a GroupBox
-	// without a className takes it.
-	const frameClassName =
-		className ?? theme.components?.CcGroupBox?.defaultProps?.className;
+	const frameClassName = useGroupBoxClassName(className);
 	const legendClass = classes?.legend;
 	// without a class of its own, the GroupBox keeps the classes of its theme's
 	// defaultProps, which a classes object would replace
