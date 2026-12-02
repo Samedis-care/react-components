@@ -140,7 +140,8 @@ export interface LocalizedDateTimePickerProps extends DateTimePickerProps {
 	 * views `L hh:mm A` on a 12-hour clock (`08/01/2026 03:30 PM` in English)
 	 * and `L HH:mm` on a 24-hour one (`01.08.2026 15:30` in German), with
 	 * seconds when `views` has them. The picker's message writes its limits
-	 * with a date and a time in it too.
+	 * with a date and a time in it too, and a time alone on the field's clock,
+	 * with seconds when `views` has them.
 	 */
 	format?: DateTimePickerProps["format"];
 	/**
@@ -289,6 +290,7 @@ const LocalizedDateTimePicker = (
 		withTime: true,
 		format: otherProps.format,
 		ampm: otherProps.ampm,
+		views: otherProps.views,
 		// the timezone the field shows the date in, as MUI picks it
 		timezone:
 			otherProps.timezone ||

@@ -1,5 +1,6 @@
 import { usePickerAdapter } from "@mui/x-date-pickers";
 import type {
+	DateOrTimeView,
 	DateTimeValidationError,
 	PickerValidDate,
 	PickersTimezone,
@@ -53,6 +54,12 @@ export interface PickerErrorMessageLimits {
 	 * in MUI.
 	 */
 	ampm?: boolean;
+	/**
+	 * The picker's `views`, if the caller set them: with a `"seconds"` view the
+	 * field shows the seconds, and a time is written with them. Default: MUI's
+	 * views, without seconds.
+	 */
+	views?: readonly DateOrTimeView[];
 	/**
 	 * The timezone the field shows its value in: MUI's `timezone`, else the
 	 * value's own, else `referenceDate`'s, else `"default"`. A limit that has a
@@ -108,9 +115,10 @@ const DEFAULT_MAX_DATE = "2099-12-31T00:00:00.000";
  * date", "Enter a date on or after 01/01/2020", "Enter a time at or after
  * 09:00 AM", … A limit is written as the field writes it, in the adapter's
  * locale: a date in the adapter's `keyboardDate` format (`L` with moment), a
- * time and a date and time in its `fullTime` and `keyboardDateTime` formats
- * for the field's 12- or 24-hour clock (`ampm`, by default the locale's:
- * `hh:mm A`, `L hh:mm A` in English), with the leading zeros MUI's field
+ * time as MUI's field builds it from the adapter's formats, on the field's
+ * 12- or 24-hour clock (`ampm`, by default the locale's: `hh:mm A`,
+ * `L hh:mm A` in English) and with the seconds when `views` has a
+ * `"seconds"` view (`hh:mm:ss A`), so with the leading zeros MUI's field
  * adds; a limit of the kind the field shows in the caller's `format`, if set.
  * An unset `minDate` or `maxDate` is MUI's default.
  *
@@ -134,20 +142,27 @@ const usePickerErrorMessage = (
 	const inFieldTimezone = (date: PickerValidDate) =>
 		timezone ? adapter.setTimezone(date, timezone) : date;
 	const twelveHours = limits.ampm ?? adapter.is12HourCycleInCurrentLocale();
+	// the time as MUI's field writes it for the clock and the views (MUI's
+	// resolveTimeFormat), with seconds where the field shows them
+	const { formats } = adapter;
+	const minutesAndSeconds = limits.views?.includes("seconds")
+		? `${formats.minutes}:${formats.seconds}`
+		: formats.minutes;
+	const timeFormat = twelveHours
+		? `${formats.hours12h}:${minutesAndSeconds} ${formats.meridiem}`
+		: `${formats.hours24h}:${minutesAndSeconds}`;
 	const formatDate = (date: PickerValidDate) =>
 		format && !withTime
 			? adapter.formatByString(inFieldTimezone(date), format)
 			: adapter.format(inFieldTimezone(date), "keyboardDate");
 	// only a date-time picker's errors name a date and time
 	const formatDateTime = (date: PickerValidDate) =>
-		format
-			? adapter.formatByString(inFieldTimezone(date), format)
-			: adapter.format(
-					inFieldTimezone(date),
-					twelveHours ? "keyboardDateTime12h" : "keyboardDateTime24h",
-				);
+		adapter.formatByString(
+			inFieldTimezone(date),
+			format ? format : `${formats.keyboardDate} ${timeFormat}`,
+		);
 	const formatTime = (date: PickerValidDate) =>
-		adapter.format(date, twelveHours ? "fullTime12h" : "fullTime24h");
+		adapter.formatByString(date, timeFormat);
 	// as MUI's date-time validation, which compares minTime and maxTime with
 	// their date under these props, whatever disableIgnoringDatePartForTimeValidation says
 	const timeHasDate =

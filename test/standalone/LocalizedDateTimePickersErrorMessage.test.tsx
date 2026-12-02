@@ -904,4 +904,80 @@ describe("limits as the field writes them", () => {
 			expect(helperText()).toBe(message);
 		},
 	);
+
+	const SECONDS_VIEWS = ["year", "day", "hours", "minutes", "seconds"] as const;
+	it.each([
+		[
+			"maxDateTime",
+			{ value: at("19:00"), maxDateTime: at("18:00:30") },
+			"Enter a date and time on or before 08/01/2026 06:00:30 PM",
+		],
+		[
+			"minDateTime",
+			{ value: at("09:00"), minDateTime: at("10:00:30") },
+			"Enter a date and time on or after 08/01/2026 10:00:30 AM",
+		],
+		[
+			"maxDateTime, on the 24-hour clock of ampm={false}",
+			{ value: at("19:00"), maxDateTime: at("18:00:30"), ampm: false },
+			"Enter a date and time on or before 08/01/2026 18:00:30",
+		],
+		[
+			"minTime",
+			{ value: at("08:00"), minTime: at("09:00:30") },
+			"Enter a time at or after 09:00:30 AM",
+		],
+		[
+			"maxTime, on the 24-hour clock of ampm={false}",
+			{ value: at("18:00"), maxTime: at("17:00:30"), ampm: false },
+			"Enter a time at or before 17:00:30",
+		],
+	])(
+		"[ISSUE-3474-ITEM-39] writes a limit with the seconds the field of a seconds view shows: %s",
+		(_reason, props, message) => {
+			render(
+				<Wrap>
+					<LocalizedDateTimePicker
+						label="Starts"
+						onChange={vi.fn()}
+						views={SECONDS_VIEWS}
+						{...props}
+					/>
+				</Wrap>,
+			);
+			expect(helperText()).toBe(message);
+		},
+	);
+
+	it("[ISSUE-3474-ITEM-39] writes a limit as the field of a seconds view writes the same date and time", () => {
+		const limit = at("18:00:30");
+		const { container } = render(
+			<Wrap>
+				<LocalizedDateTimePicker
+					label="Ends"
+					value={limit}
+					onChange={vi.fn()}
+					views={SECONDS_VIEWS}
+				/>
+			</Wrap>,
+		);
+		// the value the field shows, in its sections
+		const shown = (
+			container.querySelector("input[aria-hidden]") as HTMLInputElement
+		).value;
+		expect(shown).toBe("08/01/2026 06:00:30 PM");
+		cleanup();
+		render(
+			<Wrap>
+				<LocalizedDateTimePicker
+					label="Ends"
+					value={at("19:00")}
+					maxDateTime={limit}
+					onChange={vi.fn()}
+					views={SECONDS_VIEWS}
+				/>
+			</Wrap>,
+		);
+		expect(helperText()).toBe(`Enter a date and time on or before ${shown}`);
+	});
 });
