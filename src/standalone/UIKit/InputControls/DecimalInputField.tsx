@@ -1,4 +1,4 @@
-import React, { type ForwardedRef, useCallback, useState } from "react";
+import React, { type ForwardedRef, useCallback, useRef, useState } from "react";
 import { TextFieldProps } from "@mui/material";
 import TextFieldWithHelp, {
 	TextFieldWithHelpProps,
@@ -7,6 +7,7 @@ import parseLocalizedNumber from "../../../utils/parseLocalizedNumber";
 import useCurrentLocale from "../../../utils/useCurrentLocale";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import useCommitOnEnter from "../../../utils/internal/useCommitOnEnter";
+import useCommitOnUnmount from "../../../utils/internal/useCommitOnUnmount";
 import addSlotAttributes from "../../../utils/internal/addSlotAttributes";
 
 /**
@@ -47,13 +48,18 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * text shows in `format`, and on Enter after an edit, before a form around
 	 * the field submits (the field then shows the value the parent keeps, as
 	 * after a blur, and the next blur calls it only after a further edit).
-	 * Typing alone, and a blur or Enter without an edit, never call it. Not
-	 * called when the text does not parse (a separator without a digit, such
-	 * as `"."`): the field keeps the text and the previous value, and shows a
-	 * message in place of `helperText` until a valid edit or a new `value`.
+	 * Also called when the field unmounts with an edit, as React fires no blur
+	 * then (a dialog closed by a keyboard shortcut, a navigation): the parent
+	 * keeps the typed number, and `onBlur` is not called.
+	 * Typing alone, and a blur, Enter or unmount without an edit, never call it.
+	 * Not called when the text does not parse (a separator without a digit,
+	 * such as `"."`): the field keeps the text and the previous value, and
+	 * shows a message in place of `helperText` until a valid edit or a new
+	 * `value`. An unmount drops such text, and the parent keeps the previous
+	 * value.
 	 * @param evt The blur event, or the keydown event of Enter, although typed
-	 * as a change event; `evt.target` is the input, so `evt.target.name` is its
-	 * `name`
+	 * as a change event; on unmount the last change event of the edit.
+	 * `evt.target` is the input, so `evt.target.name` is its `name`
 	 * @param value The number; `null` for an empty field, or one with nothing
 	 * but the symbols of `format` (such as `"%"`)
 	 */
@@ -101,9 +107,13 @@ const DecimalInputField = (
 	}
 	const text =
 		draft ?? (value !== null ? value.toLocaleString(locale, format) : "");
+	// the change event of the last keystroke, which an unmount commits the edit with
+	const lastChangeRef = useRef<React.ChangeEvent<
+		HTMLTextAreaElement | HTMLInputElement
+	> | null>(null);
 
-	// commits an edit: on the blur after it, and on Enter, as Enter in a form's input submits
-	// the form without a blur
+	// commits an edit: on the blur after it, on Enter, as Enter in a form's input submits
+	// the form without a blur, and on unmount, which fires no blur
 	const commit = useCallback(
 		(
 			event: React.SyntheticEvent & {
@@ -111,7 +121,7 @@ const DecimalInputField = (
 			},
 		) => {
 			if (draft === null || !onChange) return;
-			const parsed = parseLocalizedNumber(event.target.value, format);
+			const parsed = parseLocalizedNumber(draft, format);
 			if (parsed !== null && Number.isNaN(parsed)) {
 				// keeps the text, and with it the previous value, until a valid edit
 				setParseError(true);
@@ -138,9 +148,15 @@ const DecimalInputField = (
 
 	const handleKeyDown = useCommitOnEnter(commit, onKeyDown);
 
+	const commitOnUnmount = useCallback(() => {
+		if (lastChangeRef.current) commit(lastChangeRef.current);
+	}, [commit]);
+	useCommitOnUnmount(commitOnUnmount);
+
 	// on change handling
 	const handleChange = useCallback(
 		(event: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+			lastChangeRef.current = event;
 			setDraft(event.target.value);
 		},
 		[],

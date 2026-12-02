@@ -2374,6 +2374,109 @@ describe("all three number inputs", () => {
 		);
 	});
 
+	describe("unmount during an edit", () => {
+		/** keeps the value while the field is shown and removed, as a form that hides a field */
+		const UnmountHost = function UnmountHost(props: {
+			make: (props: CommonProps) => React.ReactElement;
+			shown: boolean;
+			onValue: ValueSpy;
+			onBlur: () => void;
+		}) {
+			const { make, shown, onValue, onBlur } = props;
+			return (
+				<Controlled initial={1} onValue={onValue}>
+					{(value, onChange) =>
+						shown
+							? make({ label: "Qty", name: "qty", value, onChange, onBlur })
+							: null
+					}
+				</Controlled>
+			);
+		};
+
+		const EDITED: [
+			string,
+			(props: CommonProps) => React.ReactElement,
+			string,
+		][] = [
+			["CurrencyInput", INPUTS[0][1], "€7.50"],
+			["DecimalInputField", INPUTS[1][1], "7.5"],
+		];
+
+		it.each(EDITED)(
+			"[ISSUE-3484-ITEM-35] %s commits an edit once when it unmounts with the focus, without a blur, and the parent keeps it",
+			(_name, make, shown) => {
+				const onValue: ValueSpy = vi.fn();
+				const onBlur = vi.fn();
+				const host = (visible: boolean) => (
+					<UnmountHost
+						make={make}
+						shown={visible}
+						onValue={onValue}
+						onBlur={onBlur}
+					/>
+				);
+				const { rerender } = render(host(true));
+				const input = field("Qty");
+				act(() => input.focus());
+				fireEvent.change(input, { target: { value: "7.5" } });
+				rerender(host(false));
+				// the event's target is the input, as the model renderers read its name
+				expect(onValue.mock.calls).toEqual([[7.5, "qty"]]);
+				expect(onBlur).not.toHaveBeenCalled();
+				rerender(host(true));
+				expect(field("Qty")).toHaveValue(shown);
+			},
+		);
+
+		it.each(INPUTS.slice(0, 2))(
+			"[ISSUE-3484-ITEM-35] %s commits an edit on unmount with the onChange of its last render, also in StrictMode",
+			(_name, make) => {
+				const first = vi.fn();
+				const last = vi.fn();
+				// StrictMode unmounts and mounts the field once more at mount, without an edit
+				const { rerender, unmount } = render(
+					<React.StrictMode>
+						{make({ label: "Qty", value: 1, onChange: first })}
+					</React.StrictMode>,
+				);
+				const input = field("Qty");
+				fireEvent.change(input, { target: { value: "7.5" } });
+				rerender(
+					<React.StrictMode>
+						{make({ label: "Qty", value: 1, onChange: last })}
+					</React.StrictMode>,
+				);
+				unmount();
+				expect(first).not.toHaveBeenCalled();
+				expect(last).toHaveBeenCalledTimes(1);
+				expect(last).toHaveBeenCalledWith(
+					expect.objectContaining({ target: input }),
+					7.5,
+				);
+			},
+		);
+
+		it.each(INPUTS.slice(0, 2))(
+			"[ISSUE-3484-ITEM-35] %s commits nothing on unmount without an edit, after a committed edit, or with text that does not parse",
+			(_name, make) => {
+				const onChange = vi.fn<NumberChange>();
+				// without an edit: the shown, rounded text is not stored in place of the value
+				render(make({ label: "Qty", value: 1.23456, onChange })).unmount();
+				// after the blur committed the edit
+				const committed = render(make({ label: "Qty", value: 1, onChange }));
+				fireEvent.change(field("Qty"), { target: { value: "7.5" } });
+				fireEvent.blur(field("Qty"));
+				committed.unmount();
+				// text that does not parse: the parent keeps the previous value, as on a blur
+				const invalid = render(make({ label: "Qty", value: 1, onChange }));
+				fireEvent.change(field("Qty"), { target: { value: "abc" } });
+				invalid.unmount();
+				expect(onChange.mock.calls.map(([, value]) => value)).toEqual([7.5]);
+			},
+		);
+	});
+
 	it("[ISSUE-3484-ITEM-23] shows no Clear button on a touch device while the input is disabled through slotProps.htmlInput", () => {
 		env.touch = true;
 		// SCF's display-only cost total (DeviceTaskCostFields)

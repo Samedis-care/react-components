@@ -20,6 +20,7 @@ import parseLocalizedNumber from "../../../utils/parseLocalizedNumber";
 import useCurrentLocale from "../../../utils/useCurrentLocale";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import useCommitOnEnter from "../../../utils/internal/useCommitOnEnter";
+import useCommitOnUnmount from "../../../utils/internal/useCommitOnUnmount";
 import addSlotAttributes from "../../../utils/internal/addSlotAttributes";
 import accessSlotProps from "../../../utils/internal/accessSlotProps";
 import formatLocalizedNumber, {
@@ -78,13 +79,17 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	 * (nothing but the currency symbol left counts as empty).
 	 * Enter after an edit calls it too, before a form around the field submits:
 	 * the field then shows the amount the parent keeps, as after a blur, and
-	 * the next blur calls it only after a further edit.
+	 * the next blur calls it only after a further edit. An unmount with an
+	 * edit calls it too, as React fires no blur then (a dialog closed by a
+	 * keyboard shortcut, a navigation): the parent keeps the typed amount, and
+	 * `onBlur` is not called.
 	 * Typing does not call it, emptying the field and the touch Clear button
-	 * included, and neither does a blur or Enter without an edit. `onBlur`, if
-	 * given, runs first on a blur. Not called when the text is no number
-	 * (`"abc"`, `"-"`, `"."`): the field keeps the previous amount and shows a
-	 * message in place of `helperText` until a valid edit or a new `value`,
-	 * `currency` or language.
+	 * included, and neither does a blur, Enter or unmount without an edit.
+	 * `onBlur`, if given, runs first on a blur. Not called when the text is no
+	 * number (`"abc"`, `"-"`, `"."`): the field keeps the previous amount and
+	 * shows a message in place of `helperText` until a valid edit or a new
+	 * `value`, `currency` or language. An unmount drops such text, and the
+	 * parent keeps the previous amount.
 	 * @param evt The last change event of the edit, not the blur or keydown event
 	 * @param value The amount, or `null` for an empty field
 	 */
@@ -281,8 +286,8 @@ const CurrencyInput = (
 		[onChange],
 	);
 
-	// commits an edit: on the blur after it, and on Enter, as Enter in a form's input submits
-	// the form without a blur
+	// commits an edit: on the blur after it, on Enter, as Enter in a form's input submits
+	// the form without a blur, and on unmount, which fires no blur
 	const commit = useCallback(() => {
 		if (lastChangeEvent) {
 			const value = parseNumber(valueInternal);
@@ -306,6 +311,7 @@ const CurrencyInput = (
 	);
 
 	const handleKeyDown = useCommitOnEnter(commit, onKeyDown);
+	useCommitOnUnmount(commit);
 
 	// component rendering
 	return (
