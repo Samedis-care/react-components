@@ -9,12 +9,18 @@ import {
 	DatePickerProps,
 	LocalizationProvider,
 } from "@mui/x-date-pickers";
+import type {
+	DateValidationError,
+	PickerChangeHandlerContext,
+	PickerValidDate,
+} from "@mui/x-date-pickers";
 import { MuiFieldStateProps, withMuiFieldState } from "../UIKit/MuiFieldState";
 import usePickerLocaleText from "./usePickerLocaleText";
 import usePickerDraft from "./usePickerDraft";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
 import usePickerValidationError from "./usePickerValidationError";
 import usePickerErrorMessage from "./usePickerErrorMessage";
+import usePickerTimezone from "./usePickerTimezone";
 import withAccessibleError from "./withAccessibleError";
 import withRequiredSections from "./withRequiredSections";
 import useFieldBlur from "./useFieldBlur";
@@ -47,7 +53,9 @@ import usePickerOpen from "./usePickerOpen";
  * (`minDate`, `maxDate`, `disablePast`, `disableFuture`, `shouldDisableDate`,
  * an impossible date such as 02/31), the field says why in a message under it,
  * in the components-care language: "Enter a date on or after 01/01/2020". The
- * message takes the place of `slotProps.textField.helperText` and is the
+ * limit is written as the field writes the date, in the timezone the field
+ * shows it in (`timezone`, else the date's own), in which MUI compares them.
+ * The message takes the place of `slotProps.textField.helperText` and is the
  * field's description. A rejection that comes up while the user is in the
  * field shows once focus leaves it, so a year typed through 0002 does not
  * flash it; one that comes up while the user is elsewhere (a date set from
@@ -184,13 +192,34 @@ const LocalizedDatePicker = (
 		otherProps.defaultValue,
 		otherProps.onAccept,
 	);
+	// the timezone the field shows the date in, as MUI picks it
+	const fieldTimezone = usePickerTimezone({
+		timezone: otherProps.timezone,
+		value: draft.value,
+		defaultValue: otherProps.defaultValue,
+		referenceDate: otherProps.referenceDate,
+	});
 	const validation = usePickerValidationError(otherProps.onError);
 	const errorMessage = usePickerErrorMessage(validation.shownError, {
 		minDate: otherProps.minDate,
 		maxDate: otherProps.maxDate,
 		format: otherProps.format,
+		timezone: fieldTimezone.timezone,
 	});
 	const { withFieldBlur, withMobileDialogMark } = useFieldBlur();
+
+	const { onChange: draftOnChange } = draft;
+	const { follow: followTimezone } = fieldTimezone;
+	const handleChange = useCallback(
+		(
+			value: PickerValidDate | null,
+			context: PickerChangeHandlerContext<DateValidationError>,
+		) => {
+			followTimezone(value);
+			draftOnChange(value, context);
+		},
+		[followTimezone, draftOnChange],
+	);
 
 	const { settle } = draft;
 	const consumerOnOpen = otherProps.onOpen;
@@ -231,7 +260,7 @@ const LocalizedDatePicker = (
 				{...otherProps}
 				ref={ref}
 				value={draft.value}
-				onChange={draft.onChange}
+				onChange={handleChange}
 				open={openState.open}
 				onOpen={openState.onOpen}
 				onClose={openState.onClose}

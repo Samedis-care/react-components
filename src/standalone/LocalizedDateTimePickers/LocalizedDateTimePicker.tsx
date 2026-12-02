@@ -9,7 +9,6 @@ import {
 	DateTimePickerProps,
 	LocalizationProvider,
 	PickersTextFieldProps,
-	usePickerAdapter,
 } from "@mui/x-date-pickers";
 import type {
 	DateTimeValidationError,
@@ -23,6 +22,7 @@ import accessSlotProps from "../../utils/internal/accessSlotProps";
 import usePickerDraft from "./usePickerDraft";
 import usePickerValidationError from "./usePickerValidationError";
 import usePickerErrorMessage from "./usePickerErrorMessage";
+import usePickerTimezone from "./usePickerTimezone";
 import withAccessibleError from "./withAccessibleError";
 import withRequiredSections from "./withRequiredSections";
 import useFieldBlur from "./useFieldBlur";
@@ -275,8 +275,14 @@ const LocalizedDateTimePicker = (
 		otherProps.defaultValue,
 		otherProps.onAccept,
 	);
+	// the timezone the field shows the date in, as MUI picks it
+	const fieldTimezone = usePickerTimezone({
+		timezone: otherProps.timezone,
+		value: draft.value,
+		defaultValue: otherProps.defaultValue,
+		referenceDate: otherProps.referenceDate,
+	});
 	const validation = usePickerValidationError(otherProps.onError);
-	const adapter = usePickerAdapter();
 	const errorMessage = usePickerErrorMessage(validation.shownError, {
 		minDate: otherProps.minDate,
 		maxDate: otherProps.maxDate,
@@ -291,14 +297,7 @@ const LocalizedDateTimePicker = (
 		format: otherProps.format,
 		ampm: otherProps.ampm,
 		views: otherProps.views,
-		// the timezone the field shows the date in, as MUI picks it
-		timezone:
-			otherProps.timezone ||
-			(draft.value
-				? adapter.getTimezone(draft.value)
-				: otherProps.referenceDate
-					? adapter.getTimezone(otherProps.referenceDate)
-					: "default"),
+		timezone: fieldTimezone.timezone,
 	});
 	const { withFieldBlur, withMobileDialogMark } = useFieldBlur();
 
@@ -309,15 +308,17 @@ const LocalizedDateTimePicker = (
 		PickerValidDate | null | undefined
 	>(() => otherProps.defaultValue);
 	const { onChange: draftOnChange } = draft;
+	const { follow: followTimezone } = fieldTimezone;
 	const handleChange = useCallback(
 		(
 			value: PickerValidDate | null,
 			context: PickerChangeHandlerContext<DateTimeValidationError>,
 		) => {
 			if (!isControlled) setUncontrolledValue(value);
+			followTimezone(value);
 			draftOnChange(value, context);
 		},
-		[isControlled, draftOnChange],
+		[isControlled, followTimezone, draftOnChange],
 	);
 	const openPickerName = useDateTimeOpenPickerName(
 		isControlled ? draft.value : uncontrolledValue,

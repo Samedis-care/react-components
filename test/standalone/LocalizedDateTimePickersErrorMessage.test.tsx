@@ -981,3 +981,202 @@ describe("limits as the field writes them", () => {
 		expect(helperText()).toBe(`Enter a date and time on or before ${shown}`);
 	});
 });
+
+describe("limits in the timezone the field shows", () => {
+	const ALL_PICKERS = [
+		...PICKERS,
+		["LocalizedDateTimePicker", LocalizedDateTimePicker],
+	] as const;
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	/** Types digits into the field's section at `index`, as MUI's field reads them */
+	const typeInto = (index: number, text: string) => {
+		focus(screen.getAllByRole("spinbutton")[index]);
+		for (const char of text) {
+			act(() => {
+				const section = screen.getAllByRole("spinbutton")[index];
+				section.textContent = char;
+				fireEvent.input(section);
+			});
+		}
+	};
+
+	it.each(ALL_PICKERS)(
+		'[ISSUE-3474-ITEM-36] writes the date limit of a %s with timezone="UTC" as the UTC day it accepts',
+		(_name, Picker) => {
+			// east of UTC: local midnight of Aug 1 is 22:00 UTC on Jul 31
+			vi.stubEnv("TZ", "Europe/Berlin");
+			const minDate = moment("2026-08-01");
+			const { rerender } = render(
+				<Wrap>
+					<Picker
+						label="Valid from"
+						timezone="UTC"
+						value={moment("2026-07-30T12:00")}
+						minDate={minDate}
+						onChange={vi.fn()}
+					/>
+				</Wrap>,
+			);
+			expect(helperText()).toBe("Enter a date on or after 07/31/2026");
+
+			// the day it names is the first one the picker accepts
+			rerender(
+				<Wrap>
+					<Picker
+						label="Valid from"
+						timezone="UTC"
+						value={moment("2026-07-31T12:00")}
+						minDate={minDate}
+						onChange={vi.fn()}
+					/>
+				</Wrap>,
+			);
+			expect(group()).not.toHaveAttribute("aria-invalid", "true");
+			expect(helperText()).toBeNull();
+		},
+	);
+
+	it.each(ALL_PICKERS)(
+		"[ISSUE-3474-ITEM-36] writes the date limit of a %s in the timezone of the date it is given",
+		(_name, Picker) => {
+			// west of UTC: midnight UTC of Aug 1 is 20:00 on Jul 31 here
+			vi.stubEnv("TZ", "America/New_York");
+			const minDate = moment.utc("2026-08-01");
+			const { rerender } = render(
+				<Wrap>
+					<Picker
+						label="Valid from"
+						value={moment("2026-07-30T12:00")}
+						minDate={minDate}
+						onChange={vi.fn()}
+					/>
+				</Wrap>,
+			);
+			expect(helperText()).toBe("Enter a date on or after 07/31/2026");
+
+			rerender(
+				<Wrap>
+					<Picker
+						label="Valid from"
+						value={moment("2026-07-31T12:00")}
+						minDate={minDate}
+						onChange={vi.fn()}
+					/>
+				</Wrap>,
+			);
+			expect(group()).not.toHaveAttribute("aria-invalid", "true");
+			expect(helperText()).toBeNull();
+		},
+	);
+
+	it.each(ALL_PICKERS)(
+		"[ISSUE-3474-ITEM-36] follows a timezone set on a %s after mount",
+		(_name, Picker) => {
+			vi.stubEnv("TZ", "Europe/Berlin");
+			const minDate = moment("2026-08-01");
+			const { rerender } = render(
+				<Wrap>
+					<Picker
+						label="Valid from"
+						value={moment("2026-07-30T12:00")}
+						minDate={minDate}
+						onChange={vi.fn()}
+					/>
+				</Wrap>,
+			);
+			expect(helperText()).toBe("Enter a date on or after 08/01/2026");
+
+			// still rejected, now as the UTC day Jul 30
+			rerender(
+				<Wrap>
+					<Picker
+						label="Valid from"
+						timezone="UTC"
+						value={moment("2026-07-30T12:00")}
+						minDate={minDate}
+						onChange={vi.fn()}
+					/>
+				</Wrap>,
+			);
+			expect(helperText()).toBe("Enter a date on or after 07/31/2026");
+		},
+	);
+
+	it.each(ALL_PICKERS)(
+		"[ISSUE-3474-ITEM-36] writes the date limit of an uncontrolled %s in the timezone of its defaultValue",
+		(_name, Picker) => {
+			vi.stubEnv("TZ", "Europe/Berlin");
+			render(
+				<Wrap>
+					<Picker
+						label="Valid from"
+						// shown in UTC, as a "show in UTC" switch does
+						defaultValue={moment.utc("2026-07-30T12:00")}
+						minDate={moment("2026-08-01")}
+					/>
+				</Wrap>,
+			);
+			expect(helperText()).toBe("Enter a date on or after 07/31/2026");
+		},
+	);
+
+	it.each(PICKERS)(
+		"[ISSUE-3474-ITEM-36] writes the date limit of an empty uncontrolled %s in the timezone of the date typed into it",
+		(_name, Picker) => {
+			vi.stubEnv("TZ", "America/New_York");
+			render(
+				<Wrap>
+					<Picker label="Valid from" minDate={moment.utc("2026-08-01")} />
+					<button type="button">outside</button>
+				</Wrap>,
+			);
+			typeInto(0, "07");
+			typeInto(1, "30");
+			typeInto(2, "2026");
+			focus(outside());
+			expect(helperText()).toBe("Enter a date on or after 07/31/2026");
+		},
+	);
+
+	it("[ISSUE-3474-ITEM-36] writes the limits of an uncontrolled LocalizedDateTimePicker in the timezone of the date and time typed into it", () => {
+		vi.stubEnv("TZ", "America/New_York");
+		render(
+			<Wrap>
+				<LocalizedDateTimePicker
+					label="Starts"
+					minDate={moment.utc("2026-08-01")}
+				/>
+				<button type="button">outside</button>
+			</Wrap>,
+		);
+		typeInto(0, "07");
+		typeInto(1, "30");
+		typeInto(2, "2026");
+		typeInto(3, "10");
+		typeInto(4, "00");
+		typeInto(5, "A");
+		focus(outside());
+		expect(helperText()).toBe("Enter a date on or after 07/31/2026");
+	});
+
+	it("[ISSUE-3474-ITEM-36] writes the minDateTime of an uncontrolled LocalizedDateTimePicker in the timezone of its defaultValue", () => {
+		vi.stubEnv("TZ", "Europe/Berlin");
+		render(
+			<Wrap>
+				<LocalizedDateTimePicker
+					label="Starts"
+					defaultValue={moment.utc("2026-08-01T07:00")}
+					// 08:00 UTC
+					minDateTime={moment("2026-08-01T10:00")}
+				/>
+			</Wrap>,
+		);
+		expect(helperText()).toBe(
+			"Enter a date and time on or after 08/01/2026 08:00 AM",
+		);
+	});
+});
