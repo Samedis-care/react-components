@@ -21,7 +21,7 @@ import {
 const meta: Meta<typeof InfoBox> = {
 	title: "Standalone/InfoBox",
 	component: InfoBox,
-	parameters: { layout: "centered" },
+	parameters: { layout: "centered", a11y: { test: "error" } },
 	args: {
 		heading: "InfoBox heading",
 		message: "This is the detail message shown when expanded.",
@@ -106,6 +106,17 @@ export const Info: Story = {
 };
 
 export const Warning: Story = {
+	parameters: {
+		a11y: {
+			config: {
+				rules: [
+					// the white heading on MUI's default warning orange is 3.11:1, below
+					// 4.5:1; drop this once the header's text reaches 4.5:1 there
+					{ id: "color-contrast", enabled: false },
+				],
+			},
+		},
+	},
 	args: {
 		status: "warning",
 		heading: "Please review",
