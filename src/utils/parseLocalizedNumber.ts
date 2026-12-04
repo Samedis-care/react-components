@@ -11,7 +11,8 @@ import delocalizeNumber from "./delocalizeNumber";
  * ("($5.00)") is not read back as its number.
  * @returns The number; null for an empty text: blank, or only the symbols of the format ("€" for
  * a currency, "%" for a percentage); NaN for a text that is no number: without a digit ("abc",
- * ".", "-"), or with . and , that don't fit the locale's format ("1.234.5" in de)
+ * ".", "-"), with a letter that is no part of the format's symbols ("kr. 5" or "EUR 5" where the
+ * format writes "€", "5a3"), or with . and , that don't fit the locale's format ("1.234.5" in de)
  */
 const parseLocalizedNumber = (
 	value: string,

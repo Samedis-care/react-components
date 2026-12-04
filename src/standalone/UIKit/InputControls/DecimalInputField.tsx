@@ -34,7 +34,10 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * read with the same options, so the field reads its own text back: with
 	 * `{ style: "percent" }` the value 0.75 shows as "75%", and a typed "80%"
 	 * or "80" is 0.8; the symbols of a currency, unit or percent format may be
-	 * typed or left out. Takes no `notation`, `compactDisplay` or
+	 * typed or left out, a unit's or currency's name in any of its forms
+	 * ("1 kilogram", "5 kilograms"). Other letters make the text no number
+	 * (see `onChange`): a unit shown beside the input, not in `format`, can't
+	 * be typed. Takes no `notation`, `compactDisplay` or
 	 * `currencySign`: their text ("1.2K", "($5.00)") does not read back as the
 	 * number.
 	 * @default undefined (at most 3 fraction digits, grouped)
@@ -53,10 +56,11 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * keeps the typed number, and `onBlur` is not called.
 	 * Typing alone, and a blur, Enter or unmount without an edit, never call it.
 	 * Not called when the text does not parse (a separator without a digit,
-	 * such as `"."`): the field keeps the text and the previous value, and
-	 * shows a message in place of `helperText` until a valid edit or a new
-	 * `value`. An unmount drops such text, and the parent keeps the previous
-	 * value.
+	 * such as `"."`, or letters that are no part of `format`'s symbols, such as
+	 * `"5a3"` or `"5 kg"` without a unit format): the field keeps the text and
+	 * the previous value, and shows a message in place of `helperText` until a
+	 * valid edit or a new `value`. An unmount drops such text, and the parent
+	 * keeps the previous value.
 	 * @param evt The blur event, or the keydown event of Enter, although typed
 	 * as a change event; on unmount the last change event of the edit.
 	 * `evt.target` is the input, so `evt.target.name` is its `name`

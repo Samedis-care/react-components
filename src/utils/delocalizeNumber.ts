@@ -36,19 +36,15 @@ const getGroupSizes = (
  * the locale's groups: "1.234.567" and "1.234,5" in de, "12,34,567" in en-IN. They don't in
  * "1.234.5" or "7.5." (de), "1,234.5" (de, the group separator after the decimal separator),
  * "1,234,5" (de, the decimal separator twice) or "1.234,5" (fr, which groups with a space).
- * A . or , without a digit next to it belongs to a symbol ("Cg.") and doesn't count.
- * @param value The value
+ * Every . and , counts, also one without a digit next to it: "1.234 . 5" doesn't fit in de.
+ * @param value The value, without the format's own symbols (see removeFormatSymbols)
  * @param options The number formatting options used to format the number
  */
 const fitsLocaleFormat = (
 	value: string,
 	options?: Intl.NumberFormatOptions,
 ): boolean => {
-	const isDigit = (index: number) => /\d/.test(value.charAt(index));
-	const marks = Array.from(
-		value.matchAll(/[.,]/g),
-		(match) => match.index,
-	).filter((index) => isDigit(index - 1) || isDigit(index + 1));
+	const marks = Array.from(value.matchAll(/[.,]/g), (match) => match.index);
 	if (marks.length < 2) return true;
 	const decimal = getNumberSeparator("decimal", options);
 	const group = getNumberSeparator("group", options);
@@ -104,24 +100,47 @@ const FORMAT_SYMBOL_PARTS: Intl.NumberFormatPartTypes[] = [
 ];
 
 /**
- * Removes the symbols the format writes around a number from a value: "€", "%", "kr", "Cg." and
- * the blanks between them and the number. A . or , in a symbol is no separator: "Cg. 1,234.50"
- * (XCG in en) becomes "1,234.50", whose only . is the decimal separator.
+ * Numbers whose formatted texts show every form of the format's symbols. The name of a unit or
+ * currency takes the form of the number's plural category, which can depend on the last digits
+ * and on the fraction digits shown: "1 kilogram" and "5 kilograms" in en; "1 час", "2 часа",
+ * "5 часов" and "1,5 часа" in ru; "1,01 američki dolar", "0,02 američka dolara" and
+ * "1,00 američkih dolara" in hr. These cover the categories of every locale in the locale data
+ * of components-care (supported-locales.json), also with up to 3 fraction digits shown.
+ */
+const SYMBOL_FORM_SAMPLES = [
+	0, 1, 2, 3, 5, 6, 7, 11, 21, 22, 25, 101, 102, 1000000, 0.1, 0.2, 0.4, 0.01,
+	0.02, 0.04, 0.001, 0.002, 0.004,
+];
+
+/**
+ * Removes the symbols the format writes around a number from a value: "€", "%", "kr", "CHF",
+ * "Cg.", a unit or currency name in each of its forms ("kilogram", "kilograms"), and the blanks
+ * between them and the number. A . or , in a symbol is no separator: "Cg. 1,234.50" (XCG in en)
+ * becomes "1,234.50", whose only . is the decimal separator.
  * @param value The value
  * @param options The number formatting options used to format the number
  */
 const removeFormatSymbols = (
 	value: string,
 	options?: Intl.NumberFormatOptions,
-): string =>
-	Intl.NumberFormat(getCurrentLocale(ccI18n), options)
-		.formatToParts(1)
-		.filter((part) => FORMAT_SYMBOL_PARTS.includes(part.type))
-		.map((part) => part.value)
-		// a symbol that contains another one goes first: "US dollars" (currencyDisplay "name")
-		// contains the blank the format writes before it
-		.sort((a, b) => b.length - a.length)
-		.reduce((rest, symbol) => rest.split(symbol).join(""), value);
+): string => {
+	const format = Intl.NumberFormat(getCurrentLocale(ccI18n), options);
+	const symbols = new Set(
+		SYMBOL_FORM_SAMPLES.flatMap((sample) =>
+			format
+				.formatToParts(sample)
+				.filter((part) => FORMAT_SYMBOL_PARTS.includes(part.type))
+				.map((part) => part.value),
+		),
+	);
+	return (
+		Array.from(symbols)
+			// a symbol that contains another one goes first: "kilograms" contains "kilogram", and
+			// "US dollars" (currencyDisplay "name") the blank the format writes before it
+			.sort((a, b) => b.length - a.length)
+			.reduce((rest, symbol) => rest.split(symbol).join(""), value)
+	);
+};
 
 /**
  * Removes group separators from the given value and replaces the decimal separator with a dot for
@@ -130,6 +149,8 @@ const removeFormatSymbols = (
  * value is empty, and "NaN" if it is no number:
  * - text without a digit that is not empty ("abc", ".", "-"); blanks and the format's own symbols,
  *   which is what is left when the user deletes the digits of a formatted number, count as empty
+ * - text with a letter that is no part of the format's own symbols: a symbol the format doesn't
+ *   write ("kr. 5", or "EUR 5" where the format writes "€5.00"), or a typo ("5a3")
  * - a value whose . and , don't fit the locale's format (see fitsLocaleFormat), so that a typo
  *   such as "1.234.5" in de is not read as another number.
  *
@@ -146,6 +167,7 @@ const delocalizeNumber = (
 	if (value.trim() === "") return "";
 	const number = removeFormatSymbols(value, options);
 	if (!/[0-9]/.test(number)) return number.trim() === "" ? "" : "NaN";
+	if (/\p{L}/u.test(number)) return "NaN";
 	if (!fitsLocaleFormat(number, options)) return "NaN";
 	const decimal = getDecimalSeparator(number, options);
 	const unsigned = number

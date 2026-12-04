@@ -86,10 +86,12 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	 * Typing does not call it, emptying the field and the touch Clear button
 	 * included, and neither does a blur, Enter or unmount without an edit.
 	 * `onBlur`, if given, runs first on a blur. Not called when the text is no
-	 * number (`"abc"`, `"-"`, `"."`): the field keeps the previous amount and
-	 * shows a message in place of `helperText` until a valid edit or a new
-	 * `value`, `currency` or language. An unmount drops such text, and the
-	 * parent keeps the previous amount.
+	 * number (`"abc"`, `"-"`, `"."`), or has letters other than the currency
+	 * the field shows (`"5a3"`, `"kr. 5"`, or `"EUR 5"` where it shows
+	 * "€5.00"; the code it shows, as in "CHF 5.00", may be typed): the field
+	 * keeps the previous amount and shows a message in place of `helperText`
+	 * until a valid edit or a new `value`, `currency` or language. An unmount
+	 * drops such text, and the parent keeps the previous amount.
 	 * @param evt The last change event of the edit, not the blur or keydown event
 	 * @param value The amount, or `null` for an empty field
 	 */

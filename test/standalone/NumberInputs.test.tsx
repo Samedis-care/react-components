@@ -140,6 +140,23 @@ const TEXT_WITHOUT_NUMBER: [string, string][] = [
 	["de", ".."],
 ];
 
+/**
+ * text with letters that the field doesn't write: the symbol of another
+ * currency, also with a dot, a code where the field shows "€", or a unit
+ */
+const TEXT_WITH_FOREIGN_SYMBOL: [string, string][] = [
+	["en", "kr. 5"],
+	["en", "EUR 5"],
+	["de", "5 kg"],
+	["de", "Fr. 7,5"],
+];
+
+/** text with letters between the digits */
+const TEXT_WITH_LETTERS_BETWEEN_DIGITS: [string, string][] = [
+	["en", "5a3"],
+	["de", "5 kr 3"],
+];
+
 describe("IntegerInputField", () => {
 	it("[ISSUE-3484-ITEM-8] does not join the digits on both sides of a decimal separator", () => {
 		const onValue: ValueSpy = vi.fn();
@@ -758,6 +775,41 @@ describe("CurrencyInput", () => {
 			expect(field("Amount")).toHaveValue(fmt("en", -1234.5, XCG));
 		});
 
+		it.each([
+			["en", "CHF"],
+			["de", "CHF"],
+			["en", "XYZ"],
+			["en", "XCG"],
+			["de", "EUR"],
+			// a malformed currency, shown where the language puts a code
+			["en", "EURO"],
+		])(
+			"[ISSUE-3484-ITEM-36] reads back an edit of the amount it shows in %s with %s, letters included",
+			async (lng, currency) => {
+				await setLanguage(lng);
+				const onValue: ValueSpy = vi.fn();
+				render(
+					<Controlled initial={5} onValue={onValue}>
+						{(value, onChange) => (
+							<CurrencyInput
+								label="Amount"
+								currency={currency}
+								disableErrorReporting
+								value={value}
+								onChange={onChange}
+							/>
+						)}
+					</Controlled>,
+				);
+				const edited = field("Amount").value.replace("5", "6");
+				fireEvent.change(field("Amount"), { target: { value: edited } });
+				fireEvent.blur(field("Amount"));
+				expect(reported(onValue)).toEqual([6]);
+				expect(field("Amount")).toHaveValue(edited);
+				expect(field("Amount")).toHaveAttribute("aria-invalid", "false");
+			},
+		);
+
 		it("[ISSUE-3484-ITEM-12] renders without throwing while the currency is empty", () => {
 			vi.spyOn(console, "error").mockImplementation(noop);
 			expect(() =>
@@ -1360,6 +1412,42 @@ describe("CurrencyInput", () => {
 				expect(field("Amount")).toHaveAttribute("aria-invalid", "false");
 			},
 		);
+
+		/** types text into a CurrencyInput holding 3, and expects it flagged */
+		const expectAmountKept = async (lng: string, text: string) => {
+			await setLanguage(lng);
+			const onValue: ValueSpy = vi.fn();
+			render(
+				<Controlled initial={3} onValue={onValue}>
+					{(value, onChange) => (
+						<CurrencyInput
+							label="Amount"
+							currency="EUR"
+							value={value}
+							onChange={onChange}
+						/>
+					)}
+				</Controlled>,
+			);
+			fireEvent.change(field("Amount"), { target: { value: text } });
+			fireEvent.blur(field("Amount"));
+			expect(reported(onValue)).toEqual([]);
+			expect(field("Amount")).toHaveValue(text);
+			expect(field("Amount")).toHaveAttribute("aria-invalid", "true");
+			expect(field("Amount")).toHaveAccessibleDescription(
+				invalidMessage(lng, fmt(lng, 1234.56, EUR)),
+			);
+		};
+
+		it.each(TEXT_WITH_FOREIGN_SYMBOL)(
+			"[ISSUE-3484-ITEM-36] keeps the amount and says why for %s text %j with a symbol it doesn't show",
+			expectAmountKept,
+		);
+
+		it.each(TEXT_WITH_LETTERS_BETWEEN_DIGITS)(
+			"[ISSUE-3484-ITEM-38] keeps the amount and says why for %s text %j with letters between the digits",
+			expectAmountKept,
+		);
 	});
 });
 
@@ -1870,6 +1958,45 @@ describe("DecimalInputField", () => {
 			tabThrough(input);
 			expect(reported(onValue).filter((value) => value !== 1234.5)).toEqual([]);
 		});
+
+		it.each(["en", "ru"])(
+			"[ISSUE-3484-ITEM-36] reads back the name of its format's unit in %s in each of its forms",
+			async (lng) => {
+				await setLanguage(lng);
+				const HOURS: Intl.NumberFormatOptions = {
+					style: "unit",
+					unit: "hour",
+					unitDisplay: "long",
+				};
+				const onValue: ValueSpy = vi.fn();
+				render(
+					<Controlled initial={1} onValue={onValue}>
+						{(value, onChange) => (
+							<DecimalInputField
+								label="Hours"
+								format={HOURS}
+								value={value}
+								onChange={onChange}
+							/>
+						)}
+					</Controlled>,
+				);
+				// "1 hour": the form of 1, also after another number
+				const one = fmt(lng, 1, HOURS);
+				expect(field("Hours")).toHaveValue(one);
+				fireEvent.change(field("Hours"), {
+					target: { value: one.replace("1", "2") },
+				});
+				fireEvent.blur(field("Hours"));
+				// "5 hours", "5 часов"
+				fireEvent.change(field("Hours"), {
+					target: { value: fmt(lng, 5, HOURS) },
+				});
+				fireEvent.blur(field("Hours"));
+				expect(reported(onValue)).toEqual([2, 5]);
+				expect(field("Hours")).toHaveAttribute("aria-invalid", "false");
+			},
+		);
 	});
 	describe("text that does not parse", () => {
 		it("[ISSUE-3484-ITEM-7] neither reports NaN nor shows it for a lone separator", () => {
@@ -2089,6 +2216,41 @@ describe("DecimalInputField", () => {
 					invalidMessage(lng, fmt(lng, 1234.56)),
 				);
 			},
+		);
+
+		/** types text into a DecimalInputField holding 3, and expects it flagged */
+		const expectValueKept = async (lng: string, text: string) => {
+			await setLanguage(lng);
+			const onValue: ValueSpy = vi.fn();
+			render(
+				<Controlled initial={3} onValue={onValue}>
+					{(value, onChange) => (
+						<DecimalInputField
+							label="Hours"
+							value={value}
+							onChange={onChange}
+						/>
+					)}
+				</Controlled>,
+			);
+			fireEvent.change(field("Hours"), { target: { value: text } });
+			fireEvent.blur(field("Hours"));
+			expect(reported(onValue)).toEqual([]);
+			expect(field("Hours")).toHaveValue(text);
+			expect(field("Hours")).toHaveAttribute("aria-invalid", "true");
+			expect(field("Hours")).toHaveAccessibleDescription(
+				invalidMessage(lng, fmt(lng, 1234.56)),
+			);
+		};
+
+		it.each(TEXT_WITH_FOREIGN_SYMBOL)(
+			"[ISSUE-3484-ITEM-36] keeps the value and says why for %s text %j with a symbol its format doesn't write",
+			expectValueKept,
+		);
+
+		it.each(TEXT_WITH_LETTERS_BETWEEN_DIGITS)(
+			"[ISSUE-3484-ITEM-38] keeps the value and says why for %s text %j with letters between the digits",
+			expectValueKept,
 		);
 	});
 });
