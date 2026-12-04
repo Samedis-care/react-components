@@ -71,7 +71,9 @@ const makeFloorModel = (params: { buildingId: string | null }) =>
 
 Required for any app that passes an `initialRecord` key set to `undefined`: `undefined`
 replaces the model's default and counts as a change when the default is something else.
-Leave the key out instead (`...(clientId && { tenant_id: clientId })`).
+Leave the key out instead (`...(clientId && { tenant_id: clientId })`). Since 2026-12-04 the
+form skips such keys itself, see
+[A key of initialRecord set to undefined keeps the model's default](2026-12-04-initial-record-undefined-is-no-preset.md).
 
 Required for any app with a nested create form (`nestedFormName`, `id={null}`) that passes
 `initialRecord` and must not be created untouched (a row the user adds and may leave empty):

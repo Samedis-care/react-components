@@ -31,6 +31,7 @@ import {
 } from "../../utils/dotUtils";
 import deepAssign from "../../utils/deepAssign";
 import deepClone from "../../utils/deepClone";
+import withoutUndefined from "../../utils/internal/withoutUndefined";
 import isObjectEmpty from "../../utils/isObjectEmpty";
 import { Grid, styled, Typography } from "@mui/material";
 import { getVisibility } from "../../backend-integration/Model/Visibility";
@@ -226,6 +227,12 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 	/**
 	 * Values a new record starts with, over the model's defaults (e.g. a record created from a
 	 * template or a copy, or a link to the record it is created for)
+	 * @remarks A model data record: field values as the form's values hold them, a field in dot
+	 *          notation (`address.city`) in a nested object. As in JSON, a key set to undefined
+	 *          is no value: at the top level or nested, it is no preset, so the field starts at
+	 *          the model's default and is no change. `{ tenant_id: tenantId ?? undefined }`
+	 *          presets tenant_id only when there is a tenant id. To empty a field whose default
+	 *          is something else, set its empty value (e.g. null or "").
 	 * @remarks Only applied if ID is null
 	 * @remarks Read when the record loads, later changes are ignored
 	 * @remarks The fields it sets are changes to the new record: the form's dirty baseline
@@ -1576,14 +1583,17 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 	// record. initialRecord is a change to the new record, not a part of its baseline, so the
 	// fields it sets to other values than the model's defaults make the form dirty.
 	// initialRecord is applied when the server data loads, not when it changes: the form
-	// data was seeded from it then
+	// data was seeded from it then. Its keys set to undefined are no preset: those fields keep
+	// the model's defaults
 	const initialRecordRef = useRef(initialRecord);
 	initialRecordRef.current = initialRecord;
 	const seedValues = useCallback(
 		(data: Record<string, unknown>): Record<string, unknown> =>
 			deepAssign(
 				deepClone(data),
-				data.id || !initialRecordRef.current ? {} : initialRecordRef.current,
+				data.id || !initialRecordRef.current
+					? {}
+					: withoutUndefined(initialRecordRef.current),
 			),
 		[],
 	);

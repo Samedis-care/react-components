@@ -505,6 +505,13 @@ the model's defaults instead: build the model with it and return it from the fie
 `getDefaultValue`. `initialRecord` is read when the record loads; later changes to it are
 ignored.
 
+`initialRecord` is a model data record, with the values the form holds (a field in dot
+notation in a nested object). As in JSON, a key set to `undefined` is no value: such a field,
+at the top level or nested, is not pre-filled. It starts at the model's default and is no
+change, so `{ tenant_id: tenantId ?? undefined }` pre-fills `tenant_id` only when there is a
+tenant id. To empty a field whose default is something else, set its empty value (`null`,
+`""`).
+
 ### Starting in a field
 
 `FormField` takes `autoFocus` to put the cursor in the field a form should start in:
