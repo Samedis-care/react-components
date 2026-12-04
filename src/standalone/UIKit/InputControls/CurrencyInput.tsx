@@ -92,7 +92,12 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	 * keeps the previous amount and shows a message in place of `helperText`
 	 * until a valid edit or a new `value`, `currency` or language. An unmount
 	 * drops such text, and the parent keeps the previous amount.
-	 * @param evt The last change event of the edit, not the blur or keydown event
+	 * IntegerInputField and DecimalInputField report at the same moments.
+	 *
+	 * Without `onChange` the field is read-only: its input has `readonly`,
+	 * takes no typing and shows no touch Clear button.
+	 * @param evt The last change event of the edit, not the blur or keydown
+	 * event; `evt.target` is the input, so `evt.target.name` is its `name`
 	 * @param value The amount, or `null` for an empty field
 	 */
 	onChange?: (
@@ -276,6 +281,11 @@ const CurrencyInput = (
 	const [lastChangeEvent, setLastChangeEvent] = useState<React.ChangeEvent<
 		HTMLTextAreaElement | HTMLInputElement
 	> | null>(null);
+	// the loss of onChange makes the field read-only: it drops the typed text and its error
+	if (!onChange && (lastChangeEvent !== null || parseError)) {
+		setLastChangeEvent(null);
+		setParseError(false);
+	}
 
 	// on change handling
 	const handleChange = useCallback(
@@ -332,12 +342,17 @@ const CurrencyInput = (
 						})
 					: muiProps.helperText
 			}
-			slotProps={addSlotAttributes(slotProps, "htmlInput", {
-				inputMode: "decimal",
-				// on the input, where it wins over a type passed as a prop or in
-				// slotProps.htmlInput: the formatted text is no value of a number input
-				type: "text",
-			})}
+			slotProps={addSlotAttributes(
+				addSlotAttributes(slotProps, "htmlInput", {
+					inputMode: "decimal",
+					// on the input, where it wins over a type passed as a prop or in
+					// slotProps.htmlInput: the formatted text is no value of a number input
+					type: "text",
+				}),
+				"input",
+				// without onChange nothing takes an edit
+				{ readOnly: onChange ? undefined : true },
+			)}
 			inputMode={"decimal"}
 			// a single-line text box, also for props spread from a wider type
 			multiline={false}

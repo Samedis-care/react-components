@@ -60,10 +60,13 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * `"5a3"` or `"5 kg"` without a unit format): the field keeps the text and
 	 * the previous value, and shows a message in place of `helperText` until a
 	 * valid edit or a new `value`. An unmount drops such text, and the parent
-	 * keeps the previous value.
-	 * @param evt The blur event, or the keydown event of Enter, although typed
-	 * as a change event; on unmount the last change event of the edit.
-	 * `evt.target` is the input, so `evt.target.name` is its `name`
+	 * keeps the previous value. IntegerInputField and CurrencyInput report at
+	 * the same moments.
+	 *
+	 * Without `onChange` the field is read-only: its input has `readonly`,
+	 * takes no typing and shows no touch Clear button.
+	 * @param evt The last change event of the edit, not the blur or keydown
+	 * event; `evt.target` is the input, so `evt.target.name` is its `name`
 	 * @param value The number; `null` for an empty field, or one with nothing
 	 * but the symbols of `format` (such as `"%"`)
 	 */
@@ -109,61 +112,56 @@ const DecimalInputField = (
 		setDraft(null);
 		setParseError(false);
 	}
+	// so does the loss of onChange, which makes the field read-only
+	if (!onChange && (draft !== null || parseError)) {
+		setDraft(null);
+		setParseError(false);
+	}
 	const text =
 		draft ?? (value !== null ? value.toLocaleString(locale, format) : "");
-	// the change event of the last keystroke, which an unmount commits the edit with
+	// the change event of the last keystroke, which the edit is committed with
 	const lastChangeRef = useRef<React.ChangeEvent<
 		HTMLTextAreaElement | HTMLInputElement
 	> | null>(null);
 
 	// commits an edit: on the blur after it, on Enter, as Enter in a form's input submits
 	// the form without a blur, and on unmount, which fires no blur
-	const commit = useCallback(
-		(
-			event: React.SyntheticEvent & {
-				target: HTMLTextAreaElement | HTMLInputElement;
-			},
-		) => {
-			if (draft === null || !onChange) return;
-			const parsed = parseLocalizedNumber(draft, format);
-			if (parsed !== null && Number.isNaN(parsed)) {
-				// keeps the text, and with it the previous value, until a valid edit
-				setParseError(true);
-				return;
-			}
-			setParseError(false);
-			// shows the value the parent keeps from here on, even when it does not change
-			setDraft(null);
-			onChange(
-				event as React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>,
-				parsed,
-			);
-		},
-		[draft, format, onChange],
-	);
+	const commit = useCallback(() => {
+		const event = lastChangeRef.current;
+		if (draft === null || !onChange || !event) return;
+		const parsed = parseLocalizedNumber(draft, format);
+		if (parsed !== null && Number.isNaN(parsed)) {
+			// keeps the text, and with it the previous value, until a valid edit
+			setParseError(true);
+			return;
+		}
+		setParseError(false);
+		// shows the value the parent keeps from here on, even when it does not change
+		setDraft(null);
+		onChange(event, parsed);
+	}, [draft, format, onChange]);
 
 	const handleBlur = useCallback(
 		(event: React.FocusEvent<HTMLTextAreaElement | HTMLInputElement>) => {
 			if (onBlur) onBlur(event);
-			commit(event);
+			commit();
 		},
 		[commit, onBlur],
 	);
 
 	const handleKeyDown = useCommitOnEnter(commit, onKeyDown);
 
-	const commitOnUnmount = useCallback(() => {
-		if (lastChangeRef.current) commit(lastChangeRef.current);
-	}, [commit]);
-	useCommitOnUnmount(commitOnUnmount);
+	useCommitOnUnmount(commit);
 
 	// on change handling
 	const handleChange = useCallback(
 		(event: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+			// read-only without onChange
+			if (!onChange) return;
 			lastChangeRef.current = event;
 			setDraft(event.target.value);
 		},
-		[],
+		[onChange],
 	);
 
 	return (
@@ -182,12 +180,17 @@ const DecimalInputField = (
 						})
 					: muiProps.helperText
 			}
-			slotProps={addSlotAttributes(muiProps.slotProps, "htmlInput", {
-				inputMode: "decimal",
-				// on the input, where it wins over a type passed as a prop or in
-				// slotProps.htmlInput: the formatted text is no value of a number input
-				type: "text",
-			})}
+			slotProps={addSlotAttributes(
+				addSlotAttributes(muiProps.slotProps, "htmlInput", {
+					inputMode: "decimal",
+					// on the input, where it wins over a type passed as a prop or in
+					// slotProps.htmlInput: the formatted text is no value of a number input
+					type: "text",
+				}),
+				"input",
+				// without onChange nothing takes an edit
+				{ readOnly: onChange ? undefined : true },
+			)}
 			inputMode={"decimal"}
 			// a single-line text box, also for props spread from a wider type
 			multiline={false}

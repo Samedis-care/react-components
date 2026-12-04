@@ -169,6 +169,7 @@ describe("IntegerInputField", () => {
 		);
 		// pasted
 		fireEvent.change(field("Count"), { target: { value: "1.5" } });
+		fireEvent.blur(field("Count"));
 		expect(reported(onValue)).not.toContain(15);
 	});
 
@@ -187,15 +188,13 @@ describe("IntegerInputField", () => {
 		const onValue: ValueSpy = vi.fn();
 		renderCount(null, onValue);
 		await user.type(field("Count"), "1.5");
-		expect(reported(onValue)).toEqual([1, 1, 1]);
 		// the typed text stays, so the 5 lands after the separator
 		expect(field("Count")).toHaveValue("1.5");
 		await user.type(field("Count"), "0");
-		expect(reported(onValue).at(-1)).toBe(1);
 		expect(field("Count")).toHaveValue("1.50");
 		tabThrough(field("Count"));
 		expect(field("Count")).toHaveValue("1");
-		expect(reported(onValue).at(-1)).toBe(1);
+		expect(reported(onValue)).toEqual([1]);
 	});
 
 	it.each([
@@ -214,6 +213,7 @@ describe("IntegerInputField", () => {
 			const onValue: ValueSpy = vi.fn();
 			renderCount(null, onValue);
 			fireEvent.change(field("Count"), { target: { value: text } });
+			fireEvent.blur(field("Count"));
 			expect(reported(onValue)).toEqual([expected]);
 		},
 	);
@@ -224,6 +224,7 @@ describe("IntegerInputField", () => {
 		renderCount(7.5, onValue);
 		expect(field("Count")).toHaveValue("7.5");
 		await user.type(field("Count"), "1");
+		tabThrough(field("Count"));
 		expect(reported(onValue)).toEqual([7]);
 	});
 
@@ -243,6 +244,7 @@ describe("IntegerInputField", () => {
 			</Controlled>,
 		);
 		fireEvent.change(field("Count"), { target: { value: "15.5" } });
+		fireEvent.blur(field("Count"));
 		expect(reported(onValue)).toEqual([10]);
 		expect(field("Count")).toHaveValue("10");
 	});
@@ -265,6 +267,7 @@ describe("IntegerInputField", () => {
 		);
 		expect(field("Count")).toHaveValue("-5");
 		fireEvent.change(field("Count"), { target: { value: "-56" } });
+		fireEvent.blur(field("Count"));
 		// -56, or the minus refused visibly: never the flipped number
 		expect(reported(onValue)).not.toContain(56);
 	});
@@ -275,12 +278,12 @@ describe("IntegerInputField", () => {
 		renderCount(null, onValue);
 		await user.type(field("Count"), "-");
 		expect(field("Count")).toHaveValue("-");
-		expect(reported(onValue)).toEqual([null]);
 		await user.type(field("Count"), "1234");
-		expect(reported(onValue)).toEqual([null, -1, -12, -123, -1234]);
 		expect(field("Count")).toHaveValue("-1,234");
 		await user.type(field("Count"), ".5");
-		expect(reported(onValue).at(-1)).toBe(-1234);
+		expect(field("Count")).toHaveValue("-1,234.5");
+		tabThrough(field("Count"));
+		expect(reported(onValue)).toEqual([-1234]);
 	});
 
 	it("[ISSUE-3484-ITEM-3] drops a lone minus on blur, and reads -0 as 0", async () => {
@@ -290,13 +293,17 @@ describe("IntegerInputField", () => {
 		await user.type(field("Count"), "-");
 		tabThrough(field("Count"));
 		expect(field("Count")).toHaveValue("");
+		expect(reported(onValue)).toEqual([null]);
 		await user.type(field("Count"), "-0");
-		expect(reported(onValue).at(-1)).toBe(0);
-		expect(Object.is(reported(onValue).at(-1), -0)).toBe(false);
 		expect(field("Count")).toHaveValue("-0");
 		await user.type(field("Count"), "7");
-		expect(reported(onValue).at(-1)).toBe(-7);
 		expect(field("Count")).toHaveValue("-7");
+		await user.clear(field("Count"));
+		await user.type(field("Count"), "-0");
+		tabThrough(field("Count"));
+		expect(reported(onValue).at(-1)).toBe(0);
+		expect(Object.is(reported(onValue).at(-1), -0)).toBe(false);
+		expect(field("Count")).toHaveValue("0");
 	});
 
 	it.each([
@@ -311,6 +318,7 @@ describe("IntegerInputField", () => {
 			const onValue: ValueSpy = vi.fn();
 			renderCount(null, onValue);
 			fireEvent.change(field("Count"), { target: { value: text } });
+			fireEvent.blur(field("Count"));
 			expect(reported(onValue)).toEqual([expected]);
 		},
 	);
@@ -343,14 +351,15 @@ describe("IntegerInputField", () => {
 			const onValue: ValueSpy = vi.fn();
 			renderCount(null, onValue);
 			await user.type(field("Count"), "1234567890123456");
-			expect(reported(onValue).at(-1)).toBe(1234567890123456);
+			expect(field("Count")).toHaveValue("1,234,567,890,123,456");
 			expect(field("Count")).toHaveAttribute("aria-invalid", "false");
 			await user.type(field("Count"), "7");
-			// not reported: the parent keeps the last number that fits
-			expect(reported(onValue)).toHaveLength(16);
 			expect(field("Count")).toHaveValue("1,234,567,890,123,4567");
 			expect(field("Count")).toHaveAttribute("aria-invalid", "true");
 			expect(field("Count")).toHaveAccessibleDescription(outOfRange());
+			// not reported: the parent keeps the value it has
+			tabThrough(field("Count"));
+			expect(reported(onValue)).toEqual([]);
 		});
 
 		it("[ISSUE-3484-ITEM-14] flags a digit typed after a large value instead of reading its exponent", async () => {
@@ -398,10 +407,11 @@ describe("IntegerInputField", () => {
 			expect(field("Count")).toHaveAttribute("aria-invalid", "true");
 			expect(field("Count")).toHaveAccessibleDescription(outOfRange());
 			await user.type(field("Count"), "{Backspace}");
-			expect(reported(onValue)).toEqual([1234567890123456]);
 			expect(field("Count")).toHaveValue("1,234,567,890,123,456");
 			expect(field("Count")).toHaveAttribute("aria-invalid", "false");
 			expect(field("Count")).toHaveAccessibleDescription("Pieces");
+			tabThrough(field("Count"));
+			expect(reported(onValue)).toEqual([1234567890123456]);
 		});
 
 		it("[ISSUE-3484-ITEM-14] a new value replaces the flagged text", () => {
@@ -436,6 +446,7 @@ describe("IntegerInputField", () => {
 			const onValue: ValueSpy = vi.fn();
 			renderCount(null, onValue);
 			fireEvent.change(field("Count"), { target: { value: text } });
+			fireEvent.blur(field("Count"));
 			expect(reported(onValue)).toEqual(
 				expected === undefined ? [] : [expected],
 			);
@@ -2392,6 +2403,197 @@ describe("all three number inputs", () => {
 				expect(input).toHaveValue(field("Plain").value);
 			},
 		);
+	});
+
+	describe("one commit model", () => {
+		describe.each(INPUTS)("%s", (_name, make) => {
+			/** a field holding 1, whose value is kept in state as a form does */
+			const renderQty = (onValue: ValueSpy) =>
+				render(
+					<Controlled initial={1} onValue={onValue}>
+						{(value, onChange) =>
+							make({ label: "Qty", name: "qty", value, onChange })
+						}
+					</Controlled>,
+				);
+
+			it("[ISSUE-3484-ITEM-25] reports nothing while the user types, and the typed number once when the user leaves the field", async () => {
+				const user = userEvent.setup();
+				const onValue: ValueSpy = vi.fn();
+				renderQty(onValue);
+				await user.clear(field("Qty"));
+				await user.type(field("Qty"), "75");
+				expect(reported(onValue)).toEqual([]);
+				await user.tab();
+				expect(reported(onValue)).toEqual([75]);
+				// leaving it again without an edit reports nothing
+				await user.click(field("Qty"));
+				await user.tab();
+				expect(reported(onValue)).toEqual([75]);
+			});
+
+			it("[ISSUE-3484-ITEM-25] reports the typed number once on Enter, and nothing on the blur after it", async () => {
+				const user = userEvent.setup();
+				const onValue: ValueSpy = vi.fn();
+				renderQty(onValue);
+				await user.clear(field("Qty"));
+				await user.type(field("Qty"), "75");
+				expect(reported(onValue)).toEqual([]);
+				await user.keyboard("{Enter}");
+				expect(reported(onValue)).toEqual([75]);
+				await user.tab();
+				expect(reported(onValue)).toEqual([75]);
+			});
+
+			it("[ISSUE-3484-ITEM-25] passes the last change event of the edit, whose target is the input, on a blur and on Enter", () => {
+				const onChange = vi.fn<NumberChange>();
+				render(make({ label: "Qty", name: "qty", value: 1, onChange }));
+				const input = field("Qty");
+				fireEvent.focus(input);
+				fireEvent.change(input, { target: { value: "75" } });
+				fireEvent.blur(input);
+				fireEvent.focus(input);
+				fireEvent.change(input, { target: { value: "8" } });
+				fireEvent.keyDown(input, { key: "Enter" });
+				const lastChange: unknown = expect.objectContaining({
+					type: "change",
+					target: input,
+				});
+				expect(onChange.mock.calls).toEqual([
+					[lastChange, 75],
+					[lastChange, 8],
+				]);
+			});
+
+			it("[ISSUE-3484-ITEM-25] the touch Clear empties the field as an edit, which the blur after it reports as null once", () => {
+				env.touch = true;
+				const onValue: ValueSpy = vi.fn();
+				renderQty(onValue);
+				fireEvent.focus(field("Qty"));
+				fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+				expect(field("Qty")).toHaveValue("");
+				expect(reported(onValue)).toEqual([]);
+				fireEvent.blur(field("Qty"));
+				expect(reported(onValue)).toEqual([null]);
+				expect(field("Qty")).toHaveValue("");
+			});
+
+			it("[ISSUE-3484-ITEM-25] is read-only without onChange: typing changes nothing, and there is no Clear button", async () => {
+				env.touch = true;
+				const user = userEvent.setup();
+				render(make({ label: "Qty", value: 5 }));
+				const input = field("Qty");
+				const shown = input.value;
+				expect(input).toHaveAttribute("readonly");
+				expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+				await user.type(input, "7");
+				expect(input).toHaveValue(shown);
+				// a change that reaches the input anyway
+				fireEvent.change(input, { target: { value: "8" } });
+				fireEvent.blur(input);
+				expect(input).toHaveValue(shown);
+			});
+
+			it("[ISSUE-3484-ITEM-25] shows the value again and turns read-only when onChange is removed during an edit", () => {
+				const onChange = vi.fn<NumberChange>();
+				const { rerender } = render(make({ label: "Qty", value: 5, onChange }));
+				const input = field("Qty");
+				const shown = input.value;
+				fireEvent.focus(input);
+				fireEvent.change(input, { target: { value: "75" } });
+				rerender(make({ label: "Qty", value: 5 }));
+				expect(input).toHaveValue(shown);
+				expect(input).toHaveAttribute("readonly");
+				// the typed text does not come back with onChange
+				rerender(make({ label: "Qty", value: 5, onChange }));
+				expect(input).toHaveValue(shown);
+				expect(input).not.toHaveAttribute("readonly");
+				fireEvent.blur(input);
+				expect(onChange).not.toHaveBeenCalled();
+			});
+		});
+
+		describe("IntegerInputField when it unmounts during an edit", () => {
+			const host = (shown: boolean, onValue: ValueSpy, onBlur: () => void) => (
+				<Controlled initial={1} onValue={onValue}>
+					{(value, onChange) =>
+						shown ? (
+							<IntegerInputField
+								label="Qty"
+								name="qty"
+								value={value}
+								onChange={onChange}
+								onBlur={onBlur}
+							/>
+						) : null
+					}
+				</Controlled>
+			);
+
+			it("[ISSUE-3484-ITEM-25] commits the edit once, without a blur, and the parent keeps it", () => {
+				const onValue: ValueSpy = vi.fn();
+				const onBlur = vi.fn();
+				const { rerender } = render(host(true, onValue, onBlur));
+				const input = field("Qty");
+				act(() => input.focus());
+				fireEvent.change(input, { target: { value: "75" } });
+				expect(reported(onValue)).toEqual([]);
+				rerender(host(false, onValue, onBlur));
+				// the event's target is the input, as the model renderers read its name
+				expect(onValue.mock.calls).toEqual([[75, "qty"]]);
+				expect(onBlur).not.toHaveBeenCalled();
+				rerender(host(true, onValue, onBlur));
+				expect(field("Qty")).toHaveValue("75");
+			});
+
+			it("[ISSUE-3484-ITEM-25] commits with the onChange of its last render, also in StrictMode", () => {
+				const first = vi.fn();
+				const last = vi.fn();
+				// StrictMode unmounts and mounts the field once more at mount, without an edit
+				const { rerender, unmount } = render(
+					<React.StrictMode>
+						<IntegerInputField label="Qty" value={1} onChange={first} />
+					</React.StrictMode>,
+				);
+				const input = field("Qty");
+				fireEvent.change(input, { target: { value: "75" } });
+				rerender(
+					<React.StrictMode>
+						<IntegerInputField label="Qty" value={1} onChange={last} />
+					</React.StrictMode>,
+				);
+				unmount();
+				expect(first).not.toHaveBeenCalled();
+				expect(last).toHaveBeenCalledTimes(1);
+				expect(last).toHaveBeenCalledWith(
+					expect.objectContaining({ target: input }),
+					75,
+				);
+			});
+
+			it("[ISSUE-3484-ITEM-25] commits nothing without an edit, after a committed edit, or with a number out of range", () => {
+				const onChange = vi.fn<NumberChange>();
+				render(
+					<IntegerInputField label="Qty" value={1} onChange={onChange} />,
+				).unmount();
+				// after the blur committed the edit
+				const committed = render(
+					<IntegerInputField label="Qty" value={1} onChange={onChange} />,
+				);
+				fireEvent.change(field("Qty"), { target: { value: "75" } });
+				fireEvent.blur(field("Qty"));
+				committed.unmount();
+				// a number out of range: the parent keeps the previous value, as on a blur
+				const outOfRange = render(
+					<IntegerInputField label="Qty" value={1} onChange={onChange} />,
+				);
+				fireEvent.change(field("Qty"), {
+					target: { value: "12345678901234567" },
+				});
+				outOfRange.unmount();
+				expect(onChange.mock.calls.map(([, value]) => value)).toEqual([75]);
+			});
+		});
 	});
 
 	it("[ISSUE-3484-ITEM-16] forward refs on React 18 too: the inputs are memo(forwardRef(...))", () => {

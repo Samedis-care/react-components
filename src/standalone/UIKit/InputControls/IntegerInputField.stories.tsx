@@ -7,7 +7,7 @@ import IntegerInputField from "./IntegerInputField";
 
 type Props = React.ComponentProps<typeof IntegerInputField>;
 
-/** Holds the value the way a form does, so every keystroke shows in the field */
+/** Holds the value the way a form does, so a committed edit shows in the field */
 const StatefulIntegerInputField = function StatefulIntegerInputField(
 	props: Props,
 ) {
@@ -27,9 +27,10 @@ const StatefulIntegerInputField = function StatefulIntegerInputField(
 
 /**
  * A whole number as a text field, grouped for the components-care language
- * unless `noFormat`. It is fully controlled: every keystroke reports the
- * digits of the text. The stories hold the value in state, as a form would;
- * `value` in the controls sets the starting number.
+ * unless `noFormat`. It reports the typed number once the user is done with
+ * an edit: on leaving the field, on Enter, or when it unmounts. Without
+ * `onChange` it is read-only. The stories hold the value in state, as a form
+ * would; `value` in the controls sets the starting number.
  *
  * Apps usually render TextFieldWithHelp with `variant="standard"` (as their theme
  * default); the stories pass it.
@@ -56,7 +57,7 @@ const meta: Meta<typeof IntegerInputField> = {
 		},
 		onChange: {
 			description:
-				"(event, number) on every keystroke with the digits of the text; null when there are none",
+				"(event, number) once an edit is done (blur, Enter, unmount) with the digits of the text; null when there are none. Without it the field is read-only",
 		},
 	},
 	render: (args) => (
