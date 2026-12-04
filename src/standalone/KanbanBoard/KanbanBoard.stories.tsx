@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
 	alpha,
 	Avatar,
+	avatarClasses,
+	AvatarGroup,
 	Box,
 	Chip,
 	createTheme,
@@ -83,6 +85,57 @@ const StatusPill = ({ status }: { status: NonNullable<Project["status"]> }) => (
 	/>
 );
 
+/**
+ * The people of a card as overlapping avatars, as in the design: MUI's
+ * AvatarGroup, each avatar covering part of the one before it. An avatar that
+ * covers another must be opaque: its tint of the primary color is laid over
+ * the card's paper (a see-through tint would show the initials under it), and
+ * its ring has the paper's color. The group is decoration: the names follow
+ * it as visually hidden text.
+ * @param props.people The people
+ * @returns The avatars
+ */
+const People = ({ people }: { people: NonNullable<Project["people"]> }) => (
+	<AvatarGroup
+		component={"span"}
+		aria-hidden
+		sx={(theme) => {
+			const tint = alpha(theme.palette.primary.main, 0.15);
+			return {
+				[`& .${avatarClasses.root}`]: {
+					width: 24,
+					height: 24,
+					fontSize: 11,
+					color:
+						theme.palette.mode === "dark"
+							? theme.palette.primary.light
+							: theme.palette.primary.dark,
+					backgroundColor: theme.palette.background.paper,
+					backgroundImage: `linear-gradient(${tint}, ${tint})`,
+					borderColor: theme.palette.background.paper,
+				},
+			};
+		}}
+	>
+		{people.map((person) => (
+			<Avatar key={person.initials} component={"span"}>
+				{person.initials}
+			</Avatar>
+		))}
+	</AvatarGroup>
+);
+
+/**
+ * The opacity of a computed color
+ * @param color The color, as getComputedStyle gives it: rgb() or rgba()
+ * @returns Its alpha, 1 for rgb()
+ */
+const alphaOf = (color: string) => {
+	const parts = /^rgba?\(([^)]*)\)$/.exec(color)?.[1].split(",");
+	if (!parts) throw new Error(`not an rgb() color: ${color}`);
+	return parts.length === 4 ? Number(parts[3]) : 1;
+};
+
 /** a span shown as a block: inside the card's button, which takes phrasing content */
 const BLOCK = { display: "block" };
 
@@ -106,26 +159,7 @@ const renderProject = (project: Project) => (
 				direction={"row"}
 				sx={{ alignItems: "center", justifyContent: "space-between", mt: 1 }}
 			>
-				{project.people && (
-					<Stack component={"span"} direction={"row"} spacing={0.5}>
-						{project.people.map((person) => (
-							<Avatar
-								key={person.initials}
-								component={"span"}
-								aria-hidden
-								sx={(theme) => ({
-									width: 24,
-									height: 24,
-									fontSize: 11,
-									bgcolor: alpha(theme.palette.primary.main, 0.15),
-									color: "primary.dark",
-								})}
-							>
-								{person.initials}
-							</Avatar>
-						))}
-					</Stack>
-				)}
+				{project.people && <People people={project.people} />}
 				{project.people && (
 					<Box component={"span"} sx={visuallyHidden}>
 						{`(${project.people.map((person) => person.name).join(", ")})`}
@@ -295,6 +329,19 @@ export const ProjectBoard: Story = {
 		await expect(card).toHaveAccessibleName(
 			"Intensive care 2 84 captured · 36 ready · 12 in processing (Anna Ivanova, Mark Olsen) 3 uploads pending",
 		);
+		// the people overlap, as in the design, and each avatar is opaque, so
+		// the initials of the one it covers don't show through it
+		const avatars = [
+			...card.querySelectorAll<HTMLElement>(`.${avatarClasses.root}`),
+		];
+		await expect(avatars).toHaveLength(2);
+		const [left, right] = avatars
+			.map((avatar) => avatar.getBoundingClientRect())
+			.sort((a, b) => a.left - b.left);
+		await expect(left.right).toBeGreaterThan(right.left);
+		for (const avatar of avatars) {
+			await expect(alphaOf(getComputedStyle(avatar).backgroundColor)).toBe(1);
+		}
 		await userEvent.click(card);
 		await expect(args.onCardClick).toHaveBeenCalledWith(
 			PROJECT_COLUMNS[1].cards[0],
