@@ -165,7 +165,14 @@ export interface FormDialogDispatch {
 	 * `titleAction` prop.
 	 */
 	setTitleAction: (action: React.ReactNode) => void;
-	setOpenInNewLink: Dispatch<SetStateAction<null | (() => void)>>;
+	/**
+	 * Shows the "Open in new tab" button in the dialog's title row, which calls this link,
+	 * without arguments, when it is activated; null for none, then the dialog's `openInNewLink`
+	 * prop applies. It wins over that prop. The link is stored, not called: pass the function
+	 * itself, e.g. `setOpenInNewLink(openRecord)`, and set null in the cleanup of the effect
+	 * that set it.
+	 */
+	setOpenInNewLink: (link: (() => void) | null) => void;
 	blockClosing: () => void;
 	unblockClosing: () => void;
 	/**
@@ -416,7 +423,14 @@ const FormDialog = (inProps: FormDialogProps) => {
 	const blockClosingCounter = useRef(0);
 	const [title, setTitle] = useState<React.ReactNode>(null);
 	const [titleAction, setTitleAction] = useState<React.ReactNode>(null);
-	const [openInNewLink, setOpenInNewLink] = useState<null | (() => void)>(null);
+	const [openInNewLink, setOpenInNewLinkState] = useState<null | (() => void)>(
+		null,
+	);
+	// through an updater: useState would call a function passed to it as one
+	const setOpenInNewLink = useCallback(
+		(link: (() => void) | null) => setOpenInNewLinkState(() => link),
+		[],
+	);
 	const [titlePriorityMode, setTitlePriorityMode] =
 		useState<FormDialogTitlePriorityMode>("prop");
 	const { t } = useCCTranslations();
@@ -474,7 +488,7 @@ const FormDialog = (inProps: FormDialogProps) => {
 			setTitlePriorityMode,
 			close,
 		}),
-		[blockClosing, unblockClosing, close],
+		[blockClosing, unblockClosing, setOpenInNewLink, close],
 	);
 
 	const dialogTitle =

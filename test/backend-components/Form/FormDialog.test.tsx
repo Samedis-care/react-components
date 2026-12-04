@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import React, { useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import {
 	act,
@@ -367,6 +367,56 @@ describe("FullFormDialog", () => {
 		);
 	});
 
+	it("[ISSUE-3503-ITEM-12] setOpenInNewLink(fn) keeps fn as the link instead of calling it", () => {
+		const link = vi.fn();
+		const SetLink = () => {
+			const dispatch = useContext(FormDialogDispatchContext)!;
+			useEffect(() => {
+				dispatch.setOpenInNewLink(link);
+			}, [dispatch]);
+			return null;
+		};
+		render(
+			<Framework>
+				<FormDialog dialogTitle={"Edit person"}>
+					<SetLink />
+				</FormDialog>
+			</Framework>,
+		);
+		expect(link, "setOpenInNewLink called the link").not.toHaveBeenCalled();
+		expect(
+			document.querySelector('[class*="CcFormDialog-openInNewIcon"]'),
+			"no open-in-new action is shown",
+		).not.toBeNull();
+	});
+
+	it("[ISSUE-3503-ITEM-12] setting a link keeps the dispatch the same object", () => {
+		const seen: unknown[] = [];
+		const link = () => {};
+		const SetLink = () => {
+			const dispatch = useContext(FormDialogDispatchContext)!;
+			seen.push(dispatch);
+			useEffect(() => {
+				dispatch.setOpenInNewLink(link);
+			}, [dispatch]);
+			return null;
+		};
+		const Dialog = (props: { title: string }) => (
+			<Framework>
+				<FormDialog dialogTitle={props.title}>
+					<SetLink />
+				</FormDialog>
+			</Framework>
+		);
+		const { rerender } = render(<Dialog title={"Edit person"} />);
+		expect(
+			screen.getByRole("button", { name: "Open in new tab" }),
+		).toBeInTheDocument();
+		rerender(<Dialog title={"Edit person again"} />);
+		expect(seen.length, "the content did not render again").toBeGreaterThan(1);
+		expect(new Set(seen).size, "the dispatch changed").toBe(1);
+	});
+
 	it("[ISSUE-3503-ITEM-18] the open-in-new action is a named button", () => {
 		const link = vi.fn();
 		render(
@@ -436,7 +486,7 @@ describe("FullFormDialog", () => {
 		const SetLink = () => {
 			const dispatch = React.useContext(FormDialogDispatchContext)!;
 			React.useEffect(() => {
-				dispatch.setOpenInNewLink(() => fromDispatch);
+				dispatch.setOpenInNewLink(fromDispatch);
 			}, [dispatch]);
 			return null;
 		};
@@ -912,7 +962,7 @@ describe("[FOLLOWUP-DIALOG-TITLE-ACTION] controls the content sets in the title 
 			const dispatch = React.useContext(FormDialogDispatchContext)!;
 			React.useEffect(() => {
 				if (!props.link) return;
-				dispatch.setOpenInNewLink(() => () => {});
+				dispatch.setOpenInNewLink(() => {});
 				return () => dispatch.setOpenInNewLink(null);
 			}, [dispatch, props.link]);
 			return null;

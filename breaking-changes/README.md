@@ -22,6 +22,7 @@ One file per change, so this never grows into a single unreadable log.
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |
 | 2026-12-04 | [A key of initialRecord set to undefined keeps the model's default](2026-12-04-initial-record-undefined-is-no-preset.md) | behavior |
+| 2026-12-04 | [FullFormDialog's setOpenInNewLink stores the link it is given](2026-12-04-form-dialog-set-open-in-new-link-stores-the-link.md) | type, behavior |
 | 2026-12-02 | [A signature field's read-only view and grid cells scale the signature to fit](2026-12-02-signature-view-fits-its-box.md) | behavior |
 | 2026-12-02 | [Notifications: the default row's message and origin are in a `<div>`, not a `<p>`](2026-12-02-notifications-default-row-text-in-div.md) | behavior |
 | 2026-12-02 | [DecimalInputField and CurrencyInput commit an edit when they unmount](2026-12-02-number-inputs-commit-on-unmount.md) | behavior |
