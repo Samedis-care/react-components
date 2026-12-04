@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { InputAdornment, ThemeProvider, createTheme } from "@mui/material";
+import { computeAccessibleName } from "dom-accessibility-api";
 import ColorInput from "../../src/standalone/UIKit/InputControls/ColorInput";
 
 /**
@@ -566,5 +567,176 @@ describe("ColorInput", () => {
 				expect(onBlur).not.toHaveBeenCalled();
 			},
 		);
+
+		it("[ISSUE-3485-ITEM-14] makes the picker's color areas sliders a keyboard can reach", () => {
+			wrap(<Host />);
+			clickField();
+			const sliders = screen.queryAllByRole("slider");
+			// hue, and saturation/brightness, at the least
+			expect(sliders.length).toBeGreaterThanOrEqual(2);
+			for (const slider of sliders) {
+				expect(slider.tabIndex).toBe(0);
+				expect(computeAccessibleName(slider)).not.toBe("");
+			}
+		});
+
+		it("[ISSUE-3485-ITEM-14] gives the picker's sliders their names and values, in the order of the picker", () => {
+			// #336699: hue 210, saturation 67 %, brightness 60 %
+			wrap(<Host />);
+			clickField();
+			const area = screen.getByRole("slider", {
+				name: "Saturation and brightness",
+			});
+			expect(area).toHaveAttribute("aria-valuemin", "0");
+			expect(area).toHaveAttribute("aria-valuemax", "100");
+			expect(area).toHaveAttribute("aria-valuenow", "67");
+			expect(area).toHaveAttribute(
+				"aria-valuetext",
+				"Saturation 67%, brightness 60%",
+			);
+			const hue = screen.getByRole("slider", { name: "Hue" });
+			expect(hue).toHaveAttribute("aria-valuemin", "0");
+			expect(hue).toHaveAttribute("aria-valuemax", "359");
+			expect(hue).toHaveAttribute("aria-valuenow", "210");
+			const opacity = screen.getByRole("slider", { name: "Opacity" });
+			expect(opacity).toHaveAttribute("aria-valuemin", "0");
+			expect(opacity).toHaveAttribute("aria-valuemax", "100");
+			expect(opacity).toHaveAttribute("aria-valuenow", "100");
+			expect(opacity).toHaveAttribute("aria-valuetext", "100%");
+			expect(screen.getAllByRole("slider")).toEqual([area, hue, opacity]);
+		});
+
+		it("[ISSUE-3485-ITEM-14] moves the saturation with Left, Right, Home and End and the brightness with Up, Down and the page keys, and reports the color", () => {
+			const onChange = vi.fn();
+			wrap(<Host onChange={onChange} />);
+			clickField();
+			const area = screen.getByRole("slider", {
+				name: "Saturation and brightness",
+			});
+			const press = (key: string, shiftKey = false) =>
+				fireEvent.keyDown(area, { key, shiftKey });
+			const steps: [string, boolean, string, string][] = [
+				["ArrowRight", false, "Saturation 68%, brightness 60%", "#316599"],
+				["ArrowUp", false, "Saturation 68%, brightness 61%", "#32679c"],
+				["ArrowLeft", true, "Saturation 58%, brightness 61%", "#416e9c"],
+				["PageDown", false, "Saturation 58%, brightness 51%", "#375c82"],
+				["Home", false, "Saturation 0%, brightness 51%", "#828282"],
+				["End", false, "Saturation 100%, brightness 51%", "#004182"],
+			];
+			for (const [key, shiftKey, text, reported] of steps) {
+				// handled: no scrolling of the page
+				expect(press(key, shiftKey), key).toBe(false);
+				expect(area, key).toHaveAttribute("aria-valuetext", text);
+				expect(onChange, key).toHaveBeenLastCalledWith(reported);
+				expect(field(), key).toHaveValue(reported);
+			}
+			expect(area).toHaveAttribute("aria-valuenow", "100");
+			// at the end already: nothing to report
+			press("ArrowRight");
+			expect(onChange).toHaveBeenCalledTimes(steps.length);
+		});
+
+		it("[ISSUE-3485-ITEM-14] moves the hue by a degree per arrow key, ten with Shift, and to its ends with Home and End", () => {
+			const onChange = vi.fn();
+			wrap(<Host onChange={onChange} />);
+			clickField();
+			const hue = screen.getByRole("slider", { name: "Hue" });
+			const steps: [string, boolean, string, string][] = [
+				["ArrowRight", false, "211", "#336499"],
+				["ArrowDown", true, "201", "#337599"],
+				["End", false, "359", "#993335"],
+				["Home", false, "0", "#993333"],
+			];
+			for (const [key, shiftKey, now, reported] of steps) {
+				expect(fireEvent.keyDown(hue, { key, shiftKey }), key).toBe(false);
+				expect(hue, key).toHaveAttribute("aria-valuenow", now);
+				expect(onChange, key).toHaveBeenLastCalledWith(reported);
+			}
+			fireEvent.keyDown(hue, { key: "ArrowLeft" });
+			fireEvent.keyDown(hue, { key: "PageDown" });
+			expect(hue).toHaveAttribute("aria-valuenow", "0");
+			expect(onChange).toHaveBeenCalledTimes(steps.length);
+		});
+
+		it("[ISSUE-3485-ITEM-14] moves the opacity by a percent per arrow key, and reports it as the alpha", () => {
+			const onChange = vi.fn();
+			wrap(<Host onChange={onChange} />);
+			clickField();
+			const opacity = screen.getByRole("slider", { name: "Opacity" });
+			const steps: [string, string, string][] = [
+				["ArrowLeft", "99%", "#336699fc"],
+				["PageDown", "89%", "#336699e3"],
+				["Home", "0%", "#33669900"],
+				["End", "100%", "#336699"],
+			];
+			for (const [key, text, reported] of steps) {
+				fireEvent.keyDown(opacity, { key });
+				expect(opacity, key).toHaveAttribute("aria-valuetext", text);
+				expect(onChange, key).toHaveBeenLastCalledWith(reported);
+			}
+		});
+
+		it("[ISSUE-3485-ITEM-14] leaves keys with Ctrl, Alt or Meta, and other keys, to the page", () => {
+			const onChange = vi.fn();
+			wrap(<Host onChange={onChange} />);
+			clickField();
+			for (const slider of screen.getAllByRole("slider")) {
+				for (const modifier of ["ctrlKey", "altKey", "metaKey"])
+					expect(
+						fireEvent.keyDown(slider, { key: "ArrowLeft", [modifier]: true }),
+					).toBe(true);
+				expect(fireEvent.keyDown(slider, { key: "a" })).toBe(true);
+			}
+			expect(onChange).not.toHaveBeenCalled();
+		});
+
+		it("[ISSUE-3485-ITEM-14] moves the hue of a dark color one degree per key, although its report stays the same", () => {
+			// a degree of hue moves this color by a fraction of a channel
+			const onChange = vi.fn();
+			wrap(<Host initial="#201e1e" onChange={onChange} />);
+			clickField();
+			const hue = screen.getByRole("slider", { name: "Hue" });
+			for (let press = 1; press <= 3; press++) {
+				fireEvent.keyDown(hue, { key: "ArrowRight" });
+				expect(hue).toHaveAttribute("aria-valuenow", String(press));
+			}
+			expect(onChange.mock.calls).toEqual([
+				["#201e1e"],
+				["#201e1e"],
+				["#201e1e"],
+			]);
+		});
+
+		it("[ISSUE-3485-ITEM-14] offers no opacity slider with disableAlpha", () => {
+			wrap(<Host disableAlpha />);
+			clickField();
+			expect(
+				screen.getAllByRole("slider").map((slider) => slider.ariaLabel),
+			).toEqual(["Saturation and brightness", "Hue"]);
+		});
+
+		it("[ISSUE-3485-ITEM-14] switches the picker's fields between hex, rgb and hsl with a named button, whose icon is hidden", () => {
+			wrap(<Host />);
+			clickField();
+			const toggle = screen.getByRole("button", {
+				name: "Change color format",
+			});
+			expect(toggle.tagName).toBe("BUTTON");
+			expect(toggle.querySelector("svg")).toHaveAttribute(
+				"aria-hidden",
+				"true",
+			);
+			const shown = () =>
+				pickerFields()
+					.filter(isDisplayed)
+					.map((input) => input.value);
+			expect(shown()).toEqual(["#336699"]);
+			fireEvent.click(toggle);
+			expect(shown()).toEqual(["51", "102", "153", "1"]);
+			fireEvent.click(toggle);
+			expect(shown()).toEqual(["210", "50%", "40%", "1"]);
+			fireEvent.click(toggle);
+			expect(shown()).toEqual(["#336699"]);
+		});
 	});
 });

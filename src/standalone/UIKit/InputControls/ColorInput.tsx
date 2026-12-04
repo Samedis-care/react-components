@@ -9,7 +9,7 @@ import React, {
 import TextFieldWithHelp, {
 	TextFieldWithHelpProps,
 } from "../TextFieldWithHelp";
-import { ChromePicker, ColorResult, RGBColor } from "react-color";
+import { ColorResult, HSLColor, RGBColor } from "react-color";
 import {
 	IconButton,
 	InputAdornment,
@@ -28,6 +28,7 @@ import { useRefComposer } from "react-ref-composer";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import accessSlotProps from "../../../utils/internal/accessSlotProps";
 import focusRing from "../../../utils/internal/focusRing";
+import ColorInputPicker from "./ColorInputPicker";
 
 export type ColorInputProps = TextFieldWithHelpProps &
 	Omit<
@@ -146,6 +147,14 @@ const toPickerColor = (value: string): string | RGBColor => {
 	};
 };
 
+/** A color the picker reported, and the color it picked for it */
+interface PickedColor {
+	/** What the picker reported: `#rrggbb` or `#rrggbbaa` */
+	reported: string;
+	/** The picked color, finer than the report's whole channels */
+	color: HSLColor;
+}
+
 /** On the picker's popover while the keyboard opened it */
 const KEYBOARD_OPENED_CLASS = "CcColorInput-keyboardOpened";
 
@@ -165,7 +174,15 @@ const ColorInput = (props: ColorInputProps) => {
 	// null and undefined behave like "": the input stays controlled, and the
 	// picker gets a string (react-color throws on null)
 	const value = props.value ?? "";
-	const pickerColor = useMemo(() => toPickerColor(value), [value]);
+	// while the value is the picker's last report, the picker shows the color
+	// it picked, not the report read back: the report rounds to whole
+	// channels, so a key that moves a dark or greyish color by less than one
+	// would not move the picker at all
+	const [picked, setPicked] = useState<PickedColor | null>(null);
+	const pickerColor = useMemo(
+		() => (picked?.reported === value ? picked.color : toPickerColor(value)),
+		[picked, value],
+	);
 	const [pickerAnchor, setPickerAnchor] = useState<HTMLElement | null>(null);
 	const pickerOpen = pickerAnchor != null;
 	// whether the picker was opened without a pointer, from the keyboard: such
@@ -234,9 +251,14 @@ const ColorInput = (props: ColorInputProps) => {
 		onChange(evt.target.value);
 	};
 
-	const handleColorPickerChange = (color: ColorResult) => {
-		onChange(toReportedColor(color));
-	};
+	const handleColorPickerChange = useCallback(
+		(color: ColorResult) => {
+			const reported = toReportedColor(color);
+			setPicked({ reported, color: color.hsl });
+			onChange(reported);
+		},
+		[onChange],
+	);
 
 	// the button's own click: the picker hangs below the field, as on a click into it
 	const handleOpenerClick = useCallback((evt: React.MouseEvent) => {
@@ -379,7 +401,7 @@ const ColorInput = (props: ColorInputProps) => {
 				onClose={closeColorPicker}
 				slotProps={pickerSlotProps}
 			>
-				<ChromePicker
+				<ColorInputPicker
 					color={pickerColor}
 					disableAlpha={disableAlpha}
 					onChange={handleColorPickerChange}
@@ -390,8 +412,8 @@ const ColorInput = (props: ColorInputProps) => {
 };
 
 /**
- * A text field for a color, with react-color's `ChromePicker` in a popover
- * below it. The palette button at the end of the field ("Choose color", in
+ * A text field for a color, with a color picker in a popover below it, which
+ * looks like react-color's `ChromePicker`. The palette button at the end of the field ("Choose color", in
  * the library's language) opens the picker, from the pointer or the keyboard,
  * and so does a click anywhere else in the field, except on its info button
  * (`openInfo`) and the touch Clear button; neither while `disabled`. The
@@ -401,6 +423,14 @@ const ColorInput = (props: ColorInputProps) => {
  * called once focus leaves the field, the open picker counting as part of it.
  * The picker reports `#rrggbb`, and `#rrggbbaa` for a color with an alpha;
  * `disableAlpha` hides its alpha controls.
+ *
+ * In the picker, the saturation and brightness area, the hue track and the
+ * opacity track are sliders named in the library's language, which Tab
+ * reaches. Arrow keys move a slider by 1 (percent, or degree of hue), with
+ * Shift by 10, Page Up and Page Down by 10, Home and End to its ends; in the
+ * area, Left, Right, Home and End move the saturation, Up, Down and the page
+ * keys the brightness. The button beside the picker's text fields ("Change
+ * color format") switches them between hex, RGB and HSL.
  *
  * A read-only field (`readOnly` in `slotProps.input` or `slotProps.htmlInput`)
  * opens no picker either, and its palette button is disabled, as in MUI's date

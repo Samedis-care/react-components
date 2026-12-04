@@ -2,7 +2,7 @@ import React, { useCallback, useId, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Dialog, DialogContent, DialogTitle } from "@mui/material";
 // eslint-disable-next-line import/no-unresolved
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import ColorInput from "./ColorInput";
 
 type Props = React.ComponentProps<typeof ColorInput>;
@@ -50,12 +50,14 @@ const ColorInputWithHelp = function ColorInputWithHelp(props: Props) {
 };
 
 /**
- * A color as a text field, with react-color's ChromePicker in a popover that
- * the "Choose color" button at the end of the field opens, from the keyboard
- * too, and so does a click anywhere else in the field except on its info and
- * Clear buttons (not while `disabled`). The
+ * A color as a text field, with a color picker (react-color's ChromePicker
+ * look) in a popover that the "Choose color" button at the end of the field
+ * opens, from the keyboard too, and so does a click anywhere else in the field
+ * except on its info and Clear buttons (not while `disabled`). The
  * open picker is a dialog named after the field; it takes focus, and shows a
- * focus ring when the keyboard opened it. Typed text is
+ * focus ring when the keyboard opened it. Its saturation area, hue track and
+ * opacity track are sliders the keyboard reaches and moves, and a named button
+ * switches its fields between hex, RGB and HSL. Typed text is
  * reported as typed, on every keystroke; the picker reports lowercase
  * `#rrggbb`, or `#rrggbbaa` for a color with an alpha below 1 (`disableAlpha`
  * hides the picker's alpha slider and field). ColorInput checks nothing (a
@@ -330,5 +332,76 @@ export const Issue3485Item10AlphaSliderKeepsAlpha: Story = {
 		const fields = Array.from(dialog.querySelectorAll("input"));
 		await expect(fields).toHaveLength(4);
 		await expect(Number(fields[3].value)).toBeCloseTo(alpha, 2);
+	},
+};
+
+export const Issue3485Item14PickerByKeyboard: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3485-ITEM-14: inside the picker, the saturation area, the hue track and the alpha track worked by pointer only, and the switch between the hex, rgb and hsl fields was an unnamed image the keyboard could not reach. Expected: the three are sliders that Tab reaches and the arrow keys (Shift for 10), Page Up/Down, Home and End move, named in the library's language and with their values; the switch is a named button. Here: Tab to the area, Right; Tab to the hue, End; Tab to the opacity, Shift+Left; Tab past the fields to the button, Enter.",
+			},
+		},
+		a11y: {
+			// the open picker's labels fail text contrast (ISSUE-3485-ITEM-16); every other rule runs
+			config: { rules: [{ id: "color-contrast", enabled: false }] },
+		},
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		const opener = canvas.getByRole("button", { name: "Choose color" });
+		opener.focus();
+		await userEvent.keyboard("{Enter}");
+		const dialog = await screen.findByRole("dialog", { name: "Color" });
+		await waitFor(() => expect(dialog).toHaveFocus());
+		const picker = within(dialog);
+
+		// the area: its ring is drawn inside its edges, over its colors
+		const area = picker.getByRole("slider", {
+			name: "Saturation and brightness",
+		});
+		await userEvent.tab();
+		await expect(area).toHaveFocus();
+		await expect(getComputedStyle(area, "::after").outlineStyle).toBe("solid");
+		await userEvent.keyboard("{ArrowRight}");
+		await expect(area).toHaveAttribute(
+			"aria-valuetext",
+			"Saturation 68%, brightness 60%",
+		);
+		await expect(args.onChange).toHaveBeenLastCalledWith("#316599");
+
+		const hue = picker.getByRole("slider", { name: "Hue" });
+		await userEvent.tab();
+		await expect(hue).toHaveFocus();
+		await expect(getComputedStyle(hue).outlineStyle).toBe("solid");
+		await userEvent.keyboard("{End}");
+		await expect(hue).toHaveAttribute("aria-valuenow", "359");
+
+		const opacity = picker.getByRole("slider", { name: "Opacity" });
+		await userEvent.tab();
+		await expect(opacity).toHaveFocus();
+		await expect(getComputedStyle(opacity).outlineStyle).toBe("solid");
+		await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+		await expect(opacity).toHaveAttribute("aria-valuetext", "90%");
+		await expect(
+			(args.onChange as ReturnType<typeof fn>).mock.lastCall?.[0],
+		).toMatch(/^#[0-9a-f]{6}e6$/);
+
+		// with an alpha, the fields show rgb; past them, the button shows hsl
+		const captions = () =>
+			Array.from(dialog.querySelectorAll("label"), (label) =>
+				label.textContent?.toLowerCase(),
+			);
+		await expect(captions()).toEqual(["r", "g", "b", "a"]);
+		for (let field = 0; field < 4; field++) await userEvent.tab();
+		await userEvent.tab();
+		const formats = picker.getByRole("button", { name: "Change color format" });
+		await expect(formats).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await expect(captions()).toEqual(["h", "s", "l", "a"]);
+		await expect(formats).toHaveFocus();
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(opener).toHaveFocus());
 	},
 };

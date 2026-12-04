@@ -35,7 +35,12 @@
 				"invalid": "Raqam kiriting, masalan {{EXAMPLE}}"
 			},
 			"color-input": {
-				"open-picker": "Rangni tanlang"
+				"change-format": "Rang formatini o'zgartirish",
+				"hue": "Rang tusi",
+				"opacity": "Noshaffoflik",
+				"open-picker": "Rangni tanlang",
+				"saturation-brightness": "To'yinganlik va yorqinlik",
+				"saturation-brightness-value": "To'yinganlik {{SATURATION}}, yorqinlik {{BRIGHTNESS}}"
 			}
 		},
 		"date-picker": {

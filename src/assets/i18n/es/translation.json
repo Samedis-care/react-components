@@ -35,7 +35,12 @@
 				"invalid": "Introduzca un número, por ejemplo {{EXAMPLE}}"
 			},
 			"color-input": {
-				"open-picker": "Elegir color"
+				"change-format": "Cambiar el formato de color",
+				"hue": "Tono",
+				"opacity": "Opacidad",
+				"open-picker": "Elegir color",
+				"saturation-brightness": "Saturación y brillo",
+				"saturation-brightness-value": "Saturación {{SATURATION}}, brillo {{BRIGHTNESS}}"
 			}
 		},
 		"date-picker": {

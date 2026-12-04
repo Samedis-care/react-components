@@ -35,7 +35,12 @@
 				"invalid": "Введите число, например {{EXAMPLE}}"
 			},
 			"color-input": {
-				"open-picker": "Выберите цвет"
+				"change-format": "Сменить формат цвета",
+				"hue": "Оттенок",
+				"opacity": "Непрозрачность",
+				"open-picker": "Выберите цвет",
+				"saturation-brightness": "Насыщенность и яркость",
+				"saturation-brightness-value": "Насыщенность {{SATURATION}}, яркость {{BRIGHTNESS}}"
 			}
 		},
 		"date-picker": {

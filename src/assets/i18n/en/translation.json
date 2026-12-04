@@ -35,7 +35,12 @@
 				"invalid": "Enter a number, such as {{EXAMPLE}}"
 			},
 			"color-input": {
-				"open-picker": "Choose color"
+				"change-format": "Change color format",
+				"hue": "Hue",
+				"opacity": "Opacity",
+				"open-picker": "Choose color",
+				"saturation-brightness": "Saturation and brightness",
+				"saturation-brightness-value": "Saturation {{SATURATION}}, brightness {{BRIGHTNESS}}"
 			}
 		},
 		"date-picker": {
