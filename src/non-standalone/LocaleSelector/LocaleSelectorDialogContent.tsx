@@ -77,6 +77,9 @@ const LocaleList = styled(Grid, {
 	name: "CcLocaleSelectorDialogContent",
 	slot: "localeList",
 })(({ theme }) => ({
+	// the containing block of the loader's wash: it covers the list while a picked
+	// language loads, and leaves the title, the close button and the search box free
+	position: "relative",
 	height: "calc(75vh - 128px)",
 	width: "100%",
 	// the dialog is full screen below sm: fill it
@@ -117,7 +120,10 @@ const SearchStatus = styled("div", {
  *   status region; 16px of padding at its sides and 8px below
  * - `localeList`: the area below the search box that holds the rows. It also
  *   draws the list's keyboard focus ring (`& [role="listbox"]:focus-visible`),
- *   shown while the list holds focus for a row that is scrolled out of view
+ *   shown while the list holds focus for a row that is scrolled out of view. It
+ *   is `position: relative`, the box that the loader (a FormLoaderOverlay) covers
+ *   while a picked language loads, so the loader leaves the search box and the
+ *   dialog's title and close button free
  * - `noLocalesMessage`: the message that replaces the rows when there are none:
  *   that no country or language matches the search, or, when `supportedLocales`
  *   leaves the list without a row, that no language is available
