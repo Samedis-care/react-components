@@ -86,4 +86,4 @@ silently renders in English — when you add a key, add it to **every** locale, 
 `en`. Edit the JSON directly; see [`src/assets/i18n/README.md`](src/assets/i18n/README.md)
 for the translation platform and for adding a new language.
 
-The library's i18next instance is exported as `ComponentsCareI18nInstance` from `src/i18n.ts`.
+The library's i18next instance is exported as `ComponentsCareI18n` (defined in `src/i18n.ts`).
