@@ -554,17 +554,27 @@ describe("CrudMultiSelect bugs", () => {
 
 describe("CrudMultiSelect: renders after the load", () => {
 	it("[TOOLING-CRUD-LOADSTATE-TIMER] a select whose selection loaded within 100ms commits nothing more once it has been in the page for 100ms", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "1" }]);
+		const onRender = vi.fn();
+		const page = (withSelect: boolean) => (
+			<Framework>
+				<React.Profiler id={"select"} onRender={onRender}>
+					{withSelect && selector(be)}
+				</React.Profiler>
+			</Framework>
+		);
+		// The Framework applies its language once it has imported moment's locale, which fake
+		// timers don't drive. That renders every translated text again, the select's too, and
+		// under load it comes at any time, also in the window counted below. It sets
+		// <html lang> then: wait for that, on real timers, before the select mounts.
+		document.documentElement.lang = "";
+		const { rerender } = render(page(false));
+		await waitFor(() => expect(document.documentElement.lang).not.toBe(""), {
+			timeout: 10000,
+		});
 		vi.useFakeTimers();
 		try {
-			const be = makeBackend([{ id: "j1", source_id: "1" }]);
-			const onRender = vi.fn();
-			render(
-				<Framework>
-					<React.Profiler id={"select"} onRender={onRender}>
-						{selector(be)}
-					</React.Profiler>
-				</Framework>,
-			);
+			rerender(page(true));
 			// the connector answers at once: the load, and the reload of the options it
 			// starts (searchDebounceTime 0), are done within 100ms of the mount
 			await act(() => vi.advanceTimersByTimeAsync(50));
