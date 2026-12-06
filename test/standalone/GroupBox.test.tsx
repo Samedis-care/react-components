@@ -1,7 +1,13 @@
 import React from "react";
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
-import { ThemeProvider, createTheme, hexToRgb, Theme } from "@mui/material";
+import {
+	ThemeProvider,
+	createTheme,
+	hexToRgb,
+	TextField,
+	Theme,
+} from "@mui/material";
 import GroupBox from "../../src/standalone/GroupBox";
 import { labelWithDirtyMarker } from "../../src/standalone/UIKit/MuiFieldState";
 import readableTextColor from "../../src/utils/internal/readableTextColor";
@@ -102,7 +108,7 @@ describe("GroupBox", () => {
 			});
 			const { container } = renderGroupBox(
 				<>
-					<GroupBox label="Normal" />
+					<GroupBox label="Normal" smallLabel={false} />
 					<GroupBox label="Small" smallLabel />
 				</>,
 				themed,
@@ -134,7 +140,7 @@ describe("GroupBox", () => {
 			});
 			const { container } = renderGroupBox(
 				<>
-					<GroupBox label="Normal" />
+					<GroupBox label="Normal" smallLabel={false} />
 					<GroupBox label="Small" smallLabel />
 				</>,
 				themed,
@@ -163,7 +169,7 @@ describe("GroupBox", () => {
 
 			rerender(
 				<ThemeProvider theme={theme}>
-					<GroupBox label="L" classes={classes} />
+					<GroupBox label="L" smallLabel={false} classes={classes} />
 				</ThemeProvider>,
 			);
 			expect(container.querySelector("legend")).toBe(legend);
@@ -205,7 +211,7 @@ describe("GroupBox", () => {
 			});
 			const { container } = renderGroupBox(
 				<>
-					<GroupBox label="Normal" />
+					<GroupBox label="Normal" smallLabel={false} />
 					<GroupBox label="Small" smallLabel />
 				</>,
 				themed,
@@ -217,7 +223,7 @@ describe("GroupBox", () => {
 			expect(getComputedStyle(small).outlineStyle).toBe("dotted");
 		});
 
-		it("[ISSUE-3462-ITEM-3] matches function variants on smallLabel and label, with smallLabel false when it is not set", () => {
+		it("[ISSUE-3462-ITEM-3] matches function variants on smallLabel and label, with smallLabel true when it is not set", () => {
 			const themed = createTheme({
 				components: {
 					CcGroupBox: {
@@ -240,8 +246,8 @@ describe("GroupBox", () => {
 			});
 			const { container } = renderGroupBox(
 				<>
-					<GroupBox label="Normal" />
-					<GroupBox label="Small" smallLabel />
+					<GroupBox label="Normal" smallLabel={false} />
+					<GroupBox label="Small" />
 					<GroupBox label={null} />
 				</>,
 				themed,
@@ -255,8 +261,8 @@ describe("GroupBox", () => {
 			expect(small.outlineStyle).toBe("dotted");
 			expect(small.borderTopStyle).toBe("solid");
 			expect(small.paddingTop).toBe("8px");
-			expect(untitled.outlineStyle).not.toBe("dotted");
-			expect(untitled.borderTopStyle).toBe("dashed");
+			expect(untitled.outlineStyle).toBe("dotted");
+			expect(untitled.borderTopStyle).toBe("solid");
 			expect(untitled.paddingTop).toBe("2px");
 		});
 
@@ -264,10 +270,10 @@ describe("GroupBox", () => {
 			const themed = createTheme({
 				components: {
 					CcGroupBox: {
-						defaultProps: { smallLabel: true },
+						defaultProps: { smallLabel: false },
 						variants: [
 							{
-								props: { smallLabel: true },
+								props: { smallLabel: false },
 								style: { outlineStyle: "dotted" },
 							},
 						],
@@ -283,7 +289,7 @@ describe("GroupBox", () => {
 
 			rerender(
 				<ThemeProvider theme={themed}>
-					<GroupBox label="L" smallLabel={false} />
+					<GroupBox label="L" smallLabel />
 				</ThemeProvider>,
 			);
 			expect(fieldsetOf(container)).toBe(fieldset);
@@ -306,7 +312,7 @@ describe("GroupBox", () => {
 			});
 			const { container } = renderGroupBox(
 				<>
-					<GroupBox label="Normal" />
+					<GroupBox label="Normal" smallLabel={false} />
 					<GroupBox label="Small" smallLabel />
 				</>,
 				themed,
@@ -878,7 +884,7 @@ describe("GroupBox", () => {
 				const [plain, files] = Array.from(
 					container.querySelectorAll("fieldset"),
 				);
-				expect(borderOf(plain)).toBe("rgb(211, 211, 211)");
+				expect(borderOf(plain)).toBe("rgba(0, 0, 0, 0.23)");
 				expect(legendColorOf(plain)).not.toBe(ERROR);
 				expect(plain).not.toHaveClass("Mui-error");
 				expect(borderOf(files)).toBe(ERROR);
@@ -943,7 +949,7 @@ describe("GroupBox", () => {
 				expect(borderOf(frame)).toBe(WARNING);
 				expect(frame).not.toHaveClass("Mui-error");
 				update({});
-				expect(borderOf(frame)).toBe("rgb(211, 211, 211)");
+				expect(borderOf(frame)).toBe("rgba(0, 0, 0, 0.23)");
 				expect(frame).not.toHaveClass("CcGroupBox-warning");
 			});
 
@@ -1028,6 +1034,131 @@ describe("GroupBox", () => {
 				for (const fieldset of [plain, error, warned]) {
 					expect(fieldset).not.toHaveAttribute("error");
 					expect(fieldset).not.toHaveAttribute("warning");
+				}
+			});
+		});
+
+		describe("[ISSUE-3462-ITEM-14] the look of an outlined field", () => {
+			const dark = createTheme({ palette: { mode: "dark" } });
+
+			/** an outlined MUI field with a value, so that its label is shrunk into its outline */
+			const outlinedFieldOf = (t: Theme) => {
+				const { container, unmount } = renderGroupBox(
+					<TextField label="Title" defaultValue="Annual report" />,
+					t,
+				);
+				const label = getComputedStyle(container.querySelector("label")!);
+				const outline = getComputedStyle(
+					container.querySelector(".MuiOutlinedInput-notchedOutline")!,
+				);
+				const look = {
+					outlineColor: outline.borderTopColor,
+					labelColor: label.color,
+					labelFontSize: label.fontSize,
+				};
+				unmount();
+				return look;
+			};
+
+			it("[ISSUE-3462-ITEM-14] draws the border in the colour of an outlined MUI field's outline, from the palette's mode", () => {
+				for (const [t, expected] of [
+					[theme, "rgba(0, 0, 0, 0.23)"],
+					[dark, "rgba(255, 255, 255, 0.23)"],
+				] as const) {
+					const field = outlinedFieldOf(t);
+					expect(field.outlineColor).toBe(expected);
+					const { container, unmount } = renderGroupBox(
+						<GroupBox label="Attachments" />,
+						t,
+					);
+					const style = getComputedStyle(fieldsetOf(container));
+					expect(style.borderTopColor).toBe(field.outlineColor);
+					expect(style.borderRightColor).toBe(field.outlineColor);
+					expect(style.borderBottomColor).toBe(field.outlineColor);
+					expect(style.borderLeftColor).toBe(field.outlineColor);
+					unmount();
+				}
+			});
+
+			it("[ISSUE-3462-ITEM-14] draws the title in the palette's text.secondary, the colour of an outlined MUI field's label, also in a dark palette and a theme's own palette", () => {
+				const own = createTheme({
+					palette: { text: { secondary: "rgb(1, 2, 3)" } },
+				});
+				for (const [t, expected] of [
+					[theme, "rgba(0, 0, 0, 0.6)"],
+					[dark, "rgba(255, 255, 255, 0.7)"],
+					[own, "rgb(1, 2, 3)"],
+				] as const) {
+					const field = outlinedFieldOf(t);
+					expect(field.labelColor).toBe(expected);
+					const { container, unmount } = renderGroupBox(
+						<GroupBox label="Attachments" required headingComponent="h3" />,
+						t,
+					);
+					const legend = container.querySelector("legend")!;
+					expect(getComputedStyle(legend).color).toBe(field.labelColor);
+					// the heading and the asterisk take the title's colour
+					expect(getComputedStyle(legend.querySelector("h3")!).color).toBe(
+						field.labelColor,
+					);
+					expect(
+						getComputedStyle(legend.querySelector(".CcGroupBox-asterisk")!)
+							.color,
+					).toBe(field.labelColor);
+					unmount();
+				}
+			});
+
+			it("[ISSUE-3462-ITEM-14] draws the title at three quarters of the text's size by default, the size of an outlined MUI field's shrunk label, and at the text's size with smallLabel={false}", () => {
+				const field = outlinedFieldOf(theme);
+				// MUI shrinks the label with transform: scale(0.75), not its font size
+				expect(field.labelFontSize).toBe("16px");
+				const { container, rerender } = renderGroupBox(
+					<GroupBox label="Attachments" />,
+				);
+				const legend = container.querySelector("legend")!;
+				expect(legend).toHaveClass("CcGroupBox-smallLabel");
+				expect(getComputedStyle(legend).fontSize).toBe("12px");
+
+				rerender(
+					<ThemeProvider theme={theme}>
+						<GroupBox label="Attachments" smallLabel={false} />
+					</ThemeProvider>,
+				);
+				expect(container.querySelector("legend")).toBe(legend);
+				expect(legend).not.toHaveClass("CcGroupBox-smallLabel");
+				expect(getComputedStyle(legend).fontSize).toBe("16px");
+			});
+
+			it("[ISSUE-3462-ITEM-14] a theme's root and legend overrides replace the border colour, the title's colour and its size", () => {
+				const themed = createTheme({
+					components: {
+						CcGroupBox: {
+							styleOverrides: {
+								root: ({ theme }) => ({
+									borderColor: theme.palette.divider,
+								}),
+								legend: { color: "rgb(1, 2, 3)", fontSize: "11px" },
+							},
+						},
+					},
+				});
+				const { container } = renderGroupBox(
+					<>
+						<GroupBox label="Default" />
+						<GroupBox label="Large" smallLabel={false} />
+					</>,
+					themed,
+				);
+				for (const fieldset of Array.from(
+					container.querySelectorAll("fieldset"),
+				)) {
+					expect(getComputedStyle(fieldset).borderTopColor).toBe(
+						"rgba(0, 0, 0, 0.12)",
+					);
+					const legend = getComputedStyle(fieldset.querySelector("legend")!);
+					expect(legend.color).toBe("rgb(1, 2, 3)");
+					expect(legend.fontSize).toBe("11px");
 				}
 			});
 		});

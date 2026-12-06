@@ -47,6 +47,18 @@ const ERROR_CLASS = "Mui-error";
  */
 const WARNING_CLASS = "CcGroupBox-warning";
 
+/**
+ * The colour of an outlined MUI field's outline, as MUI's OutlinedInput draws
+ * it: black at 0.23 alpha in a light palette, white in a dark one, and the
+ * palette's `common.onBackground` with CSS theme variables
+ */
+const outlineColor = (theme: Theme) =>
+	theme.vars
+		? theme.alpha(theme.vars.palette.common.onBackground, 0.23)
+		: theme.palette.mode === "light"
+			? "rgba(0, 0, 0, 0.23)"
+			: "rgba(255, 255, 255, 0.23)";
+
 const GroupBoxRoot = styled("fieldset", {
 	name: "CcGroupBox",
 	slot: "root",
@@ -54,7 +66,9 @@ const GroupBoxRoot = styled("fieldset", {
 })<GroupBoxRootProps>(({ theme }) => ({
 	padding: "8px",
 	borderStyle: "solid",
-	borderColor: "lightgrey",
+	// the outline of the outlined fields next to the frame, from the palette, so
+	// it also fits a dark one
+	borderColor: outlineColor(theme),
 	borderRadius: theme.shape.borderRadius,
 	borderWidth: 1,
 	position: "relative",
@@ -103,7 +117,10 @@ const GroupBoxLegend = styled("legend", {
 		!!props.className?.split(" ").includes(SMALL_LABEL_CLASS) &&
 			styles.smallLabel,
 	],
-})({
+})(({ theme }) => ({
+	// the colour of an outlined field's label, and with the 0.75em of
+	// smallLabel, on by default, the size of its shrunk label
+	color: (theme.vars || theme).palette.text.secondary,
 	paddingInlineStart: 5,
 	paddingInlineEnd: 5,
 	// A word wider than the frame (a German compound, a file name or a URL on
@@ -118,7 +135,7 @@ const GroupBoxLegend = styled("legend", {
 	[`*:where(&.${SMALL_LABEL_CLASS})`]: {
 		fontSize: "0.75em",
 	},
-});
+}));
 
 /**
  * Class of the heading that holds the title while `headingComponent` is set
@@ -161,11 +178,13 @@ const GroupBoxAsterisk = styled("span", {
 /**
  * Keys of the theme's `components.CcGroupBox.styleOverrides`, also the keys
  * of the `classes` prop:
- * - `root`: the `<fieldset>` frame
- * - `legend`: the `<legend>` title. It sets `overflow-wrap: anywhere`, so a
- *   word wider than the frame breaks inside it.
- * - `smallLabel`: the legend while `smallLabel` is set. Its theme overrides
- *   apply after those of `legend`.
+ * - `root`: the `<fieldset>` frame. Its border has the colour of an outlined
+ *   MUI field's outline, which a `borderColor` replaces.
+ * - `legend`: the `<legend>` title, in `palette.text.secondary`. It sets
+ *   `overflow-wrap: anywhere`, so a word wider than the frame breaks inside
+ *   it.
+ * - `smallLabel`: the legend while `smallLabel` is set, which it is by
+ *   default. Its theme overrides apply after those of `legend`.
  * - `heading`: the `<h1>` to `<h6>` in the legend that holds the title while
  *   `headingComponent` is set, with the class `CcGroupBox-heading`. It takes
  *   the legend's font, has no margin and is inline.
@@ -244,12 +263,16 @@ export interface GroupBoxProps extends GroupBoxHTMLProps {
 	 */
 	headingComponent?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 	/**
-	 * Renders the legend at 0.75em of the inherited font size. The legend
-	 * then has the class `CcGroupBox-smallLabel` and `classes.smallLabel`, and
-	 * gets the theme's `styleOverrides.smallLabel`; a font size from the theme
-	 * replaces the 0.75em. Theme `variants` keyed on `smallLabel` match, and
-	 * style the fieldset (the legend through `"& > legend"`).
-	 * @default false
+	 * Renders the title at 0.75em of the inherited font size, the size of an
+	 * outlined MUI field's shrunk label (12px in 16px text), so a framed
+	 * control looks like the outlined fields next to it. `false` renders it at
+	 * the inherited font size, for a title that stands out more. While it is
+	 * set, the legend has the class `CcGroupBox-smallLabel` and
+	 * `classes.smallLabel`, and gets the theme's `styleOverrides.smallLabel`; a
+	 * font size from the theme replaces the 0.75em. Theme `variants` keyed on
+	 * `smallLabel` match, with `smallLabel` `true` when it is not set, and style
+	 * the fieldset (the legend through `"& > legend"`).
+	 * @default true
 	 */
 	smallLabel?: boolean;
 	/**
@@ -350,7 +373,7 @@ const GroupBox = React.forwardRef(function GroupBox(
 		label,
 		headingComponent,
 		children,
-		smallLabel = false,
+		smallLabel = true,
 		required = false,
 		dirty = false,
 		error = false,
@@ -441,6 +464,13 @@ const GroupBox = React.forwardRef(function GroupBox(
  * `CssBaseline`. A `max-height` on the parent does not limit the frame: it
  * encloses its content, and a parent with `overflow: auto` scrolls.
  *
+ * The frame looks like an outlined MUI field: its border has the colour of
+ * the field's outline, and its title the colour and size of the field's
+ * shrunk label, `palette.text.secondary` at three quarters of the text's size
+ * (see `smallLabel`). Both come from the theme's palette, so they follow a
+ * dark palette and an app's own colours. A theme's `root` and `legend`
+ * overrides replace them.
+ *
  * Every other HTML attribute, `sx` and `ref` reach the fieldset. A framed
  * form control shows its state on the frame, as an outlined MUI field shows it
  * on its outline and label: `error` and `warning` draw the border and the
@@ -460,8 +490,8 @@ const GroupBox = React.forwardRef(function GroupBox(
  * apply to the fieldset. A variant's `props` match `label`,
  * `headingComponent`, `smallLabel`, `required`, `dirty`, `error`, `warning`
  * and the fieldset's HTML attributes after the theme's default props, with
- * `smallLabel`, `required`, `dirty`, `error` and `warning` `false` when they
- * are not set.
+ * `smallLabel` `true` and `required`, `dirty`, `error` and `warning` `false`
+ * when they are not set.
  * A `props` function gets these props directly: there is no `ownerState`. A
  * variant reaches the legend through a nested selector.
  *

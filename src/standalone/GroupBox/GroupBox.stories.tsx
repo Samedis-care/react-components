@@ -24,7 +24,7 @@ const meta: Meta<typeof GroupBox> = {
 	parameters: { layout: "centered", a11y: { test: "error" } },
 	args: {
 		label: "Group Label",
-		smallLabel: false,
+		smallLabel: true,
 		required: false,
 		dirty: false,
 		error: false,
@@ -61,10 +61,10 @@ export const Default: Story = {
 	},
 };
 
-export const SmallLabel: Story = {
+export const FullSizeLabel: Story = {
 	args: {
 		label: "Settings",
-		smallLabel: true,
+		smallLabel: false,
 		children: <p style={{ margin: 0 }}>Some settings content here.</p>,
 	},
 };
@@ -479,7 +479,7 @@ export const Issue3462Item9LongWordLabelWrapsInFlexRow: Story = {
 const ITEM_10_ROWS = [
 	{ id: "normal", label: "Service information" },
 	{ id: "marked", label: "Attachments", required: true, dirty: true },
-	{ id: "small", label: "Videos", smallLabel: true },
+	{ id: "large", label: "Videos", smallLabel: false },
 	{ id: "long", label: "Medizinproduktebetreiberverordnungsanforderungen" },
 ];
 
@@ -488,7 +488,7 @@ export const Issue3462Item10SectionTitlesAreHeadings: Story = {
 		docs: {
 			description: {
 				story:
-					"ISSUE-3462-ITEM-10: frames that divide a read-only screen into sections expose their titles as headings with `headingComponent`, here `\"h3\"` below the screen's `<h2>`, so heading navigation (a screen reader's H key or rotor) finds them. The group keeps the title as its name. In each row the left frame has a plain title and the right one a heading, which looks the same: also small, required and modified, and a long word still wraps.",
+					"ISSUE-3462-ITEM-10: frames that divide a read-only screen into sections expose their titles as headings with `headingComponent`, here `\"h3\"` below the screen's `<h2>`, so heading navigation (a screen reader's H key or rotor) finds them. The group keeps the title as its name. In each row the left frame has a plain title and the right one a heading, which looks the same: also at full size, required and modified, and a long word still wraps.",
 			},
 		},
 	},
@@ -786,5 +786,89 @@ export const Issue3462Item13ErrorAndWarningLikeOutlinedFields: Story = {
 				`Required ${state === "error" ? "At least one file is required" : "No invoice yet"}`,
 			);
 		}
+	},
+};
+
+const DARK_THEME = createTheme({ palette: { mode: "dark" } });
+/**
+ * A theme of CSS variables with both color schemes, the light one first: an
+ * element with the class `scheme-dark` gives its subtree the dark one, while
+ * the theme's `palette.mode` stays `"light"`
+ */
+const SCHEMES_THEME = createTheme({
+	cssVariables: { colorSchemeSelector: ".scheme-%s" },
+	colorSchemes: { light: true, dark: true },
+});
+// keep the provider's color scheme off the page and out of the storage; MUI
+// types colorSchemeNode only for apps that declare their CSS variables in its
+// types
+const SCHEME_IN_STORY_ONLY = { colorSchemeNode: null, storageManager: null };
+
+/**
+ * An outlined field with a value, so its label is shrunk into the outline,
+ * above a framed field, on the palette's paper
+ */
+const OutlinedFieldAndFrame = (props: { testId: string }) => (
+	<Paper
+		data-testid={props.testId}
+		elevation={0}
+		sx={{ padding: 2, display: "grid", gap: 2 }}
+	>
+		<TextField label={"Title"} defaultValue={"Annual report"} />
+		<GroupBox label={"Attachments"}>
+			<Typography variant={"body2"}>report.pdf</Typography>
+		</GroupBox>
+	</Paper>
+);
+
+export const Issue3462Item14LooksLikeOutlinedFields: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3462-ITEM-14: a frame draws its border in the colour of an outlined field's outline and its title like the outlined field's shrunk label: in `text.secondary`, at three quarters of the text's size. Both follow the palette: a light one, a dark one, and the dark color scheme of a theme of CSS variables whose default scheme is light.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 400, display: "grid", gap: 16 }}>
+			<OutlinedFieldAndFrame testId={"light"} />
+			<ThemeProvider theme={DARK_THEME}>
+				<OutlinedFieldAndFrame testId={"dark"} />
+			</ThemeProvider>
+			<ThemeProvider theme={SCHEMES_THEME} {...SCHEME_IN_STORY_ONLY}>
+				<div className={"scheme-dark"}>
+					<OutlinedFieldAndFrame testId={"dark-scheme"} />
+				</div>
+			</ThemeProvider>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const borders: string[] = [];
+		for (const id of ["light", "dark", "dark-scheme"]) {
+			const panel = canvasElement.querySelector<HTMLElement>(
+				`[data-testid=${id}]`,
+			)!;
+			const outline = getComputedStyle(
+				panel.querySelector(".MuiOutlinedInput-notchedOutline")!,
+			);
+			const label = getComputedStyle(panel.querySelector("label")!);
+			const group = within(panel).getByRole("group", { name: "Attachments" });
+			const frame = getComputedStyle(group);
+			const legend = getComputedStyle(group.querySelector("legend")!);
+			await expect(frame.borderTopColor).toBe(outline.borderTopColor);
+			await expect(frame.borderBottomColor).toBe(outline.borderTopColor);
+			await expect(legend.color).toBe(label.color);
+			// MUI shrinks the label with transform: scale(0.75); the title is set
+			// in that size
+			await expect(new DOMMatrix(label.transform).a).toBe(0.75);
+			await expect(parseFloat(legend.fontSize)).toBe(
+				0.75 * parseFloat(label.fontSize),
+			);
+			borders.push(frame.borderTopColor);
+		}
+		// the frame follows the palette's mode, and the color scheme in effect
+		await expect(borders[0]).not.toBe(borders[1]);
+		await expect(borders[0]).not.toBe(borders[2]);
 	},
 };
