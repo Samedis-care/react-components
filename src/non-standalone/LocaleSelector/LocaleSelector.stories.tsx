@@ -1362,3 +1362,106 @@ export const Issue3473Item16HiddenSearchStatusStaysInside: Story = {
 		await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
 	},
 };
+
+/** the element the pointer reaches at the centre of `element` */
+const hitAtCentre = (element: Element) => {
+	const rect = element.getBoundingClientRect();
+	return document.elementFromPoint(
+		rect.left + rect.width / 2,
+		rect.top + rect.height / 2,
+	);
+};
+
+/** the element's box: left, top, width and height */
+const boxOf = (element: Element) => {
+	const rect = element.getBoundingClientRect();
+	return [rect.left, rect.top, rect.width, rect.height];
+};
+
+/**
+ * Picks the second row while its language loads (held here until the checks end)
+ * and checks that the loader's wash covers the list and nothing else: its box is
+ * the list's, the pointer reaches the title, the close button and the search box,
+ * and not the rows
+ */
+const checkWashCoversListOnly = async (canvasElement: HTMLElement) => {
+	await reset();
+	const dialog = await openDialog(canvasElement);
+	let release = () => {};
+	const load = spyOn(ccI18n, "changeLanguage").mockImplementation(
+		(() =>
+			new Promise<void>((resolve) => {
+				release = resolve;
+			})) as unknown as typeof ccI18n.changeLanguage,
+	);
+	try {
+		await userEvent.click(rowButton(dialog, 2));
+		const wash = await waitFor(() => {
+			const shown = dialog.querySelector(".CcFormLoaderOverlay-visible");
+			if (!shown) throw new Error("no wash shown");
+			return shown;
+		});
+		const list = within(dialog).getByRole("listbox");
+		await expect(boxOf(wash)).toEqual(boxOf(list));
+		// the pointer reaches the wash (or its spinner), not the rows
+		const hitInList = hitAtCentre(list);
+		await expect(
+			hitInList !== null && wash.contains(hitInList),
+			"the wash leaves the rows free",
+		).toBe(true);
+		// the parts the wash covers, by name: none
+		const parts = {
+			title: within(dialog).getByRole("heading"),
+			"close button": within(dialog).getByRole("button", { name: "Close" }),
+			"search box": within(dialog).getByRole("textbox"),
+		};
+		const covered = Object.entries(parts)
+			.filter(([, part]) => {
+				const hit = hitAtCentre(part);
+				return hit === null || !part.contains(hit);
+			})
+			.map(([name]) => name);
+		await expect(covered).toEqual([]);
+	} finally {
+		release();
+		load.mockRestore();
+	}
+	// the held pick finishes, and the dialog closes
+	await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+	await reset();
+};
+
+export const Issue3499Item22LoaderCoversListOnly: Story = {
+	args: { supportedLocales: SCF },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3499-ITEM-22: pick a row while its language loads (held here until the play function ends). The loader's wash covers the list, and only the list: the title, the close button and the search box stay in view and within the pointer's reach.",
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await checkWashCoversListOnly(canvasElement);
+	},
+};
+
+export const Issue3499Item22LoaderCoversListOnlyOnPhone: Story = {
+	args: { supportedLocales: SCF },
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3499-ITEM-22: on a phone, where the dialog is full screen and the list fills the height below the search box, the loader's wash covers the list only, as from the `sm` breakpoint up.",
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await checkWashCoversListOnly(canvasElement);
+	},
+};
