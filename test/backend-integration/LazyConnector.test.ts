@@ -578,6 +578,148 @@ describe("LazyConnector deleteAdvanced", () => {
 		// nothing on the backend
 		expect(calls).toStrictEqual(["create:a", "deleteAdvanced:false:real-a"]);
 	});
+
+	/**
+	 * An existing record's connector (fakeReads false) over the records a, b and c on the
+	 * server: index lists them, read finds them by id. The advanced deletes and updates the
+	 * queue sends are logged, an update with the note it writes.
+	 */
+	const makeAdvancedDeletingConnectorOver = () => {
+		const { connector, calls } = makeRealConnector();
+		const rows = [
+			{ id: "a", note: "before" },
+			{ id: "b", note: "before" },
+			{ id: "c", note: "before" },
+		];
+		const real = connector as unknown as Record<string, Mock>;
+		real.deleteAdvanced = vi.fn(([invert, ids]: AdvancedDeleteRequest) => {
+			calls.push(`deleteAdvanced:${String(invert)}:${ids.join("+")}`);
+			return Promise.resolve();
+		});
+		real.index = vi.fn(() =>
+			Promise.resolve([
+				rows.map((row) => ({ ...row })),
+				{ totalRows: rows.length, filteredRows: rows.length },
+			]),
+		);
+		real.read = vi.fn((id: string) => {
+			const row = rows.find((candidate) => candidate.id === id);
+			return row
+				? Promise.resolve([{ ...row }, {}])
+				: Promise.reject(new Error(`${id} not found`));
+		});
+		real.update = vi.fn((data: Record<string, unknown>) => {
+			calls.push(`update:${String(data.id)}:${String(data.note)}`);
+			return Promise.resolve([data, {}]);
+		});
+		return {
+			lazy: new LazyConnector(connector, false),
+			calls,
+			backendRead: real.read,
+		};
+	};
+
+	it("[ISSUE-3505-ITEM-38] in an existing record's connector, an advanced delete without a filter hides its records from index, and read and update of them reject as deleted", async () => {
+		const { lazy, calls, backendRead } = makeAdvancedDeletingConnectorOver();
+		void lazy.deleteAdvanced!([false, ["a", "b"]], undefined);
+		const onQueueChange = vi.fn();
+		lazy.addQueueChangeListener(onQueueChange);
+
+		const [rows, meta] = await lazy.index(undefined, undefined);
+		expect(rows).toStrictEqual([{ id: "c", note: "before" }]);
+		expect(meta.totalRows).toBe(1);
+		expect(meta.filteredRows).toBe(1);
+		expect(lazy.getQueuedDeleteRecords()).toStrictEqual([
+			{ id: "a", note: "before" },
+			{ id: "b", note: "before" },
+		]);
+		expect(lazy.getQueuedOperation("a")).toBe("delete");
+		// rejections of the returned promises, as for a record whose delete is queued by
+		// delete or deleteMultiple, not synchronous throws
+		await expect(Promise.resolve(lazy.read("a", undefined))).rejects.toThrow(
+			"data has been deleted",
+		);
+		await expect(
+			Promise.resolve(lazy.update({ id: "b", note: "edited" }, undefined)),
+		).rejects.toThrow("data has been deleted");
+		expect(backendRead).not.toHaveBeenCalled();
+		expect(onQueueChange).not.toHaveBeenCalled();
+		await lazy.workQueue();
+		// the save sends the advanced delete alone, no update of a record it deletes
+		expect(calls).toStrictEqual(["deleteAdvanced:false:a+b"]);
+	});
+
+	it("[ISSUE-3505-ITEM-38] cancelling a record of an advanced delete without a filter keeps the request for the others, and the record is read and updated again", async () => {
+		const partly = makeAdvancedDeletingConnectorOver();
+		void partly.lazy.deleteAdvanced!([false, ["a", "b"]], undefined);
+		await partly.lazy.index(undefined, undefined);
+
+		expect(partly.lazy.cancelQueuedOperation("a")).toBe(true);
+		expect(partly.lazy.getQueuedOperation("a")).toBeNull();
+		expect(partly.lazy.getQueuedOperation("b")).toBe("delete");
+		expect(partly.lazy.getQueuedDeleteRecords()).toStrictEqual([
+			{ id: "b", note: "before" },
+		]);
+		expect((await partly.lazy.read("a", undefined))[0]).toStrictEqual({
+			id: "a",
+			note: "before",
+		});
+		void partly.lazy.update({ id: "a", note: "edited" }, undefined);
+		const [rows] = await partly.lazy.index(undefined, undefined);
+		expect(rows).toStrictEqual([
+			{ id: "a", note: "edited" },
+			{ id: "c", note: "before" },
+		]);
+		await partly.lazy.workQueue();
+
+		// cancelling every record drops the request
+		const wholly = makeAdvancedDeletingConnectorOver();
+		void wholly.lazy.deleteAdvanced!([false, ["a", "b"]], undefined);
+		wholly.lazy.cancelQueuedOperation("a");
+		wholly.lazy.cancelQueuedOperation("b");
+		expect(wholly.lazy.isQueueEmpty()).toBe(true);
+		await wholly.lazy.workQueue();
+
+		expect({ partly: partly.calls, wholly: wholly.calls }).toStrictEqual({
+			partly: ["deleteAdvanced:false:b", "update:a:edited"],
+			wholly: [],
+		});
+	});
+
+	it("[ISSUE-3505-ITEM-38] an advanced delete without a filter that a cancel narrowed is still sent when an inverted one keeps one of its records", async () => {
+		const { lazy, calls } = makeAdvancedDeletingConnectorOver();
+		void lazy.deleteAdvanced!([false, ["a", "b", "c"]], undefined);
+		lazy.cancelQueuedOperation("a");
+
+		// everything except b: b is to go all the same, as the first request deletes it
+		void lazy.deleteAdvanced!([true, ["b"]], undefined);
+		await lazy.workQueue();
+
+		expect(calls).toStrictEqual([
+			"deleteAdvanced:false:b+c",
+			"deleteAdvanced:true:b",
+		]);
+	});
+
+	it.each<[string, AdvancedDeleteRequest]>([
+		["an inverted advanced delete", [true, ["a"]]],
+		["an advanced delete with a filter", [false, ["a"], filter]],
+	])(
+		"[ISSUE-3505-ITEM-38] %s, whose records only the backend knows, leaves the records it names to index and read",
+		async (_, request) => {
+			const { lazy, backendRead } = makeAdvancedDeletingConnectorOver();
+			void lazy.deleteAdvanced!(request, undefined);
+
+			const [rows] = await lazy.index(undefined, undefined);
+			expect(rows.map((row) => row.id)).toContain("a");
+			expect(lazy.getQueuedOperation("a")).toBeNull();
+			expect((await lazy.read("a", undefined))[0]).toStrictEqual({
+				id: "a",
+				note: "before",
+			});
+			expect(backendRead).toHaveBeenCalledWith("a", undefined);
+		},
+	);
 });
 
 describe("LazyConnector update", () => {
@@ -1132,6 +1274,29 @@ describe("LazyConnector after a first save", () => {
 		]);
 		// the caller's request still names the record as the caller knows it
 		expect(request).toStrictEqual([false, [fakeId]]);
+	});
+
+	it("[ISSUE-3505-ITEM-38] an advanced delete without a filter of a record created there hides it from index, and read and update reject as deleted, by its fake id and by its real id", async () => {
+		const { lazy, calls, fakeId } = await makeSavedHere();
+
+		void lazy.deleteAdvanced!([false, [fakeId]], undefined);
+		const [rows] = await lazy.index(undefined, undefined);
+
+		expect(rows.map((row) => row.id)).toStrictEqual(["b"]);
+		expect(lazy.getQueuedDeleteRecords()).toStrictEqual([
+			{ id: fakeId, name: "a" },
+		]);
+		expect(lazy.getQueuedOperation(fakeId)).toBe("delete");
+		for (const id of [fakeId, "real-a"]) {
+			await expect(Promise.resolve(lazy.read(id, undefined))).rejects.toThrow(
+				"data has been deleted",
+			);
+			await expect(
+				Promise.resolve(lazy.update({ id, note: "edited" }, undefined)),
+			).rejects.toThrow("data has been deleted");
+		}
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["deleteAdvanced:false:real-a"]);
 	});
 });
 

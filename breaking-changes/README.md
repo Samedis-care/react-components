@@ -63,6 +63,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [SignPad's info icon and SignDialog's close icon have the color of MUI's default IconButton](2026-12-07-sign-pad-icons-action-color.md) | behavior |
 | 2026-12-07 | [TreeView's built-in renderers keep room for every label and show cut labels in a tooltip](2026-12-07-tree-view-labels-keep-width.md) | behavior |
 | 2026-12-07 | [ScrollableSchedule's header buttons draw a focus ring in the bar's text color](2026-12-07-scrollable-schedule-header-focus-ring.md) | behavior |
+| 2026-12-07 | [A `LazyConnector` advanced delete without a filter hides the records it names, and their `read` and `update` reject](2026-12-07-lazy-connector-advanced-delete-of-named-records-is-tracked.md) | behavior |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |

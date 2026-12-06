@@ -27,7 +27,9 @@ interface QueuedFunction {
 	func: () => unknown;
 	result: ModelGetResponse<ModelUnknown> | null;
 	/**
-	 * For a delete: the ids it covers
+	 * For a delete: the ids it covers. For an advanced delete only if it names the records
+	 * it deletes (not inverted, without a filter): the backend alone knows the records of
+	 * any other.
 	 * @remarks Separate from id, which joins them for display, so that a single id can
 	 *          be looked up and cancelled without parsing it back apart
 	 */
@@ -40,7 +42,8 @@ interface QueuedFunction {
 	 */
 	deletedRecords?: Record<string, unknown>[];
 	/**
-	 * For a delete covering more than one id: re-creates the request for a subset of them
+	 * For a delete covering more than one id: re-creates the request for a subset of them,
+	 * an advanced delete as an advanced delete
 	 * @remarks Closes over the model, which the queue does not otherwise retain, so that
 	 *          cancelling one id can keep the request for the others. Never called with
 	 *          an empty list — an entry with nothing left to delete is dropped instead.
@@ -451,6 +454,19 @@ class LazyConnector extends Connector {
 		this.onAfterOperation();
 	}
 
+	/**
+	 * Queues an advanced delete; deleteAdvanced while the real connector has one
+	 * @param req The request: without invert it deletes the ids, with invert everything
+	 *            (matching its filter, if it has one) except the ids, see AdvancedDeleteRequest
+	 * @param model The model performing the request
+	 * @remarks A request that names the records it deletes (not inverted, without a filter)
+	 *          is queued as deleteMultiple queues its ids: until the queue is worked, index
+	 *          no longer lists them, read and update of them reject ("data has been
+	 *          deleted"), getQueuedOperation reports their delete, and cancelling one of them
+	 *          (cancelQueuedOperation) keeps the request for the others. The records of an
+	 *          inverted or filtered request are known to the backend alone, so index, read
+	 *          and update serve them as the backend has them until the queue is worked.
+	 */
 	handleAdvancedDelete = (
 		req: AdvancedDeleteRequest,
 		model?: ModelUnknown,
@@ -489,19 +505,21 @@ class LazyConnector extends Connector {
 			request.length === 2
 				? [request[0], request[1].map((id) => this.mapId(id))]
 				: [request[0], request[1].map((id) => this.mapId(id)), request[2]];
-		const queuedRequest = req;
+		// a record created in this batch has no server id when its delete is queued, so the
+		// ids are mapped again when the request is sent, as update does
+		const send = (request: AdvancedDeleteRequest) => () =>
+			deleteAdvanced.call(this.realConnector, mapRequest(request), model);
+		// the records of an inverted or filtered request are known to the backend alone
+		const namesItsRecords = req.length === 2 && !req[0];
 		this.queue.push({
 			type: "delete",
 			id: null,
-			// a record created in this batch has no server id when its delete is queued,
-			// so the ids are mapped again when the request is sent, as update does
-			func: () =>
-				deleteAdvanced.call(
-					this.realConnector,
-					mapRequest(queuedRequest),
-					model,
-				),
+			func: send(req),
 			result: null,
+			...(namesItsRecords && {
+				deleteIds: req[1],
+				rebuildDelete: (remaining: string[]) => send([false, remaining]),
+			}),
 		});
 		this.onAfterOperation();
 	};
@@ -551,7 +569,8 @@ class LazyConnector extends Connector {
 				return [
 					{
 						...entry,
-						id: remaining.join(","),
+						// an advanced delete keeps naming no single record, see QueuedFunction.id
+						id: entry.id === null ? null : remaining.join(","),
 						deleteIds: remaining,
 						// the cancelled record is no longer pending removal, so it stops
 						// being remembered as one (index remembers it under the id the
