@@ -106,15 +106,22 @@ export interface IMenuItemDefinition {
 	title: string;
 	/**
 	 * The click handler of the menu item
+	 *
+	 * Called with the click event (also for Enter and Space), after MenuBase
+	 * made the entry the active one or, for a group, expanded or collapsed it.
+	 * Optional: without it a click only does that. In RoutedMenu it runs before
+	 * the entry's `route` opens, and `event.preventDefault()` in it keeps the
+	 * route from opening (see IRoutedMenuItemDefinition's `onClick`).
 	 */
-	onClick: React.MouseEventHandler;
+	onClick?: React.MouseEventHandler;
 	/**
 	 * Middle-click handler
 	 *
 	 * Called with the `auxclick` event when the entry is clicked with the middle
 	 * button (`button === 1`), not for the right, back or forward button. Does not
 	 * change the active entry. In RoutedMenu it runs before the entry's `route`
-	 * opens in a new tab.
+	 * opens in a new tab, and `event.preventDefault()` in it keeps the tab from
+	 * opening.
 	 */
 	onAuxClick?: React.MouseEventHandler;
 	/**
@@ -149,13 +156,21 @@ export interface MenuProps {
 	 */
 	definition: IMenuItemDefinition[];
 	/**
-	 * The wrapper element wrapping the menu items
+	 * The wrapper element wrapping the menu items, e.g. a MUI `List` or a
+	 * `nav`; it gets the entries as `children`
+	 *
+	 * Default: the theme's `components.CcPortalMenu.defaultProps.wrapper`, else
+	 * none: the entries are the children of the menu's root `div`.
 	 */
-	wrapper: React.ElementType<IMenuWrapperProps>;
+	wrapper?: React.ElementType<IMenuWrapperProps>;
 	/**
-	 * The menu item renderer component
+	 * The menu item renderer component, which renders each entry from
+	 * MenuItemProps
+	 *
+	 * Default: the theme's `components.CcPortalMenu.defaultProps.menuItem`,
+	 * else `MaterialMenuItem`.
 	 */
-	menuItem: MenuItemComponent;
+	menuItem?: MenuItemComponent;
 	/**
 	 * The class name to assign to the div wrapping the Wrapper
 	 */
@@ -187,9 +202,10 @@ export type PortalMenuClassKey = "root";
 export type PortalMenuProps = MenuProps; // alias
 
 /**
- * A menu tree rendered with the given wrapper and entry renderer. A click on an
- * entry highlights it (a group expands or collapses instead, one with
- * `forceExpand` too).
+ * A menu tree rendered with the given wrapper and entry renderer
+ * (MaterialMenuItem without one, see `menuItem`). A click on an entry
+ * highlights it (a group expands or collapses instead, one with `forceExpand`
+ * too) and runs the entry's `onClick`.
  *
  * Screen readers are told which groups are expanded (`aria-expanded`) and
  * which entry is highlighted (`aria-current="page"`), through the renderer's
@@ -203,7 +219,9 @@ export type PortalMenuProps = MenuProps; // alias
 const PortalMenu = (inProps: MenuProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcPortalMenu" });
 	const {
-		wrapper: Wrapper,
+		// without one from the props or the theme, the entries go right into the
+		// root
+		wrapper: Wrapper = React.Fragment,
 		className,
 		classes,
 		customState,

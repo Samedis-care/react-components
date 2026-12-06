@@ -141,7 +141,23 @@ export interface IRoutedMenuItemDefinition extends Omit<
 	 */
 	forceExpand?: boolean;
 	/**
-	 * An additional onClick action to be executed
+	 * Runs on every click on the entry (also Enter and Space, and a click with
+	 * Ctrl, Meta, Shift or Alt), before the menu acts on it: before it
+	 * navigates to `route` or opens it in a new tab and calls the menu's
+	 * `onSelect`; for a group as it expands or collapses. A middle click runs
+	 * `onAuxClick` instead, as in the DOM.
+	 *
+	 * `event.preventDefault()` in it cancels what the menu would do next: no
+	 * navigation, no new tab and no `onSelect` (a group still expands or
+	 * collapses), as `preventDefault()` keeps a browser from following a link.
+	 * For an entry that navigates somewhere else under some condition, or asks
+	 * first: call `preventDefault()` and navigate from here.
+	 *
+	 * An entry without `route` and with `onClick` is an action, such as "Log
+	 * out": a click runs `onClick`, then `onSelect`. An entry with neither (and
+	 * without children) does nothing on a click: useRoutedMenuLogic gives it no
+	 * `onClick`, so a menu the app renders can show it as text, e.g. a section
+	 * header.
 	 */
 	onClick?: React.MouseEventHandler;
 	/**
@@ -169,7 +185,8 @@ export interface IRoutedMenuEntry extends Omit<
 > {
 	/**
 	 * Runs the definition's `onClick`, then navigates to the entry's target
-	 * (`href`) in the app. Put it on the element that renders the entry.
+	 * (`href`) in the app and calls the menu's `onSelect`. Put it on the element
+	 * that renders the entry.
 	 *
 	 * On a link (an `<a>` with `href`): a plain click is kept from loading the
 	 * href as a new page and navigates in the app, replacing the history entry
@@ -178,17 +195,32 @@ export interface IRoutedMenuEntry extends Omit<
 	 * is left to the browser, which opens the link in a new tab or window. On
 	 * any other element (a button): a click with Ctrl, Meta or Shift opens
 	 * `href` in a new tab, any other click navigates in the app as a plain
-	 * click on a link does. An entry without target only runs the definition's
-	 * `onClick`.
+	 * click on a link does. `onSelect` follows the navigation in the app only,
+	 * not a new tab. When the event's default is prevented, by the
+	 * definition's `onClick` or before (`event.preventDefault()`), nothing
+	 * follows the definition's `onClick`, as a browser follows no link then:
+	 * call it with the click event, not with a key event whose default the
+	 * renderer prevented.
+	 *
+	 * An action (an entry without target, with an `onClick` of its own) runs
+	 * its `onClick`, then `onSelect`; a group runs its `onClick` only.
+	 * `undefined` for an entry a click does nothing on: one without `onClick`
+	 * of its own and without target, which is every group without `onClick`,
+	 * an entry without `route` and `onClick` (render it as text, e.g. a section
+	 * header) and an entry hidden because the current URL has no value for one
+	 * of its params.
 	 */
-	onClick: React.MouseEventHandler;
+	onClick?: React.MouseEventHandler;
 	/**
 	 * For the middle button only (browsers fire `auxclick` for the right
 	 * button too): runs the definition's `onAuxClick`, then, on an element
 	 * other than a link, opens `href` in a new tab. A link is opened in a new
-	 * tab by the browser.
+	 * tab by the browser. `event.preventDefault()` in the definition's
+	 * `onAuxClick` keeps the tab from opening, on a link too. Never calls
+	 * `onSelect`. `undefined` for an entry without `href` and without
+	 * `onAuxClick` of its own.
 	 */
-	onAuxClick: React.MouseEventHandler;
+	onAuxClick?: React.MouseEventHandler;
 	/**
 	 * Expand the group: `true` for the groups above the entry of the current
 	 * URL (`containsCurrent`) while the menu shows that entry, and for an entry
@@ -253,6 +285,24 @@ export interface IRoutedMenuProps extends Omit<
 	 * The menu definition (with routing support)
 	 */
 	definition: IRoutedMenuItemDefinition[];
+	/**
+	 * Called when the user selects an entry, once the menu has done what the
+	 * selection does in this window: after a click (also Enter or Space) that
+	 * navigated to the entry's route in the app, and after a click on an action
+	 * (an entry without `route`, with an `onClick`) ran its `onClick`. E.g. to
+	 * close the drawer or the popup that holds the menu.
+	 *
+	 * Not called for a group (it only expands or collapses), for an entry that
+	 * does nothing on a click (no `route`, no `onClick`), for a click that opens
+	 * the entry in a new tab or window instead (Ctrl, Meta or Shift click,
+	 * middle click; the menu stays as it is, so the user can open several), nor
+	 * when the entry's `onClick` called `event.preventDefault()`.
+	 *
+	 * Gets the entry as useRoutedMenuLogic converted it (IRoutedMenuEntry, with
+	 * `href`, `menuItemId` and the definition's fields) and the click event.
+	 * The latest function is called; it need not be stable. Default: none.
+	 */
+	onSelect?: (entry: IRoutedMenuEntry, event: React.MouseEvent) => void;
 }
 
 /**
@@ -686,6 +736,10 @@ interface ConversionContext {
 	 * The router's history, which writes the URL of a target
 	 */
 	history: History;
+	/**
+	 * The menu's latest `onSelect`
+	 */
+	onSelect: React.RefObject<IRoutedMenuProps["onSelect"]>;
 }
 
 /**
@@ -701,7 +755,7 @@ const convertDefinition = (
 	definition: IRoutedMenuItemDefinition,
 	id: string,
 ): IRoutedMenuEntry => {
-	const { current, params, base, navigate, history } = context;
+	const { current, params, base, navigate, history, onSelect } = context;
 	// keep URL parameters
 	const target = getTarget(definition, params, base);
 	const href = target
@@ -709,7 +763,42 @@ const convertDefinition = (
 		: undefined;
 	const containsCurrent =
 		!!definition.children && !!current?.groups.includes(id);
-	return {
+	const isGroup = !!definition.children && definition.children.length > 0;
+	const handleClick = (evt: React.MouseEvent) => {
+		if (definition.onClick) {
+			definition.onClick(evt);
+		}
+		// the entry's onClick cancelled the rest, as on a link. A group only
+		// expands or collapses; an entry whose params are missing has nowhere
+		// to go
+		if (evt.defaultPrevented || isGroup || target === null) return;
+		if (target !== undefined) {
+			if (isLink(evt.currentTarget)) {
+				// the browser opens a new tab or window for a modified click
+				if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
+				evt.preventDefault();
+			} else if (evt.ctrlKey || evt.metaKey || evt.shiftKey) {
+				if (href) window.open(href, "_blank");
+				return;
+			}
+			navigateToTarget(navigate, history, target);
+		}
+		onSelect.current?.(entry, evt);
+	};
+	const handleAuxClick = (evt: React.MouseEvent) => {
+		// the middle button only: browsers fire auxclick for the right button
+		// too. MenuBase filters as well, but useRoutedMenuLogic's handlers also
+		// go to an app's own elements
+		if (evt.button !== 1) return;
+		if (definition.onAuxClick) {
+			definition.onAuxClick(evt);
+		}
+		// cancelled by the entry's onAuxClick; the browser opens a link in a new
+		// tab itself
+		if (evt.defaultPrevented || !href || isLink(evt.currentTarget)) return;
+		window.open(href);
+	};
+	const entry: IRoutedMenuEntry = {
 		...definition,
 		// an entry whose route the current URL cannot fill has nowhere to go
 		shouldRender: definition.shouldRender && target !== null,
@@ -721,35 +810,15 @@ const convertDefinition = (
 		current: current?.id === id,
 		containsCurrent,
 		menuItemId: id,
-		children: definition.children?.map((entry) =>
-			convertDefinition(context, entry, getItemId(id, entry.title)),
+		children: definition.children?.map((child) =>
+			convertDefinition(context, child, getItemId(id, child.title)),
 		),
-		onClick: (evt) => {
-			if (definition.onClick) {
-				definition.onClick(evt);
-			}
-			if (!target) return;
-			if (isLink(evt.currentTarget)) {
-				// the browser opens a new tab or window for a modified click
-				if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
-				evt.preventDefault();
-				navigateToTarget(navigate, history, target);
-			} else if (evt.ctrlKey || evt.metaKey || evt.shiftKey) {
-				if (href) window.open(href, "_blank");
-			} else navigateToTarget(navigate, history, target);
-		},
-		onAuxClick: (evt) => {
-			// the middle button only: browsers fire auxclick for the right button
-			// too. MenuBase filters as well, but useRoutedMenuLogic's handlers also
-			// go to an app's own elements
-			if (evt.button !== 1) return;
-			if (definition.onAuxClick) {
-				definition.onAuxClick(evt);
-			}
-			// the browser opens a link in a new tab itself
-			if (href && !isLink(evt.currentTarget)) window.open(href);
-		},
+		// none for an entry a click does nothing on, so that a menu the app
+		// renders can tell it from an actionable one
+		onClick: definition.onClick || target ? handleClick : undefined,
+		onAuxClick: definition.onAuxClick || href ? handleAuxClick : undefined,
 	};
+	return entry;
 };
 
 /**
@@ -766,7 +835,8 @@ export interface UseRoutedMenuLogicResult {
 	/**
 	 * The entries converted for MenuBase's `definition` or for a menu rendered
 	 * by the app, in definition order: each with handlers that navigate to its
-	 * route, the URL of that route (`href`), whether it is the entry of the
+	 * route (none on an entry a click does nothing on, such as a section
+	 * header), the URL of that route (`href`), whether it is the entry of the
 	 * current URL (`current`) or a group above it (`containsCurrent`, which
 	 * also sets `forceExpand`), and its menu item id. See IRoutedMenuEntry.
 	 */
@@ -793,26 +863,37 @@ export interface UseRoutedMenuLogicResult {
  *   `aria-current="page"` while it is `current`. A plain click navigates in
  *   the app, and the browser offers what it offers for any link: open it in a
  *   new tab with a modified or middle click, copy its address.
- * - without `href` (an action) as a button with its `onClick`.
+ * - without `href`, with an `onClick` (an action) as a button with its
+ *   `onClick`.
+ * - without `href` and `onClick` (an entry a click does nothing on, such as a
+ *   section header) as text, not as a control.
  * - a group as a button that shows and hides its children, with
  *   `aria-expanded` from the menu's own state, expanded as IRoutedMenuEntry's
- *   `forceExpand` says and collapsed by a click all the same.
+ *   `forceExpand` says and collapsed by a click all the same; with the
+ *   group's `onClick`, if it has one.
  *
  * Entries rendered as buttons that call `onClick` work too: a Ctrl, Meta or
- * Shift click and a middle click open `href` in a new tab.
- * @param props The menu definition; keep it referentially stable, the
- * entries are converted again whenever it changes
+ * Shift click and a middle click open `href` in a new tab. The entries'
+ * `onClick` calls `onSelect` after a selection that takes effect in this
+ * window, e.g. to close the popup that shows the menu (see IRoutedMenuProps'
+ * `onSelect`).
+ * @param props The menu definition, keep it referentially stable: the
+ * entries are converted again whenever it changes; and `onSelect`, which need
+ * not be stable
  * @return The converted entries and the menu state, see
  * UseRoutedMenuLogicResult
  */
 export const useRoutedMenuLogic = (
-	props: Pick<IRoutedMenuProps, "definition">,
+	props: Pick<IRoutedMenuProps, "definition" | "onSelect">,
 ): UseRoutedMenuLogicResult => {
 	const location = useLocation();
 	const path = location.pathname;
 	const navigate = useNavigate();
 	const { history } = useHistoryRouterContext();
 	const rawDef = props.definition;
+	// the latest onSelect, without converting the entries again when it changes
+	const onSelect = useRef(props.onSelect);
+	onSelect.current = props.onSelect;
 
 	// the enclosing Route, which the relative routes are resolved against
 	const routePrefix = useRoutePrefix();
@@ -848,6 +929,7 @@ export const useRoutedMenuLogic = (
 			base,
 			navigate,
 			history,
+			onSelect,
 		};
 		return rawDef.map((entry) =>
 			convertDefinition(context, entry, getItemId(null, entry.title)),
@@ -886,24 +968,32 @@ export const useRoutedMenuLogic = (
  * current path best is highlighted, and the groups above it are expanded on
  * the first page and after each navigation to another entry inside them (see
  * IRoutedMenuItemDefinition's `route`; groups with `forceExpand` are expanded
- * from the start). A click on an entry runs its `onClick` and
- * navigates to its route, replacing the history entry when the route is the
- * current location, as a link does. A click on a group only expands or
- * collapses it (and runs its `onClick`), the group of the current page too:
- * a group has no page of its own, its
- * `route` is ignored. A Ctrl, Meta or Shift click and a middle click open
- * the URL of that navigation in a new tab instead, as the history writes it
- * (`#/users` with a hash history). The highlight follows
+ * from the start). A click on an entry runs its `onClick`, navigates to its
+ * route, replacing the history entry when the route is the current location,
+ * as a link does, and then calls `onSelect`, e.g. to close the drawer that
+ * holds the menu; `event.preventDefault()` in the entry's `onClick` cancels
+ * the navigation and `onSelect`. A click on a group only expands or collapses
+ * it (and runs its `onClick`), the group of the current page too: a group has
+ * no page of its own, its `route` is ignored. A Ctrl, Meta or Shift click and
+ * a middle click open the URL of that navigation in a new tab instead, as the
+ * history writes it (`#/users` with a hash history). The highlight follows
  * the URL only: on a path that matches no entry nothing is highlighted, and
  * a click highlights nothing by itself, only the navigation it starts does.
- * Must be rendered inside a HistoryRouter; rendered inside a Route, its
- * routes without a leading slash are relative to that Route.
+ * The entries are rendered by `menuItem`, MaterialMenuItem by default, as in
+ * MenuBase. Must be rendered inside a HistoryRouter; rendered inside a Route,
+ * its routes without a leading slash are relative to that Route. A menu that
+ * needs the entry of the current URL, e.g. for a heading, calls
+ * useRoutedMenuLogic and renders MenuBase with its result, as RoutedMenu does.
  */
 const RoutedMenu = (props: IRoutedMenuProps) => {
-	const { definition, controlledState } = useRoutedMenuLogic(props);
+	const { definition: routedDefinition, onSelect, ...menuProps } = props;
+	const { definition, controlledState } = useRoutedMenuLogic({
+		definition: routedDefinition,
+		onSelect,
+	});
 	return (
 		<MenuBase
-			{...props}
+			{...menuProps}
 			definition={definition}
 			customState={controlledState}
 		/>

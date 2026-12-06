@@ -2,7 +2,9 @@ import React, { useCallback, useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
 	Box,
+	Button,
 	Collapse,
+	Drawer,
 	List,
 	ListItem,
 	ListItemButton,
@@ -786,5 +788,109 @@ export const Issue3498Item12HomeEntryUnderABasePath: StoryObj<BasePathMenuDemoAr
 			await waitFor(() => expect(currentPath()).toBe("/tenant/abc/inventory"));
 			await expect(inventory).toHaveAttribute("aria-current", "page");
 			await expect(start).not.toHaveAttribute("aria-current");
+		},
+	};
+
+// ─── A drawer that closes after a selection ──────────────────────────────────
+
+interface DrawerMenuDemoArgs {
+	/**
+	 * RoutedMenu's onSelect: called after a click that navigated (or ran an
+	 * action); the story closes the drawer from it as well
+	 */
+	onSelect: (entry: IRoutedMenuEntry, event: React.MouseEvent) => void;
+}
+
+const DrawerMenuDemo = (props: DrawerMenuDemoArgs) => {
+	const { onSelect } = props;
+	const [history] = useState(() =>
+		createMemoryHistory({ initialEntries: ["/"] }),
+	);
+	const [open, setOpen] = useState(false);
+	const openDrawer = useCallback(() => setOpen(true), []);
+	const closeDrawer = useCallback(() => setOpen(false), []);
+	const handleSelect = useCallback(
+		(entry: IRoutedMenuEntry, event: React.MouseEvent) => {
+			onSelect(entry, event);
+			setOpen(false);
+		},
+		[onSelect],
+	);
+	return (
+		<HistoryRouter history={history}>
+			<Button onClick={openDrawer} aria-expanded={open}>
+				Open menu
+			</Button>
+			<Drawer open={open} onClose={closeDrawer}>
+				<Box component="nav" aria-label="Main menu" sx={{ width: 250 }}>
+					{/* no wrapper and menuItem: MaterialMenuItem renders the entries */}
+					<RoutedMenu definition={menuDefinition} onSelect={handleSelect} />
+				</Box>
+			</Drawer>
+			<Box component="main">
+				<Page title="Content" />
+			</Box>
+		</HistoryRouter>
+	);
+};
+
+export const Issue3498Item15DrawerClosesOnSelect: StoryObj<DrawerMenuDemoArgs> =
+	{
+		name: "A drawer that closes after a selection (onSelect)",
+		args: {
+			onSelect: fn(),
+		},
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"RoutedMenu in a temporary Drawer, without `wrapper` and `menuItem` (the entries are MaterialMenuItems). `onSelect` closes the drawer after a click that navigated, so no entry's `onClick` has to be wrapped for it. A click on a group only expands or collapses it and leaves the drawer open; so does a Ctrl, Meta, Shift or middle click, which opens the entry in a new tab.",
+				},
+			},
+		},
+		render: (args) => <DrawerMenuDemo {...args} />,
+		play: async ({ args, canvas }) => {
+			const body = within(document.body);
+			const openButton = canvas.getByRole("button", { name: "Open menu" });
+			await userEvent.click(openButton);
+			let nav = await body.findByRole("navigation", { name: "Main menu" });
+			await userEvent.click(within(nav).getByRole("button", { name: "About" }));
+			await waitFor(() => expect(currentPath()).toBe("/about"));
+			await waitFor(() =>
+				expect(
+					body.queryByRole("navigation", { name: "Main menu" }),
+				).not.toBeInTheDocument(),
+			);
+			await expect(args.onSelect).toHaveBeenCalledTimes(1);
+			await expect(args.onSelect).toHaveBeenCalledWith(
+				expect.objectContaining({ title: "About", href: "/about" }),
+				expect.anything(),
+			);
+			// the drawer gives the focus back to the button that opened it
+			await waitFor(() => expect(openButton).toHaveFocus());
+
+			// a group only expands: the drawer stays open
+			await userEvent.click(openButton);
+			nav = await body.findByRole("navigation", { name: "Main menu" });
+			const settings = within(nav).getByRole("button", { name: "Settings" });
+			await userEvent.click(settings);
+			await expect(settings).toHaveAttribute("aria-expanded", "true");
+			await expect(nav).toBeInTheDocument();
+			await expect(args.onSelect).toHaveBeenCalledTimes(1);
+
+			// Enter on an entry inside it navigates and closes the drawer
+			const profile = await within(nav).findByRole("button", {
+				name: "Profile",
+			});
+			profile.focus();
+			await userEvent.keyboard("{Enter}");
+			await waitFor(() => expect(currentPath()).toBe("/settings/profile"));
+			await waitFor(() =>
+				expect(
+					body.queryByRole("navigation", { name: "Main menu" }),
+				).not.toBeInTheDocument(),
+			);
+			await expect(args.onSelect).toHaveBeenCalledTimes(2);
 		},
 	};

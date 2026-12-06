@@ -1,5 +1,13 @@
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	onTestFinished,
+	vi,
+} from "vitest";
 import {
 	act,
 	cleanup,
@@ -260,8 +268,8 @@ describe("RoutedMenu bugs", () => {
 		expect(tenantPage.shouldRender).toBe(false);
 		// an app's own renderer that shows it anyway
 		const click = { button: 0 } as React.MouseEvent;
-		act(() => tenantPage.onClick(click));
-		act(() => tenantPage.onClick({ ...click, ctrlKey: true }));
+		act(() => tenantPage.onClick?.(click));
+		act(() => tenantPage.onClick?.({ ...click, ctrlKey: true }));
 		act(() => tenantPage.onAuxClick?.({ ...click, button: 1 }));
 		expect(onClick).toHaveBeenCalledTimes(2);
 		expect(onAuxClick).toHaveBeenCalledTimes(1);
@@ -1363,5 +1371,327 @@ describe("RoutedMenu: the group of the current page can be collapsed", () => {
 		expect(chevron(entry("Pinned"))).toBe("more");
 		act(() => history.push("/child"));
 		expect(chevron(entry("Pinned"))).toBe("less");
+	});
+});
+
+describe("RoutedMenu: onSelect, and what an entry's onClick can cancel", () => {
+	/** A cancelable middle click, as a browser fires it */
+	const cancelableMiddleClick = (el: HTMLElement) =>
+		fireEvent(
+			el,
+			new MouseEvent("auxclick", {
+				bubbles: true,
+				cancelable: true,
+				button: 1,
+			}),
+		);
+
+	it("[ISSUE-3498-ITEM-15] a plain click on an entry navigates, then calls onSelect with the entry and the click", () => {
+		const paths: string[] = [];
+		const history = createMemoryHistory({ initialEntries: ["/profile"] });
+		const onSelect = vi.fn(() => paths.push(history.location.pathname));
+		mountWith(
+			[
+				leaf("Profile", "/profile"),
+				group("Admin", [leaf("Users", "/admin/users?tab=all")]),
+			],
+			history,
+			{ onSelect },
+		);
+		fireEvent.click(entry("Users"));
+		expect(history.location.pathname).toBe("/admin/users");
+		expect(onSelect).toHaveBeenCalledTimes(1);
+		const [selectedEntry, event] = onSelect.mock.calls[0] as unknown as [
+			UseRoutedMenuLogicResult["definition"][number],
+			React.MouseEvent,
+		];
+		expect(selectedEntry).toMatchObject({
+			title: "Users",
+			route: "/admin/users?tab=all",
+			href: "/admin/users?tab=all",
+			menuItemId: "Admin@Users",
+		});
+		expect(event.type).toBe("click");
+		// after the navigation
+		expect(paths).toEqual(["/admin/users"]);
+	});
+
+	it("[ISSUE-3498-ITEM-15] onSelect follows an action's onClick, and is not called for a group, an entry that does nothing, or a click that opens a new tab", () => {
+		const open = vi.spyOn(window, "open").mockImplementation(() => null);
+		const calls: string[] = [];
+		const onSelect = vi.fn((selectedEntry: { title: string }) =>
+			calls.push(`onSelect ${selectedEntry.title}`),
+		);
+		mount(
+			[
+				leaf("Profile", "/profile"),
+				leaf("Users", "/users"),
+				group("Settings", [leaf("General", "/settings/general")], {
+					onClick: () => calls.push("onClick Settings"),
+				}),
+				// a section header: no route, no onClick
+				leaf("Section"),
+				leaf("Log out", undefined, {
+					onClick: () => calls.push("onClick Log out"),
+				}),
+			],
+			"/profile",
+			{ onSelect },
+		);
+		fireEvent.click(entry("Settings"));
+		expect(chevron(entry("Settings"))).toBe("less");
+		fireEvent.click(entry("Section"));
+		for (const modifier of ["ctrlKey", "metaKey", "shiftKey"])
+			fireEvent.click(entry("Users"), { [modifier]: true });
+		middleClick(entry("Users"));
+		expect(open).toHaveBeenCalledTimes(4);
+		expect(onSelect).not.toHaveBeenCalled();
+		fireEvent.click(entry("Log out"));
+		expect(calls).toEqual([
+			"onClick Settings",
+			"onClick Log out",
+			"onSelect Log out",
+		]);
+	});
+
+	it("[ISSUE-3498-ITEM-15] an onClick that calls preventDefault() cancels the navigation and onSelect", () => {
+		const onSelect = vi.fn();
+		const { history } = mount(
+			[
+				leaf("Profile", "/profile"),
+				leaf("Users", "/users", { onClick: (evt) => evt.preventDefault() }),
+			],
+			"/profile",
+			{ onSelect },
+		);
+		fireEvent.click(entry("Users"));
+		expect(history.location.pathname).toBe("/profile");
+		expect(history.index).toBe(0);
+		expect(onSelect).not.toHaveBeenCalled();
+		expect(selected()).toEqual(["Profile"]);
+	});
+
+	it("[ISSUE-3498-ITEM-15] an onClick can navigate elsewhere: with preventDefault() the menu's own navigation does not follow it", () => {
+		const history = createMemoryHistory({ initialEntries: ["/profile"] });
+		mountWith(
+			[
+				leaf("Profile", "/profile"),
+				leaf("Users", "/users", {
+					onClick: (evt) => {
+						evt.preventDefault();
+						history.push("/users/new");
+					},
+				}),
+			],
+			history,
+		);
+		fireEvent.click(entry("Users"));
+		expect(history.location.pathname).toBe("/users/new");
+		expect(history.index).toBe(1);
+	});
+
+	it("[ISSUE-3498-ITEM-15] preventDefault() in onClick or onAuxClick keeps a new-tab gesture from opening a tab", () => {
+		const open = vi.spyOn(window, "open").mockImplementation(() => null);
+		const cancel = (evt: React.MouseEvent) => evt.preventDefault();
+		mount(
+			[
+				leaf("Profile", "/profile"),
+				leaf("Users", "/users", { onClick: cancel, onAuxClick: cancel }),
+			],
+			"/profile",
+		);
+		fireEvent.click(entry("Users"), { ctrlKey: true });
+		cancelableMiddleClick(entry("Users"));
+		expect(open).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3498-ITEM-15] useRoutedMenuLogic: a link calls onSelect after a plain click, not after the browser's new-tab gestures, and a cancelled click is followed by neither the app nor the browser", () => {
+		const onSelect = vi.fn();
+		// whether the browser would follow the link after the handlers; then keep
+		// jsdom from following it
+		const followed: boolean[] = [];
+		const browser = (evt: Event) => {
+			followed.push(!evt.defaultPrevented);
+			evt.preventDefault();
+		};
+		const SelectLinkMenu = (props: {
+			definition: IRoutedMenuItemDefinition[];
+		}) => {
+			const { definition } = useRoutedMenuLogic({ ...props, onSelect });
+			return (
+				<nav>
+					{definition.map((item) => (
+						<a
+							key={item.menuItemId}
+							href={item.href}
+							onClick={item.onClick}
+							onAuxClick={item.onAuxClick}
+						>
+							{item.title}
+						</a>
+					))}
+				</nav>
+			);
+		};
+		window.addEventListener("click", browser);
+		window.addEventListener("auxclick", browser);
+		try {
+			const history = createMemoryHistory({ initialEntries: ["/profile"] });
+			render(
+				<HistoryRouter history={history}>
+					<SelectLinkMenu
+						definition={[
+							leaf("Profile", "/profile"),
+							leaf("Users", "/users"),
+							leaf("Devices", "/devices", {
+								onClick: (evt) => evt.preventDefault(),
+							}),
+						]}
+					/>
+				</HistoryRouter>,
+			);
+			const users = screen.getByRole("link", { name: "Users" });
+			fireEvent.click(users, { ctrlKey: true });
+			cancelableMiddleClick(users);
+			expect(followed).toEqual([true, true]);
+			expect(onSelect).not.toHaveBeenCalled();
+			fireEvent.click(screen.getByRole("link", { name: "Devices" }));
+			expect(followed).toEqual([true, true, false]);
+			expect(history.location.pathname).toBe("/profile");
+			expect(onSelect).not.toHaveBeenCalled();
+			fireEvent.click(users);
+			expect(followed).toEqual([true, true, false, false]);
+			expect(history.location.pathname).toBe("/users");
+			expect(onSelect).toHaveBeenCalledTimes(1);
+			expect(onSelect.mock.calls[0][0]).toMatchObject({ title: "Users" });
+		} finally {
+			window.removeEventListener("click", browser);
+			window.removeEventListener("auxclick", browser);
+		}
+	});
+
+	it("[ISSUE-3498-ITEM-15] the latest onSelect is called, and a new onSelect converts no entry again", () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		let result: UseRoutedMenuLogicResult | null = null;
+		const Menu = (props: { onSelect: IRoutedMenuProps["onSelect"] }) => {
+			const logic = useRoutedMenuLogic({
+				definition: USERS_MENU,
+				onSelect: props.onSelect,
+			});
+			result = logic;
+			return (
+				<>
+					{logic.definition.map((item) => (
+						<button
+							key={item.menuItemId}
+							type={"button"}
+							onClick={item.onClick}
+						>
+							{item.title}
+						</button>
+					))}
+				</>
+			);
+		};
+		const history = createMemoryHistory({ initialEntries: ["/profile"] });
+		const { rerender } = render(
+			<HistoryRouter history={history}>
+				<Menu onSelect={first} />
+			</HistoryRouter>,
+		);
+		const before = result!.definition;
+		rerender(
+			<HistoryRouter history={history}>
+				<Menu onSelect={second} />
+			</HistoryRouter>,
+		);
+		expect(result!.definition).toBe(before);
+		fireEvent.click(entry("Users"));
+		expect(first).not.toHaveBeenCalled();
+		expect(second).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("useRoutedMenuLogic: inert entries stay inert", () => {
+	it("[ISSUE-3498-ITEM-15] an entry gets onClick and onAuxClick only for what a click on it does", () => {
+		// "Tenant page" is hidden (and reported in development): no :tenant here
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const history = createMemoryHistory({ initialEntries: ["/users"] });
+		const { result } = renderHook(
+			() =>
+				useRoutedMenuLogic({
+					definition: [
+						leaf("Users", "/users"),
+						leaf("Log out", undefined, { onClick: () => undefined }),
+						// a section header
+						leaf("Section"),
+						leaf("Help", undefined, { onAuxClick: () => undefined }),
+						group("Settings", [leaf("General", "/settings/general")]),
+						group("Reports", [leaf("Monthly", "/reports/monthly")], {
+							onClick: () => undefined,
+						}),
+						leaf("Tenant page", "/:tenant/page"),
+					],
+				}),
+			{
+				wrapper: ({ children }: { children: React.ReactNode }) => (
+					<HistoryRouter history={history}>{children}</HistoryRouter>
+				),
+			},
+		);
+		expect(
+			result.current.definition.map(
+				(item) =>
+					`${item.title}: ${item.onClick ? "onClick" : "-"} ${item.onAuxClick ? "onAuxClick" : "-"}`,
+			),
+		).toEqual([
+			"Users: onClick onAuxClick",
+			"Log out: onClick -",
+			"Section: - -",
+			"Help: - onAuxClick",
+			"Settings: - -",
+			"Reports: onClick -",
+			"Tenant page: - -",
+		]);
+	});
+
+	it("[ISSUE-3498-ITEM-15] RoutedMenu renders an entry that does nothing, and a click on it changes nothing", () => {
+		const open = vi.spyOn(window, "open").mockImplementation(() => null);
+		// an exception in a handler reaches the window as an error event
+		const errors: unknown[] = [];
+		const onError = (evt: ErrorEvent) => {
+			errors.push(evt.error);
+			evt.preventDefault();
+		};
+		window.addEventListener("error", onError);
+		onTestFinished(() => window.removeEventListener("error", onError));
+		const { history } = mount(
+			[leaf("Profile", "/profile"), leaf("Section")],
+			"/profile",
+		);
+		fireEvent.click(entry("Section"));
+		middleClick(entry("Section"));
+		expect(history.index).toBe(0);
+		expect(open).not.toHaveBeenCalled();
+		expect(selected()).toEqual(["Profile"]);
+		expect(errors).toEqual([]);
+	});
+
+	it("[ISSUE-3498-ITEM-15] RoutedMenu without wrapper and menuItem renders its entries with MaterialMenuItem", () => {
+		const history = createMemoryHistory({ initialEntries: ["/profile"] });
+		render(
+			<ThemeProvider theme={theme}>
+				<HistoryRouter history={history}>
+					<RoutedMenu definition={USERS_MENU} />
+				</HistoryRouter>
+			</ThemeProvider>,
+		);
+		expect(entry("Profile")).toHaveClass(
+			"MuiListItemButton-root",
+			"Mui-selected",
+		);
+		fireEvent.click(entry("Users"));
+		expect(history.location.pathname).toBe("/users");
 	});
 });

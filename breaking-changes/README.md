@@ -20,6 +20,7 @@ One file per change, so this never grows into a single unreadable log.
 
 | Date       | Change                                                                                                                         | Kind     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |
 | 2026-12-04 | [A key of initialRecord set to undefined keeps the model's default](2026-12-04-initial-record-undefined-is-no-preset.md) | behavior |

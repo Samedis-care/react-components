@@ -8,11 +8,21 @@ import React, {
 } from "react";
 import type { IMenuItemDefinition, MenuItemProps, MenuProps } from "./index";
 import { Collapse } from "@mui/material";
+import MaterialMenuItem from "../MenuItem/Material";
 
 interface MenuItemControllerProps extends Omit<
 	MenuItemProps,
-	"expanded" | "active" | "ariaAttributes"
+	"expanded" | "active" | "ariaAttributes" | "onClick" | "onAuxClick"
 > {
+	/**
+	 * The definition's click handler, if any (IMenuItemDefinition's `onClick`)
+	 */
+	onClick: React.MouseEventHandler | undefined;
+	/**
+	 * The definition's middle-click handler, if any (IMenuItemDefinition's
+	 * `onAuxClick`)
+	 */
+	onAuxClick: React.MouseEventHandler | undefined;
 	/**
 	 * The menu item renderer properties
 	 */
@@ -110,7 +120,7 @@ const MenuItem = (props: MenuItemControllerProps) => {
 		(evt: React.MouseEvent) => {
 			if (expandable) setExpanded((prevFlag) => !prevFlag);
 			else setMenuState(menuItemId);
-			onClick(evt);
+			onClick?.(evt);
 		},
 		[expandable, setMenuState, menuItemId, onClick],
 	);
@@ -119,13 +129,13 @@ const MenuItem = (props: MenuItemControllerProps) => {
 	const auxClickProxy = useCallback(
 		(evt: React.MouseEvent) => {
 			if (evt.button !== 1) return;
-			onAuxClick(evt);
+			onAuxClick?.(evt);
 		},
 		[onAuxClick],
 	);
 
 	const active = !expandable && menuState === menuItemId;
-	const Renderer = props.menuProps.menuItem;
+	const Renderer = props.menuProps.menuItem ?? MaterialMenuItem;
 	return (
 		<>
 			<Renderer
@@ -175,7 +185,7 @@ export const toMenuItemComponent = (
 			title={def.title}
 			expandable={!!(def.children && def.children.length > 0)}
 			onClick={def.onClick}
-			onAuxClick={def.onAuxClick ?? (() => undefined)}
+			onAuxClick={def.onAuxClick}
 			menuProps={menuProps}
 			childDefs={def.children}
 			forceExpand={!!def.forceExpand}

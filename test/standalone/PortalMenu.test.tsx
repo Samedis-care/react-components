@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, onTestFinished, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { ThemeProvider, createTheme, List, Theme } from "@mui/material";
 import { Dashboard as DashboardIcon } from "@mui/icons-material";
@@ -445,5 +445,84 @@ describe("MenuBase: a group with forceExpand", () => {
 		rerender(ui("Dashboard", defs()));
 		rerender(ui("Dashboard", forced()));
 		expect(entry("Reports")).toHaveAttribute("aria-expanded", "true");
+	});
+});
+
+describe("MenuBase: entries without onClick, and the default renderer", () => {
+	it("[ISSUE-3498-ITEM-15] an entry without onClick becomes the active entry on a click, and a group without onClick expands", () => {
+		// an exception in a handler reaches the window as an error event
+		const errors: unknown[] = [];
+		const onError = (evt: ErrorEvent) => {
+			errors.push(evt.error);
+			evt.preventDefault();
+		};
+		window.addEventListener("error", onError);
+		onTestFinished(() => window.removeEventListener("error", onError));
+		renderUi(
+			<MenuBase
+				definition={[
+					{ title: "Plain", shouldRender: true },
+					{
+						title: "Group",
+						shouldRender: true,
+						children: [{ title: "Child", shouldRender: true }],
+					},
+				]}
+				wrapper={Wrap}
+				menuItem={MaterialMenuItem}
+			/>,
+		);
+		fireEvent.click(entry("Plain"));
+		expect(entry("Plain")).toHaveAttribute("aria-current", "page");
+		fireEvent.click(entry("Group"));
+		expect(entry("Group")).toHaveAttribute("aria-expanded", "true");
+		// no onAuxClick either: a middle click does nothing
+		fireEvent(
+			entry("Child"),
+			new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+		);
+		expect(entry("Plain")).toHaveAttribute("aria-current", "page");
+		expect(errors).toEqual([]);
+	});
+
+	it("[ISSUE-3498-ITEM-15] without wrapper and menuItem, the entries are MaterialMenuItems right in the menu's root", () => {
+		const { container } = renderUi(<MenuBase definition={defs()} />);
+		const dashboard = entry("Dashboard");
+		expect(dashboard).toHaveClass("MuiListItemButton-root");
+		expect(dashboard.parentElement).toBe(container.firstChild);
+	});
+
+	it("[ISSUE-3498-ITEM-15] the theme's CcPortalMenu defaultProps set wrapper and menuItem, and the props win", () => {
+		const ThemeItem = (props: MenuItemProps) => (
+			<button type={"button"} data-renderer={"theme"} onClick={props.onClick}>
+				{props.title}
+			</button>
+		);
+		const ThemeWrapper = (props: { children: React.ReactNode }) => (
+			<div data-testid={"theme-wrapper"}>{props.children}</div>
+		);
+		const themed = createTheme({
+			components: {
+				CcPortalMenu: {
+					defaultProps: { wrapper: ThemeWrapper, menuItem: ThemeItem },
+				},
+			},
+		});
+		const { rerender } = renderUi(<MenuBase definition={defs()} />, themed);
+		expect(entry("Dashboard")).toHaveAttribute("data-renderer", "theme");
+		expect(screen.getByTestId("theme-wrapper")).toContainElement(
+			entry("Dashboard"),
+		);
+		rerender(
+			<ThemeProvider theme={themed}>
+				<MenuBase
+					definition={defs()}
+					wrapper={Wrap}
+					menuItem={MaterialMenuItem}
+				/>
+			</ThemeProvider>,
+		);
+		expect(entry("Dashboard")).toHaveClass("MuiListItemButton-root");
+		expect(screen.queryByTestId("theme-wrapper")).not.toBeInTheDocument();
 	});
 });
