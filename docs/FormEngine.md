@@ -654,7 +654,12 @@ never inherits the marks of the form around it.
   the thing calling `setCustomFieldDirty`, so it already holds its own dirty state; what
   the form does with it is fold it into the form-wide `dirty` flag. In a flow form, changes
   set `"staged"` (a nested form or a lazy control whose stage was left) go into `stagedDirty`
-  instead.
+  instead. A control that keeps its changes after it unmounts tells the form with
+  `setCustomFieldMounted(field, false)` (and `true` when it mounts again): while the form's
+  `onlySubmitMounted` is on, the form then leaves the field out of `dirty` and does not call
+  its post-submit handler, like the value of an unmounted model field, and counts and saves it
+  again once `onlySubmitMounted` is off. Staged changes are not left out. A field never marked
+  counts as mounted.
 - `showDirtyState` on both the full and the lite form context — was the form asked to mark
   its modified fields? This is the form-wide switch, for a control which holds dirty state
   of its own and wants to display it on the same terms as the model fields. Whether a given
@@ -856,15 +861,14 @@ Things to know about the queue:
   for an existing record once the control mounted. A new record has no id before its save:
   `getEndpoint` gets the string `"null"` to build the connector, but the list is never
   requested from that endpoint.
-- A control that unmounts keeps its queue, and lists it again when it mounts again. Without
-  `onlySubmitMounted` the next save sends it. With `onlySubmitMounted` the queue of an
-  unmounted control is neither saved nor counted as dirty, like the value of an unmounted
-  field, until the control mounts again. A page that hides a control when the record no
-  longer needs its collection gives the form `onlySubmitMounted`, or the save sends the
-  hidden control's changes anyway. What counts is the `onlySubmitMounted` the form has when the
-  control unmounts: while the control is mounted its queue keeps the form dirty and is saved,
-  also when `onlySubmitMounted` changes meanwhile (the form's prop, or the config of a flow
-  stage).
+- A control that unmounts keeps its queue, and lists it again when it mounts again. The queue
+  of an unmounted control follows the form's current `onlySubmitMounted` (the form's prop, or
+  the config of a flow stage), like the value of an unmounted field: while it is off, the queue
+  keeps the form dirty and the next save sends it; while it is on, the queue is neither saved
+  nor counted as dirty, until the control mounts again or `onlySubmitMounted` is turned off. A
+  page that hides a control when the record no longer needs its collection gives the form
+  `onlySubmitMounted`, or the save sends the hidden control's changes anyway. While the control
+  is mounted its queue keeps the form dirty and is saved, whatever `onlySubmitMounted` says.
 - In a flow form, a submit (`goToStage` makes one before it changes the stage) stages the queue
   of every mounted control, like the values of the mounted fields, until the queue is empty
   again. A control that unmounts with a staged queue, as it does when its stage is left, counts
@@ -873,7 +877,7 @@ Things to know about the queue:
   `dirty || stagedDirty`. The next submit to the server sends the queue with the record; what
   the backend refuses stays queued and staged. When its stage is shown again, the control
   counts toward `dirty` again. A control hidden within its stage, with nothing staged since it
-  mounted, follows `onlySubmitMounted`.
+  mounted, follows the form's current `onlySubmitMounted` (the shown stage's config).
 
 The `Backend-Components/FileUpload` stories `InForm` and `InReadOnlyForm` show both file
 controls in a form.

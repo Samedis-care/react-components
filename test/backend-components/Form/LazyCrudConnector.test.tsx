@@ -876,6 +876,150 @@ describe("useLazyCrudConnector: unmount and remount", () => {
 		expect(env.calls).toContain("create:joins/1:s3");
 		expect(sink.ctx!.dirty).toBe(false);
 	});
+
+	it("[ISSUE-3505-ITEM-25] onlySubmitMounted turned off while the selector is hidden makes its pick count: the form is dirty and the save sends it", async () => {
+		const { env, sink, ref, rerenderWith } = await mountSelector(
+			undefined,
+			{},
+			{ onlySubmitMounted: true },
+		);
+		await add(ref);
+		act(() => ctl.setShow(false));
+		await settle();
+		expect(sink.ctx!.dirty, "hidden with onlySubmitMounted").toBe(false);
+
+		// like the value of a hidden model field, which counts again once it is off
+		rerenderWith({ onlySubmitMounted: false });
+		await settle();
+		expect(sink.ctx!.dirty, "hidden without onlySubmitMounted").toBe(true);
+
+		expect(await trySubmit(sink)).toBeNull();
+		await settle();
+		expect(env.calls.filter((call) => call.startsWith("create:"))).toEqual([
+			"create:joins/1:s2",
+		]);
+		expect(sink.ctx!.dirty).toBe(false);
+	});
+
+	it("[ISSUE-3505-ITEM-25] onlySubmitMounted turned off in the render that hides the selector keeps its pick: the form stays dirty and the save sends it", async () => {
+		const { env, sink, ref, rerenderWith } = await mountSelector(
+			undefined,
+			{},
+			{ onlySubmitMounted: true },
+		);
+		await add(ref);
+
+		// one render: the selector's last render saw onlySubmitMounted on
+		act(() => {
+			ctl.setShow(false);
+			rerenderWith({ onlySubmitMounted: false });
+		});
+		await settle();
+		expect(sink.ctx!.dirty).toBe(true);
+
+		expect(await trySubmit(sink)).toBeNull();
+		await settle();
+		expect(env.calls.filter((call) => call.startsWith("create:"))).toEqual([
+			"create:joins/1:s2",
+		]);
+		expect(sink.ctx!.dirty).toBe(false);
+	});
+
+	it("[ISSUE-3505-ITEM-25] onlySubmitMounted turned on while the selector is hidden leaves its pick out until the selector is shown again: the form turns clean and the save does not send it", async () => {
+		const { env, sink, ref, rerenderWith } = await mountSelector(
+			undefined,
+			{},
+			{ onlySubmitMounted: false },
+		);
+		await add(ref);
+		act(() => ctl.setShow(false));
+		await settle();
+		expect(sink.ctx!.dirty, "hidden without onlySubmitMounted").toBe(true);
+
+		rerenderWith({ onlySubmitMounted: true });
+		await settle();
+		expect(sink.ctx!.dirty, "hidden with onlySubmitMounted").toBe(false);
+		await act(async () => {
+			await sink.ctx!.submit({ ignoreDirtyCheck: true });
+		});
+		await settle();
+		expect(env.calls).not.toContain("create:joins/1:s2");
+
+		selSink.ctx = undefined;
+		act(() => ctl.setShow(true));
+		await ready();
+		expect(labels()).toEqual(["Ls1", "Ls2"]);
+		expect(sink.ctx!.dirty, "shown again").toBe(true);
+
+		expect(await trySubmit(sink)).toBeNull();
+		await settle();
+		expect(env.calls.filter((call) => call.startsWith("create:"))).toEqual([
+			"create:joins/1:s2",
+		]);
+		expect(sink.ctx!.dirty).toBe(false);
+	});
+
+	it("[ISSUE-3505-ITEM-25] in a flow form, a selector hidden within its stage counts in a later stage whose config turns onlySubmitMounted off, and the save sends its pick", async () => {
+		const model = makeModel();
+		const env = makeEnv({ "joins/1": [] });
+		const sink: Sink = {};
+		const ref = React.createRef<CrudSelectDispatch<JoinData>>();
+		type St = "a" | "b";
+		const flow: { props?: FlowStageProps<ModelUnknown, St, undefined> } = {};
+		const configB = { onlySubmitMounted: false };
+		const StageA = (props: FlowStageProps<ModelUnknown, St, undefined>) => {
+			flow.props = props;
+			const [show, setShow] = useState(true);
+			ctl.setShow = setShow;
+			return show ? (
+				<FormCrudMultiSelect<ModelUnknown, JoinData>
+					ref={ref}
+					{...selectorProps(model, env)}
+				/>
+			) : null;
+		};
+		const StageB = (props: FlowStageProps<ModelUnknown, St, undefined>) => {
+			flow.props = props;
+			useFormFlowEngineStageConfig(configB);
+			return <FormField name={"note"} />;
+		};
+		const stages = { a: StageA, b: StageB };
+		const Page = (formProps: PageProps<ModelUnknown, undefined>) => {
+			sink.ctx = useFormContext<ModelUnknown>();
+			return (
+				<FlowEngine<ModelUnknown, St, undefined>
+					defaultStage={"a"}
+					formProps={formProps}
+				>
+					{stages}
+				</FlowEngine>
+			);
+		};
+		mountForm(model, Page, { flowEngine: true });
+		await loaded(sink);
+		await ready();
+		await add(ref);
+
+		// hidden within stage a, which leaves it out: not staged by the stage change
+		act(() => ctl.setShow(false));
+		await settle();
+		expect(sink.ctx!.dirty, "hidden in stage a").toBe(false);
+		await act(async () => {
+			await flow.props!.goToStage("b", false);
+		});
+		await settle();
+		expect(sink.ctx!.dirty, "in stage b").toBe(true);
+		expect(sink.ctx!.stagedDirty, "in stage b").toBe(false);
+
+		await act(async () => {
+			await sink.ctx!.submit({ submitToServer: true });
+		});
+		await settle();
+		expect(env.calls.filter((call) => call.startsWith("create:"))).toEqual([
+			"create:joins/1:s2",
+		]);
+		expect(sink.ctx!.dirty).toBe(false);
+	});
 });
 
 describe("useLazyCrudConnector: re-renders of the form", () => {

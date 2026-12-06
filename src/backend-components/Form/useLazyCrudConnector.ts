@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import DefaultConnector from "../../backend-integration/Connector/DefaultConnector";
 import { ModelUnknown } from "../../backend-integration/Model/Model";
 import ApiConnector from "../../backend-integration/Connector/ApiConnector";
@@ -32,8 +32,9 @@ export interface UseLazyCrudConnectorParams<
 > {
 	/**
 	 * The control's name in the Form: the Form keeps the control's connector (its custom
-	 * state, `getCustomState<LazyConnector>(field)`), its post-submit handler and its custom
-	 * dirty flag under it. Unique within the Form, and not a model field.
+	 * state, `getCustomState<LazyConnector>(field)`), its post-submit handler, its custom
+	 * dirty flag and whether it is mounted (setCustomFieldMounted) under it. Unique within
+	 * the Form, and not a model field.
 	 * @remarks Read when the control mounts; a later value is ignored. A control that
 	 *          mounts again under the same name gets that name's connector back, queue
 	 *          included, built from the params of the first mount.
@@ -88,8 +89,9 @@ export interface UseLazyCrudConnectorParams<
 	 * @remarks Not called while the backend refuses a write of the queue (the submit
 	 *          rejects with that refusal), and called by the next save that gets it through.
 	 *          Read from the control's latest render, also from a control that mounts again
-	 *          under its field; a control that unmounted with its queue left to the save
-	 *          (without onlySubmitMounted) has the save call the one of its last render.
+	 *          under its field; for a control that is not mounted, the save calls the one of
+	 *          its last render, unless it leaves the queue out (onlySubmitMounted, see
+	 *          useLazyCrudConnector).
 	 */
 	onQueueSent?: (id: string, connector: LazyConnector) => Promise<void> | void;
 	/**
@@ -310,16 +312,15 @@ const buildConnector = <ExtraT extends Record<string, unknown> | undefined>(
  *   unsent, also when the new record's page does not show the control.
  * - The connector, queue included, is kept in the Form's custom state under `field`, so a
  *   control that unmounts and mounts again gets its queue back, and the Form is dirty again.
- * - Without onlySubmitMounted an unmounted control's queue keeps the Form dirty and is sent
- *   by the next save, also when the page hides the control because the record no longer
- *   needs the collection.
- * - With onlySubmitMounted an unmounted control's queue is neither sent nor counted as
- *   dirty, like the value of an unmounted model field, until the control mounts again. To
- *   keep the changes of a control the page hides out of the save, give the Form
- *   onlySubmitMounted.
- * - What counts is the onlySubmitMounted the Form has when the control unmounts. A mounted
- *   control's queue keeps the Form dirty and is sent by the next save, also when the Form's
- *   onlySubmitMounted changes meanwhile (its prop, or a flow stage config).
+ * - An unmounted control's queue follows the Form's current onlySubmitMounted (its prop, or
+ *   a flow stage config), like the value of an unmounted model field
+ *   (FormContextData.setCustomFieldMounted). While it is off, the queue keeps the Form dirty
+ *   and is sent by the next save, also when the page hides the control because the record
+ *   no longer needs the collection. While it is on, the queue is neither sent nor counted as
+ *   dirty, until the control mounts again or onlySubmitMounted is turned off. To keep the
+ *   changes of a control the page hides out of the save, give the Form onlySubmitMounted.
+ * - A mounted control's queue keeps the Form dirty and is sent by the next save, whatever
+ *   the Form's onlySubmitMounted.
  * - Flow mode: a submit, such as the one goToStage makes before it changes the stage, stages
  *   the queue of every mounted control, like the values of the mounted fields. The queue
  *   stays staged until it is empty (sent or undone). A control that unmounts with a staged
@@ -328,7 +329,7 @@ const buildConnector = <ExtraT extends Record<string, unknown> | undefined>(
  *   the backend refused queued; the next submit to the server sends the queue with the
  *   record. Mounted again (its stage is shown again), the control counts toward dirty
  *   again. A control hidden within its stage, with nothing staged since it mounted,
- *   follows onlySubmitMounted.
+ *   follows the Form's current onlySubmitMounted (the shown stage's config).
  */
 const useLazyCrudConnector = <
 	ExtraT extends Record<string, unknown> | undefined = undefined,
@@ -337,13 +338,12 @@ const useLazyCrudConnector = <
 ): UseLazyCrudConnectorResult => {
 	const {
 		setPostSubmitHandler,
-		removePostSubmitHandler,
 		setCustomFieldDirty,
+		setCustomFieldMounted,
 		getCustomState,
 		setCustomState,
 		setPreSubmitHandler,
 		removePreSubmitHandler,
-		onlySubmitMounted,
 		flowEngine,
 	} = useFormContextLite<ModelUnknown>();
 
@@ -373,27 +373,6 @@ const useLazyCrudConnector = <
 	 */
 	const staged = useRef(false);
 	/**
-	 * The Form's onlySubmitMounted as of the control's latest render
-	 * @remarks Read when the control unmounts, not when it changes: while the control is
-	 *          mounted its queue counts whatever the value, and the value the Form has when
-	 *          the control unmounts decides what becomes of the queue
-	 */
-	const onlySubmitMountedRef = useRef(onlySubmitMounted);
-	onlySubmitMountedRef.current = onlySubmitMounted;
-	/**
-	 * What becomes of the queue when the control unmounts
-	 * @returns "staged": a flow form's submit staged it (a stage that is left was submitted
-	 *          first): it counts toward the Form's stagedDirty, like the staged values of the
-	 *          stage's fields, and the next submit to the server sends it. "dropped": with
-	 *          onlySubmitMounted and nothing staged (a control hidden within its stage), it is
-	 *          neither counted nor sent until the control mounts again. "kept": it keeps the
-	 *          Form dirty and the next save sends it.
-	 */
-	const leftOnUnmount = useCallback((): "staged" | "dropped" | "kept" => {
-		if (staged.current && !connector.isQueueEmpty()) return "staged";
-		return onlySubmitMountedRef.current ? "dropped" : "kept";
-	}, [connector]);
-	/**
 	 * Did the control unmount with a staged queue?
 	 * @remarks Read by the queue change handler, which stays set after the unmount: what the
 	 *          save leaves queued (a write the backend refused) stays staged
@@ -401,10 +380,10 @@ const useLazyCrudConnector = <
 	const leftStaged = useRef(false);
 	// the connector's queue change handler belongs to the mounted control, and only this sets
 	// it: it keeps the Form's dirty flag and the staged state. The dependencies are pinned or
-	// stable, so this runs when the control mounts and unmounts, not when onlySubmitMounted
-	// changes.
+	// stable, so this runs when the control mounts and unmounts.
 	useEffect(() => {
 		leftStaged.current = false;
+		setCustomFieldMounted(field, true);
 		connector.setQueueChangeHandler((queue) => {
 			if (queue.length === 0) staged.current = false;
 			setCustomFieldDirty(
@@ -417,16 +396,21 @@ const useLazyCrudConnector = <
 		// runs before this one
 		setCustomFieldDirty(field, !connector.isQueueEmpty());
 		return () => {
-			// one call: a staged queue moves from the Form's dirty to its stagedDirty without
-			// the Form looking clean in between, and a queue the save leaves out does not
-			// keep the Form dirty either
-			const left = leftOnUnmount();
-			if (left === "staged") {
+			// a queue a flow form's submit staged (a stage that is left was submitted first)
+			// counts toward the Form's stagedDirty, like the staged values of the stage's
+			// fields, and the next submit to the server sends it. Set before the control is
+			// marked unmounted, so that the queue moves from dirty to stagedDirty without the
+			// Form looking clean in between
+			if (staged.current && !connector.isQueueEmpty()) {
 				leftStaged.current = true;
 				setCustomFieldDirty(field, "staged");
-			} else if (left === "dropped") setCustomFieldDirty(field, false);
+			}
+			// any other queue keeps its dirty flag and the post-submit handler: the Form
+			// leaves both out while its onlySubmitMounted is on, like the value of an
+			// unmounted model field, and counts and sends the queue while it is off
+			setCustomFieldMounted(field, false);
 		};
-	}, [connector, setCustomFieldDirty, field, leftOnUnmount]);
+	}, [connector, setCustomFieldDirty, setCustomFieldMounted, field]);
 
 	// in flow mode every submit stages the values of the mounted fields (goToStage makes one
 	// before it changes the stage), and with them the queue of a mounted lazy control
@@ -440,7 +424,8 @@ const useLazyCrudConnector = <
 		};
 	}, [flowEngine, field, setPreSubmitHandler, removePreSubmitHandler]);
 
-	// set post submit handler for lazy connector
+	// set post submit handler for lazy connector. It stays set when the control unmounts: the
+	// Form calls it, or leaves it out by its onlySubmitMounted (setCustomFieldMounted above)
 	useEffect(() => {
 		setCustomState<LazyConnector>(field, () => connector);
 
@@ -452,17 +437,7 @@ const useLazyCrudConnector = <
 			await onQueueSent.current?.(id, connector);
 		};
 		setPostSubmitHandler(field, submitHandler);
-		return () => {
-			if (leftOnUnmount() === "dropped") removePostSubmitHandler(field);
-		};
-	}, [
-		connector,
-		field,
-		setCustomState,
-		setPostSubmitHandler,
-		removePostSubmitHandler,
-		leftOnUnmount,
-	]);
+	}, [connector, field, setCustomState, setPostSubmitHandler]);
 
 	return { connector };
 };

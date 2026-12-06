@@ -640,8 +640,31 @@ export interface FormContextData<
 	 *          clears its field in the cleanup) doesn't re-run when the Form re-renders.
 	 * @remarks The field keeps the last state set until it is set again: whatever sets it
 	 *          clears it once its changes are saved or undone.
+	 * @see setCustomFieldMounted for the changes of a control that unmounts
 	 */
 	setCustomFieldDirty: (field: string, dirty: boolean | "staged") => void;
+	/**
+	 * Tells the form whether the control that holds a custom field's changes is mounted, so
+	 * that the field follows onlySubmitMounted like the value of a model field
+	 * @param field custom field name (must not be in model)
+	 * @param mounted false once the control unmounted, true while it is mounted
+	 * @remarks While the form's current onlySubmitMounted is on, a field marked as not
+	 *          mounted is left out: its changes (setCustomFieldDirty with true) do not count
+	 *          toward dirty, and the save does not call its post submit handler. Once
+	 *          onlySubmitMounted is off (the prop, or a flow stage config), they count again
+	 *          and the next save calls the handler, as it does once the control is mounted
+	 *          again. So the dirty flag and the post submit handler stay set when the control
+	 *          unmounts, and the form decides by its onlySubmitMounted at each moment.
+	 *
+	 *          In a flow form, changes set as "staged" are not left out: like the staged
+	 *          values of model fields, they count toward stagedDirty and the save calls the
+	 *          post submit handler.
+	 *
+	 *          A field never marked counts as mounted. A form given another record (id or
+	 *          model) forgets the marks.
+	 * @remarks The same function for the life of the Form, like setCustomFieldDirty.
+	 */
+	setCustomFieldMounted: (field: string, mounted: boolean) => void;
 	/**
 	 * Set form read only
 	 * @param ident A unique identifier triggering the read-only state
@@ -1035,6 +1058,7 @@ export type FormContextDataLite<
 	| "setCustomState"
 	| "hasCustomState"
 	| "setCustomFieldDirty"
+	| "setCustomFieldMounted"
 	| "addEventListener"
 	| "removeEventListener"
 	| "flowEngine"
@@ -1279,18 +1303,46 @@ const asModelRecord = <M extends ModelUnknown>(data: Record<string, unknown>) =>
 type CustomDirtyFields = Record<string, true | "staged">;
 
 /**
+ * The custom fields whose control is not mounted (FormContextData.setCustomFieldMounted),
+ * by name; a field that is absent counts as mounted
+ */
+type CustomUnmountedFields = Record<string, true>;
+
+/**
+ * Does the form leave a custom field out, as it leaves out the value of an unmounted model
+ * field?
+ * @param field The custom field
+ * @param state Its dirty state (FormContextData.setCustomFieldDirty)
+ * @param flowEngine Is the form a flow form? Only there are "staged" changes kept
+ * @param unmounted The custom fields whose control is not mounted, undefined while the
+ *        form's onlySubmitMounted is off
+ * @see FormContextData.setCustomFieldMounted
+ */
+const isCustomFieldLeftOut = (
+	field: string,
+	state: true | "staged" | undefined,
+	flowEngine: boolean,
+	unmounted: CustomUnmountedFields | undefined,
+) => !!unmounted?.[field] && !(flowEngine && state === "staged");
+
+/**
  * Does a custom field hold changes that count toward the given flag?
  * @param fields The custom fields that hold changes
  * @param flowEngine Is the form a flow form? Without it "staged" counts toward dirty
  * @param staged true: the flag stagedDirty, false: the flag dirty
+ * @param unmounted The custom fields whose control is not mounted, while the form's
+ *        onlySubmitMounted is on: their changes do not count (staged ones do)
  */
 const hasCustomDirty = (
 	fields: CustomDirtyFields,
 	flowEngine: boolean,
 	staged: boolean,
+	unmounted?: CustomUnmountedFields,
 ) =>
-	Object.values(fields).some(
-		(state) => (flowEngine && state === "staged") === staged,
+	Object.entries(fields).some(
+		([field, state]) =>
+			(flowEngine && state === "staged") === staged &&
+			!isCustomFieldLeftOut(field, state, flowEngine, unmounted),
 	);
 
 const Form = <M extends ModelUnknown, CustomPropsT>(
@@ -1363,7 +1415,12 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		set: setCustomDirtyFields,
 		state: customDirtyFields,
 	} = useRefState<CustomDirtyFields>({});
-	// setCustomFieldDirty lives further down, next to the dirty state events it announces
+	// custom fields - mounted state, for onlySubmitMounted. Read through the ref (the dirty
+	// state and the save read it), the state only makes the form render again
+	const { get: getCustomUnmountedFields, set: setCustomUnmountedFields } =
+		useRefState<CustomUnmountedFields>({});
+	// setCustomFieldDirty and setCustomFieldMounted live further down, next to the dirty
+	// state events they announce
 
 	// custom fields - pre submit handlers
 	const preSubmitHandlers = useRef<Record<string, PreSubmitHandler>>({});
@@ -1729,12 +1786,33 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		() => getDirtyFields(values, initialValuesState),
 		[getDirtyFields, values, initialValuesState],
 	);
+	/**
+	 * The custom fields the form leaves out now: those whose control is not mounted, while
+	 * onlySubmitMounted is on
+	 * @see FormContextData.setCustomFieldMounted
+	 */
+	const getLeftOutCustomFields = useCallback(
+		() => (onlySubmitMounted ? getCustomUnmountedFields() : undefined),
+		[onlySubmitMounted, getCustomUnmountedFields],
+	);
 	const getDirty = useCallback(
 		(formDirty: boolean) =>
 			formDirty ||
-			hasCustomDirty(getCustomDirtyFields(), !!flowEngine, false) ||
+			hasCustomDirty(
+				getCustomDirtyFields(),
+				!!flowEngine,
+				false,
+				getLeftOutCustomFields(),
+			) ||
 			!!(id && !getDeleted() && deleteOnSubmit),
-		[getCustomDirtyFields, flowEngine, getDeleted, deleteOnSubmit, id],
+		[
+			getCustomDirtyFields,
+			flowEngine,
+			getLeftOutCustomFields,
+			getDeleted,
+			deleteOnSubmit,
+			id,
+		],
 	);
 	const dirty = getDirty(formDirty);
 	/**
@@ -1882,6 +1960,23 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			syncDirtyStateRef.current();
 		},
 		[setCustomDirtyFields],
+	);
+	/**
+	 * @see FormContextData.setCustomFieldMounted
+	 */
+	const setCustomFieldMounted = useCallback(
+		(field: string, mounted: boolean) => {
+			setCustomUnmountedFields((prev) => {
+				if (!!prev[field] === !mounted) return prev; // no changes
+				const next = { ...prev };
+				if (mounted) delete next[field];
+				else next[field] = true;
+				return next;
+			});
+			// announced right away, like a custom field's dirty state
+			syncDirtyStateRef.current();
+		},
+		[setCustomUnmountedFields],
 	);
 
 	// main form handling - dispatch
@@ -2104,10 +2199,18 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		customValidationHandlers.current = {};
 		customWarningHandlers.current = {};
 		setCustomDirtyFields({});
+		setCustomUnmountedFields({});
 		setErrors({});
 		setWarnings({});
 		setUpdateError(null);
-	}, [recordChanged, recordSwitched, modelKey, recordId, setCustomDirtyFields]);
+	}, [
+		recordChanged,
+		recordSwitched,
+		modelKey,
+		recordId,
+		setCustomDirtyFields,
+		setCustomUnmountedFields,
+	]);
 
 	// init data structs after a load, or after a switch to another record (which may be
 	// cached, then nothing loads)
@@ -2408,12 +2511,26 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 					);
 					setValuesStagedModified(valuesStagedModifiedRef.current);
 
+					// like the values of unmounted model fields, the custom fields of unmounted
+					// controls are left out while onlySubmitMounted is on
+					const leftOut = getLeftOutCustomFields();
+					const customDirty = getCustomDirtyFields();
 					await Promise.all(
-						Object.values(postSubmitHandlers.current).map((handler) =>
-							Promise.resolve(
-								handler((newValues as Record<"id", string>).id, params),
+						Object.entries(postSubmitHandlers.current)
+							.filter(
+								([field]) =>
+									!isCustomFieldLeftOut(
+										field,
+										customDirty[field],
+										!!flowEngine,
+										leftOut,
+									),
+							)
+							.map(([, handler]) =>
+								Promise.resolve(
+									handler((newValues as Record<"id", string>).id, params),
+								),
 							),
-						),
 					);
 
 					// re-render after post submit handler, this way we avoid mounting new components before the form is fully saved
@@ -2487,6 +2604,8 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			updateData,
 			onlySubmitMounted,
 			onlySubmitMountedBehaviour,
+			getLeftOutCustomFields,
+			getCustomDirtyFields,
 			setInitialValues,
 			setDeleted,
 			syncDirtyState,
@@ -2783,9 +2902,15 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			);
 			console.log(
 				"Custom Dirty State:",
-				hasCustomDirty(getCustomDirtyFields(), !!flowEngine, false),
+				hasCustomDirty(
+					getCustomDirtyFields(),
+					!!flowEngine,
+					false,
+					getLeftOutCustomFields(),
+				),
 			);
 			console.log("Custom Dirty Fields:", getCustomDirtyFields());
+			console.log("Custom Unmounted Fields:", getCustomUnmountedFields());
 			console.log(
 				"Staged Dirty State:",
 				getStagedDirty(
@@ -2827,6 +2952,8 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			getNormalizedData,
 			getDirtyFields,
 			getCustomDirtyFields,
+			getLeftOutCustomFields,
+			getCustomUnmountedFields,
 			flowEngine,
 			getStagedDirty,
 			getInitialValues,
@@ -2872,6 +2999,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			setError,
 			markFieldMounted,
 			setCustomFieldDirty,
+			setCustomFieldMounted,
 			dirty,
 			stagedDirty,
 			dirtyFields,
@@ -2935,6 +3063,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			setError,
 			markFieldMounted,
 			setCustomFieldDirty,
+			setCustomFieldMounted,
 			dirty,
 			stagedDirty,
 			dirtyFields,
@@ -3022,6 +3151,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			setCustomState,
 			hasCustomState,
 			setCustomFieldDirty,
+			setCustomFieldMounted,
 			addEventListener: formEvents.addEventListener,
 			removeEventListener: formEvents.removeEventListener,
 			flowEngine: !!flowEngine,
@@ -3064,6 +3194,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			setCustomState,
 			hasCustomState,
 			setCustomFieldDirty,
+			setCustomFieldMounted,
 			formEvents,
 			flowEngine,
 			submitFormReferenced,
