@@ -79,6 +79,10 @@ beforeAll(async () => {
 	};
 	await waitForCcI18n(["translation", "locale-switcher"]);
 	await ccI18n.changeLanguage("en-US");
+	// the dialog's rows come from a lazy chunk, which the file's first dialog waits for:
+	// its first import alone can outlast waitFor's 1s on a loaded machine. Wait for the
+	// chunk here, as for the namespace above, and React.lazy gets it from the module cache
+	await import("../../src/non-standalone/LocaleSelector/LocaleSelectorDialogContent");
 });
 beforeEach(() => {
 	setFrameworkHistory(createMemoryHistory());
