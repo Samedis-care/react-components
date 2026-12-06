@@ -1188,7 +1188,10 @@ export const Issue3482Item23SubActionButtonColorStates: ActionButtonStory = {
 		},
 	},
 	render: (args) => (
-		<Box sx={{ width: 300 }}>
+		// the test browser's pointer rests on the page's top-left corner, where it
+		// hovers the first button shortly after the render and turns its label
+		// primary: the padding keeps the buttons off that corner
+		<Box sx={{ width: 300, p: 1 }}>
 			<SubActionButton icon={<HomeIcon />} onClick={args.onClick}>
 				Home
 			</SubActionButton>
@@ -1225,28 +1228,19 @@ export const Issue3482Item23SubActionButtonColorStates: ActionButtonStory = {
 				icon: getComputedStyle(icon).fill,
 			};
 		};
-		// the colors settle after the first render's color transitions (MUI's
-		// button transitions its color), so they are read once they reach the
-		// expected value instead of at once
-		await waitFor(() =>
-			expect(colors("Home"), "the colors without color").toEqual({
-				label: computed(palette.text.primary),
-				icon: computed(palette.primary.main),
-			}),
-		);
-		await waitFor(() =>
-			expect(colors("Retire"), "the colors while disabled").toEqual({
-				label: computed(palette.text.disabled),
-				icon: computed(palette.text.disabled),
-			}),
-		);
+		await expect(colors("Home"), "the colors without color").toEqual({
+			label: computed(palette.text.primary),
+			icon: computed(palette.primary.main),
+		});
+		await expect(colors("Retire"), "the colors while disabled").toEqual({
+			label: computed(palette.text.disabled),
+			icon: computed(palette.text.disabled),
+		});
 		const secondary = computed(palette.secondary.main);
-		await waitFor(() =>
-			expect(colors("Save"), "the theme's default color").toEqual({
-				label: secondary,
-				icon: secondary,
-			}),
-		);
+		await expect(colors("Save"), "the theme's default color").toEqual({
+			label: secondary,
+			icon: secondary,
+		});
 		const del = canvas.getByRole("button", { name: "Delete" });
 		const unhover = forceHover(del);
 		try {
