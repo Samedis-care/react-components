@@ -1,4 +1,5 @@
-import { styled, SxProps, Theme, useThemeProps } from "@mui/material";
+import { styled, SxProps, Theme } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import React from "react";
 import combineClassNames from "../../utils/combineClassNames";
 
@@ -79,7 +80,7 @@ const VerticalDivider = React.forwardRef(function VerticalDivider(
 	inProps: VerticalDividerProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcVerticalDivider" });
+	const props = useCCThemeProps({ props: inProps, name: "CcVerticalDivider" });
 	const { flexItem = false, className, ...other } = props;
 	return (
 		<VerticalDividerRoot

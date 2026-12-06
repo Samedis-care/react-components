@@ -5,8 +5,8 @@ import {
 	MenuProps,
 	styled,
 	useTheme,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import focusRing from "../../utils/internal/focusRing";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
@@ -137,7 +137,7 @@ const PopupMenu = React.forwardRef(function PopupMenu(
 	inProps: PopupMenuProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcPopupMenu" });
+	const props = useCCThemeProps({ props: inProps, name: "CcPopupMenu" });
 	const { slotProps, variant, elevation = 0 } = props;
 	const theme = useTheme();
 	const preferSelected =

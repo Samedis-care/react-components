@@ -8,8 +8,8 @@ import {
 	RadioGroup,
 	styled,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useDataGridProps } from "./DataGrid";
 import { isDataGridCustomFilterActive } from "./DataGridUtils";
 import { GridSize } from "@mui/material/Grid";
@@ -119,7 +119,7 @@ export type GridSingleSelectFilterClassKey = "dialogRoot" | "barRoot";
  * grid's props context). Theme name CcGridSingleSelectFilter.
  */
 const GridSingleSelectFilter = (inProps: GridSingleSelectFilterProps) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcGridSingleSelectFilter",
 	});

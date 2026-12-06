@@ -11,8 +11,8 @@ import {
 	Paper,
 	styled,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import MultiSelectEntry, {
 	MultiSelectChangeState,
 	MultiSelectEntryProps,
@@ -216,7 +216,7 @@ interface ListedEntry<DataT extends MultiSelectorData> {
 const MultiSelect = <DataT extends MultiSelectorData>(
 	inProps: MultiSelectProps<DataT>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcMultiSelect" });
+	const props = useCCThemeProps({ props: inProps, name: "CcMultiSelect" });
 	const {
 		onLoad,
 		onSelect,

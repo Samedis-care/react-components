@@ -48,7 +48,7 @@ const makeAppI18n = async (resources: Resource) => {
 	return inst;
 };
 
-// useThemeProps reads theme.components.CcHowToBox.defaultProps once per
+// useCCThemeProps reads theme.components.CcHowToBox.defaultProps once per
 // HowToBox render, so a counting getter counts the renders.
 const countingTheme = () => {
 	const counted = createTheme({ components: { CcHowToBox: {} } });

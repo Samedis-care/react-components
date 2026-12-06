@@ -4,8 +4,8 @@ import {
 	IconButton,
 	IconButtonProps,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import focusRing from "../../utils/internal/focusRing";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
@@ -40,7 +40,7 @@ const SmallIconButton = React.forwardRef(function SmallIconButton(
 	inProps: SmallIconButtonProps,
 	ref: React.ForwardedRef<HTMLButtonElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcSmallIconButton" });
+	const props = useCCThemeProps({ props: inProps, name: "CcSmallIconButton" });
 	return <SmallIconButtonRoot {...props} ref={ref} />;
 });
 

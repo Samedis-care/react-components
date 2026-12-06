@@ -10,8 +10,8 @@ import {
 	Theme,
 	Tooltip,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import {
 	AttachFile,
 	FileUpload as UploadIcon,
@@ -489,7 +489,7 @@ export type ImageSelectorClassKey =
 	| "pfpDirtyMarker";
 
 const ImageSelector = (inProps: ImageSelectorProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcImageSelector" });
+	const props = useCCThemeProps({ props: inProps, name: "CcImageSelector" });
 	const {
 		convertImagesTo,
 		downscale,

@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import type { LocaleSelectorEntryData } from "./LocaleSelectorDialogContent";
-import { ListItemButton, styled, useThemeProps } from "@mui/material";
+import { ListItemButton, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { Check as CheckIcon } from "@mui/icons-material";
 import CountryFlag from "../../standalone/CountryFlag";
 import focusRing from "../../utils/internal/focusRing";
@@ -176,7 +177,7 @@ export type LocaleSelectorEntryClassKey =
 const LocaleSelectorEntry = (
 	inProps: LocaleSelectorEntryProps,
 ): React.ReactElement => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcLocaleSelectorEntry",
 	});

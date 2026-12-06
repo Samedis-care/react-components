@@ -13,7 +13,8 @@ import {
 	GridProps,
 	GridImperativeAPI,
 } from "react-window";
-import { CSSObject, styled, useThemeProps } from "@mui/material";
+import { CSSObject, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import useKeepFocusInside from "../../utils/internal/useKeepFocusInside";
 
 /**
@@ -224,7 +225,7 @@ const withCellAria = (
 };
 
 const MultiGrid = (inProps: MultiGridProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcMultiGrid" });
+	const props = useCCThemeProps({ props: inProps, name: "CcMultiGrid" });
 	const {
 		width,
 		height,

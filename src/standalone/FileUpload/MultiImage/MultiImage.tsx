@@ -21,8 +21,8 @@ import {
 	Link,
 	styled,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import { Close as CloseIcon } from "@mui/icons-material";
 import processImage, { IDownscaleProps } from "../../../utils/processImage";
 import ImageDialogEntry, { ImageDialogEntryProps } from "./ImageDialogEntry";
@@ -428,7 +428,7 @@ const getFreeSlots = (
  * focus on it, the focus moves to Close.
  */
 const MultiImage = (inProps: MultiImageProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcMultiImage" });
+	const props = useCCThemeProps({ props: inProps, name: "CcMultiImage" });
 	const {
 		label,
 		name,

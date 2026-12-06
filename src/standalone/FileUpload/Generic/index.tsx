@@ -14,8 +14,8 @@ import {
 	Tooltip,
 	Typography,
 	Grid,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import { AttachFile } from "@mui/icons-material";
 import FilePreview, { FileChangeState, getFileIconOrDefault } from "./File";
 import { FileSelectorError } from "./Errors";
@@ -597,7 +597,7 @@ const FileUpload = (
 	inProps: FileUploadProps & RefAttributes<FileUploadDispatch>,
 	ref: ForwardedRef<FileUploadDispatch>,
 ): React.ReactElement => {
-	const props = useThemeProps({ props: inProps, name: "CcFileUpload" });
+	const props = useCCThemeProps({ props: inProps, name: "CcFileUpload" });
 	const {
 		name,
 		convertImagesTo,

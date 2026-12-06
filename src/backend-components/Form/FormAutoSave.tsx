@@ -5,7 +5,8 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import { styled, useThemeProps } from "@mui/material";
+import { styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useFormContext } from "./Form";
 import debounce from "../../utils/debounce";
 import toComparisonJson from "../../utils/toComparisonJson";
@@ -199,7 +200,7 @@ const FormAutoSaveRoot = styled("span", {
  * @remarks Only the saves FormAutoSave starts itself are told, not those of a save button.
  */
 const FormAutoSave = (inProps: FormAutoSaveProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcFormAutoSave" });
+	const props = useCCThemeProps({ props: inProps, name: "CcFormAutoSave" });
 	const { debounceTime, showStatus, className, classes } = props;
 	const status = useFormAutoSave(debounceTime);
 	const { t } = useCCTranslations();

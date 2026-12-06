@@ -6,8 +6,8 @@ import {
 	ListItemSecondaryAction,
 	ListItemText,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import {
 	SmallIconButton,
 	SmallListItemButton,
@@ -229,7 +229,7 @@ export type MultiSelectEntryClassKey =
 const MultiSelectEntry = <DataT extends MultiSelectorData>(
 	inProps: MultiSelectEntryProps<DataT>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcMultiSelectEntry" });
+	const props = useCCThemeProps({ props: inProps, name: "CcMultiSelectEntry" });
 	const { t } = useCCTranslations();
 	const {
 		enableIcons,

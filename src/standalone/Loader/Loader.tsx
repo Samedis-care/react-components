@@ -7,8 +7,8 @@ import {
 	Theme,
 	Typography,
 	TypographyProps,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useTranslation } from "react-i18next";
 import combineClassNames from "../../utils/combineClassNames";
 import ccI18n from "../../i18n";
@@ -206,7 +206,7 @@ const DEFAULT_NAME = "Loading…";
 const TRANSLATION_OPTIONS = { i18n: ccI18n, useSuspense: false };
 
 const Loader = (inProps: LoaderProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcLoader" });
+	const props = useCCThemeProps({ props: inProps, name: "CcLoader" });
 	const {
 		text,
 		typographyVariant: typographyVariantProp,

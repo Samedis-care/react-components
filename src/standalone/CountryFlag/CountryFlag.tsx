@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { styled, SxProps, Theme, useThemeProps } from "@mui/material";
+import { styled, SxProps, Theme } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import useCountryFlag from "./useCountryFlag";
 import combineClassNames from "../../utils/combineClassNames";
 import CountryFlagImage from "./CountryFlagImage";
@@ -109,7 +110,7 @@ const CountryFlag = React.forwardRef(function CountryFlag(
 	inProps: CountryFlagProps,
 	ref: React.ForwardedRef<HTMLSpanElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcCountryFlag" });
+	const props = useCCThemeProps({ props: inProps, name: "CcCountryFlag" });
 	const { code, size, named, className, classes, style, ...rootProps } = props;
 	const src = useCountryFlag(code);
 

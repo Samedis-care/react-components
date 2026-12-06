@@ -1,4 +1,7 @@
 import { useMemo } from "react";
+// reads the theme's texts as MUI's LocalizationProvider itself reads them,
+// through MUI's useThemeProps; no CC component resolves its props here
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import { useThemeProps } from "@mui/material";
 import {
 	type PickersInputLocaleText,

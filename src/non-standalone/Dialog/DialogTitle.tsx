@@ -5,8 +5,8 @@ import {
 	dialogContentClasses,
 	IconButton,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { Close } from "@mui/icons-material";
 import combineClassNames from "../../utils/combineClassNames";
 import useCCTranslations from "../../utils/useCCTranslations";
@@ -165,7 +165,7 @@ export type DialogTitleClassKey =
 	"root" | "textWrapper" | "text" | "controls" | "action" | "closeButton";
 
 const DialogTitleRaw = (inProps: DialogTitleProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcDialogTitle" });
+	const props = useCCThemeProps({ props: inProps, name: "CcDialogTitle" });
 	const { children, onClose, action, noTitle, className, classes } = props;
 
 	const { t } = useCCTranslations();

@@ -8,8 +8,8 @@ import {
 	ListItemText,
 	styled,
 	TypographyProps,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import Loader from "../Loader";
 import Link from "../Routes/Link";
 import combineClassNames from "../../utils/combineClassNames";
@@ -199,7 +199,10 @@ export type SignalPortletItemClassKey =
 const MAX_COUNT = 999;
 
 const SignalPortletItem = (inProps: SignalPortletItemProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcSignalPortletItem" });
+	const props = useCCThemeProps({
+		props: inProps,
+		name: "CcSignalPortletItem",
+	});
 	const { count, link, text, textTypographyProps, className, classes } = props;
 
 	const AvatarComponent =

@@ -6,8 +6,8 @@ import {
 	ListItemText,
 	styled,
 	TypographyProps,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../../../utils/internal/useCCThemeProps";
 import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import combineClassNames from "../../../../../utils/combineClassNames";
 import focusRing from "../../../focusRing";
@@ -76,7 +76,7 @@ export interface MenuItemJumboReactDarkProps {
 const MenuItemJumboReactDark = (
 	inProps: MenuItemProps & MenuItemJumboReactDarkProps,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcMenuItemJumboReactDark",
 	});

@@ -7,7 +7,8 @@ import {
 import useMenuFocusRestore from "./useMenuFocusRestore";
 import { SvgIconComponent } from "@mui/icons-material";
 import combineClassNames from "../../../utils/combineClassNames";
-import { styled, SvgIconProps, useThemeProps } from "@mui/material";
+import { styled, SvgIconProps } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 
 /**
  * Properties of the Wrapper
@@ -240,7 +241,7 @@ export type PortalMenuProps = MenuProps; // alias
  * focusable element of the menu. Focus that is elsewhere is left alone.
  */
 const PortalMenu = (inProps: MenuProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcPortalMenu" });
+	const props = useCCThemeProps({ props: inProps, name: "CcPortalMenu" });
 	const {
 		// without one from the props or the theme, the entries go right into the
 		// root

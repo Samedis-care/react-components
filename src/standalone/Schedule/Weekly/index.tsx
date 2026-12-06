@@ -21,8 +21,8 @@ import {
 	PopoverProps,
 	styled,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import {
 	IDayData,
 	ScheduleAction,
@@ -182,7 +182,7 @@ const focusFirstSettingsControl = (popup: HTMLElement) => {
 const EMPTY_FILTERS: Record<string, ScheduleFilterDefinition> = {};
 const NO_ACTIONS: ScheduleAction[] = [];
 const WeekView = (inProps: WeekViewProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcWeekView" });
+	const props = useCCThemeProps({ props: inProps, name: "CcWeekView" });
 	const { loadData, hideSelectLabelsInHeader, className, classes } = props;
 	const filters = props.filters ?? EMPTY_FILTERS;
 	const actions = props.actions ?? NO_ACTIONS;

@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { ButtonBase, styled, useThemeProps } from "@mui/material";
+import { ButtonBase, styled } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../../utils/combineClassNames";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import focusRing from "../../../utils/internal/focusRing";
@@ -128,7 +129,7 @@ const dotsFit = (container: HTMLElement): boolean => {
  * switches back when the room grows (or the number of images shrinks) so that they fit.
  */
 const ImageDots = (inProps: ImageDotsProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcImageDots" });
+	const props = useCCThemeProps({ props: inProps, name: "CcImageDots" });
 	const { total, active, setActive, className, classes } = props;
 	const { t } = useCCTranslations();
 	const containerRef = useRef<HTMLDivElement>(null);

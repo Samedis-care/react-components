@@ -7,8 +7,8 @@ import {
 	styled,
 	Theme,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import {
 	Delete as DeleteIcon,
 	Star as StarredIcon,
@@ -169,7 +169,7 @@ export type ImageDialogEntryClassKey =
  * name. Internal to MultiImage.
  */
 const ImageDialogEntry = (inProps: ImageDialogEntryProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcImageDialogEntry" });
+	const props = useCCThemeProps({ props: inProps, name: "CcImageDialogEntry" });
 	const {
 		previewSize,
 		img,

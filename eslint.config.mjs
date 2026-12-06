@@ -97,6 +97,12 @@ export default [
 			"@typescript-eslint/no-restricted-imports": [
 				"error",
 				{
+					paths: ["@mui/material", "@mui/material/styles"].map((name) => ({
+						name,
+						importNames: ["useThemeProps"],
+						message:
+							"Resolve a CC component's theme default props with useCCThemeProps (src/utils/internal/useCCThemeProps): MUI's useThemeProps ignores theme.components.mergeClassNameAndStyle",
+					})),
 					patterns: [
 						{
 							group: ["@sentry/*"],

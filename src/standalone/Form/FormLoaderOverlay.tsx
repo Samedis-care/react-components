@@ -1,10 +1,6 @@
 import React, { useId, useLayoutEffect, useRef } from "react";
-import {
-	alpha,
-	circularProgressClasses,
-	styled,
-	useThemeProps,
-} from "@mui/material";
+import { alpha, circularProgressClasses, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useTranslation } from "react-i18next";
 import Loader from "../Loader";
 import ccI18n from "../../i18n";
@@ -299,7 +295,10 @@ export interface FormLoaderOverlayProps {
 }
 
 const FormLoaderOverlay = (inProps: FormLoaderOverlayProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcFormLoaderOverlay" });
+	const props = useCCThemeProps({
+		props: inProps,
+		name: "CcFormLoaderOverlay",
+	});
 	const { visible, className, classes, message, children } = props;
 	const wraps = children !== undefined;
 	const { t, ready } = useTranslation("translation", TRANSLATION_OPTIONS);

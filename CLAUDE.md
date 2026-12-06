@@ -32,7 +32,7 @@ All exports are aggregated in `src/index.ts`. Theme slot overrides for all compo
 
 - All components must be wrapped with `React.memo`. Name the inner function before wrapping — anonymous memo components are rejected.
 - Avoid inline functions/objects in render; use `useCallback`/`useMemo` or static variables.
-- Component styling uses MUI's `styled()` + `useThemeProps()`. No global CSS or inline styles.
+- Component styling uses MUI's `styled()`; props are resolved with `useCCThemeProps()` (`src/utils/internal/useCCThemeProps.ts`), not MUI's `useThemeProps()`, which ignores `theme.components.mergeClassNameAndStyle`. No global CSS or inline styles.
 - Each component folder exports via its own `index.ts`. Do not mix component definitions and re-export indexes in the same file.
 - Storybook stories are required for all visible components.
 - `@ts-ignore` requires an explanatory comment.

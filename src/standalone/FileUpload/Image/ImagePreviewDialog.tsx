@@ -1,5 +1,6 @@
 import React, { useId } from "react";
-import { Dialog, IconButton, styled, useThemeProps } from "@mui/material";
+import { Dialog, IconButton, styled } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import {
 	Close as CloseIcon,
 	FitScreenOutlined as ResetZoomIcon,
@@ -175,7 +176,7 @@ export type ImagePreviewDialogClassKey =
  * as over a light one.
  */
 const ImagePreviewDialog = (inProps: ImagePreviewDialogProps) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcImagePreviewDialog",
 	});

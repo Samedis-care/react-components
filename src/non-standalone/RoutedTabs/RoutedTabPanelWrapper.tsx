@@ -7,7 +7,8 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import { styled, useThemeProps } from "@mui/material";
+import { styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import Loader from "../../standalone/Loader";
 import Routes from "../../standalone/Routes/Routes";
 import {
@@ -222,7 +223,9 @@ const getPanelUrl = (
  *   `className` prop. It has no padding or paper of its own: add it to the
  *   panel content or to the root. The theme sets default props under
  *   `CcRoutedTabPanelWrapper.defaultProps` (one `fallback` or `className`
- *   for every panel); a prop replaces the theme's value.
+ *   for every panel); a prop replaces the theme's value, except that a
+ *   `className` prop joins the theme's while the theme sets
+ *   `components.mergeClassNameAndStyle`, as for MUI's components.
  * - The id comes from the enclosing Route's url and the entry's value (without
  *   a Route of their own: from the state's own id and the entry's value). Two
  *   tab bars under one Route (not nested ones, whose Route url differs) would
@@ -231,7 +234,7 @@ const getPanelUrl = (
  * @param inProps The props
  */
 const RoutedTabPanelWrapper = (inProps: RoutedTabPanelWrapperProps) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcRoutedTabPanelWrapper",
 	});

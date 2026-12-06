@@ -11,7 +11,8 @@ import {
 import BaseSelector, { BaseSelectorLoadHandler } from "./BaseSelector";
 import { SmallIconButton, SmallListItemIcon } from "../Small";
 import InlineSwitch from "../InlineSwitch";
-import { Chip, styled, Typography, useThemeProps } from "@mui/material";
+import { Chip, styled, Typography } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import useCCTranslations from "../../utils/useCCTranslations";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 import combineClassNames from "../../utils/combineClassNames";
@@ -182,7 +183,7 @@ interface ListedEntry<DataT extends MultiSelectorData> {
 const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 	inProps: MultiSelectWithoutGroupProps<DataT>,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcMultiSelectWithoutGroup",
 	});

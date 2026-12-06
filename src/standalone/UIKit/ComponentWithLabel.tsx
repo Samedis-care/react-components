@@ -5,8 +5,8 @@ import {
 	styled,
 	Typography,
 	TypographyProps,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
 export interface ComponentWithLabelProps extends Omit<
@@ -103,7 +103,7 @@ interface ForwardedClick {
 const ComponentWithLabel = (
 	inProps: ComponentWithLabelProps | FormControlLabelProps,
 ) => {
-	let props = useThemeProps({ props: inProps, name: "CcComponentWithLabel" });
+	let props = useCCThemeProps({ props: inProps, name: "CcComponentWithLabel" });
 	const { onClick } = props;
 
 	// A click on the caption reaches the <label> twice: as itself, and as the

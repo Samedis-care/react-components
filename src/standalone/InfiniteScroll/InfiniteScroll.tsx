@@ -1,5 +1,6 @@
 import React, { useCallback, useLayoutEffect, useRef } from "react";
-import { styled, SxProps, Theme, useThemeProps } from "@mui/material";
+import { styled, SxProps, Theme } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useForkRef } from "@mui/material/utils";
 import ScrollContent from "./ScrollContent";
 
@@ -930,7 +931,7 @@ const InfiniteScroll = React.forwardRef(function InfiniteScroll(
 ) {
 	// the listeners, observers and timers read these, the theme's default
 	// props included
-	const props = useThemeProps({ props: inProps, name: "CcInfiniteScroll" });
+	const props = useCCThemeProps({ props: inProps, name: "CcInfiniteScroll" });
 	const {
 		children,
 		loadMoreTop,

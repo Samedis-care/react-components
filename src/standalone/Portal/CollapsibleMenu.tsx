@@ -4,7 +4,8 @@ import React, {
 	useLayoutEffect,
 	useRef,
 } from "react";
-import { Grid, IconButton, styled, useThemeProps } from "@mui/material";
+import { Grid, IconButton, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { DoubleArrow } from "@mui/icons-material";
 import { usePortalLayoutContext } from "./Layout";
 import combineClassNames from "../../utils/combineClassNames";
@@ -130,7 +131,7 @@ export type CollapsibleMenuClassKey =
 	"root" | "content" | "bar" | "iconOpen" | "iconClose" | "button";
 
 const CollapsibleMenu = (inProps: CollapsibleMenuProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcCollapsibleMenu" });
+	const props = useCCThemeProps({ props: inProps, name: "CcCollapsibleMenu" });
 	const { classes, className } = props;
 	const {
 		collapsed: collapsedProp,

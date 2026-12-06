@@ -4,8 +4,8 @@ import {
 	IconButton,
 	InputAdornment,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { SignIcon } from "../Icons";
 import { Info as InfoIcon } from "@mui/icons-material";
 import useCCTranslations from "../../utils/useCCTranslations";
@@ -237,7 +237,7 @@ export type SignPadClassKey =
 	"root" | "button" | "signTextDiv" | "imageDiv" | "signPreview" | "infoDiv";
 
 const SignPad = (inProps: SignPadProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcSignPad" });
+	const props = useCCThemeProps({ props: inProps, name: "CcSignPad" });
 	const {
 		signature,
 		signerName: signerNameUntrim,

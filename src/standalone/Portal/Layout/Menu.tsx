@@ -1,11 +1,5 @@
-import {
-	Drawer,
-	drawerClasses,
-	Paper,
-	styled,
-	useTheme,
-	useThemeProps,
-} from "@mui/material";
+import { Drawer, drawerClasses, Paper, styled, useTheme } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import React, { useCallback, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import combineClassNames from "../../../utils/combineClassNames";
@@ -109,7 +103,7 @@ const createItemsRoot = () => {
 const ItemsKeyScope = styled("div")({ display: "contents" });
 
 const PortalLayoutMenu = (inProps: PortalLayoutMenuProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcPortalLayoutMenu" });
+	const props = useCCThemeProps({ props: inProps, name: "CcPortalLayoutMenu" });
 	const {
 		menuOpen,
 		closeMenu,

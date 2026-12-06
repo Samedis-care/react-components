@@ -12,8 +12,8 @@ import {
 	styled,
 	useMediaQuery,
 	useTheme,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { PushedDialogCloseContext } from "../../framework/PushedDialogCloseContext";
 import { useDialogContext } from "../../framework/DialogContextProvider";
 import { DialogTitle } from "../Dialog/DialogTitle";
@@ -261,7 +261,7 @@ const hasTexts = (locale: string) => {
  * ```
  */
 const LocaleSelectorDialog = (inProps: LocaleSelectorDialogProps) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcLocaleSelectorDialog",
 	});

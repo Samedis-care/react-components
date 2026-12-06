@@ -12,8 +12,8 @@ import {
 	DialogActions,
 	IconButton,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import MuiDialogTitle from "@mui/material/DialogTitle";
 import { Close } from "@mui/icons-material";
 import SignaturePad from "react-signature-pad-wrapper";
@@ -212,7 +212,7 @@ export type SignPadDialogClassKey =
 	| "hiddenDiv";
 
 const SignPadDialog = (inProps: SignPadDialogProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcSignPadDialog" });
+	const props = useCCThemeProps({ props: inProps, name: "CcSignPadDialog" });
 	const { t } = useCCTranslations();
 	const {
 		penColor,

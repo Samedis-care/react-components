@@ -1,5 +1,6 @@
 import React from "react";
-import { styled, Grid, useThemeProps } from "@mui/material";
+import { styled, Grid } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../utils/combineClassNames";
 
 const Container = styled(Grid, { name: "CcFormButtons", slot: "root" })(
@@ -54,7 +55,7 @@ export interface FormButtonsProps {
 }
 
 const FormButtons = (inProps: FormButtonsProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcFormButtons" });
+	const props = useCCThemeProps({ props: inProps, name: "CcFormButtons" });
 	// flat, without null, undefined and booleans, each element keyed by its own key
 	// or its original position, so a removed button does not shift the others' slots
 	const children = React.Children.toArray(props.children);

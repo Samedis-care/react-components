@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from "react";
-import { useThemeProps } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import {
 	BaseSelectorData,
 	BaseSelectorLoadResult,
@@ -270,7 +270,7 @@ const BackendMultiSelectWithTags = <
 		DataDataT
 	>,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcBackendMultiSelectWithTags",
 	});

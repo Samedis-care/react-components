@@ -9,8 +9,8 @@ import {
 	Theme,
 	Tooltip,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import {
 	Cancel as CancelIconList,
 	CancelOutlined as CancelIcon,
@@ -727,7 +727,7 @@ const openInNewTab = (url: string) => {
  *          FileProps.changeState.
  */
 const File = (inProps: FileProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcFile" });
+	const props = useCCThemeProps({ props: inProps, name: "CcFile" });
 	const {
 		name,
 		downloadLink,

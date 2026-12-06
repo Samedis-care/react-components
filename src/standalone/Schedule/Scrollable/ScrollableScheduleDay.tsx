@@ -1,5 +1,6 @@
 import React, { useId } from "react";
-import { Grid, styled, useThemeProps } from "@mui/material";
+import { Grid, styled } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import DayContents, { IDayData } from "../Common/DayContents";
 import { Moment } from "moment";
 import visuallyHidden from "../../../utils/internal/visuallyHidden";
@@ -125,7 +126,7 @@ const ScrollableScheduleDay = React.forwardRef(function ScrollableScheduleDay(
 	inProps: ScrollableScheduleDayProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcScrollableScheduleDay",
 	});

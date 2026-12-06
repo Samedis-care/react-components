@@ -17,8 +17,8 @@ import {
 	PopoverOrigin,
 	PopoverProps,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import { Settings as SettingsIcon } from "@mui/icons-material";
 import moment, { Moment } from "moment";
 import ScrollableScheduleWeek from "./ScrollableScheduleWeek";
@@ -290,7 +290,10 @@ const focusFirstSettingsControl = (popup: HTMLElement) => {
 const EMPTY_FILTERS: Record<string, ScheduleFilterDefinition> = {};
 const NO_ACTIONS: ScheduleAction[] = [];
 const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcScrollableSchedule" });
+	const props = useCCThemeProps({
+		props: inProps,
+		name: "CcScrollableSchedule",
+	});
 	const { loadWeekCallback, wrapperClass, className, classes } = props;
 	const filters = props.filters ?? EMPTY_FILTERS;
 	const actions = props.actions ?? NO_ACTIONS;

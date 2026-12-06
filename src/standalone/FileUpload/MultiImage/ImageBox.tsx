@@ -15,8 +15,8 @@ import {
 	iconButtonClasses,
 	styled,
 	Tooltip,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import {
 	ArrowBack as PrevIcon,
 	ArrowForward as NextIcon,
@@ -533,7 +533,7 @@ const useScrollSwipe = (
  * as over a light one.
  */
 const ImageBox = (inProps: ImageBoxProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcImageBox" });
+	const props = useCCThemeProps({ props: inProps, name: "CcImageBox" });
 	const { t } = useCCTranslations();
 	const {
 		image,

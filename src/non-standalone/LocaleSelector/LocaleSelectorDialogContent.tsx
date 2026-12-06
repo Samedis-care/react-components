@@ -5,7 +5,8 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import { Grid, InputAdornment, styled, useThemeProps } from "@mui/material";
+import { Grid, InputAdornment, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { List, useDynamicRowHeight, useListRef } from "react-window";
 import supportedLanguages from "../../assets/data/supported-languages.json";
 import countryLanguages from "../../assets/data/country-languages.json";
@@ -192,7 +193,7 @@ const SearchInputProps = {
 const LocaleSelectorDialogContent = (
 	inProps: LocaleSelectorDialogContentProps,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcLocaleSelectorDialogContent",
 	});

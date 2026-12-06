@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
-import { Button, Grid, styled, useThemeProps } from "@mui/material";
+import { Button, Grid, styled } from "@mui/material";
 import type { Theme } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import combineColors from "../../../utils/combineColors";
 
 /**
@@ -216,7 +217,7 @@ const middleButtonOnly =
 	};
 
 const DayContents = (inProps: DayContentsProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcDayContents" });
+	const props = useCCThemeProps({ props: inProps, name: "CcDayContents" });
 	const { data, altBorder, className, classes } = props;
 	// the entries' auxclick handlers, by index in data
 	const auxClickHandlers = useMemo(

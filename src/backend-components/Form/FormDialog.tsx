@@ -16,8 +16,8 @@ import {
 	DialogContent,
 	IconButton,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { OpenInNew } from "@mui/icons-material";
 import { useDialogContext } from "../../framework/DialogContextProvider";
 import {
@@ -418,7 +418,7 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
  * @param inProps The props
  */
 const FormDialog = (inProps: FormDialogProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcFormDialog" });
+	const props = useCCThemeProps({ props: inProps, name: "CcFormDialog" });
 	const {
 		dialogTitle: titleOverride,
 		onClose,

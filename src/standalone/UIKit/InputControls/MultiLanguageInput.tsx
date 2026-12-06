@@ -11,8 +11,8 @@ import {
 	ToggleButtonGroup,
 	Tooltip,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import useCCTranslations, {
 	useCCLanguagesTranslations,
 } from "../../../utils/useCCTranslations";
@@ -500,7 +500,10 @@ export type MultiLanguageInputClassKey =
 	"languageSwitcher" | "languageLabel" | "languageLabelInputAdornment";
 
 const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcMultiLanguageInput" });
+	const props = useCCThemeProps({
+		props: inProps,
+		name: "CcMultiLanguageInput",
+	});
 	const {
 		enabledLanguages,
 		values,

@@ -2,7 +2,8 @@ import React, { useMemo } from "react";
 import GroupBox, { GroupBoxHTMLProps, GroupBoxProps } from "../GroupBox";
 import useGroupBoxClassName from "../GroupBox/useGroupBoxClassName";
 import useCCTranslations from "../../utils/useCCTranslations";
-import { styled, SxProps, Theme, useThemeProps } from "@mui/material";
+import { styled, SxProps, Theme } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../utils/combineClassNames";
 
 /**
@@ -241,7 +242,7 @@ const HowToBox = React.forwardRef(function HowToBox(
 	inProps: HowToBoxProps,
 	ref: React.ForwardedRef<HTMLFieldSetElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcHowToBox" });
+	const props = useCCThemeProps({ props: inProps, name: "CcHowToBox" });
 	const { titleLabel, labels, ordered, className, classes, ...frameProps } =
 		props;
 	const { t } = useCCTranslations();

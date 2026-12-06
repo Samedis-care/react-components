@@ -1,10 +1,6 @@
 import React from "react";
-import {
-	CircularProgress,
-	styled,
-	Typography,
-	useThemeProps,
-} from "@mui/material";
+import { CircularProgress, styled, Typography } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import GroupBox from "../../standalone/GroupBox";
 import useCCTranslations from "../../utils/useCCTranslations";
 
@@ -57,7 +53,7 @@ const Detail = styled(Typography, {
  *          alert), and the layout does not jump by the field's height when it is done.
  */
 const CrudLoadStatus = (inProps: CrudLoadStatusProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcCrudLoadStatus" });
+	const props = useCCThemeProps({ props: inProps, name: "CcCrudLoadStatus" });
 	const { label, smallLabel, className, kind, error, classes } = props;
 	const { t } = useCCTranslations();
 	return (

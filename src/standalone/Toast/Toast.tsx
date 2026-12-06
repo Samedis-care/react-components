@@ -16,8 +16,8 @@ import {
 	Theme,
 	useMediaQuery,
 	useTheme,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useForkRef } from "@mui/material/utils";
 import combineClassNames from "../../utils/combineClassNames";
 import focusRing from "../../utils/internal/focusRing";
@@ -273,7 +273,7 @@ const SeverityName = styled("span", {
 })(visuallyHidden);
 
 const ToastRaw = (inProps: ToastProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcToast" });
+	const props = useCCThemeProps({ props: inProps, name: "CcToast" });
 	const {
 		open,
 		severity = "info",

@@ -8,8 +8,8 @@ import {
 	listItemTextClasses,
 	styled,
 	TypographyProps,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../../utils/internal/useCCThemeProps";
 import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import focusRing from "../../focusRing";
 
@@ -74,7 +74,7 @@ export interface MenuItemMaterialProps {
 }
 
 const MenuItemMaterial = (inProps: MenuItemProps & MenuItemMaterialProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcMenuItemMaterial" });
+	const props = useCCThemeProps({ props: inProps, name: "CcMenuItemMaterial" });
 
 	const { typographyProps } = props;
 	const titleSlotProps = useMemo(

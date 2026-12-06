@@ -1,10 +1,6 @@
 import React from "react";
-import {
-	ListItemButton,
-	ListItemButtonProps,
-	styled,
-	useThemeProps,
-} from "@mui/material";
+import { ListItemButton, ListItemButtonProps, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { buttonGutters } from "./listGutters";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
@@ -32,7 +28,7 @@ const SelectorSmallListItemButton = React.forwardRef(
 		inProps: SelectorSmallListItemButtonProps,
 		ref: React.ForwardedRef<HTMLDivElement>,
 	) {
-		const props = useThemeProps({
+		const props = useCCThemeProps({
 			props: inProps,
 			name: "CcSelectorSmallListItemButton",
 		});

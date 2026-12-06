@@ -16,13 +16,8 @@ import FormButtons from "../../standalone/UIKit/FormButtons";
 import combineClassNames from "../../utils/combineClassNames";
 import { IsInFormDialogContext } from "./FormDialog";
 import useCCTranslations from "../../utils/useCCTranslations";
-import {
-	CSSObject,
-	PaletteMode,
-	styled,
-	Theme,
-	useThemeProps,
-} from "@mui/material";
+import { CSSObject, PaletteMode, styled, Theme } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import FormPageSaveButton from "./FormPageSaveButton";
 import { useFormContextLite } from "./Form";
 import { ModelUnknown } from "../../backend-integration/Model/Model";
@@ -127,7 +122,7 @@ export type DefaultFormPageButtonsProps = BasicFormPageRendererProps<
 	>;
 
 const DefaultFormPageButtons = (inProps: DefaultFormPageButtonsProps) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcDefaultFormPageButtons",
 	});

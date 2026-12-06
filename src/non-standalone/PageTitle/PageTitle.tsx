@@ -1,10 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-	styled,
-	Typography,
-	TypographyProps,
-	useThemeProps,
-} from "@mui/material";
+import { styled, Typography, TypographyProps } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useForkRef } from "@mui/material/utils";
 import useSetFormDialogTitle from "../../backend-components/Form/useSetFormDialogTitle";
 import usePageTitle from "../../standalone/Routes/usePageTitle";
@@ -100,7 +96,7 @@ const PageTitle = React.forwardRef(function PageTitle(
 	inProps: PageTitleProps,
 	ref: React.ForwardedRef<HTMLElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcPageTitle" });
+	const props = useCCThemeProps({ props: inProps, name: "CcPageTitle" });
 	const { disableAutoTitle, variant, ...typographyProps } = props;
 	const inDialog = useSetFormDialogTitle(!disableAutoTitle, props.children);
 	const [element, setElement] = useState<HTMLElement | null>(null);

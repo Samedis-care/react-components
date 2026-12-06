@@ -1,10 +1,6 @@
 import React from "react";
-import {
-	ListItemIcon,
-	ListItemIconProps,
-	styled,
-	useThemeProps,
-} from "@mui/material";
+import { ListItemIcon, ListItemIconProps, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
 /**
@@ -33,7 +29,10 @@ const SmallListItemIcon = React.forwardRef(function SmallListItemIcon(
 	inProps: SmallListItemIconProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcSmallListItemIcon" });
+	const props = useCCThemeProps({
+		props: inProps,
+		name: "CcSmallListItemIcon",
+	});
 	return <SmallListItemIconRoot {...props} ref={ref} />;
 });
 

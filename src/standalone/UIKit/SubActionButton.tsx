@@ -6,8 +6,8 @@ import {
 	styled,
 	Theme,
 	Tooltip,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { capitalize } from "@mui/material/utils";
 import combineClassNames from "../../utils/combineClassNames";
 import focusRing from "../../utils/internal/focusRing";
@@ -252,7 +252,7 @@ const SubActionButton = (
 	inProps: SubActionButtonProps,
 	ref: React.ForwardedRef<HTMLButtonElement>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcSubActionButton" });
+	const props = useCCThemeProps({ props: inProps, name: "CcSubActionButton" });
 	const { icon, small, children, disableDivider, className, ...otherProps } =
 		props;
 

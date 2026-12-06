@@ -26,8 +26,8 @@ import {
 	Theme,
 	Tooltip,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import InfiniteScroll, { InfiniteScrollProps } from "../InfiniteScroll";
 import timestampToAge from "../../utils/timestampToAge";
 import useAgeTick from "../../utils/useAgeTick";
@@ -522,7 +522,7 @@ interface Announcement {
 }
 
 const Notifications = (inProps: NotificationsProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcNotifications" });
+	const props = useCCThemeProps({ props: inProps, name: "CcNotifications" });
 	const { t } = useCCTranslations();
 	const headerId = useId();
 	const dialogId = useId();

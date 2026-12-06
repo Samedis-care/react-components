@@ -1,4 +1,5 @@
-import { styled, useThemeProps } from "@mui/material";
+import { styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import React, { useCallback, useEffect, useRef } from "react";
 import combineClassNames from "../../utils/combineClassNames";
 
@@ -231,7 +232,7 @@ const scrollClearOfFooter = (target: Element, footer: Element) => {
 export type FormPageLayoutClassKey = "root" | "wrapper" | "body" | "footer";
 
 const FormPageLayout = (inProps: FormPageLayoutProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcFormPageLayout" });
+	const props = useCCThemeProps({ props: inProps, name: "CcFormPageLayout" });
 	const { body, footer, other, className, classes } = props;
 
 	const footerRef = useRef<HTMLDivElement>(null);

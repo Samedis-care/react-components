@@ -1,3 +1,6 @@
+// resolves the props of MUI's own pickers as MUI's DateTimePicker resolves
+// them, through MUI's useThemeProps; no CC component resolves its props here
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import { useMediaQuery, useThemeProps } from "@mui/material";
 
 /**

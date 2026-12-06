@@ -5,7 +5,7 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import { useThemeProps } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 // From the defining files, not the standalone index: that index loads the DataGrid, whose
 // backend filter styles this component, so importing this module first would hand the
 // filter an undefined component.
@@ -274,7 +274,7 @@ interface ShownEntry<M extends ModelUnknown> {
 const BackendSingleSelect = <M extends ModelUnknown>(
 	inProps: BackendSingleSelectProps<M>,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcBackendSingleSelect",
 	});

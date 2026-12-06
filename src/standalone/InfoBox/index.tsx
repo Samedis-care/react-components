@@ -19,8 +19,8 @@ import {
 	Theme,
 	Typography,
 	TypographyProps,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useControlled } from "@mui/material/utils";
 import { useTranslation } from "react-i18next";
 import combineClassNames from "../../utils/combineClassNames";
@@ -601,7 +601,7 @@ const InfoBox = React.forwardRef(function InfoBox(
 	inProps: InfoBoxProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcInfoBox" });
+	const props = useCCThemeProps({ props: inProps, name: "CcInfoBox" });
 	const {
 		heading,
 		onChange,

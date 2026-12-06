@@ -28,8 +28,8 @@ import {
 	Theme,
 	Typography,
 	useTheme,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import {
 	Apps as AppsIcon,
 	FilterAlt as FilterAltIcon,
@@ -1672,7 +1672,7 @@ const DataGrid = (
 	inProps: DataGridProps,
 	ref: ForwardedRef<DataGridDispatch>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcDataGrid" });
+	const props = useCCThemeProps({ props: inProps, name: "CcDataGrid" });
 	const {
 		columns,
 		loadData,

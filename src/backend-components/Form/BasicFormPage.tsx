@@ -17,7 +17,7 @@ import FormPageLayout, {
 import FormLoaderOverlay from "../../standalone/Form/FormLoaderOverlay";
 import useCCTranslations from "../../utils/useCCTranslations";
 import { RouteContext } from "../../standalone/Routes/Route";
-import { useThemeProps } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { CrudFormProps } from "../CRUD";
 
 export interface BasicFormPageRendererProps<CustomPropsT> extends Omit<
@@ -164,7 +164,7 @@ export const BasicFormPageNestingContext = createContext<
 const BasicFormPage = <RendererPropsT, CustomPropsT>(
 	inProps: BasicFormPageProps<RendererPropsT, CustomPropsT>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcBasicFormPage" });
+	const props = useCCThemeProps({ props: inProps, name: "CcBasicFormPage" });
 	const {
 		submit,
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars

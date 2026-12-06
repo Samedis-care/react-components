@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { Grid, styled, useThemeProps } from "@mui/material";
+import { Grid, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useDataGridProps } from "./DataGrid";
 import { Breakpoint } from "@mui/material/styles";
 import { GridSize } from "@mui/material/Grid";
@@ -79,7 +80,7 @@ const GridMultiSelectFilterBackend = <
 >(
 	inProps: GridMultiSelectFilterBackendProps<M, DataT>,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcGridMultiSelectFilterBackend",
 	});

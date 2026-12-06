@@ -282,7 +282,7 @@ export interface MatrixGridProps<TCell> {
  * Everything a part of the grid needs to know that is NOT one row.
  *
  * Deliberately not the props object itself: that one is rebuilt by
- * useThemeProps on every render, so putting it in a context would re-render
+ * useCCThemeProps on every render, so putting it in a context would re-render
  * every cell whenever a single row changes. This is memoized on its members, so
  * a data update only re-renders the rows that actually changed.
  */

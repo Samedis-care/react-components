@@ -3,7 +3,8 @@ import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 import DayContents, { IDayData } from "../Common/DayContents";
-import { styled, useThemeProps } from "@mui/material";
+import { styled } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import moment, { Moment } from "moment";
@@ -124,7 +125,7 @@ export type WeekViewDayClassKey =
  * from assistive technology, which reads the full date in their place.
  */
 const WeekViewDay = (inProps: WeekViewDayProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcWeekViewDay" });
+	const props = useCCThemeProps({ props: inProps, name: "CcWeekViewDay" });
 	const { dayIdx, day, date, data, className, classes } = props;
 	const isFirst = dayIdx === 0;
 	const isLast = dayIdx === 6;

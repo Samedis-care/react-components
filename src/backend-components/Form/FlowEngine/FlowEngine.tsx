@@ -6,7 +6,8 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import { styled, useThemeProps } from "@mui/material";
+import { styled } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import { FormSubmitOptions, PageProps, useFormContextLite } from "../Form";
 import { ModelUnknown } from "../../../backend-integration";
 import { captureError } from "../../../framework/ErrorReporting";
@@ -256,7 +257,7 @@ const FlowEngine = <
 >(
 	inProps: FlowEngineProps<M, StageT, CustomPropsT>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcFlowEngine" });
+	const props = useCCThemeProps({ props: inProps, name: "CcFlowEngine" });
 	const { defaultStage, formProps, children, stageLabels, disableAutoFocus } =
 		props;
 	const [stage, setStage] = useState(defaultStage);

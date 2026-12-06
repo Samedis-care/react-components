@@ -8,6 +8,9 @@ import {
 	TextField,
 	TextFieldProps,
 	Theme,
+	// reads the variant MUI's PickersTextField takes from the theme, as MUI
+	// reads it; no CC component resolves its props here
+	// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 	useThemeProps,
 } from "@mui/material";
 import React from "react";

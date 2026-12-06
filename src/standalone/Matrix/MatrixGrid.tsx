@@ -5,7 +5,8 @@ import React, {
 	useMemo,
 	useRef,
 } from "react";
-import { styled, useThemeProps } from "@mui/material";
+import { styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../utils/combineClassNames";
 import useIsTouchOnly from "../../utils/useIsTouchOnly";
 import { cssVar, matrixVars } from "./matrixClasses";
@@ -79,7 +80,7 @@ const px = (value: number | string): string =>
 	typeof value === "number" ? `${value}px` : value;
 
 const MatrixGrid = <TCell,>(inProps: MatrixGridProps<TCell>) => {
-	const props = useThemeProps({ props: inProps, name: "CcMatrixGrid" });
+	const props = useCCThemeProps({ props: inProps, name: "CcMatrixGrid" });
 	const {
 		columns,
 		rows,

@@ -14,7 +14,8 @@ import type {
 	PickerChangeHandlerContext,
 	PickerValidDate,
 } from "@mui/x-date-pickers";
-import { TextFieldProps, useThemeProps } from "@mui/material";
+import { TextFieldProps } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { MuiFieldStateProps, withMuiFieldState } from "../UIKit/MuiFieldState";
 import usePickerLocaleText from "./usePickerLocaleText";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
@@ -236,7 +237,7 @@ const LocalizedKeyboardDatePicker = (
 	inProps: LocalizedKeyboardDatePickerProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcLocalizedKeyboardDatePicker",
 	});

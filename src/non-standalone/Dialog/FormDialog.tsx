@@ -5,8 +5,8 @@ import {
 	DialogContentText,
 	DialogTitle,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { IDialogButtonConfig, IDialogConfigForm } from "./Types";
 import useRefState from "../../utils/useRefState";
 import combineClassNames from "../../utils/combineClassNames";
@@ -48,7 +48,7 @@ const Button = styled(DialogButton, {
 })({});
 
 const FormDialogRaw = (inProps: IDialogConfigForm) => {
-	const props = useThemeProps({ props: inProps, name: "CcSimpleFormDialog" });
+	const props = useCCThemeProps({ props: inProps, name: "CcSimpleFormDialog" });
 	const { onClose, className, classes, slotProps } = props;
 	// not useCloseThisDialog, which throws: rendered without pushDialog (or in a
 	// FullFormDialog's content, pushed: false), the dialog closes through onClose

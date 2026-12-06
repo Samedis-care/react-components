@@ -1,11 +1,6 @@
 import React, { useCallback, useMemo } from "react";
-import {
-	styled,
-	Switch,
-	Theme,
-	Typography,
-	useThemeProps,
-} from "@mui/material";
+import { styled, Switch, Theme, Typography } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../utils/combineClassNames";
 import addSlotAttributes from "../../utils/internal/addSlotAttributes";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
@@ -342,7 +337,7 @@ const StyledLabelText = styled("span")({
 export type InlineSwitchClassKey = "switch" | "root" | "switchWrapper";
 
 const InlineSwitch = (inProps: InlineSwitchProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcInlineSwitch" });
+	const props = useCCThemeProps({ props: inProps, name: "CcInlineSwitch" });
 	const {
 		label,
 		value,

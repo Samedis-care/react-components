@@ -1,10 +1,6 @@
 import React from "react";
-import {
-	styled,
-	Typography,
-	TypographyProps,
-	useThemeProps,
-} from "@mui/material";
+import { styled, Typography, TypographyProps } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../utils/combineClassNames";
 
 export interface CenteredTypographyProps extends Omit<
@@ -78,7 +74,10 @@ export type CenteredTypographyClassKey = "root" | "inner" | "typography";
  * and takes that space in the flow.
  */
 const CenteredTypography = (inProps: CenteredTypographyProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcCenteredTypography" });
+	const props = useCCThemeProps({
+		props: inProps,
+		name: "CcCenteredTypography",
+	});
 	const { className, classes, ...typographyProps } = props;
 
 	return (

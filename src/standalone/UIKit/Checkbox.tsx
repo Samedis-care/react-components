@@ -4,8 +4,8 @@ import {
 	CheckboxProps,
 	styled,
 	SvgIcon,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import focusRing from "../../utils/internal/focusRing";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
@@ -100,7 +100,7 @@ const Checkbox = (
 	inProps: CheckboxProps,
 	ref: React.ForwardedRef<HTMLButtonElement>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcCheckbox" });
+	const props = useCCThemeProps({ props: inProps, name: "CcCheckbox" });
 	return (
 		<StyledCheckbox
 			ref={ref}

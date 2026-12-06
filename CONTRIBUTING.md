@@ -38,9 +38,12 @@ const Component = (props: any) => "Text";
 export default React.memo(Component);
 ```
 
-10. Style with `styled()` and resolve props with `useThemeProps()`, both under the name
-    `Cc<ComponentName>`, and register the name in `src/theme-def.ts`. Make sure the name is
-    unique, if not you may use a different name.
+10. Style with `styled()` and resolve props with `useCCThemeProps()`
+    (`src/utils/internal/useCCThemeProps.ts`), both under the name `Cc<ComponentName>`, and
+    register the name in `src/theme-def.ts`. Make sure the name is unique, if not you may use
+    a different name. `useCCThemeProps` resolves the theme's default props as MUI does for its
+    own components (MUI's `useThemeProps` ignores `theme.components.mergeClassNameAndStyle`);
+    ESLint rejects MUI's `useThemeProps` in `src`.
 11. If you think these principles shouldn't apply to your specific component please provide a reasonable explanation when submitting a pull request.
 
 ## Review checklist
@@ -80,7 +83,7 @@ to the whole library; most items below come with a defect that audit found more 
 - `React.memo` must actually hit: stable props (`useCallback`/`useMemo`/static values), no
   pre-rendered element passed as `children` to a memoized child, hover and drag state in a
   context the leaves subscribe to.
-- `useThemeProps` once at the root, then a context; no drilling of class names.
+- `useCCThemeProps` once at the root, then a context; no drilling of class names.
 - Every public component, its props type and its public hooks are exported from the
   package root (`src/index.ts` through the tier `index.ts` files), not only from a deep
   path.

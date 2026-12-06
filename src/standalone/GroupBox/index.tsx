@@ -1,6 +1,7 @@
 import React from "react";
 import combineClassNames from "../../utils/combineClassNames";
-import { styled, SxProps, Theme, useThemeProps } from "@mui/material";
+import { styled, SxProps, Theme } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import GroupBoxRequiredText from "./GroupBoxRequiredText";
 import { DirtyMarker } from "../UIKit/MuiFieldState";
 import readableTextColor from "../../utils/internal/readableTextColor";
@@ -368,7 +369,7 @@ const GroupBox = React.forwardRef(function GroupBox(
 	inProps: GroupBoxProps,
 	ref: React.ForwardedRef<HTMLFieldSetElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcGroupBox" });
+	const props = useCCThemeProps({ props: inProps, name: "CcGroupBox" });
 	const {
 		label,
 		headingComponent,

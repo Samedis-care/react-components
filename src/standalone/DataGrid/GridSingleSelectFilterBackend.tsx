@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { FormControl, Grid, styled, useThemeProps } from "@mui/material";
+import { FormControl, Grid, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useDataGridProps } from "./DataGrid";
 import { GridSize } from "@mui/material/Grid";
 import { Breakpoint } from "@mui/material/styles";
@@ -73,7 +74,7 @@ export const DataGridCustomFilterSingleBackend = styled(BackendSingleSelect, {
 const GridSingleSelectFilterBackend = <M extends ModelUnknown>(
 	inProps: GridSingleSelectFilterBackendProps<M>,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcGridSingleSelectFilterBackend",
 	});

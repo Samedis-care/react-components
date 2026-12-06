@@ -7,7 +7,8 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import { Box, styled, Typography, useThemeProps } from "@mui/material";
+import { Box, styled, Typography } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import SingleSelect from "../../standalone/Selector/SingleSelect";
 import MultiSelectWithoutGroup, {
 	MultiSelectWithoutGroupProps,
@@ -184,7 +185,7 @@ const MultiSelectWithTags = <
 >(
 	inProps: MultiSelectWithTagsProps<DataT, GroupT>,
 ) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcMultiSelectWithTags",
 	});

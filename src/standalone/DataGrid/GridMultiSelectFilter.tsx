@@ -5,8 +5,8 @@ import {
 	Grid,
 	styled,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { useDataGridProps } from "./DataGrid";
 import { isDataGridCustomFilterActive } from "./DataGridUtils";
 import { Breakpoint } from "@mui/material/styles";
@@ -116,7 +116,7 @@ const EMPTY_SELECTION: string[] = [];
  * grid's props context). Theme name CcGridMultiSelectFilter.
  */
 const GridMultiSelectFilter = (inProps: GridMultiSelectFilterProps) => {
-	const props = useThemeProps({
+	const props = useCCThemeProps({
 		props: inProps,
 		name: "CcGridMultiSelectFilter",
 	});

@@ -1,5 +1,6 @@
 import React from "react";
-import { ListItem, ListItemProps, styled, useThemeProps } from "@mui/material";
+import { ListItem, ListItemProps, styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { itemGutters } from "./listGutters";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 
@@ -26,7 +27,7 @@ const SmallListItem = React.forwardRef(function SmallListItem(
 	inProps: SmallListItemProps,
 	ref: React.ForwardedRef<HTMLLIElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcSmallListItem" });
+	const props = useCCThemeProps({ props: inProps, name: "CcSmallListItem" });
 	return <SmallListItemRoot {...props} ref={ref} />;
 });
 

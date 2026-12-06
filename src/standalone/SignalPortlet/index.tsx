@@ -12,8 +12,8 @@ import {
 	svgIconClasses,
 	Tooltip,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { Sync as RefreshIcon } from "@mui/icons-material";
 import timestampToAge from "../../utils/timestampToAge";
 import useCCTranslations from "../../utils/useCCTranslations";
@@ -281,7 +281,7 @@ const useRefresh = (onRefresh: SignalPortletProps["onRefresh"]) => {
  * height: put them into Grid cells to make them equally tall.
  */
 const SignalPortlet = (inProps: SignalPortletProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcSignalPortlet" });
+	const props = useCCThemeProps({ props: inProps, name: "CcSignalPortlet" });
 	const { t } = useCCTranslations();
 	const locale = useCurrentLocale();
 	const updatedTime =

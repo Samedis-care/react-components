@@ -16,8 +16,8 @@ import {
 	DialogTitle,
 	styled,
 	TextField,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../utils/combineClassNames";
 import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ReflowDialog from "../../utils/internal/ReflowDialog";
@@ -59,7 +59,7 @@ const Button = styled(FocusRingButton, {
 })({});
 
 const InputDialogRaw = (inProps: IDialogConfigInput) => {
-	const props = useThemeProps({ props: inProps, name: "CcInputDialog" });
+	const props = useCCThemeProps({ props: inProps, name: "CcInputDialog" });
 	const {
 		onClose,
 		handlerButtonNo,

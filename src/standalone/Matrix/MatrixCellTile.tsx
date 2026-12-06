@@ -5,7 +5,8 @@ import React, {
 	useRef,
 	useState,
 } from "react";
-import { styled, useThemeProps } from "@mui/material";
+import { styled } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import combineClassNames from "../../utils/combineClassNames";
 import { matrixClasses } from "./matrixClasses";
 import { highlightRing } from "./matrixTints";
@@ -66,7 +67,7 @@ export const MatrixTilePlaceholder = styled("div", {
 const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
 	inProps: MatrixCellTileProps<TItem>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcMatrixCellTile" });
+	const props = useCCThemeProps({ props: inProps, name: "CcMatrixCellTile" });
 	const {
 		items,
 		pairLayout = "split",

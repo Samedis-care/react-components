@@ -28,8 +28,8 @@ import {
 	styled,
 	TextFieldProps,
 	Typography,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import {
 	Add as AddIcon,
 	ExpandMore,
@@ -798,7 +798,7 @@ const BaseSelector = <
 ) => {
 	// typed without the `multiple?: Multi` above, so that `multiple` still narrows
 	// `selected` and `onSelect` to the single or the multi select's types below
-	const props: BaseSelectorProps<DataT, Multi> = useThemeProps({
+	const props: BaseSelectorProps<DataT, Multi> = useCCThemeProps({
 		props: inProps,
 		name: "CcBaseSelector",
 	});

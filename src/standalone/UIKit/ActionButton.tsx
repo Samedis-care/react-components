@@ -9,8 +9,8 @@ import {
 	Theme,
 	Tooltip,
 	styled,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import { capitalize } from "@mui/material/utils";
 import combineColors from "../../utils/combineColors";
 import focusRing from "../../utils/internal/focusRing";
@@ -266,7 +266,7 @@ const ActionButton = (
 	inProps: ActionButtonProps,
 	ref: React.ForwardedRef<HTMLButtonElement>,
 ) => {
-	const props = useThemeProps({ props: inProps, name: "CcActionButton" });
+	const props = useCCThemeProps({ props: inProps, name: "CcActionButton" });
 	const {
 		icon,
 		fullWidth,

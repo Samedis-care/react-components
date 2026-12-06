@@ -18,8 +18,8 @@ import {
 	styled,
 	useMediaQuery,
 	useTheme,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import { Close as CloseIcon } from "@mui/icons-material";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import focusRing from "../focusRing";
@@ -403,7 +403,7 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 const RenderLayoutMemo = React.memo(RenderLayout);
 
 const PortalLayout = (inProps: PortalLayoutProps) => {
-	const props = useThemeProps({ props: inProps, name: "CcPortalLayout" });
+	const props = useCCThemeProps({ props: inProps, name: "CcPortalLayout" });
 	const { className, ...rendererProps } = props;
 	const theme = useTheme();
 	const mobileViewConditionMet = useMediaQuery(

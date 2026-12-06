@@ -7,8 +7,8 @@ import {
 	tabsClasses,
 	TabsClasses,
 	TabsProps,
-	useThemeProps,
 } from "@mui/material";
+import useCCThemeProps from "../../utils/internal/useCCThemeProps";
 import useLocation from "../../standalone/Routes/useLocation";
 import { RouteContext } from "../../standalone/Routes/Route";
 import { useUnroutedScope } from "../../standalone/Routes/UnroutedScope";
@@ -399,7 +399,7 @@ const RoutedTabs = React.forwardRef(function RoutedTabs(
 	inProps: RoutedTabsProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-	const props = useThemeProps({ props: inProps, name: "CcRoutedTabs" });
+	const props = useCCThemeProps({ props: inProps, name: "CcRoutedTabs" });
 	const {
 		linkTabsToPanels = true,
 		variant = "scrollable",
