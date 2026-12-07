@@ -20,15 +20,23 @@ export interface ComponentWithLabelProps extends Omit<
 	 */
 	labelText: string;
 	/**
-	 * Label variant
+	 * Typography variant of the caption. Like `labelDisplay` and `labelAlign`,
+	 * it styles the caption of `labelText` only: a plain `label` ignores it,
+	 * also when a theme's `defaultProps` set it.
+	 * @default "caption"
 	 */
 	labelVariant?: TypographyProps["variant"];
 	/**
-	 * Label location
+	 * CSS `display` of the caption. Where the caption sits relative to the
+	 * control is set by `labelPlacement`.
+	 * @default "block"
 	 */
 	labelDisplay?: "block" | "inline";
 	/**
-	 * Label alignment
+	 * Text alignment of the caption
+	 * @default away from the control: "right" for `labelPlacement="start"`,
+	 * "left" for "end" (MUI's default placement), "center" for "top" and
+	 * "bottom"
 	 */
 	labelAlign?: TypographyProps["align"];
 	/**
@@ -136,38 +144,37 @@ const ComponentWithLabel = (
 		[onClick],
 	);
 
+	// The caption's props never reach FormControlLabel, which would put them
+	// on the <label>. With a plain label they do nothing, also where a
+	// theme's defaultProps set them for every ComponentWithLabel.
+	const { labelVariant, labelDisplay, labelAlign, ...formControlLabelProps } =
+		props as typeof props &
+			Pick<
+				ComponentWithLabelProps,
+				"labelVariant" | "labelDisplay" | "labelAlign"
+			>;
 	let label: FormControlLabelProps["label"];
 
-	if ("labelText" in props) {
-		let {
-			// eslint-disable-next-line prefer-const
-			labelText,
-			labelVariant,
-			labelDisplay,
-			labelAlign,
-			// eslint-disable-next-line prefer-const
-			...propsCopy
-		} = props;
+	if ("labelText" in formControlLabelProps) {
+		const { labelText, ...propsCopy } = formControlLabelProps;
 		// `label` is the caption's; FormControlLabel would put it on the
 		// Typography it wraps the caption in as well
 		const { label: labelClassName, ...formControlLabelClasses } =
 			propsCopy.classes ?? {};
 		const labelPlacement = props.labelPlacement || "end";
-		labelVariant = labelVariant ?? "caption";
-		labelDisplay = labelDisplay ?? "block";
-		labelAlign =
-			labelAlign ??
-			({
-				start: "right",
-				end: "left",
-				top: "center",
-				bottom: "center",
-			}[labelPlacement] as TypographyProps["align"]);
 		label = (
 			<Label
-				variant={labelVariant}
-				sx={{ display: labelDisplay }}
-				align={labelAlign}
+				variant={labelVariant ?? "caption"}
+				sx={{ display: labelDisplay ?? "block" }}
+				align={
+					labelAlign ??
+					({
+						start: "right",
+						end: "left",
+						top: "center",
+						bottom: "center",
+					}[labelPlacement] as TypographyProps["align"])
+				}
 				className={labelClassName}
 			>
 				{labelText}
@@ -175,7 +182,8 @@ const ComponentWithLabel = (
 		);
 		props = { ...propsCopy, classes: formControlLabelClasses, label: "" };
 	} else {
-		label = props.label;
+		label = formControlLabelProps.label;
+		props = formControlLabelProps;
 	}
 	return (
 		<StyledFormControlLabel

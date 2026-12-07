@@ -1178,6 +1178,70 @@ describe("UIKit", () => {
 				vi.useRealTimers();
 			}
 		});
+
+		it("[ISSUE-3482-ITEM-27] keeps theme default label props off the DOM when given a plain label", () => {
+			const error = vi.spyOn(console, "error").mockImplementation(() => {});
+			const { container } = wrap(
+				<ComponentWithLabel control={<Checkbox />} label={"Plain label"} />,
+				themeWith({
+					CcComponentWithLabel: { defaultProps: { labelVariant: "caption" } },
+				}),
+			);
+			expect(container.querySelector("label")).not.toHaveAttribute(
+				"labelvariant",
+			);
+			expect(error).not.toHaveBeenCalled();
+		});
+
+		it("[ISSUE-3482-ITEM-27] keeps the caption props off the DOM when they are passed with a plain label", () => {
+			const error = vi.spyOn(console, "error").mockImplementation(() => {});
+			const { container } = wrap(
+				<ComponentWithLabel
+					control={<Checkbox />}
+					label={"Plain label"}
+					labelVariant={"h6"}
+					labelDisplay={"inline"}
+					labelAlign={"right"}
+				/>,
+			);
+			const root = container.querySelector("label")!;
+			expect(root).not.toHaveAttribute("labelvariant");
+			expect(root).not.toHaveAttribute("labeldisplay");
+			expect(root).not.toHaveAttribute("labelalign");
+			expect(error).not.toHaveBeenCalled();
+		});
+
+		it("[ISSUE-3482-ITEM-27] gives the theme's caption props to the caption of labelText only", () => {
+			wrap(
+				<>
+					<ComponentWithLabel control={<Checkbox />} labelText={"Caption"} />
+					<ComponentWithLabel control={<Checkbox />} label={"Plain label"} />
+				</>,
+				themeWith({
+					CcComponentWithLabel: {
+						defaultProps: {
+							labelVariant: "h6",
+							labelDisplay: "inline",
+							labelAlign: "right",
+						},
+					},
+				}),
+			);
+			const caption = screen.getByText("Caption");
+			expect(caption).toHaveClass(
+				"MuiTypography-h6",
+				"MuiTypography-alignRight",
+			);
+			expect(applied(caption, "display")).toContain("inline");
+			// FormControlLabel's own Typography, as MUI draws it
+			const plain = screen.getByText("Plain label");
+			expect(plain).toHaveClass(
+				"MuiFormControlLabel-label",
+				"MuiTypography-body1",
+			);
+			expect(plain).not.toHaveClass("MuiTypography-alignRight");
+			expect(applied(plain, "display")).not.toContain("inline");
+		});
 	});
 	describe("classes prop", () => {
 		it("[ISSUE-3482-ITEM-16] applies the classes prop", () => {
