@@ -9,7 +9,11 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { ThemeProvider, createTheme } from "@mui/material";
-import { LocalizationProvider } from "@mui/x-date-pickers";
+import {
+	LocalizationProvider,
+	PickersTextField,
+	type PickersTextFieldProps,
+} from "@mui/x-date-pickers";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import moment from "moment";
 import DateTimeInput, {
@@ -263,6 +267,94 @@ describe("DateTimeInput", () => {
 			expect(await screen.findByRole("dialog")).toHaveAccessibleName(
 				"Starts at",
 			);
+		});
+
+		it("[ISSUE-3483-ITEM-31] calls the openInfo prop, not the one of slotProps.textField, when both are set", async () => {
+			const openInfo = vi.fn();
+			const slotOpenInfo = vi.fn();
+			wrap(
+				<DateTimeInput
+					label="At"
+					value={null}
+					onChange={noop}
+					openInfo={openInfo}
+					// @ts-expect-error MUI's type of the text field slot does not know the components-care field's openInfo
+					slotProps={{ textField: { openInfo: slotOpenInfo } }}
+				/>,
+			);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "More information" }),
+			);
+			expect(openInfo).toHaveBeenCalledTimes(1);
+			expect(slotOpenInfo).not.toHaveBeenCalled();
+		});
+
+		it("[ISSUE-3483-ITEM-31] keeps the openInfo of slotProps.textField while the openInfo prop is unset", async () => {
+			const slotOpenInfo = vi.fn();
+			wrap(
+				<DateTimeInput
+					label="At"
+					value={null}
+					onChange={noop}
+					// @ts-expect-error MUI's type of the text field slot does not know the components-care field's openInfo
+					slotProps={{ textField: { openInfo: slotOpenInfo } }}
+				/>,
+			);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "More information" }),
+			);
+			expect(slotOpenInfo).toHaveBeenCalledTimes(1);
+		});
+
+		it("[ISSUE-3483-ITEM-31] hands a text field passed in slots.textField the openInfo prop only while it is set", async () => {
+			const received: PickersTextFieldProps[] = [];
+			const RecordingField = (props: PickersTextFieldProps) => {
+				received.push(props);
+				// MUI's field would hand an openInfo on to the DOM
+				const fieldProps: PickersTextFieldProps & { openInfo?: unknown } = {
+					...props,
+				};
+				delete fieldProps.openInfo;
+				return <PickersTextField {...fieldProps} />;
+			};
+			const slots = { textField: RecordingField };
+			const openInfo = vi.fn();
+			const { rerender } = wrap(
+				<DateTimeInput label="At" value={null} onChange={noop} slots={slots} />,
+			);
+			await openButton();
+			expect(received.at(-1)).not.toHaveProperty("openInfo");
+
+			rerender(
+				<DateTimeInput
+					label="At"
+					value={null}
+					onChange={noop}
+					openInfo={openInfo}
+					slots={slots}
+				/>,
+			);
+			expect(received.at(-1)).toHaveProperty("openInfo", openInfo);
+		});
+
+		it("[ISSUE-3483-ITEM-31] renders MUI's text field passed in slots.textField without an unknown-prop error while openInfo is unset", async () => {
+			const consoleError = vi.spyOn(console, "error");
+			try {
+				wrap(
+					<DateTimeInput
+						label="At"
+						value={null}
+						onChange={noop}
+						slots={{ textField: PickersTextField }}
+					/>,
+				);
+				await openButton();
+				// React logs a prop that reaches the DOM element
+				const logged = consoleError.mock.calls.flat().map(String).join("\n");
+				expect(logged).not.toMatch(/openInfo/);
+			} finally {
+				consoleError.mockRestore();
+			}
 		});
 	});
 });

@@ -17,7 +17,15 @@ import PickersTextFieldWithHelp, {
 } from "../PickersTextFieldWithHelp";
 
 export interface DateTimeInputProps extends UIInputProps {
-	openInfo?: () => void;
+	/**
+	 * Shows an info button ("More information") after the calendar button and
+	 * calls this when it is clicked, e.g. to open a dialog that explains the
+	 * field. Takes the place of `slotProps.textField.openInfo`, which is used
+	 * while this is undefined. A text field passed as `slots.textField` gets it
+	 * as its `openInfo` prop while it is set. Default: none, so the field has no
+	 * info button.
+	 */
+	openInfo?: PickersTextFieldWithHelpProps["openInfo"];
 	/**
 	 * Hides the Clear button of the field. The default `slots.textField`, the
 	 * components-care text field, shows that button on touch devices while the
@@ -142,12 +150,14 @@ const DateTimeInput = (props: DateTimeInputProps & DateTimePickerProps) => {
 						muiProps.slotProps?.textField,
 					);
 					return {
-						openInfo,
 						...clearProps,
 						...orgSlotProps,
-						// only where the caller gave one, so a helper text passed through
-						// slotProps.textField is not overwritten with undefined
+						// only where the caller gave one, so a helper text or an openInfo
+						// passed through slotProps.textField is not overwritten with
+						// undefined, and a text field swapped in for ours is not handed an
+						// openInfo it would pass on to the DOM
 						...(helperText === undefined ? {} : { helperText }),
+						...(openInfo === undefined ? {} : { openInfo }),
 					};
 				},
 			}}
