@@ -976,6 +976,120 @@ describe("InfoBox", () => {
 			if (!(slot instanceof HTMLElement)) throw new Error("slot missing");
 			expect(getComputedStyle(slot).marginLeft).toBe("20px");
 		});
+
+		it.each([
+			["null", null],
+			["undefined", undefined],
+			["an empty string", ""],
+			["false", false],
+			["an array of empty values", [null, "", false]],
+		])(
+			"[ISSUE-3464-ITEM-15] a box whose message is %s has no panel and a static header: no button, no chevron, no tab stop, and a click reports no change",
+			async (_, message) => {
+				const user = userEvent.setup();
+				const onChange = vi.fn<OnChange>();
+				renderInfoBox(
+					<>
+						<button>Before</button>
+						<InfoBox
+							heading="Saved"
+							status="success"
+							message={message}
+							expanded
+							onChange={onChange}
+							classes={{ details: "d", expandIcon: "e" }}
+						/>
+						<button>After</button>
+					</>,
+				);
+				expect(screen.queryByRole("button", { name: /Saved/ })).toBeNull();
+				const notice = staticHeader("Saved");
+				expect(notice).toHaveTextContent("Success: Saved");
+				expect(notice).not.toHaveAttribute("aria-expanded");
+				expect(notice.querySelector(".e")).toBeNull();
+				expect(document.querySelector(".d")).toBeNull();
+				expect(screen.queryByRole("region")).toBeNull();
+				screen.getByRole("button", { name: "Before" }).focus();
+				await user.tab();
+				expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+				await user.click(screen.getByText("Saved"));
+				expect(onChange).not.toHaveBeenCalled();
+			},
+		);
+
+		it("[ISSUE-3464-ITEM-15] a forced box without a message has no panel, and neither the box nor its header is marked open", () => {
+			renderInfoBox(
+				<InfoBox
+					heading="Loading failed"
+					status="error"
+					message={""}
+					alwaysExpanded
+					classes={{ details: "d" }}
+				/>,
+			);
+			const notice = staticHeader("Loading failed");
+			expect(notice).toHaveClass(
+				"CcInfoBox-statusError",
+				"CcInfoBox-alwaysExpanded",
+			);
+			expect(notice).not.toHaveClass("Mui-expanded");
+			const root = notice.closest(".MuiAccordion-root");
+			expect(root).toHaveClass("CcInfoBox-alwaysExpanded");
+			expect(root).not.toHaveClass("Mui-expanded");
+			expect(document.querySelector(".d")).toBeNull();
+			expect(screen.queryByRole("region")).toBeNull();
+		});
+
+		it("[ISSUE-3464-ITEM-15] 0 and an element are messages: the box keeps its panel and its toggle", () => {
+			renderInfoBox(
+				<>
+					<InfoBox heading="Count" message={0} expanded />
+					<InfoBox heading="Element" message={<span />} expanded />
+				</>,
+			);
+			expect(header("Count")).toHaveAttribute("aria-expanded", "true");
+			expect(screen.getByRole("region", { name: "Count" })).toHaveTextContent(
+				"0",
+			);
+			expect(header("Element")).toHaveAttribute("aria-expanded", "true");
+			expect(
+				screen.getByRole("region", { name: "Element" }),
+			).toBeInTheDocument();
+		});
+
+		it("[ISSUE-3464-ITEM-15] a message that comes and goes after mount brings back the toggle and the panel in the state the user left, and the focused header keeps the focus", async () => {
+			const user = userEvent.setup();
+			const box = (message: React.ReactNode) =>
+				themed(<InfoBox heading="Import" message={message} defaultExpanded />);
+			const { rerender } = render(box(null));
+			expect(screen.queryByRole("button", { name: /Import/ })).toBeNull();
+
+			rerender(box("3 rows skipped"));
+			const toggle = header("Import");
+			expect(toggle).toHaveAttribute("aria-expanded", "true");
+			const region = screen.getByRole("region", { name: "Import" });
+			expect(region).toHaveTextContent("3 rows skipped");
+			expect(toggle).toHaveAttribute("aria-controls", region.id);
+
+			// the user closes the box; the message goes, and comes back closed
+			await user.click(toggle);
+			rerender(box(""));
+			expect(screen.queryByRole("button", { name: /Import/ })).toBeNull();
+			rerender(box("4 rows skipped"));
+			expect(header("Import")).toHaveAttribute("aria-expanded", "false");
+			const message = screen.getByText("4 rows skipped");
+			expect(message).not.toBeVisible();
+			// the closed box's region, which the header controls, holds it
+			const controls = header("Import").getAttribute("aria-controls") ?? "";
+			expect(document.getElementById(controls)).toContainElement(message);
+
+			// keyboard focus passes between the toggle and the static header
+			header("Import").focus();
+			rerender(box(null));
+			expect(staticHeader("Import")).toHaveFocus();
+			rerender(box("5 rows skipped"));
+			expect(header("Import")).toHaveFocus();
+		});
 	});
 });
 
@@ -1028,6 +1142,16 @@ describe("InfoBox props types and exports", () => {
 		expect(header("Themed")).toHaveAttribute("aria-expanded", "true");
 		expect(screen.getByText("Forced message")).toBeVisible();
 		expect(screen.getByText("Themed message")).toBeVisible();
+	});
+
+	it("[ISSUE-3464-ITEM-15] message is optional: a heading-only notice leaves it out", () => {
+		renderInfoBox(<InfoBox heading="Saved" status="success" />);
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(staticHeader("Saved")).toHaveTextContent("Success: Saved");
+		// checked by tsc, not at runtime
+		expectTypeOf<Pick<InfoBoxProps, "message">>().toEqualTypeOf<{
+			message?: React.ReactNode;
+		}>();
 	});
 
 	it("[ISSUE-3464-ITEM-5] exports its props and class key types from the package root", () => {

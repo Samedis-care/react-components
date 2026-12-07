@@ -1255,3 +1255,55 @@ export const Issue3464Item14ToggleShowsChevron: Story = {
 		).toBeCloseTo(closed.y, 1);
 	},
 };
+
+export const Issue3464Item15HeadingOnlyNoticeHasNoPanel: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3464-ITEM-15: a box without a message (`null`, `undefined`, `""` or `false`) is a heading-only notice: its header alone, without a panel below it, and static (no button, no chevron), also when `expanded` or `alwaysExpanded` is set (top three). It looks like the header of a closed box with a message (bottom), but for the chevron.',
+			},
+		},
+	},
+	render: () => (
+		<Stack spacing={1} style={{ width: 360 }}>
+			<InfoBox status={"success"} heading={"Saved"} message={null} expanded />
+			<InfoBox
+				status={"error"}
+				heading={"Loading failed"}
+				message={""}
+				alwaysExpanded
+			/>
+			<InfoBox heading={"No details"} />
+			<InfoBox heading={"With details"} message={"The details."} />
+		</Stack>
+	),
+	play: async ({ canvas }) => {
+		for (const name of [
+			"Success: Saved",
+			"Error: Loading failed",
+			"No details",
+		]) {
+			const heading = canvas.getByRole("heading", { name });
+			const header = elementOf(heading.firstElementChild);
+			const box = elementOf(heading.closest(".MuiAccordion-root"));
+			await expect(canvas.queryByRole("button", { name })).toBeNull();
+			// the header alone: no strip below it
+			await expect(header.getBoundingClientRect().height).toBe(48);
+			await expect(box.getBoundingClientRect().height).toBe(48);
+			// the status icon, no chevron
+			await expect(header.querySelectorAll("svg")).toHaveLength(1);
+		}
+		// it looks like the header of a closed box with a message
+		await expect(
+			headerLayoutOf(
+				elementOf(
+					canvas.getByRole("heading", { name: "No details" }).firstElementChild,
+				),
+			),
+		).toEqual(
+			headerLayoutOf(canvas.getByRole("button", { name: "With details" })),
+		);
+	},
+};

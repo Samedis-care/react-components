@@ -148,15 +148,16 @@ const AccordionSummaryStyled = styled(AccordionSummary, {
 }));
 
 /**
- * The header of a forced box (`alwaysExpanded`): the toggle's look without the
- * button and its chevron, so it is no tab stop, has no `aria-expanded`, shows
- * nothing to open, and the heading can be selected and copied. It lays out
- * its content as MUI's `AccordionSummary` and its content wrapper do (but for
- * the chevron): 16px at the sides, at least 12px above and below, centered
- * vertically. A `span`, as the box's heading element around it
- * (`headingComponent`) takes phrasing content. It is focusable but no tab
- * stop (`tabIndex` -1), so it can take over the keyboard focus from the
- * toggle when the box becomes forced.
+ * The header of a forced box (`alwaysExpanded`) and of a box without a
+ * message: the toggle's look without the button and its chevron, so it is no
+ * tab stop, has no `aria-expanded`, shows nothing to open, and the heading can
+ * be selected and copied. It lays out its content as MUI's `AccordionSummary`
+ * and its content wrapper do (but for the chevron): 16px at the sides, at
+ * least 12px above and below, centered vertically. A `span`, as the box's
+ * heading element around it (`headingComponent`) takes phrasing content. It
+ * is focusable but no tab stop (`tabIndex` -1), so it can take over the
+ * keyboard focus from the toggle when the box becomes forced or loses its
+ * message.
  */
 const StaticHeader = styled("span", { name: "CcInfoBox", slot: "summary" })(
 	({ theme }) => ({
@@ -264,9 +265,9 @@ const DetailsText = styled("div", { name: "CcInfoBox", slot: "detailsText" })(
  * the `classes` prop:
  * - `root`: the MUI `Accordion` around everything
  * - `summary`: the header, filled with the status color: the toggle button
- *   (`AccordionSummary`), or, while `alwaysExpanded` is `true`, a static
- *   `<span>` that looks the same, without MUI's `MuiAccordionSummary-*` and
- *   `MuiButtonBase-root` classes
+ *   (`AccordionSummary`), or, while `alwaysExpanded` is `true` or the box has
+ *   no `message`, a static `<span>` that looks the same, without MUI's
+ *   `MuiAccordionSummary-*` and `MuiButtonBase-root` classes
  * - `summaryRoot`: the header content, the icon column and the heading, a
  *   `<span>` with `display: block`. It has `min-width: 0`, as has MUI's
  *   content wrapper around it, so it never grows wider than the header
@@ -282,11 +283,12 @@ const DetailsText = styled("div", { name: "CcInfoBox", slot: "detailsText" })(
  *   A margin set on this slot turns with it (it is on the chevron's right
  *   while the box is open); set the gap on the wrapper instead, e.g.
  *   `summary: { "& .MuiAccordionSummary-expandIconWrapper": { marginLeft } }`.
- *   A forced box (`alwaysExpanded`) and `expandIcon={null}` have none.
+ *   A forced box (`alwaysExpanded`), a box without a `message` and
+ *   `expandIcon={null}` have none.
  * - `details`: the bordered message panel (`AccordionDetails`). It sets
  *   `white-space: pre-line` and `overflow-wrap: anywhere`, which the message
- *   inherits
- * - `detailsText`: the `<div>` around `message`
+ *   inherits. A box without a `message` has none.
+ * - `detailsText`: the `<div>` around `message`, in `details`
  *
  * No slot receives an `ownerState`, and the theme has no `variants` for
  * InfoBox: a function override is called with the theme. The props are state
@@ -366,7 +368,8 @@ export interface InfoBoxProps extends InfoBoxHTMLProps {
 	 * starting at `defaultExpanded`. Decide at mount: switching between set
 	 * and unset later logs a MUI error in development; a value set later is
 	 * ignored, and removing the value closes the box.
-	 * While `alwaysExpanded` is `true` the box is open whatever this says.
+	 * While `alwaysExpanded` is `true` the box is open whatever this says. A
+	 * box without a `message` shows only its header, see `message`.
 	 */
 	expanded?: boolean;
 	/**
@@ -397,7 +400,8 @@ export interface InfoBoxProps extends InfoBoxHTMLProps {
 	 * header that has keyboard focus when it changes passes the focus on to
 	 * the header that replaces it.
 	 * While it is `true`, the root and the header have the class
-	 * `CcInfoBox-alwaysExpanded`.
+	 * `CcInfoBox-alwaysExpanded`. A forced box without a `message` shows only
+	 * its header, see `message`.
 	 * @default false
 	 */
 	alwaysExpanded?: boolean;
@@ -414,14 +418,28 @@ export interface InfoBoxProps extends InfoBoxHTMLProps {
 	 * references with `aria-controls`: a landmark that screen readers list and
 	 * can jump to. Give boxes that are open on the same page different
 	 * headings, so their landmarks can be told apart.
+	 *
+	 * Without a message the box is a heading-only notice, e.g. a success
+	 * "Saved": its header alone, with no panel below it, whatever `expanded`,
+	 * `defaultExpanded` and `alwaysExpanded` say. The header is static, as in
+	 * a forced box: no button, no chevron, no tab stop, and a click calls no
+	 * `onChange`. No message is what React renders nothing for: not set,
+	 * `null`, `undefined`, `false`, `true`, `""`, and an array of only these.
+	 * `0` is a message, and so is every element, also one that renders
+	 * nothing (e.g. a component that returns `null`), which opens an empty
+	 * panel: pass `null` instead. A message set later brings back the toggle
+	 * (or a forced box's panel), in the state the box had: `expanded`, or the
+	 * state the user last toggled to. The header that has keyboard focus when
+	 * the message comes or goes passes the focus on to the header that
+	 * replaces it.
 	 */
-	message: React.ReactNode;
+	message?: React.ReactNode;
 	/**
 	 * Called when the user toggles the header (a click, or Enter or Space on
 	 * it), with the requested expanded state. Not called when `expanded`
 	 * changes. With `expanded` set, the box changes only once that new state
 	 * is passed back into `expanded`. Never called while `alwaysExpanded` is
-	 * `true`: the header is static then.
+	 * `true` or the box has no `message`: the header is static then.
 	 * @param event The click event
 	 * @param expanded The requested expanded state: `true` to open the box
 	 */
@@ -435,7 +453,8 @@ export interface InfoBoxProps extends InfoBoxHTMLProps {
 	 * `"system"` drops it when the OS asks for reduced motion). It is drawn
 	 * in the heading's color and hidden from assistive technology, which
 	 * reads the header's `aria-expanded` instead. A forced box
-	 * (`alwaysExpanded`) shows none, as it has nothing to toggle.
+	 * (`alwaysExpanded`) and a box without a `message` show none, as they have
+	 * nothing to toggle.
 	 *
 	 * Any node: an icon that points down when closed, as MUI's Accordion
 	 * demos use. `null` shows no icon. A theme sets it for every box through
@@ -457,7 +476,8 @@ export interface InfoBoxProps extends InfoBoxHTMLProps {
 	headingVariant?: TypographyProps["variant"];
 	/**
 	 * The element of the box's heading, which holds the header (the toggle
-	 * button, or the static header while `alwaysExpanded` is `true`), like
+	 * button, or the static header of a forced box or a box without a
+	 * `message`), like
 	 * the `component` of MUI Accordion's `heading` slot. `"h1"` to `"h6"` set
 	 * the heading's level: pick the one that fits the page's outline, e.g.
 	 * `"h2"` for a box right below the page's `<h1>`. Any other element, e.g.
@@ -559,6 +579,19 @@ const statusName = (
 	}
 };
 
+/**
+ * Whether React renders nothing for a node: `null`, `undefined`, a boolean,
+ * `""`, or an array of only these. Elements count as content, as what they
+ * render is not known here.
+ * @param node The node
+ * @returns `true` for a node that renders nothing
+ */
+const rendersNothing = (node: React.ReactNode): boolean =>
+	node == null ||
+	typeof node === "boolean" ||
+	node === "" ||
+	(Array.isArray(node) && node.every(rendersNothing));
+
 const InfoBox = React.forwardRef(function InfoBox(
 	inProps: InfoBoxProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
@@ -609,6 +642,12 @@ const InfoBox = React.forwardRef(function InfoBox(
 		name: "InfoBox",
 		state: "expanded",
 	});
+	// A box without a message is a heading-only notice: it has nothing to open,
+	// so its header is static and it has no panel (see message). It keeps its
+	// expanded state for a message that comes later.
+	const hasMessage = !rendersNothing(message);
+	const headerIsStatic = !!alwaysExpanded || !hasMessage;
+	const open = hasMessage && (!!alwaysExpanded || !!expanded);
 	// the state classes of the root and the header, see InfoBoxClassKey
 	const stateClasses = combineClassNames([
 		STATUS_CLASSES[status ?? "info"],
@@ -623,9 +662,10 @@ const InfoBox = React.forwardRef(function InfoBox(
 		[onChange, setExpanded],
 	);
 
-	// The header that has keyboard focus keeps it when alwaysExpanded replaces
-	// the toggle with the static header, or back: the header that unmounts
-	// notes that it had focus, the one that mounts takes it.
+	// The header that has keyboard focus keeps it when alwaysExpanded or the
+	// message coming or going replaces the toggle with the static header, or
+	// back: the header that unmounts notes that it had focus, the one that
+	// mounts takes it.
 	const headerElement = useRef<HTMLElement | null>(null);
 	const headerHadFocus = useRef(false);
 	const headerRef = useCallback((element: HTMLElement | null) => {
@@ -698,12 +738,13 @@ const InfoBox = React.forwardRef(function InfoBox(
 			// opening the box keeps the header at 48px and adds no margin around
 			// the box, where MUI's gutters grow both
 			disableGutters
-			expanded={!!alwaysExpanded || !!expanded}
+			expanded={open}
 			onChange={handleChange}
 			slotProps={accordionSlotProps}
 		>
-			{alwaysExpanded ? (
-				// a forced box has nothing to toggle: its header is no button
+			{headerIsStatic ? (
+				// a forced box, or one without a message, has nothing to toggle:
+				// its header is no button
 				<StaticHeader
 					ref={headerRef}
 					// names the region; no aria-controls, as it controls nothing
@@ -712,7 +753,7 @@ const InfoBox = React.forwardRef(function InfoBox(
 					// MUI's state class of an open header, as the toggle has it
 					className={combineClassNames([
 						headerClassName,
-						accordionSummaryClasses.expanded,
+						open && accordionSummaryClasses.expanded,
 					])}
 				>
 					{headerContent}
@@ -728,9 +769,11 @@ const InfoBox = React.forwardRef(function InfoBox(
 					{headerContent}
 				</AccordionSummaryStyled>
 			)}
-			<AccordionDetailsStyled className={classes?.details}>
-				<DetailsText className={classes?.detailsText}>{message}</DetailsText>
-			</AccordionDetailsStyled>
+			{hasMessage && (
+				<AccordionDetailsStyled className={classes?.details}>
+					<DetailsText className={classes?.detailsText}>{message}</DetailsText>
+				</AccordionDetailsStyled>
+			)}
 		</AccordionStyled>
 	);
 });
