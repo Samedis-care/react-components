@@ -530,7 +530,12 @@ describe("selection", () => {
 		await waitFor(() =>
 			expect(onSelectionChange).toHaveBeenCalledWith(false, []),
 		);
-		expect(onDelete).toHaveBeenCalledWith(false, ["1"], expect.anything());
+		expect(onDelete).toHaveBeenCalledWith(
+			false,
+			["1"],
+			expect.anything(),
+			expect.anything(),
+		);
 		expect(probe!.state.selectedRows).toEqual([]);
 	});
 });

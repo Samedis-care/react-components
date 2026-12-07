@@ -416,17 +416,21 @@
 					"message_one": "¿Desea realmente eliminar {{count}} entrada?",
 					"message_many": "¿Desea realmente eliminar {{count}} entradas?",
 					"message_other": "¿Desea realmente eliminar {{count}} entradas?",
-					"messageInverted_one": "¿Desea realmente eliminar todo excepto {{count}} entrada?",
-					"messageInverted_many": "¿Desea realmente eliminar todo excepto {{count}} entradas?",
-					"messageInverted_other": "¿Desea realmente eliminar todo excepto {{count}} entradas?",
+					"messageAll_one": "¿Desea realmente eliminar {{count}} entrada que coincide con la búsqueda y los filtros actuales?",
+					"messageAll_many": "¿Desea realmente eliminar las {{count}} entradas que coinciden con la búsqueda y los filtros actuales?",
+					"messageAll_other": "¿Desea realmente eliminar las {{count}} entradas que coinciden con la búsqueda y los filtros actuales?",
+					"more_one": "y {{count}} entrada más",
+					"more_many": "y {{count}} entradas más",
+					"more_other": "y {{count}} entradas más",
 					"buttons": {
-						"yes": "Sí",
-						"no": "No"
+						"delete": "Eliminar",
+						"cancel": "Cancelar"
 					}
 				},
 				"error-dialog": {
 					"title": "Error",
 					"message": "Error al eliminar las entradas seleccionadas: {{ERROR}}",
+					"reloaded": "Es posible que algunas se hayan eliminado de todos modos. La lista se ha vuelto a cargar y muestra las entradas restantes.",
 					"buttons": {
 						"okay": "OK"
 					}

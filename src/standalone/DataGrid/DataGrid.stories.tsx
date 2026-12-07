@@ -333,6 +333,10 @@ export const WithSelectAll: Story = {
 			rows: ["4", "7", "8", "10"].map((id) =>
 				PEOPLE.find((person) => person.id === id),
 			),
+			// the name column's text, as the rows' checkboxes are named
+			rowLabels: ["4", "7", "8", "10"].map(
+				(id) => PEOPLE.find((person) => person.id === id)?.name,
+			),
 		});
 		await expect(args.onDelete).not.toHaveBeenCalled();
 
@@ -438,6 +442,7 @@ export const WithLimitedSelectAll: Story = {
 			count: 50,
 			// the grid keeps the page loaded for select all
 			rows: MANY_PEOPLE.slice(0, 50),
+			rowLabels: MANY_PEOPLE.slice(0, 50).map((person) => person.name),
 		});
 
 		// a row unticked and ticked again: the same 50 rows are selected

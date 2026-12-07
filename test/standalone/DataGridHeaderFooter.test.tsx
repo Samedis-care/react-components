@@ -295,6 +295,84 @@ describe("footer actions", () => {
 			expect.objectContaining({ count: 2, rows: [people[0], people[2]] }),
 		);
 	});
+	it("[ISSUE-3506-ITEM-15] Delete passes onDelete the number of rows it removes and the selected rows the grid has loaded with their labels", async () => {
+		const onDelete = vi.fn<NonNullable<DataGridProps["onDelete"]>>();
+		// 5 rows match, 2 of them are loaded (MultiGrid is mocked)
+		const loadData = () => ({ rowsTotal: 5, rows: ROWS });
+		render(
+			<Grid
+				loadData={loadData}
+				rowsPerPage={2}
+				enableSelectAll
+				enableDeleteAll
+				onDelete={onDelete}
+			/>,
+		);
+		await idle();
+		const del = screen.getByRole("button", { name: "Delete" });
+
+		select(["2"]);
+		fireEvent.click(del);
+		const filter = onDelete.mock.calls[0][2];
+		expect(onDelete).toHaveBeenLastCalledWith(false, ["2"], filter, {
+			filter,
+			count: 1,
+			rows: [ROWS[1]],
+			// the text of the first shown column, as the row's checkbox is named
+			rowLabels: ["Bob"],
+		});
+
+		// select all, Alice unticked again: the 4 others, Bob of them loaded
+		select(["1"], true);
+		fireEvent.click(del);
+		expect(onDelete).toHaveBeenLastCalledWith(
+			true,
+			["1"],
+			expect.anything(),
+			expect.objectContaining({
+				count: 4,
+				rows: [ROWS[1]],
+				rowLabels: ["Bob"],
+			}),
+		);
+	});
+
+	it("[ISSUE-3506-ITEM-15] the rows' labels are those of getRowLabel, else the text of the first column shown, also for a custom button", async () => {
+		const onDelete = vi.fn<NonNullable<DataGridProps["onDelete"]>>();
+		const onClick = vi.fn();
+		const archive: DataGridCustomDataActionButton[] = [
+			{ icon: <Tune />, label: "Archive", isDisabled: () => false, onClick },
+		];
+		const { rerender } = render(
+			<Grid onDelete={onDelete} customDataActionButtons={archive} />,
+		);
+		await idle();
+		select(["1", "2"]);
+		// the user hides the Name column
+		act(() => probe!.setState((p) => ({ ...p, columnHidden: { name: true } })));
+		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+		expect(onDelete.mock.lastCall?.[3].rowLabels).toEqual(["admin", "user"]);
+		fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+		expect(onClick).toHaveBeenLastCalledWith(
+			false,
+			["1", "2"],
+			expect.objectContaining({ rowLabels: ["admin", "user"] }),
+		);
+
+		rerender(
+			<Grid
+				onDelete={onDelete}
+				customDataActionButtons={archive}
+				getRowLabel={(row) => `${row.name as string} (${row.role as string})`}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+		expect(onDelete.mock.lastCall?.[3].rowLabels).toEqual([
+			"Alice (admin)",
+			"Bob (user)",
+		]);
+	});
+
 	it("[ISSUE-3506-ITEM-11] while deleting, Delete keeps focus but is unavailable and shows its progress, and the footer's actions are busy", async () => {
 		const onDelete = vi.fn();
 		const { rerender } = render(<Grid onDelete={onDelete} deleting />);

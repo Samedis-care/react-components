@@ -416,17 +416,21 @@
 					"message_one": "Souhaitez-vous vraiment supprimer {{count}} entrée ?",
 					"message_many": "Souhaitez-vous vraiment supprimer {{count}} entrées ?",
 					"message_other": "Souhaitez-vous vraiment supprimer {{count}} entrées ?",
-					"messageInverted_one": "Voulez-vous vraiment tout supprimer sauf {{count}} entrée ?",
-					"messageInverted_many": "Voulez-vous vraiment tout supprimer sauf {{count}} entrées ?",
-					"messageInverted_other": "Voulez-vous vraiment tout supprimer sauf {{count}} entrées ?",
+					"messageAll_one": "Souhaitez-vous vraiment supprimer {{count}} entrée correspondant à la recherche et aux filtres actuels ?",
+					"messageAll_many": "Souhaitez-vous vraiment supprimer les {{count}} entrées correspondant à la recherche et aux filtres actuels ?",
+					"messageAll_other": "Souhaitez-vous vraiment supprimer les {{count}} entrées correspondant à la recherche et aux filtres actuels ?",
+					"more_one": "et {{count}} autre entrée",
+					"more_many": "et {{count}} autres entrées",
+					"more_other": "et {{count}} autres entrées",
 					"buttons": {
-						"yes": "Oui",
-						"no": "Non"
+						"delete": "Supprimer",
+						"cancel": "Annuler"
 					}
 				},
 				"error-dialog": {
 					"title": "Erreur",
 					"message": "Échec de la suppression des entrées sélectionnées : {{ERROR}}",
+					"reloaded": "Certaines ont peut-être été supprimées malgré tout. La liste a été rechargée et affiche les entrées restantes.",
 					"buttons": {
 						"okay": "OK"
 					}

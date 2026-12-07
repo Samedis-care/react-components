@@ -6,6 +6,7 @@ import DataGrid, {
 	IDataGridLoadDataParameters,
 	DataGridProps,
 	DataGridRowData,
+	DataGridSelectionDetails,
 	IDataGridAddButton,
 } from "../../standalone/DataGrid/DataGrid";
 import {
@@ -94,16 +95,26 @@ export interface BackendDataGridProps<M extends ModelUnknown> extends Omit<
 	 */
 	disableExport?: boolean;
 	/**
-	 * Callback for custom confirmation dialog
+	 * Callback for custom confirmation dialog, in place of the built-in one. The
+	 * built-in one asks "Do you really want to delete 3 entries?" (after select
+	 * all: "…all 47 entries that match the current search and filters?"), lists
+	 * the first five of the selected rows the grid has loaded by their labels
+	 * (getRowLabel) followed by "and 2 more entries" for the others, and
+	 * offers Delete and Cancel.
 	 * @param inverted IDs inverted? (all except ids)
 	 * @param ids The IDs to delete (or not to delete)
 	 * @param filter Complex filter (see DataGridProps.onDelete)
+	 * @param details What the delete applies to (see DataGridProps.onDelete): its
+	 *                count is the number of records the delete removes, also after
+	 *                select all, and its rows and rowLabels are the selected rows the
+	 *                grid has loaded and their labels, e.g. to name them
 	 * @throws Error to cancel delete
 	 */
 	customDeleteConfirm?: (
 		inverted: boolean,
 		ids: string[],
-		filter?: DataGridFilterParameters,
+		filter: DataGridFilterParameters | undefined,
+		details: DataGridSelectionDetails,
 	) => Promise<void> | void;
 	/**
 	 * Additional buttons next to new button. On phones (xs) they are entries
@@ -112,9 +123,11 @@ export interface BackendDataGridProps<M extends ModelUnknown> extends Omit<
 	additionalNewButtons?: IDataGridAddButton[];
 	/**
 	 * Custom delete error handler, called once a delete failed, instead of the
-	 * built-in error dialog ("Failed deleting the selected entries: " and the
+	 * built-in error dialog ("Deleting the selected entries failed: " and the
 	 * error's message, or "No further details are available. Try again." for an
-	 * Error without one). The delete handler waits for a returned promise.
+	 * Error without one, followed by a note that some of the entries may have been
+	 * deleted and that the list has been reloaded). The delete handler waits for a
+	 * returned promise.
 	 * @param error Why the delete failed, as the model's connector rejected. Any
 	 *              rejection is a failure, also one with undefined. A reason that
 	 *              is not an Error arrives wrapped in one, with the reason as its
@@ -215,6 +228,45 @@ type BackendDataGridDeleteProps<M extends ModelUnknown> = Pick<
 >;
 
 /**
+ * How many of the selected rows the built-in delete confirmation names
+ */
+const DELETE_CONFIRM_NAMED_ROWS = 5;
+
+/**
+ * The message of the built-in delete confirmation: the question with the number of
+ * entries the delete removes, and a list of the first selected rows the grid has
+ * loaded, by their labels, followed by the number of the others
+ * @param t The library's translate function
+ * @param invert Is the selection inverted? (select all)
+ * @param details What the delete applies to
+ */
+const renderDeleteConfirmMessage = (
+	t: ReturnType<typeof useCCTranslations>["t"],
+	invert: boolean,
+	details: DataGridSelectionDetails,
+): React.ReactNode => {
+	const key = "backend-components.data-grid.delete.confirm-dialog.";
+	// a row without a label is one of the others
+	const names = details.rowLabels
+		.filter((label) => label !== "")
+		.slice(0, DELETE_CONFIRM_NAMED_ROWS);
+	const others = Math.max(details.count - names.length, 0);
+	return (
+		<>
+			{t(key + (invert ? "messageAll" : "message"), { count: details.count })}
+			{names.length > 0 && (
+				<ul>
+					{names.map((name, index) => (
+						<li key={index}>{name}</li>
+					))}
+					{others > 0 && <li>{t(key + "more", { count: others })}</li>}
+				</ul>
+			)}
+		</>
+	);
+};
+
+/**
  * The Error a failed delete reports, whatever the connector rejected with
  * @param reason What the delete rejected with
  * @param noDetails The message for a reason that says nothing, in the user's language
@@ -267,26 +319,23 @@ const useBackendDataGridDelete = <M extends ModelUnknown>(
 		async (
 			invert: boolean,
 			ids: string[],
-			filter?: DataGridFilterParameters,
+			filter: DataGridFilterParameters | undefined,
+			details: DataGridSelectionDetails,
 		): Promise<boolean> => {
 			try {
 				if (customDeleteConfirm) {
-					await customDeleteConfirm(invert, ids, filter);
+					await customDeleteConfirm(invert, ids, filter, details);
 				} else {
 					await showConfirmDialog(pushDialog, {
 						title: t(
 							"backend-components.data-grid.delete.confirm-dialog.title",
 						),
-						message: t(
-							"backend-components.data-grid.delete.confirm-dialog." +
-								(invert ? "messageInverted" : "message"),
-							{ count: ids.length },
-						),
+						message: renderDeleteConfirmMessage(t, invert, details),
 						textButtonYes: t(
-							"backend-components.data-grid.delete.confirm-dialog.buttons.yes",
+							"backend-components.data-grid.delete.confirm-dialog.buttons.delete",
 						),
 						textButtonNo: t(
-							"backend-components.data-grid.delete.confirm-dialog.buttons.no",
+							"backend-components.data-grid.delete.confirm-dialog.buttons.cancel",
 						),
 					});
 				}
@@ -340,13 +389,21 @@ const useBackendDataGridDelete = <M extends ModelUnknown>(
 								title={t(
 									"backend-components.data-grid.delete.error-dialog.title",
 								)}
-								message={t(
-									"backend-components.data-grid.delete.error-dialog.message",
-									{
-										ERROR:
-											error.message || t("common.dialogs.error-no-details"),
-									},
-								)}
+								message={
+									<>
+										{t(
+											"backend-components.data-grid.delete.error-dialog.message",
+											{
+												ERROR:
+													error.message || t("common.dialogs.error-no-details"),
+											},
+										)}
+										<br />
+										{t(
+											"backend-components.data-grid.delete.error-dialog.reloaded",
+										)}
+									</>
+								}
 								buttons={[
 									{
 										text: t(
@@ -389,6 +446,12 @@ const useBackendDataGridDelete = <M extends ModelUnknown>(
  * which is any rejection of the delete (customDeleteErrorHandler or the built-in
  * error dialog). It needs the Framework
  * (its dialogs and toasts).
+ *
+ * The handler takes DataGridProps.onDelete's arguments: whether the selection is
+ * inverted, the ids, the filter and the details. The built-in confirmation counts
+ * details.count and names the rows of details.rowLabels, so a caller that deletes
+ * one record outside the grid passes its row and label, e.g.
+ * `handleDelete(false, [id], filter, { filter, count: 1, rows: [row], rowLabels: [label] })`.
  * @param props The delete props of BackendDataGrid
  * @param refreshGrid Called after the delete ran, failed or not, to reload the rows
  * @returns The handler, or undefined without enableDelete. The handler resolves false

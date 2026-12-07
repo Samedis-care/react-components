@@ -1,5 +1,7 @@
 import React, { useCallback, useRef } from "react";
 import {
+	DataGridSelectionDetails,
+	getActiveDataGridColumns,
 	useDataGridColumnState,
 	useDataGridProps,
 	useDataGridSelectAll,
@@ -8,14 +10,16 @@ import {
 import DataActionBarView from "./DataActionBarView";
 import { dataGridGetFilterParameters } from "../CallbackUtil";
 import { isSelected } from "../Content/SelectRow";
+import { getRowLabelDefault } from "../Content/RowLabel";
 
 const DataActionBar = () => {
 	const [state, setState] = useDataGridState();
-	const { search, customData, rows } = state;
-	// the loaded rows, read by the custom buttons' click handler when clicked,
-	// so a page load doesn't re-create it and re-render the action bar
-	const rowsRef = useRef(rows);
-	rowsRef.current = rows;
+	const { search, customData, rows, columnHidden, columnPinned } = state;
+	// the loaded rows and the shown columns their labels come from, read by the
+	// click handlers when clicked, so a page load or a column change doesn't
+	// re-create them and re-render the action bar
+	const shownRef = useRef({ rows, columnHidden, columnPinned });
+	shownRef.current = { rows, columnHidden, columnPinned };
 	const [columnState] = useDataGridColumnState();
 	const {
 		getAdditionalFilters,
@@ -25,6 +29,8 @@ const DataActionBar = () => {
 		enableDeleteAll,
 		disableDeleteHint,
 		deleting,
+		columns,
+		getRowLabel,
 	} = useDataGridProps();
 	const { selectAll, selectedRows } = state;
 	const { onEdit, onDelete } = useDataGridProps();
@@ -53,20 +59,54 @@ const DataActionBar = () => {
 		if (onEdit) onEdit(editId);
 	}, [onEdit, editId]);
 
+	// what the selection applies to, for Delete and the custom buttons, when clicked
+	const getSelectionDetails = useCallback((): DataGridSelectionDetails => {
+		const shown = shownRef.current;
+		const selected = Object.values(shown.rows).filter((row) =>
+			isSelected(selectAll, selectedRows, row),
+		);
+		// the label each row's checkbox is named after (SelectRow)
+		const shownColumns = getActiveDataGridColumns(
+			columns,
+			shown.columnHidden,
+			shown.columnPinned,
+		);
+		return {
+			filter: dataGridGetFilterParameters(
+				{ search, customData },
+				columnState,
+				getAdditionalFilters,
+			),
+			count: numSelected,
+			rows: selected,
+			rowLabels: selected.map((row) =>
+				getRowLabel ? getRowLabel(row) : getRowLabelDefault(row, shownColumns),
+			),
+		};
+	}, [
+		selectAll,
+		selectedRows,
+		columns,
+		search,
+		customData,
+		columnState,
+		getAdditionalFilters,
+		numSelected,
+		getRowLabel,
+	]);
+
 	const handleDelete = useCallback(async () => {
 		if (numSelected === 0) return;
 		// without enableDeleteAll, onDelete may ignore invert and delete the ids
 		if (selectAll && !enableDeleteAll) return;
 		if (onDelete) {
 			try {
+				const details = getSelectionDetails();
 				const deleted = await onDelete(
 					selectAll,
 					selectedRows,
-					dataGridGetFilterParameters(
-						{ search, customData },
-						columnState,
-						getAdditionalFilters,
-					),
+					details.filter,
+					details,
 				);
 				// nothing was deleted, e.g. the user cancelled a confirmation
 				if (deleted === false) return;
@@ -88,10 +128,7 @@ const DataActionBar = () => {
 		enableDeleteAll,
 		selectedRows,
 		setState,
-		search,
-		columnState,
-		getAdditionalFilters,
-		customData,
+		getSelectionDetails,
 	]);
 
 	const handleCustomButtonCLick = useCallback(
@@ -101,28 +138,9 @@ const DataActionBar = () => {
 				(entry) => entry.label === label,
 			);
 			if (!clickedButton) return;
-			clickedButton.onClick(selectAll, selectedRows, {
-				filter: dataGridGetFilterParameters(
-					{ search, customData },
-					columnState,
-					getAdditionalFilters,
-				),
-				count: numSelected,
-				rows: Object.values(rowsRef.current).filter((row) =>
-					isSelected(selectAll, selectedRows, row),
-				),
-			});
+			clickedButton.onClick(selectAll, selectedRows, getSelectionDetails());
 		},
-		[
-			customDataActionButtons,
-			selectAll,
-			selectedRows,
-			search,
-			customData,
-			columnState,
-			getAdditionalFilters,
-			numSelected,
-		],
+		[customDataActionButtons, selectAll, selectedRows, getSelectionDetails],
 	);
 
 	return (

@@ -175,10 +175,18 @@ export interface DataGridSelectionDetails {
 	 */
 	count: number;
 	/**
-	 * The selected rows the grid has loaded, as loadData returned them
+	 * The selected rows the grid has loaded, as loadData returned them, in the
+	 * grid's order
 	 * @remarks An inverted selection also covers rows the grid hasn't loaded
 	 */
 	rows: DataGridRowData[];
+	/**
+	 * The label of each of rows, at the same index: the text that identifies
+	 * the row (DataGridProps.getRowLabel, else its default), which its
+	 * checkbox is named after, e.g. to name the rows in a confirmation. An
+	 * empty string for a row without one.
+	 */
+	rowLabels: string[];
 }
 
 export interface IDataGridLoadDataParameters {
@@ -435,6 +443,12 @@ export interface IDataGridColumnProps {
 	 * @param invert if invert is true, delete everything except ids, otherwise only delete ids
 	 * @param ids The list of ids to (not) delete
 	 * @param filter The current data grid filter (if set)
+	 * @param details What the selection applies to, as a custom data action button
+	 *                gets it (DataGridCustomDataActionButton.onClick): the filter
+	 *                (the same as filter), the number of rows the delete removes
+	 *                (with select all: the rows matching the filter minus the ids),
+	 *                and the selected rows the grid has loaded with their labels,
+	 *                e.g. to name them in a confirmation
 	 * @returns false, or a promise that resolves false, when nothing was deleted (e.g.
 	 *          the user cancelled a confirmation): the selection stays. Otherwise the
 	 *          selection is cleared, once the promise resolves. A promise that rejects
@@ -443,7 +457,8 @@ export interface IDataGridColumnProps {
 	onDelete?: (
 		invert: boolean,
 		ids: string[],
-		filter?: DataGridFilterParameters,
+		filter: DataGridFilterParameters | undefined,
+		details: DataGridSelectionDetails,
 	) => Promise<boolean | void> | boolean | void;
 	/**
 	 * Is a delete running? Delete is then unavailable (it keeps keyboard focus)

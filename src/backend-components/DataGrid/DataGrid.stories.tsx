@@ -74,10 +74,40 @@ export const Issue3495Item4CancelledDeleteKeepsSelection: StoryObj = {
 		await waitFor(() => expect(checked()).toBe(2));
 		await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
 		const dialog = await body.findByRole("dialog");
-		await userEvent.click(within(dialog).getByRole("button", { name: "No" }));
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: "Cancel" }),
+		);
 		await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
 		await expect(canvas.getByText("Alice")).toBeVisible();
-		await expect(checked(), "selected rows after No").toBe(2);
+		await expect(checked(), "selected rows after Cancel").toBe(2);
+	},
+};
+
+/**
+ * ISSUE-3506-ITEM-15: the delete confirmation names no record, so a screen reader
+ * user, for whom the dialog hides the grid, confirms without knowing which ones
+ */
+export const Issue3506Item15DeleteConfirmationNamesTheRows: StoryObj = {
+	render: () => <WithDeleteDataGridStory />,
+	play: async ({ canvas }) => {
+		const body = within(document.body);
+		await userEvent.click(await canvas.findByText("Alice"));
+		await userEvent.click(canvas.getByText("Carol"));
+		await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
+		const dialog = await body.findByRole("dialog", { name: "Delete" });
+		await expect(dialog).toHaveTextContent(
+			"Do you really want to delete 2 entries?",
+		);
+		// named as their checkboxes are ("Select Alice"): the first column's text
+		await expect(
+			within(dialog)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Alice", "Carol"]);
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: "Cancel" }),
+		);
+		await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
 	},
 };
 
@@ -320,9 +350,9 @@ export const Issue3506Item12InlineCheckboxShowsFocus: StoryObj = {
 };
 
 /**
- * ISSUE-3495-ITEM-16: after a delete by keyboard and Yes in the confirmation,
- * focus returns to Delete and stays there once the reload has cleared the
- * selection
+ * ISSUE-3495-ITEM-16: after a delete by keyboard and Yes (Delete since
+ * ISSUE-3506-ITEM-15) in the confirmation, focus returns to Delete and stays
+ * there once the reload has cleared the selection
  */
 export const Issue3495Item16DeleteByKeyboardKeepsFocusAfterYes: StoryObj = {
 	render: () => <WithDeleteDataGridStory />,
@@ -334,7 +364,9 @@ export const Issue3495Item16DeleteByKeyboardKeepsFocusAfterYes: StoryObj = {
 		del.focus();
 		await userEvent.keyboard("{Enter}");
 		const dialog = await body.findByRole("dialog");
-		await userEvent.click(within(dialog).getByRole("button", { name: "Yes" }));
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: "Delete" }),
+		);
 		await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
 		await waitFor(() => expect(canvas.getByText(/Total: 7/)).toBeVisible(), {
 			timeout: 3000,
@@ -382,7 +414,9 @@ export const Issue3506Item11DeleteProgressIsAnnounced: StoryObj = {
 		const before = statusTexts();
 		await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
 		const confirm = await body.findByRole("dialog", { name: "Delete" });
-		await userEvent.click(within(confirm).getByRole("button", { name: "Yes" }));
+		await userEvent.click(
+			within(confirm).getByRole("button", { name: "Delete" }),
+		);
 		await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
 		// the delete takes 3 s
 		await waitFor(

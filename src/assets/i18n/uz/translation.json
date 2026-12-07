@@ -412,16 +412,19 @@
 					"title": "O'chirish",
 					"message_one": "Haqiqatan ham {{count}} ta yozuvni o'chirmoqchimisiz?",
 					"message_other": "Haqiqatan ham {{count}} ta yozuvni o'chirmoqchimisiz?",
-					"messageInverted_one": "Haqiqatan ham {{count}} ta yozuvdan boshqasini o'chirishni xohlaysizmi?",
-					"messageInverted_other": "Haqiqatan ham {{count}} ta yozuvdan boshqasini o'chirishni xohlaysizmi?",
+					"messageAll_one": "Haqiqatan ham joriy qidiruv va filtrlarga mos keladigan {{count}} ta yozuvni o'chirmoqchimisiz?",
+					"messageAll_other": "Haqiqatan ham joriy qidiruv va filtrlarga mos keladigan barcha {{count}} ta yozuvni o'chirmoqchimisiz?",
+					"more_one": "va yana {{count}} ta yozuv",
+					"more_other": "va yana {{count}} ta yozuv",
 					"buttons": {
-						"yes": "Ha",
-						"no": "Yo'q"
+						"delete": "O'chirish",
+						"cancel": "Bekor qilish"
 					}
 				},
 				"error-dialog": {
 					"title": "Xato",
 					"message": "Tanlangan yozuvlarni o'chirib bo'lmadi: {{ERROR}}",
+					"reloaded": "Ulardan ba'zilari baribir o'chirilgan bo'lishi mumkin. Ro'yxat qayta yuklandi va qolgan yozuvlarni ko'rsatmoqda.",
 					"buttons": {
 						"okay": "OK"
 					}

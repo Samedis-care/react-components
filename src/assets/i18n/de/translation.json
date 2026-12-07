@@ -412,16 +412,19 @@
 					"title": "Löschen",
 					"message_one": "Wirklich {{count}} Eintrag löschen?",
 					"message_other": "Wirklich {{count}} Einträge löschen?",
-					"messageInverted_one": "Wirklich alles außer {{count}} Eintrag löschen?",
-					"messageInverted_other": "Wirklich alles außer {{count}} Einträgen löschen?",
+					"messageAll_one": "Wirklich den {{count}} Eintrag löschen, der zur aktuellen Suche und zu den Filtern passt?",
+					"messageAll_other": "Wirklich alle {{count}} Einträge löschen, die zur aktuellen Suche und zu den Filtern passen?",
+					"more_one": "und {{count}} weiterer Eintrag",
+					"more_other": "und {{count}} weitere Einträge",
 					"buttons": {
-						"yes": "Ja",
-						"no": "Nein"
+						"delete": "Löschen",
+						"cancel": "Abbrechen"
 					}
 				},
 				"error-dialog": {
 					"title": "Fehler",
 					"message": "Das Löschen der ausgewählten Einträge ist fehlgeschlagen: {{ERROR}}",
+					"reloaded": "Einige davon wurden möglicherweise trotzdem gelöscht. Die Liste wurde neu geladen und zeigt die verbliebenen Einträge.",
 					"buttons": {
 						"okay": "OK"
 					}

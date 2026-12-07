@@ -416,17 +416,21 @@
 					"message_one": "Vuoi davvero eliminare {{count}} voce?",
 					"message_many": "Vuoi davvero eliminare {{count}} voci?",
 					"message_other": "Vuoi davvero eliminare {{count}} voci?",
-					"messageInverted_one": "Vuoi davvero eliminare tutto tranne {{count}} voce?",
-					"messageInverted_many": "Vuoi davvero eliminare tutto tranne {{count}} voci?",
-					"messageInverted_other": "Vuoi davvero eliminare tutto tranne {{count}} voci?",
+					"messageAll_one": "Vuoi davvero eliminare {{count}} voce che corrisponde alla ricerca e ai filtri attuali?",
+					"messageAll_many": "Vuoi davvero eliminare tutte le {{count}} voci che corrispondono alla ricerca e ai filtri attuali?",
+					"messageAll_other": "Vuoi davvero eliminare tutte le {{count}} voci che corrispondono alla ricerca e ai filtri attuali?",
+					"more_one": "e {{count}} altra voce",
+					"more_many": "e altre {{count}} voci",
+					"more_other": "e altre {{count}} voci",
 					"buttons": {
-						"yes": "Sì",
-						"no": "No"
+						"delete": "Elimina",
+						"cancel": "Annulla"
 					}
 				},
 				"error-dialog": {
 					"title": "Errore",
 					"message": "Eliminazione delle voci selezionate non riuscita: {{ERROR}}",
+					"reloaded": "Alcune potrebbero essere state eliminate comunque. L'elenco è stato ricaricato e mostra le voci rimaste.",
 					"buttons": {
 						"okay": "OK"
 					}
