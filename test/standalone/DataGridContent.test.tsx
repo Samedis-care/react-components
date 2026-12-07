@@ -15,6 +15,7 @@ import {
 	computeAccessibleName,
 } from "dom-accessibility-api";
 import ccI18n from "../../src/i18n";
+import isTouchDevice from "../../src/utils/isTouchDevice";
 import DataGrid, {
 	DataGridData,
 	DataGridProps,
@@ -492,6 +493,41 @@ describe("ColumnHeader: sorting", () => {
 		expect(probe!.columnState.role).toMatchObject({ sort: 0 });
 		expect(probe!.columnState.role.sortOrder).toBeUndefined();
 		expect(probe!.columnState.name).toMatchObject({ sort: 1, sortOrder: 1 });
+	});
+
+	it("[ISSUE-3493-ITEM-22] a context menu on a sortable header (right-click, long press, menu key) neither sorts nor blocks the browser's menu, on a touch screen too; Shift+click adds a sort", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const loadData = loadSpy();
+		const { container } = render(
+			<Grid
+				loadData={loadData}
+				defaultSort={[{ field: "name", direction: 1 }]}
+			/>,
+		);
+		await idle();
+		// jsdom has "ontouchstart" on window: a device with a touch screen,
+		// where the header's context menu used to step the sort
+		expect(isTouchDevice()).toBe(true);
+		const columnState = probe!.columnState;
+		loadData.mockClear();
+		// true: the default is not prevented, so the browser shows its menu
+		// (or, on a touch screen, what a long press shows)
+		expect(fireEvent.contextMenu(headerWrapper(container, "role"))).toBe(true);
+		expect(
+			fireEvent.contextMenu(screen.getByRole("button", { name: "Name" })),
+		).toBe(true);
+		passDebounce();
+		await idle();
+		expect(loadData).not.toHaveBeenCalled();
+		expect(probe!.columnState).toBe(columnState);
+		// a further sort is added with Shift+click (and Shift+Enter)
+		fireEvent.click(headerWrapper(container, "role"), { shiftKey: true });
+		passDebounce();
+		await idle();
+		expect(loadData.mock.calls.at(-1)?.[0].sort).toEqual([
+			{ field: "name", direction: 1 },
+			{ field: "role", direction: 1 },
+		]);
 	});
 });
 

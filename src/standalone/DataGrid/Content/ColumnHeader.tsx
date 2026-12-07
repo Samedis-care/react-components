@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { skeletonClasses } from "@mui/material";
-import isTouchDevice from "../../../utils/isTouchDevice";
 import combineClassNames from "../../../utils/combineClassNames";
 import {
 	DataGridColumnHeaderContentWrapper,
@@ -228,6 +227,10 @@ const ColumnHeader = (props: IDataGridContentColumnHeaderProps) => {
 		},
 		[sortable, field, sort, onSortChange],
 	);
+	// the header's only sort trigger for a pointer, on every device: a further
+	// sort is a Shift+click (or Shift+Enter on the sort button). The context
+	// menu (right-click, long press, menu key) stays the browser's, and a long
+	// press on the label of a touch screen shows its tooltip
 	const onColumnClick = useCallback(
 		(evt: React.MouseEvent) => {
 			// the click that ends a resize lands here when the pointer is
@@ -237,13 +240,6 @@ const ColumnHeader = (props: IDataGridContentColumnHeaderProps) => {
 				return;
 			}
 			onColumnSortChange(evt.shiftKey);
-		},
-		[onColumnSortChange],
-	);
-	const onColumnLongClick = useCallback(
-		(evt: React.MouseEvent) => {
-			evt.preventDefault();
-			onColumnSortChange(true);
 		},
 		[onColumnSortChange],
 	);
@@ -300,7 +296,6 @@ const ColumnHeader = (props: IDataGridContentColumnHeaderProps) => {
 		<DataGridColumnHeaderContentWrapper
 			onMouseDownCapture={resetPressedOnResizer}
 			onClick={onColumnClick}
-			onContextMenu={isTouchDevice() ? onColumnLongClick : undefined}
 			className={combineClassNames([
 				classes?.columnHeaderContentWrapper,
 				filterable && "CcDataGrid-columnHeaderFilterable",

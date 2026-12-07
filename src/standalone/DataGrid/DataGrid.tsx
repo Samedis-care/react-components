@@ -677,7 +677,9 @@ export interface IDataGridColumnDef {
 	 * click on the header, or Enter or Space on the button, steps the column
 	 * from unsorted to ascending (and makes it the only sort), to descending,
 	 * to unsorted. Shift+click and Shift+Enter add the column as a further
-	 * sort, or remove it from the sort.
+	 * sort, or remove it from the sort. A right-click or long press on the
+	 * header does not sort: the browser shows its context menu, and a long
+	 * press on the label on a touch screen shows the label's tooltip.
 	 */
 	sortable?: boolean;
 	/**
