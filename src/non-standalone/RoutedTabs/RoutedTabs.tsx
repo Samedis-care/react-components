@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useContext, useEffect, useRef } from "react";
 import {
 	buttonBaseClasses,
 	styled,
@@ -9,12 +9,14 @@ import {
 	useThemeProps,
 } from "@mui/material";
 import useLocation from "../../standalone/Routes/useLocation";
-import { useRouteInfo } from "../../standalone";
+import { RouteContext } from "../../standalone/Routes/Route";
+import { useUnroutedScope } from "../../standalone/Routes/UnroutedScope";
 import useNavigate from "../../standalone/Routes/useNavigate";
 import { decodeSegment } from "../../standalone/Routes/matchPath";
 import focusRing from "../../utils/internal/focusRing";
 import combineClassNames from "../../utils/combineClassNames";
 import { getTabId, getTabPanelId } from "./tabPanelIds";
+import { getTabsRoute } from "./tabsRoute";
 
 /**
  * The name of the tablist (`role="tablist"`), which every `RoutedTabs` needs:
@@ -80,7 +82,9 @@ export interface RoutedTabsBaseProps extends Omit<
 	 * rendered, a path inside the default panel). Without a default tab, no
 	 * tab is selected then. Opening a Tab navigates to the route's url
 	 * followed by its value (`/settings/security`); the default tab navigates
-	 * to the route's own url (`/settings`, without a trailing "/").
+	 * to the route's own url (`/settings`, without a trailing "/"). Without a
+	 * Route of its own the bar keeps the same path in state instead of the URL
+	 * (see `RoutedTabs`).
 	 *
 	 * In development, a Tab whose value is not one path segment logs a warning
 	 * (once per bar and Tab): a value with "/", which is never selected, and a
@@ -107,7 +111,9 @@ export interface RoutedTabsBaseProps extends Omit<
 	 * The wrapper itself still gives its panel an `id` and `aria-labelledby`;
 	 * for a panel of your own, keep the default and set
 	 * `id={getTabPanelId(url, value)}` and
-	 * `aria-labelledby={getTabId(url, value)}` on it.
+	 * `aria-labelledby={getTabId(url, value)}` on it. That takes a Route of the
+	 * bar's own: without one (see `RoutedTabs`) the ids come from the state
+	 * that holds the open tab, which only the wrapper reads.
 	 */
 	linkTabsToPanels?: boolean;
 	/**
@@ -255,13 +261,14 @@ const getTabEntries = (children: React.ReactNode): TabEntry[] =>
  * `aria-controls` of that panel, and turns MUI's focus ripple off on each Tab
  * that does not set `disableFocusRipple` itself.
  * @param entries The Tabs' children with their values
- * @param url The url of the enclosing Route, for the ids
+ * @param idBase The url of the enclosing Route, or of the state scope, for the
+ * ids (see `getTabsRoute`)
  * @param linkTabsToPanels Whether the Tabs get the `id` and `aria-controls`
  * @returns The Tab elements with the props set
  */
 const withTabProps = (
 	entries: TabEntry[],
-	url: string,
+	idBase: string,
 	linkTabsToPanels: boolean,
 ): React.ReactNode =>
 	entries.map(({ child, value }) =>
@@ -269,8 +276,8 @@ const withTabProps = (
 			? child
 			: React.cloneElement(child, {
 					...(linkTabsToPanels && {
-						id: getTabId(url, value),
-						"aria-controls": getTabPanelId(url, value),
+						id: getTabId(idBase, value),
+						"aria-controls": getTabPanelId(idBase, value),
 					}),
 					...(child.props.disableFocusRipple === undefined && {
 						disableFocusRipple: true,
@@ -337,6 +344,20 @@ const getTabValueWarning = (
  * MUI `Tabs` whose selected tab is a segment of the URL (see `children`).
  * Every bar is named, by `aria-label` or `aria-labelledby` (see
  * `RoutedTabsNameProps`): `<RoutedTabs aria-label={t("tabs.label")}>`.
+ *
+ * Where the URL is not the tabs' own, the bar and its `RoutedTabPanelWrapper`
+ * keep the open tab in component state instead, as MUI's `Tabs` with a
+ * `value` state do: in a dialog pushed with `useDialogContext` (a navigation
+ * to another path would close it), in a Form with `disableRouting` (the URL
+ * is the page's around it, e.g. in a `disableRouting` CRUD's record page),
+ * and outside of every Route. So one form page works routed and in a dialog.
+ * The tabs behave as in the URL, nested bars included (opening an outer tab
+ * opens the default tab of the bar in its panel), except that opening a tab
+ * adds no history entry, so Back does not go to the tab before, and that a
+ * new dialog or Form, e.g. a CRUD's next record, starts on the default tab.
+ * Under a Route rendered inside such a dialog or Form, e.g. one of a
+ * HistoryRouter on a memory history, the tabs route in the URL again.
+ *
  * Opening a tab pushes its URL (the route's own url for the default tab, see
  * `children`) and keeps the scroll position of the page
  * (`preventScrollReset`, see `useNavigate`): the bar, the focused tab and the
@@ -374,12 +395,23 @@ const RoutedTabs = React.forwardRef(function RoutedTabs(
 	// MUI's fullWidth bar never scrolls: a scrollable one whose tabs grow
 	const fullWidth =
 		variant === "fullWidth" && tabsProps.orientation !== "vertical";
-	const { pathname, search, hash } = useLocation();
-	let { url } = useRouteInfo();
-	if (url.endsWith("/")) url = url.substring(0, url.length - 1);
+	const location = useLocation();
+	const { search, hash } = location;
+	// without a Route of its own, the scope holds the open tab, as the URL would
+	const scope = useUnroutedScope();
+	const route = useContext(RouteContext);
+	const { url, idBase } = getTabsRoute(scope, route, "RoutedTabs");
+	const pathname = scope ? scope.pathname : location.pathname;
+	const setScopePathname = scope?.setPathname;
 	const navigate = useNavigate();
 	const handleChange = useCallback(
 		(_evt: React.ChangeEvent<unknown>, value: string) => {
+			if (setScopePathname) {
+				setScopePathname(
+					value === "" ? url || "/" : url + "/" + encodeURIComponent(value),
+				);
+				return;
+			}
 			navigate(
 				{
 					// the default tab is the route's own url, without a trailing "/"
@@ -391,7 +423,7 @@ const RoutedTabs = React.forwardRef(function RoutedTabs(
 				{ preventScrollReset: true },
 			);
 		},
-		[navigate, url, search, hash],
+		[setScopePathname, navigate, url, search, hash],
 	);
 	// The browser scrolls a focused tab only until part of it shows, so the
 	// edge of the bar or a scroll button could cut it off. (jsdom has no
@@ -440,7 +472,7 @@ const RoutedTabs = React.forwardRef(function RoutedTabs(
 			onChange={handleChange}
 			onFocus={handleFocus}
 		>
-			{withTabProps(entries, url, linkTabsToPanels)}
+			{withTabProps(entries, idBase, linkTabsToPanels)}
 		</RoutedTabsRoot>
 	);
 });

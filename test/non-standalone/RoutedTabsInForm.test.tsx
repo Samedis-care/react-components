@@ -512,17 +512,17 @@ describe("RoutedTabs in a form", () => {
 		fireEvent.click(tabEl("More"));
 		await act(async () => {});
 		expect(screen.queryByText("Leave form page?")).toBeNull();
-		expect(h.location.pathname).toBe("/rec/more");
+		expect(h.location.pathname).toBe("/rec");
 		expect(screen.getByText("MORE PANEL")).toBeInTheDocument();
 	});
 
-	it("[ISSUE-3500-ITEM-5] disableRouting form: the edit is still there after a tab switch and the browser's back, and leaving the page asks", async () => {
+	it("[ISSUE-3500-ITEM-5] disableRouting form: the edit is still there after a tab switch and back, and leaving the page asks", async () => {
 		const h = createMemoryHistory({ initialEntries: ["/rec"] });
 		renderForm(h, TabsInsideFormPage, true);
 		await makeDirty();
 		fireEvent.click(tabEl("More"));
-		await waitFor(() => expect(h.location.pathname).toBe("/rec/more"));
-		act(() => h.back());
+		expect(await screen.findByText("MORE PANEL")).toBeInTheDocument();
+		fireEvent.click(tabEl("General"));
 		await act(async () => {});
 		expect(h.location.pathname).toBe("/rec");
 		expect(screen.queryByText("Leave form page?")).toBeNull();
@@ -541,7 +541,7 @@ describe("RoutedTabs in a form", () => {
 		fireEvent.click(tabEl("More"));
 		await act(async () => {});
 		expect(screen.queryByText("Leave form page?")).toBeNull();
-		expect(h.location.pathname).toBe("/rec/more");
+		expect(h.location.pathname).toBe("/rec");
 		expect(screen.getByText("MORE PANEL")).toBeInTheDocument();
 
 		fireEvent.click(tabEl("General"));

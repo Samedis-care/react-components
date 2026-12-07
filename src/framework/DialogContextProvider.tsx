@@ -14,6 +14,7 @@ import {
 } from "./PushedDialogCloseContext";
 import { HistoryRouterContext } from "../standalone/Routes/HistoryRouter";
 import { FrameworkHistory } from "./History";
+import UnroutedScope from "../standalone/Routes/UnroutedScope";
 
 export type DialogType = React.ReactNode;
 /**
@@ -99,6 +100,9 @@ interface PushedDialog {
  * - A dialog closes as with popDialog: it unmounts, without calling its onClose. The promise
  *   of a `show…Dialog` helper whose dialog closes this way does not settle, so the code
  *   awaiting it does not continue.
+ *
+ * For the same reason, `RoutedTabs` in a pushed dialog keep their open tab in state instead
+ * of the URL (see `RoutedTabs`), unless a Route is rendered inside the dialog.
  */
 const DialogContextProvider = (props: IFrameworkProps) => {
 	// the ids of the open dialogs in push order, current before the dialogs state renders
@@ -189,7 +193,11 @@ const DialogContextProvider = (props: IFrameworkProps) => {
 							key={entry.id}
 							value={entry.close}
 						>
-							<Suspense>{entry.dialog}</Suspense>
+							{/* a navigation to another path would close the dialog: routed
+							    tabs in it keep their tab in state */}
+							<UnroutedScope>
+								<Suspense>{entry.dialog}</Suspense>
+							</UnroutedScope>
 						</PushedDialogCloseContext.Provider>
 					))}
 				</>

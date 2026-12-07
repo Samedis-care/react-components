@@ -224,7 +224,9 @@ export interface CrudProps<M extends ModelUnknown> {
 	 */
 	exportPermission: Permission;
 	/**
-	 * Disables routing and uses an internal state instead (useful for dialogs)
+	 * Disables routing and uses an internal state instead (useful for dialogs). The record
+	 * page's Form gets `disableRouting` too, so `RoutedTabs` in it keep their open tab in
+	 * state as well, and every record opens on the default tab.
 	 */
 	disableRouting?: boolean;
 	/**

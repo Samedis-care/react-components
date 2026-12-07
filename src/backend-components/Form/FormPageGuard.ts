@@ -132,7 +132,8 @@ const isSameUrl = (a: string, b: string): boolean => {
  * tab unmounts a Form in the default panel, so that leaves the page.
  * The nearest Route of a disableRouting Form is the one of the page around it, as the Form
  * has no url of its own; it stays mounted all the same while that Route is rendered, e.g.
- * when routed tabs in its form page switch. A Form outside of every Route has none, so
+ * on a navigation to a path below it that no entry takes (routed tabs in its form page keep
+ * their tab in state and do not navigate). A Form outside of every Route has none, so
  * every navigation leaves it.
  * @param routePath The full path of the Form's nearest Route (RouteContext path)
  * @param routeUrl The url the Route currently matches (RouteContext url)

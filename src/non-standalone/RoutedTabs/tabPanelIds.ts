@@ -30,6 +30,8 @@ const urlPart = (url: string): string =>
  * select it with `document.getElementById` or `CSS.escape`.
  *
  * Two bars under one Route with the same values still give the same ids.
+ * Without a Route of their own (see `RoutedTabs`), the bar and the wrapper pass
+ * an id unique to the state that holds their tab in place of the url.
  *
  * A trailing "/" of `url` is ignored, so a Route at `/*` (url "/") and the
  * bar, which builds its tab urls without it, agree.

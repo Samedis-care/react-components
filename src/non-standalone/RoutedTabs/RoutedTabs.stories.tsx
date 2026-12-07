@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useState } from "react";
+import React, { Suspense, useCallback, useId, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -7,6 +7,10 @@ import {
 	Box,
 	Button,
 	createTheme,
+	Dialog,
+	DialogActions,
+	DialogContent,
+	DialogTitle,
 	Tab,
 	TabProps,
 	ThemeProvider,
@@ -22,6 +26,10 @@ import RoutedTabs, { RoutedTabsProps } from "./RoutedTabs";
 import RoutedTabPanelWrapper from "./RoutedTabPanelWrapper";
 import useRoutedTabPanel from "./useRoutedTabPanel";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
+import DialogContextProvider, {
+	useDialogContext,
+} from "../../framework/DialogContextProvider";
+import { useCloseThisDialog } from "../../framework/PushedDialogCloseContext";
 
 type Args = DistributiveOmit<RoutedTabsProps, "children">;
 
@@ -1210,5 +1218,113 @@ export const Issue3500Item28FocusStaysInPanelThatSuspendsAgain: Story = {
 		await expect(panel).not.toHaveAttribute("tabindex");
 		await userEvent.tab({ shift: true });
 		await expect(tabsOf(canvasElement)[1]).toHaveFocus();
+	},
+};
+
+// ─── Tabs without a Route of their own ───────────────────────────────────────
+
+/** A dialog with the settings tabs, shown with pushDialog */
+const SettingsDialog = () => {
+	const close = useCloseThisDialog();
+	const titleId = useId();
+	return (
+		<Dialog open onClose={close} aria-labelledby={titleId} fullWidth>
+			<DialogTitle id={titleId}>Edit settings</DialogTitle>
+			<DialogContent dividers sx={{ p: 0 }}>
+				<SettingsTabs tabsProps={{ "aria-label": "Settings" }} />
+			</DialogContent>
+			<DialogActions>
+				<Button onClick={close}>Close</Button>
+			</DialogActions>
+		</Dialog>
+	);
+};
+
+/** A page with a button that pushes the settings dialog */
+const SettingsDialogOpener = () => {
+	const [pushDialog] = useDialogContext();
+	const open = useCallback(() => {
+		pushDialog(<SettingsDialog />);
+	}, [pushDialog]);
+	return (
+		<Box sx={{ p: 2 }}>
+			<Button variant="contained" onClick={open}>
+				Edit settings
+			</Button>
+			<UrlCaption />
+		</Box>
+	);
+};
+
+/**
+ * A router at /settings with a DialogContextProvider around its routes, as in
+ * Framework: the pushed dialogs render outside of every Route
+ */
+const DialogHost = (props: { children: React.ReactElement }) => {
+	const [history] = useState(() =>
+		createMemoryHistory({ initialEntries: ["/settings"] }),
+	);
+	return (
+		<HistoryRouter history={history}>
+			<DialogContextProvider>
+				<Routes>
+					{[<Route key="page" path="/settings/*" element={props.children} />]}
+				</Routes>
+			</DialogContextProvider>
+		</HistoryRouter>
+	);
+};
+
+export const Issue3500Item16TabsInPushedDialog: Story = {
+	name: "Tabs in a pushed dialog keep the open tab in state",
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3500-ITEM-16: a dialog pushed with useDialogContext has no Route of its own, and a navigation to another path would close it. The tabs in it keep the open tab in state: they open their panels by mouse and keyboard, the page's URL stays /settings and the dialog stays open.",
+			},
+		},
+	},
+	render: () => (
+		<DialogHost>
+			<SettingsDialogOpener />
+		</DialogHost>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Edit settings" }),
+		);
+		const body = within(canvasElement.ownerDocument.body);
+		const dialog = await body.findByRole("dialog", { name: "Edit settings" });
+		const inDialog = within(dialog);
+		const [general, security, notifications] = tabsOf(dialog);
+		await expect(general).toHaveAttribute("aria-selected", "true");
+		// visible once the dialog has faded in
+		await waitFor(() =>
+			expect(inDialog.getByRole("tabpanel", { name: "General" })).toBeVisible(),
+		);
+
+		// the arrow key moves to the next tab, Enter opens it
+		general.focus();
+		await userEvent.keyboard("{ArrowRight}");
+		await expect(security).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await expect(security).toHaveAttribute("aria-selected", "true");
+		await expect(
+			inDialog.getByRole("tabpanel", { name: "Security" }),
+		).toHaveTextContent("Password, two-factor authentication, and more.");
+		await expect(security).toHaveFocus();
+
+		await userEvent.click(notifications);
+		await expect(
+			inDialog.getByRole("tabpanel", { name: "Notifications" }),
+		).toBeVisible();
+		// the page's URL is unchanged, and the dialog is still open
+		await expect(inDialog.getByText("URL: /settings")).toBeVisible();
+		await expect(body.getByRole("dialog", { name: "Edit settings" })).toBe(
+			dialog,
+		);
 	},
 };

@@ -54,6 +54,7 @@ import useFormPageGuard, {
 import deepEqual from "../../utils/deepEqual";
 import toComparisonJson from "../../utils/toComparisonJson";
 import { captureError } from "../../framework/ErrorReporting";
+import UnroutedScope from "../../standalone/Routes/UnroutedScope";
 
 /**
  * The messages of a validation by field name, `{ [field]: message }`, as every validate
@@ -437,9 +438,14 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 	/**
 	 * Disable routing for form
 	 * @remarks This is used to prevent errors when using forms in dialogs which don't support routing.
+	 *          The URL belongs to the page around the Form: `RoutedTabs` in it keep their open
+	 *          tab in state instead of the URL (see `RoutedTabs`), so a tab switch leaves the
+	 *          page's URL as it is, and the next Form, e.g. a CRUD's next record, starts on
+	 *          the default tab.
 	 *          It does not change what the leave guard of a dirty form asks: a navigation that
 	 *          keeps the nearest Route around the Form rendered at the same url passes without
-	 *          "Leave form page?" (e.g. routed tabs in the form page), as the Form stays mounted.
+	 *          "Leave form page?" (e.g. to a path below it that no entry takes), as the Form
+	 *          stays mounted.
 	 */
 	disableRouting?: boolean;
 	/**
@@ -3096,6 +3102,8 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		throw new Error("Data is not present, this should never happen");
 	}
 
+	// rendered in an UnroutedScope: with disableRouting the URL belongs to the page around
+	// the Form, so routed tabs in it keep their tab in state
 	const innerForm = () => (
 		// always set, even when nothing is marked: that is what keeps a nested form from
 		// inheriting the marks of the form around it
@@ -3143,7 +3151,9 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 						data-form-recordid={id}
 						data-form-modelid={model.modelId}
 					>
-						{innerForm()}
+						<UnroutedScope active={!!props.disableRouting}>
+							{innerForm()}
+						</UnroutedScope>
 					</StyledForm>
 				) : (
 					<StyledFormDiv
@@ -3154,7 +3164,9 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 						data-form-recordid={id}
 						data-form-modelid={model.modelId}
 					>
-						{innerForm()}
+						<UnroutedScope active={!!props.disableRouting}>
+							{innerForm()}
+						</UnroutedScope>
 					</StyledFormDiv>
 				)}
 			</FormContext.Provider>

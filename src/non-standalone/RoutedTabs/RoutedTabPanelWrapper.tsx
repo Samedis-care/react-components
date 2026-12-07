@@ -1,6 +1,7 @@
 import React, {
 	Suspense,
 	useCallback,
+	useContext,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -9,11 +10,23 @@ import React, {
 import { styled, useThemeProps } from "@mui/material";
 import Loader from "../../standalone/Loader";
 import Routes from "../../standalone/Routes/Routes";
-import { useRouteInfo, useRoutePrefix } from "../../standalone/Routes/Route";
+import {
+	RouteContext,
+	RouteProps,
+	useRoutePrefix,
+} from "../../standalone/Routes/Route";
 import useLocation from "../../standalone/Routes/useLocation";
 import findMatchingRoute from "../../standalone/Routes/findMatchingRoute";
 import routeEntries from "../../standalone/Routes/routeEntries";
+import routePattern from "../../standalone/Routes/routePattern";
+import matchPath from "../../standalone/Routes/matchPath";
+import {
+	UnroutedScopeContext,
+	UnroutedScopeValue,
+	useUnroutedScope,
+} from "../../standalone/Routes/UnroutedScope";
 import { getTabId, getTabPanelId } from "./tabPanelIds";
+import { getTabsRoute } from "./tabsRoute";
 import RoutedTabPanelFallback from "./RoutedTabPanelFallback";
 
 /**
@@ -145,12 +158,42 @@ const tabValue = (path: string): string =>
 	path.replace(/\/\*$/, "").replace(/^\//, "");
 
 /**
+ * The url of the open entry in a scope without a Route of its own: the part
+ * of the scope's path its pattern matched, without a trailing "/".
+ * @param prefix The scope's url followed by "/"
+ * @param entry The props of the open entry
+ * @param pathname The scope's path
+ * @param url The scope's url, in case the entry does not match
+ * @returns The url the bars in the entry's content start at
+ */
+const getPanelUrl = (
+	prefix: string,
+	entry: RouteProps,
+	pathname: string,
+	url: string,
+): string => {
+	const match = matchPath(
+		routePattern(prefix, entry.path, entry.end),
+		pathname,
+	);
+	if (!match) return url;
+	return match.url.endsWith("/")
+		? match.url.substring(0, match.url.length - 1)
+		: match.url;
+};
+
+/**
  * Renders the panel of the current tab: the entry Routes renders, the most
  * specific of those whose path matches the URL (another tab's entry before the
  * default tab's, whatever their order), nothing when none does. A `div` with
  * `role="tabpanel"` wraps it, named by its tab (`aria-labelledby`), with
  * matching `id` and the `aria-controls` of that tab (see `RoutedTabs`). Place
  * it under the same Route as its `RoutedTabs`.
+ * - Where they have no Route of their own (a pushed dialog, a
+ *   `disableRouting` Form, outside of every Route, see `RoutedTabs`), it reads
+ *   the open tab from the state the bar keeps it in, and renders the open
+ *   entry's element without its Route, mounted anew for every tab as under a
+ *   Route.
  * - The panel is a tab stop (`tabindex="0"`) while it contains nothing
  *   focusable, as the APG asks: Tab from the selected tab then reaches the
  *   panel. With a focusable control in it, it is no tab stop, so Tab goes from
@@ -180,8 +223,9 @@ const tabValue = (path: string): string =>
  *   panel content or to the root. The theme sets default props under
  *   `CcRoutedTabPanelWrapper.defaultProps` (one `fallback` or `className`
  *   for every panel); a prop replaces the theme's value.
- * - The id comes from the enclosing Route's url and the entry's value. Two tab
- *   bars under one Route (not nested ones, whose Route url differs) would
+ * - The id comes from the enclosing Route's url and the entry's value (without
+ *   a Route of their own: from the state's own id and the entry's value). Two
+ *   tab bars under one Route (not nested ones, whose Route url differs) would
  *   therefore give their panels the same ids, and a panel whose value has no Tab
  *   is labelled by an id no element carries.
  * @param inProps The props
@@ -195,10 +239,24 @@ const RoutedTabPanelWrapper = (inProps: RoutedTabPanelWrapperProps) => {
 	// the same array while children stay: the inner Routes, a memo, then does
 	// not render again when the wrapper does from its own state (tab stop, busy)
 	const entries = useMemo(() => routeEntries(children), [children]);
-	const { pathname } = useLocation();
+	const location = useLocation();
 	const routePrefix = useRoutePrefix();
-	const matched = findMatchingRoute(entries, routePrefix, pathname);
-	const { url } = useRouteInfo();
+	// without a Route of its own, the scope holds the open tab, as the URL would
+	const scope = useUnroutedScope();
+	const route = useContext(RouteContext);
+	const { url, idBase } = getTabsRoute(scope, route, "RoutedTabPanelWrapper");
+	const pathname = scope ? scope.pathname : location.pathname;
+	const prefix = scope ? url + "/" : routePrefix;
+	const matched = findMatchingRoute(entries, prefix, pathname);
+	// in a scope: the url of the open entry, which its content's bars start at,
+	// as a Route gives its element its url
+	const panelUrl =
+		scope && matched ? getPanelUrl(prefix, matched.props, pathname, url) : null;
+	const panelScope = useMemo(
+		(): UnroutedScopeValue | null =>
+			scope && panelUrl !== null ? { ...scope, url: panelUrl } : null,
+		[scope, panelUrl],
+	);
 	const panelRef = useRef<HTMLDivElement>(null);
 	const [hasFocusableContent, setHasFocusableContent] = useState(false);
 	// the Suspense fallback shows: the panel's content is loading
@@ -284,14 +342,22 @@ const RoutedTabPanelWrapper = (inProps: RoutedTabPanelWrapperProps) => {
 		<Root
 			ref={panelRef}
 			role="tabpanel"
-			id={getTabPanelId(url, value)}
-			aria-labelledby={getTabId(url, value)}
+			id={getTabPanelId(idBase, value)}
+			aria-labelledby={getTabId(idBase, value)}
 			tabIndex={hasFocusableContent && !busy ? undefined : 0}
 			aria-busy={busy || undefined}
 			className={className}
 		>
 			<Suspense fallback={suspenseFallback}>
-				<Routes>{entries}</Routes>
+				{panelScope ? (
+					// keyed by the tab, so that another tab mounts its content anew,
+					// as Routes does
+					<UnroutedScopeContext.Provider key={value} value={panelScope}>
+						{matched.props.element}
+					</UnroutedScopeContext.Provider>
+				) : (
+					<Routes>{entries}</Routes>
+				)}
 			</Suspense>
 		</Root>
 	);

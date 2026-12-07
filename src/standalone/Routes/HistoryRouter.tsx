@@ -9,6 +9,7 @@ import { NavigationFocusManager } from "./NavigationFocusManager";
 import { RouteContext } from "./Route";
 import RoutesEntryContext from "./RoutesEntryContext";
 import NestedHistoryRouterContext from "./NestedHistoryRouterContext";
+import UnroutedScope from "./UnroutedScope";
 import { NavigationScrollManager } from "./NavigationScrollManager";
 import { NavigationScrollContext } from "./useResetScrollOnNavigation";
 
@@ -129,7 +130,8 @@ export const useHistoryRouterContext = (): HistoryRouterContextType => {
  * of another HistoryRouter, e.g. a wizard on a `createMemoryHistory()` inside
  * a page under "/devices/*" routes its steps as "/step1", "/step2". Inside it,
  * outside of its own routes, `useRouteInfo` throws and `useParams` returns no
- * params, as outside of every Route.
+ * params, as outside of every Route, and `RoutedTabs` keep their open tab in
+ * state.
  *
  * After a push or back/forward navigation (not after a replace), it keeps the
  * keyboard focus and screen readers with the new page:
@@ -187,13 +189,16 @@ const HistoryRouter = (props: HistoryRouterProps) => {
 				    from the Route this router is rendered in */}
 				<DocumentTitleProvider formatDocumentTitle={formatDocumentTitle}>
 					<RouteContext.Provider value={null}>
-						<RoutesEntryContext.Provider value={null}>
-							<NavigationScrollContext.Provider value={navigationScroll}>
-								<NestedHistoryRouterContext.Provider value={nested}>
-									{children}
-								</NestedHistoryRouterContext.Provider>
-							</NavigationScrollContext.Provider>
-						</RoutesEntryContext.Provider>
+						{/* outside of its routes, routed tabs keep their tab in state */}
+						<UnroutedScope>
+							<RoutesEntryContext.Provider value={null}>
+								<NavigationScrollContext.Provider value={navigationScroll}>
+									<NestedHistoryRouterContext.Provider value={nested}>
+										{children}
+									</NestedHistoryRouterContext.Provider>
+								</NavigationScrollContext.Provider>
+							</RoutesEntryContext.Provider>
+						</UnroutedScope>
 					</RouteContext.Provider>
 					{/* before NavigationFocus: the focus check finds the focus on the
 					    element a hash names */}

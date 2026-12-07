@@ -41,6 +41,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [A disableRouting CRUD asks "Leave form page?" before a view switch drops unsaved changes](2026-12-07-crud-disable-routing-switch-asks-on-dirty.md) | behavior |
 | 2026-12-07 | [hideDisabledIcon removes the open button of disabled and read-only pickers, on all three pickers](2026-12-07-hide-disabled-icon-all-pickers.md) | behavior |
 | 2026-12-07 | [A right-click or long press on a DataGrid header no longer sorts](2026-12-07-data-grid-header-context-menu-does-not-sort.md) | behavior |
+| 2026-12-07 | [RoutedTabs keep their open tab in state where the URL is not theirs: in a pushed dialog, a disableRouting Form and outside of every Route](2026-12-07-routed-tabs-keep-tab-in-state-without-own-route.md) | behavior |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |
