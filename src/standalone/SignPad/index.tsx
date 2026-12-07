@@ -65,7 +65,9 @@ export interface SignPadProps {
 	 * vertically centered, beside the preview (which is scaled into the space
 	 * left of it), and is called, without arguments, when it is clicked or
 	 * activated by keyboard; `openSignPad` is not called then. It works while
-	 * `disabled` too. Default: none, no info button.
+	 * `disabled` too, so its icon keeps the color of a working IconButton
+	 * then: the palette's `action.active`, as MUI's default IconButton, or the
+	 * default color a theme gives IconButtons. Default: none, no info button.
 	 */
 	openInfo?: () => void;
 	/**
@@ -326,7 +328,9 @@ const SignPad = (inProps: SignPadProps) => {
 							aria-label={t("standalone.uikit.info")}
 							aria-labelledby={infoLabelledBy}
 						>
-							<InfoIcon color={"disabled"} />
+							{/* the IconButton's color, as a working control: also on a
+							    disabled tile, whose info button keeps working */}
+							<InfoIcon />
 						</IconButton>
 					</InputAdornment>
 				</InfoDiv>

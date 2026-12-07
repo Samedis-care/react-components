@@ -89,7 +89,9 @@ const StyledCloseButton = styled(IconButton, {
 	position: "absolute",
 	right: theme.spacing(1),
 	top: theme.spacing(1),
-	color: theme.palette.grey[500],
+	// the color of MUI's default IconButton and of DialogTitle's close button,
+	// 3:1 and more on the dialog's paper in MUI's light and dark palettes
+	color: (theme.vars || theme).palette.action.active,
 }));
 
 // how to sign, the dialog's description: read by screen readers when the dialog

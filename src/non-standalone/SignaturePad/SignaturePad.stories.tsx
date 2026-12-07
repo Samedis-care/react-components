@@ -1,10 +1,18 @@
 import React, { useCallback, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Box, FormControl, FormHelperText, FormLabel } from "@mui/material";
+import {
+	Box,
+	createTheme,
+	FormControl,
+	FormHelperText,
+	FormLabel,
+	ThemeProvider,
+} from "@mui/material";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, mocked, spyOn, waitFor, within } from "storybook/test";
 import DialogContextProvider from "../../framework/DialogContextProvider";
 import SignaturePad, { SignaturePadProps } from "./SignaturePad";
+import { SignDialog } from "../Dialog/SignPadDialog";
 import { setFrameworkHistory } from "../../framework/History";
 import { createMemoryHistory } from "history";
 import {
@@ -274,6 +282,31 @@ const makeSignature = (width: number, height: number) => {
 	ctx.stroke();
 	return c.toDataURL("image/png");
 };
+
+/** WCAG contrast of a CSS color composited over an opaque background */
+const parseColor = (css: string) => {
+	const match = /rgba?\(([^)]+)\)/.exec(css);
+	if (!match) throw new Error(`not an rgb() color: ${css}`);
+	const parts = match[1]
+		.split(/[ ,/]+/)
+		.filter(Boolean)
+		.map(Number);
+	return [parts[0], parts[1], parts[2], parts[3] ?? 1];
+};
+const over = (fg: number[], bg: number[]) =>
+	[0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3])).concat(1);
+const luminance = (c: number[]) => {
+	const f = (v: number) => {
+		v /= 255;
+		return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+};
+const contrast = (a: number[], b: number[]) => {
+	const [x, y] = [luminance(a), luminance(b)];
+	return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+const WHITE = [255, 255, 255, 1];
 
 // ─── stories ─────────────────────────────────────────────────────────────────
 
@@ -582,6 +615,138 @@ export const Issue3467Item20CanvasFollowsTitleChangedWhileOpen: Story = {
 			await expect(bitmap, "the canvas bitmap").toEqual(box);
 		});
 		await closeDialog();
+	},
+};
+
+export const Issue3467Item21IconsMeet3To1: Story = {
+	args: { initial: SAMPLE_SIGNATURE, openInfo: fn() },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-21: the tile's info icon uses the palette's disabled color (about 1.9:1 on the tile) and the dialog's close icon grey 500 (about 2.7:1 on white). Both are working controls. Expected: at least 3:1.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const tileBg = over(
+			parseColor(getComputedStyle(tileIn(canvasElement)).backgroundColor),
+			WHITE,
+		);
+		const infoIcon = canvas
+			.getByRole("button", { name: "More information" })
+			.querySelector("svg");
+		if (!infoIcon) throw new Error("no icon in the info button");
+		const info = contrast(
+			over(parseColor(getComputedStyle(infoIcon).color), tileBg),
+			tileBg,
+		);
+
+		tileIn(canvasElement).click();
+		const dialog = await page().findByRole("dialog");
+		const paperBg = over(
+			parseColor(getComputedStyle(dialog).backgroundColor),
+			WHITE,
+		);
+		const closeIcon = within(dialog)
+			.getByRole("button", { name: "Close" })
+			.querySelector("svg");
+		if (!closeIcon) throw new Error("no icon in the close button");
+		const close = contrast(
+			over(parseColor(getComputedStyle(closeIcon).color), paperBg),
+			paperBg,
+		);
+		const below = Object.entries({ info, close })
+			.filter(([, ratio]) => ratio < 3)
+			.map(([icon, ratio]) => `${icon} ${ratio.toFixed(2)}:1`);
+		await expect(below, "icons below 3:1").toEqual([]);
+		await closeDialog();
+	},
+};
+
+export const Issue3467Item21DisabledTileKeepsInfoIcon: Story = {
+	args: { initial: SAMPLE_SIGNATURE, openInfo: fn(), disabled: true },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-21: a disabled tile greys its pen icon, but its info button keeps working, so the info icon keeps its color, at least 3:1 on the tile.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const tileBg = over(
+			parseColor(getComputedStyle(tileIn(canvasElement)).backgroundColor),
+			WHITE,
+		);
+		const icon = canvas
+			.getByRole("button", { name: "More information" })
+			.querySelector("svg");
+		if (!icon) throw new Error("no icon in the info button");
+		const ratio = contrast(
+			over(parseColor(getComputedStyle(icon).color), tileBg),
+			tileBg,
+		);
+		await expect(
+			ratio,
+			`info icon ${ratio.toFixed(2)}:1`,
+		).toBeGreaterThanOrEqual(3);
+	},
+};
+
+// CSS variables with both color schemes; an element with the class
+// `scheme-dark` gives its subtree the dark scheme's variables
+const cssVarsTheme = createTheme({
+	cssVariables: { colorSchemeSelector: ".scheme-%s" },
+	colorSchemes: { light: true, dark: true },
+});
+// keep the provider's color scheme off the page and out of the storage; MUI types
+// colorSchemeNode only for apps that declare their CSS variables in its types
+const SCHEME_IN_STORY_ONLY = { colorSchemeNode: null, storageManager: null };
+
+/** A Paper's color, with the elevation overlay of the dark palette */
+const paperColorOf = (paper: Element) => {
+	const cs = getComputedStyle(paper);
+	const base = over(parseColor(cs.backgroundColor), WHITE);
+	const overlay = /rgba?\([^)]+\)/.exec(cs.backgroundImage);
+	return overlay ? over(parseColor(overlay[0]), base) : base;
+};
+
+export const Issue3467Item21CloseIconFollowsColorScheme: Story = {
+	// the dialog's root carries the scheme class: the dialog is portaled out
+	// of any element of the story
+	render: () => (
+		<ThemeProvider theme={cssVarsTheme} {...SCHEME_IN_STORY_ONLY}>
+			<SignDialog className="scheme-dark" signature={SAMPLE_SIGNATURE} />
+		</ThemeProvider>
+	),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-21: the drawing dialog in the dark color scheme of a theme with CSS variables. Its close icon has the dark scheme's `action.active`, white, and reaches 3:1 on the dark paper.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async () => {
+		const dialog = await page().findByRole("dialog");
+		const paperBg = paperColorOf(dialog);
+		const icon = within(dialog)
+			.getByRole("button", { name: "Close" })
+			.querySelector("svg");
+		if (!icon) throw new Error("no icon in the close button");
+		const color = getComputedStyle(icon).color;
+		const ratio = contrast(over(parseColor(color), paperBg), paperBg);
+		await expect(
+			ratio,
+			`close icon ${ratio.toFixed(2)}:1`,
+		).toBeGreaterThanOrEqual(3);
+		await expect(color, "the dark scheme's action.active").toBe(
+			"rgb(255, 255, 255)",
+		);
 	},
 };
 
