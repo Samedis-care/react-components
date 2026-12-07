@@ -16,8 +16,6 @@ import DialogContextProvider, {
 	DialogContextType,
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
-// Dialog/Utils must come before the component modules: importing the Dialog
-// index first runs into an import cycle
 import {
 	DialogPromise,
 	showConfirmDialog,

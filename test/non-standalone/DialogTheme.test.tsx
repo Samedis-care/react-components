@@ -13,7 +13,6 @@ import DialogContextProvider, {
 	DialogContextType,
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
-// Dialog/Utils before the component modules, as in the other dialog tests
 import {
 	showConfirmDialog,
 	showErrorDialog,
