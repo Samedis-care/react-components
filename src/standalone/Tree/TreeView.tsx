@@ -22,7 +22,11 @@ export interface TreeData {
 	 */
 	icon: React.ReactNode;
 	/**
-	 * The label of the entry
+	 * The label of the entry. The built-in renderers show it on one line: a
+	 * label that does not fit is cut with an ellipsis, and shows in full in a
+	 * tooltip on hover, on a long press and while the entry's row has keyboard
+	 * focus. They keep it at least 96px wide; a row too deep for that makes the
+	 * tree scroll sideways.
 	 */
 	label: string;
 	/**

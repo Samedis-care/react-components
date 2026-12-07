@@ -1488,3 +1488,235 @@ export const Issue3476Item18ShowsSelectedEntryWithCheckboxes: Story = {
 	},
 	play: playSelection(true),
 };
+
+/** A chain of folders, level 0 … level 7, all expanded */
+const DEEP_CHAIN = Array.from({ length: 8 }, (_, i) => i)
+	.reverse()
+	.reduce<TreeData | null>(
+		(child, level) =>
+			folder(`level ${level}`, child ? [child] : [], {
+				hasChildren: child !== null,
+			}),
+		null,
+	);
+
+export const Issue3476Item21DeepLabelsKeepWidthOnPhones: Story = {
+	render: () => (
+		<Box sx={{ width: "100%", height: 300 }}>
+			<TreeView
+				data={applyExpanded(
+					DEEP_CHAIN ?? leaf("missing"),
+					new Set(Array.from({ length: 8 }, (_, i) => `level ${i}`)),
+				)}
+				onToggleExpanded={() => undefined}
+				onLoadChildren={() => undefined}
+			/>
+		</Box>
+	),
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		layout: "fullscreen",
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-21: on a phone (320px), the default renderer indents by 24px per level instead of 48px, so a chain of 8 levels keeps room for every label.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("level 7", {}, { timeout: 5000 });
+		const widths = Array.from(canvasElement.querySelectorAll("p")).map(
+			(label) => Math.round(label.getBoundingClientRect().width),
+		);
+		await expect(widths).toHaveLength(8);
+		await expect(
+			Math.min(...widths),
+			`label widths ${widths.join(", ")}`,
+		).toBeGreaterThanOrEqual(48);
+	},
+};
+
+/**
+ * A chain of folders, level 0 … level 13, all expanded, with level 12
+ * selected and the leaf "file" in level 13
+ */
+const DEEPER_CHAIN = Array.from({ length: 14 }, (_, i) => i)
+	.reverse()
+	.reduce<TreeData>(
+		(child, level) =>
+			folder(`level ${level}`, [child], {
+				expanded: true,
+				selected: level === 12,
+			}),
+		leaf("file"),
+	);
+
+interface DeeperChainStoryProps {
+	renderer?: React.ComponentType<TreeViewRendererProps>;
+}
+
+const noopToggle = () => undefined;
+
+const DeeperChainStory = ({ renderer }: DeeperChainStoryProps) => (
+	<Box sx={{ width: "100%", height: 400 }}>
+		<TreeView
+			aria-label="Folders"
+			data={DEEPER_CHAIN}
+			renderer={renderer}
+			onToggleExpanded={noopToggle}
+			onLoadChildren={noopToggle}
+		/>
+	</Box>
+);
+
+/** The label text element of the row of the entry with the given id */
+const labelOf = (canvasElement: HTMLElement, id: string): HTMLElement =>
+	within(rowById(canvasElement, id)).getByText(id);
+
+/**
+ * Checks that every label of the deeper chain keeps 96px, that the tree, not
+ * the page, scrolls sideways for the rows that need more room than the tree
+ * has, and that the selected row's tint spans its label
+ */
+const playDeeperChain: Story["play"] = async ({ canvas, canvasElement }) => {
+	await canvas.findByText("file", {}, { timeout: 5000 });
+	const labels = Array.from(
+		canvasElement.querySelectorAll<HTMLElement>('[role="treeitem"] p'),
+	);
+	await expect(labels).toHaveLength(15);
+	const widths = labels.map((label) =>
+		Math.round(label.getBoundingClientRect().width),
+	);
+	await expect(
+		Math.min(...widths),
+		`label widths ${widths.join(", ")}`,
+	).toBeGreaterThanOrEqual(96);
+	const tree = canvas.getByRole("tree");
+	await expect(tree.scrollWidth).toBeGreaterThan(tree.clientWidth);
+	await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+		document.documentElement.clientWidth,
+	);
+	const selectedRow = rowById(canvasElement, "level 12")
+		.firstElementChild as HTMLElement;
+	await expect(selectedRow).toHaveClass("Mui-selected");
+	await expect(
+		selectedRow.getBoundingClientRect().right,
+	).toBeGreaterThanOrEqual(
+		labelOf(canvasElement, "level 12").getBoundingClientRect().right - 0.5,
+	);
+};
+
+export const Issue3476Item21DeepRowsScrollTheTreeOnPhones: Story = {
+	render: () => <DeeperChainStory />,
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		layout: "fullscreen",
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-21: on a phone (320px), the default renderer indents by 24px per level, and every label keeps at least 96px. A row that needs more room than the tree has makes the tree, not the page, scroll sideways, and the selected row's tint spans all of it.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async (context) => {
+		await playDeeperChain(context);
+		const left = (id: string) =>
+			labelOf(context.canvasElement, id).getBoundingClientRect().left;
+		await expect(Math.round(left("level 1") - left("level 0"))).toBe(24);
+	},
+};
+
+export const Issue3476Item21DeepRowsScrollTheTreeOnPhonesWithCheckboxes: Story =
+	{
+		render: () => (
+			<DeeperChainStory renderer={TreeViewCheckboxSelectionRenderer} />
+		),
+		globals: { viewport: { value: "mobile1", isRotated: false } },
+		parameters: {
+			layout: "fullscreen",
+			docs: {
+				description: {
+					story:
+						"ISSUE-3476-ITEM-21: `TreeViewCheckboxSelectionRenderer` keeps its 24px lanes, and every label keeps at least 96px too. A row that needs more room than the tree has makes the tree, not the page, scroll sideways.",
+				},
+			},
+			a11y: { test: "error" },
+		},
+		play: playDeeperChain,
+	};
+
+export const Issue3476Item21KeepsTheWideIndentOnLargerScreens: Story = {
+	render: () => <Harness tree={SMALL_TREE} initial={["root", "src"]} />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-21: from the theme's `sm` breakpoint up, the default renderer indents by 48px per level: a child's chevron sits below its parent's label.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("main.ts", {}, { timeout: 5000 });
+		const left = (id: string) =>
+			labelOf(canvasElement, id).getBoundingClientRect().left;
+		await expect(Math.round(left("src") - left("root"))).toBe(48);
+	},
+};
+
+const LONG_LABEL =
+	"Annual maintenance report of the ventilation system 2026.pdf";
+
+/** The tooltip, which MUI renders at the end of the body */
+const tooltip = () => within(document.body).findByRole("tooltip");
+const noTooltip = () =>
+	waitFor(() =>
+		expect(within(document.body).queryByRole("tooltip")).toBeNull(),
+	);
+
+export const Issue3476Item21FullLabelInTooltip: Story = {
+	render: () => (
+		<Harness
+			tree={folder("root", [
+				leaf("long", { label: LONG_LABEL }),
+				leaf("short"),
+			])}
+			initial={["root"]}
+			withButtons
+		/>
+	),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-21: a label cut with an ellipsis shows in full in a tooltip on hover, and while its row has keyboard focus. Escape closes the tooltip.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const label = await canvas.findByText(LONG_LABEL, {}, { timeout: 5000 });
+		// precondition: the label is cut
+		await expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+		await userEvent.hover(label);
+		await expect(await tooltip()).toHaveTextContent(LONG_LABEL);
+		await userEvent.unhover(label);
+		await noTooltip();
+
+		await waitFor(() => expect(tabStopsOf(canvasElement)).toEqual(["root"]));
+		canvas.getByRole("button", { name: "Before the tree" }).focus();
+		await userEvent.tab();
+		await userEvent.keyboard("{ArrowDown}");
+		await expect(rowById(canvasElement, "long")).toHaveFocus();
+		await expect(await tooltip()).toHaveTextContent(LONG_LABEL);
+		await userEvent.keyboard("{Escape}");
+		await noTooltip();
+		await expect(rowById(canvasElement, "long")).toHaveFocus();
+		// focus moves on: the tooltip opens again on the next cut label only
+		await userEvent.keyboard("{ArrowUp}{ArrowDown}");
+		await expect(await tooltip()).toHaveTextContent(LONG_LABEL);
+		await userEvent.keyboard("{ArrowDown}");
+		await expect(rowById(canvasElement, "short")).toHaveFocus();
+		await noTooltip();
+	},
+};

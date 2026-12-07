@@ -1086,6 +1086,66 @@ describe("TreeView accessibility bugs", () => {
 		expect(rowOf("chosen")).not.toHaveAttribute("aria-current");
 		expect(rowOf("folder")).toHaveAttribute("aria-selected", "false");
 	});
+
+	it.each([
+		["TreeViewDefaultRenderer", undefined],
+		["TreeViewCheckboxSelectionRenderer", TreeViewCheckboxSelectionRenderer],
+	])(
+		"[ISSUE-3476-ITEM-21] %s shows a label cut with an ellipsis in full in a tooltip on hover, and one that fits without",
+		(_name, renderer) => {
+			vi.useFakeTimers();
+			try {
+				const label = "A long label that does not fit into its row";
+				render(
+					<TreeView
+						data={node("root", {
+							hasChildren: true,
+							expanded: true,
+							children: [node("cut", { label }), node("fits")],
+						})}
+						renderer={renderer}
+						onToggleExpanded={noop}
+						onLoadChildren={noopAsync}
+					/>,
+				);
+				// jsdom has no layout: the first label is cut, the second fits
+				const cut = within(rowOf("cut")).getByText(label);
+				Object.defineProperty(cut, "scrollWidth", { value: 400 });
+				Object.defineProperty(cut, "clientWidth", { value: 100 });
+				const fits = within(rowOf("fits")).getByText("fits");
+				Object.defineProperty(fits, "scrollWidth", { value: 100 });
+				Object.defineProperty(fits, "clientWidth", { value: 100 });
+
+				fireEvent.mouseOver(fits);
+				act(() => {
+					vi.advanceTimersByTime(1000);
+				});
+				expect(screen.queryByRole("tooltip")).toBeNull();
+				fireEvent.mouseLeave(fits);
+
+				fireEvent.mouseOver(cut);
+				act(() => {
+					vi.advanceTimersByTime(1000);
+				});
+				expect(screen.getByRole("tooltip")).toHaveTextContent(label);
+				// it repeats the label, and does not rename the row
+				expect(cut).toHaveAccessibleDescription(label);
+				expect(rowOf("cut")).toHaveAccessibleName(label);
+				fireEvent.mouseLeave(cut);
+				act(() => {
+					vi.advanceTimersByTime(1000);
+				});
+				expect(cut).not.toHaveAttribute("aria-describedby");
+				// the exit transition ends
+				act(() => {
+					vi.advanceTimersByTime(1000);
+				});
+				expect(screen.queryByRole("tooltip")).toBeNull();
+			} finally {
+				vi.useRealTimers();
+			}
+		},
+	);
 });
 
 /** Runs fn inside an async act, so the toggle's promise chain settles before the asserts */

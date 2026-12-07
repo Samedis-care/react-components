@@ -1,5 +1,5 @@
 import React, { useCallback, useId, useMemo } from "react";
-import { Checkbox, Grid, Typography } from "@mui/material";
+import { Checkbox, Grid } from "@mui/material";
 import {
 	KeyboardArrowUp as ClosedIcon,
 	KeyboardArrowDown as ExpandedIcon,
@@ -7,6 +7,7 @@ import {
 import type { TreeViewRenderer, TreeViewRendererProps } from "./TreeView";
 import TreeViewLoadingIndicator from "./TreeViewLoadingIndicator";
 import TreeViewRendererRow from "./TreeViewRendererRow";
+import TreeViewRendererLabel from "./TreeViewRendererLabel";
 
 const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 	const {
@@ -113,15 +114,29 @@ const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 					{icon}
 				</Grid>
 			)}
-			<Grid key={"label"} onClick={onClick} onAuxClick={onAuxClick} size="grow">
-				<Typography noWrap id={labelId}>
-					{label}
-				</Typography>
-			</Grid>
+			<TreeViewRendererLabel
+				key={"label"}
+				label={label}
+				id={labelId}
+				onClick={onClick}
+				onAuxClick={onAuxClick}
+			/>
 		</TreeViewRendererRow>
 	);
 };
 
+/**
+ * A renderer of `TreeView` whose leaves are selected with a checkbox: a row
+ * with the connector lines to the entry's siblings and ancestors, the entry's
+ * expand chevron (for an entry with `hasChildren`) or its checkbox (for a
+ * leaf, checked by its `expanded` flag), its icon and its label.
+ *
+ * The label takes the rest of the row, on one line. A label that does not fit
+ * is cut with an ellipsis and shows in full in a tooltip, on hover, on a long
+ * press and while its row has keyboard focus. It keeps at least 96px: a row
+ * that is too deep for that is wider than the tree, which then scrolls
+ * sideways.
+ */
 export default Object.assign(React.memo(TreeViewCheckboxSelectionRenderer), {
 	// a leaf's checkbox shows its `expanded` flag: TreeView exposes it as aria-checked
 	checkableLeaves: true,
