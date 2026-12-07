@@ -7,6 +7,8 @@ import MuiPickerUtils from "../../../framework/MuiPickerUtils";
 import DateInput from "./DateInput";
 import DateTimeInput from "./DateTimeInput";
 import moment, { type Moment } from "moment";
+import { createTheme, ThemeProvider } from "@mui/material";
+import TextFieldWithHelp from "../TextFieldWithHelp";
 
 /**
  * Typing into the inputs as the framework wires them: inside `MuiPickerUtils`,
@@ -308,5 +310,59 @@ export const Issue3483Item9InfoButton: StoryObj<{
 
 		await userEvent.click(info);
 		await expect(args.openInfo).toHaveBeenCalledTimes(1);
+	},
+};
+
+/** Text and picker fields in the standard variant, as apps make them through their theme */
+const STANDARD_FIELDS = createTheme({
+	// MUI X's theme keys are only typed with its theme augmentation
+	components: {
+		MuiTextField: { defaultProps: { variant: "standard" } },
+		MuiPickersTextField: { defaultProps: { variant: "standard" } },
+	} as object,
+});
+
+const noop = () => {};
+
+export const Issue3482Item29LinesUpWithTextFields: StoryObj = {
+	name: "ISSUE-3482-ITEM-29: a date lines up with the text of the text fields",
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3482-ITEM-29: in the standard variant, the date of DateInput and DateTimeInput starts where the text of a TextFieldWithHelp above or below it starts, 16px inside the field, and the calendar button keeps 16px to the field's right edge.",
+			},
+		},
+	},
+	render: () => (
+		<ThemeProvider theme={STANDARD_FIELDS}>
+			<div style={{ display: "grid", gap: 16, width: 320 }}>
+				<TextFieldWithHelp label="Name" value="Jane Doe" fullWidth />
+				<DateInput label="Date" value={STORED} onChange={noop} fullWidth />
+				<DateTimeInput
+					label="Starts at"
+					value={moment("2026-08-01T10:30:00")}
+					onChange={noop}
+					fullWidth
+				/>
+			</div>
+		</ThemeProvider>
+	),
+	play: async ({ canvas }) => {
+		const text = canvas.getByLabelText("Name");
+		const textStart =
+			text.getBoundingClientRect().left +
+			parseFloat(getComputedStyle(text).paddingLeft);
+		for (const name of ["Date", "Starts at"]) {
+			// the sections of the date, which the field labels as a group
+			const date = canvas.getByRole("group", { name });
+			const dateStart =
+				date.getBoundingClientRect().left +
+				parseFloat(getComputedStyle(date).paddingLeft);
+			await expect(dateStart, name).toBeCloseTo(textStart, 0);
+			const input = date.closest(".MuiPickersInputBase-root")!;
+			await expect(getComputedStyle(input).paddingRight, name).toBe("16px");
+		}
 	},
 };

@@ -103,6 +103,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [An indeterminate Checkbox draws a dash in its box](2026-12-07-checkbox-indeterminate-dash.md) | behavior |
 | 2026-12-07 | [On a touch device, a free Matrix cell that accepts an entry shows a "+"](2026-12-07-matrix-free-cells-show-a-plus-on-touch.md) | behavior |
 | 2026-12-07 | [IconButtonWithText honours IconButtonProps.size, and the caption of a disabled button does nothing](2026-12-07-icon-button-with-text-size-and-disabled-caption.md) | behavior |
+| 2026-12-07 | [DateInput and DateTimeInput pad their input like TextFieldWithHelp](2026-12-07-date-field-input-padding.md) | behavior |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |

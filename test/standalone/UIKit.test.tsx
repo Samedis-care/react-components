@@ -19,6 +19,8 @@ import {
 	Tooltip,
 } from "@mui/material";
 import { Home as HomeIcon, Save as SaveIcon } from "@mui/icons-material";
+import { LocalizationProvider } from "@mui/x-date-pickers";
+import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import ActionButton from "../../src/standalone/UIKit/ActionButton";
 import SubActionButton from "../../src/standalone/UIKit/SubActionButton";
 import FormButtons from "../../src/standalone/UIKit/FormButtons";
@@ -36,6 +38,7 @@ import {
 import DecimalInputField from "../../src/standalone/UIKit/InputControls/DecimalInputField";
 import CurrencyInput from "../../src/standalone/UIKit/InputControls/CurrencyInput";
 import IntegerInputField from "../../src/standalone/UIKit/InputControls/IntegerInputField";
+import DateInput from "../../src/standalone/UIKit/InputControls/DateInput";
 import ActionBarView from "../../src/standalone/DataGrid/Header/ActionBarView";
 import ccI18n from "../../src/i18n";
 import {
@@ -1420,6 +1423,69 @@ describe("UIKit", () => {
 			wrap(<TextFieldCC label="Ref" ref={ref} />);
 			expect(ref.current).toBeInstanceOf(HTMLElement);
 			expect(ref.current!.contains(screen.getByLabelText("Ref"))).toBe(true);
+		});
+	});
+
+	describe("CommonStyles", () => {
+		it("[ISSUE-3482-ITEM-29] pads the input of a date field like the input of a text field", () => {
+			// apps make their text and picker fields "standard" through the theme
+			const standard = themeWith({
+				MuiTextField: { defaultProps: { variant: "standard" } },
+				MuiPickersTextField: { defaultProps: { variant: "standard" } },
+			});
+			const { container } = render(
+				<ThemeProvider theme={standard}>
+					<LocalizationProvider dateAdapter={AdapterMoment}>
+						<TextFieldWithHelp label={"Name"} />
+						<DateInput value={null} onChange={() => {}} label={"Date"} />
+					</LocalizationProvider>
+				</ThemeProvider>,
+			);
+			const text = container.querySelector(".MuiInput-root")!;
+			expect(applied(text, "padding-left")).toContain("16px");
+			// the pickers render their own input (MuiPickersInputBase), never MuiInput
+			const date = container.querySelector(".MuiPickersInputBase-root")!;
+			expect(date).not.toBeNull();
+			expect(applied(date, "padding-left")).toContain("16px");
+		});
+
+		it("[ISSUE-3482-ITEM-29] leaves the padding of a filled or outlined date field to MUI X, also against a standard theme default", () => {
+			const standard = themeWith({
+				MuiPickersTextField: { defaultProps: { variant: "standard" } },
+			});
+			const { container } = render(
+				<ThemeProvider theme={standard}>
+					<LocalizationProvider dateAdapter={AdapterMoment}>
+						<DateInput value={null} onChange={() => {}} label={"Standard"} />
+						<DateInput
+							value={null}
+							onChange={() => {}}
+							label={"Filled"}
+							slotProps={{ textField: { variant: "filled" } }}
+						/>
+						<DateInput
+							value={null}
+							onChange={() => {}}
+							label={"Outlined"}
+							slotProps={{ textField: { variant: "outlined" } }}
+						/>
+					</LocalizationProvider>
+				</ThemeProvider>,
+			);
+			const fields = Array.from(
+				container.querySelectorAll(".MuiPickersTextField-root"),
+			);
+			expect(fields).toHaveLength(3);
+			const [standardField, filled, outlined] = fields.map((field) => ({
+				label: field.querySelector("label")!,
+				input: field.querySelector(".MuiPickersInputBase-root")!,
+			}));
+			expect(standardField.label).toHaveClass("MuiInputLabel-standard");
+			expect(applied(standardField.input, "padding-left")).toContain("16px");
+			expect(filled.label).toHaveClass("MuiInputLabel-filled");
+			expect(applied(filled.input, "padding-left")).not.toContain("16px");
+			expect(outlined.label).toHaveClass("MuiInputLabel-outlined");
+			expect(applied(outlined.input, "padding-left")).not.toContain("16px");
 		});
 	});
 	describe("number inputs", () => {

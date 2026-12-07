@@ -8,10 +8,12 @@ import {
 	TextField,
 	TextFieldProps,
 	Theme,
+	useThemeProps,
 } from "@mui/material";
 import React from "react";
 import { PickersTextField, PickersTextFieldProps } from "@mui/x-date-pickers";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
+import combineClassNames from "../../utils/combineClassNames";
 
 export interface UIInputProps {
 	warning?: boolean;
@@ -37,9 +39,6 @@ const inputStyles = ({ theme }: { theme: Theme }) => ({
 	paddingLeft: theme.spacing(2),
 	"& .MuiAutocomplete-endAdornment": {
 		right: theme.spacing(2),
-	},
-	"& .MuiInput-multiline": {
-		padding: theme.spacing(2),
 	},
 });
 
@@ -68,15 +67,50 @@ export const UiKitTextField: React.ComponentType<UiKitTextFieldProps> = styled(
 	"& .MuiInput-root": inputStyles({ theme }),
 }));
 
+const UiKitPickersTextFieldRoot = styled(PickersTextField, {
+	name: "CcUiKitPickersTextField",
+	slot: "root",
+	// PickersTextField applies `classes`, which a root slot would keep back
+	shouldForwardProp: wrapperRootShouldForwardProp,
+})<UiKitPickersTextFieldProps>(({ theme }) => ({
+	// the pickers render an input of their own, not MUI's Input, and MUI X's
+	// class names on it don't tell the standard variant from the filled one
+	"&.CcUiKitPickersTextField-standard .MuiPickersInputBase-root": inputStyles({
+		theme,
+	}),
+}));
+
+/**
+ * MUI X's `PickersTextField` with the input styles of {@link UiKitTextField},
+ * so that a date lines up with the text of the text fields around it: in the
+ * standard variant, its input has no vertical and 16px horizontal padding. The
+ * variant is the `variant` prop, else the theme's
+ * `MuiPickersTextField.defaultProps.variant`, as for PickersTextField itself.
+ * As with {@link UiKitTextField}, the outlined and filled variants keep MUI X's
+ * own padding. Used by PickersTextFieldWithHelp.
+ */
 export const UiKitPickersTextField: React.ComponentType<UiKitPickersTextFieldProps> =
-	styled(PickersTextField, {
-		name: "CcUiKitPickersTextField",
-		slot: "root",
-		// PickersTextField applies `classes`, which a root slot would keep back
-		shouldForwardProp: wrapperRootShouldForwardProp,
-	})<UiKitPickersTextFieldProps>(({ theme }) => ({
-		"& .MuiInput-root": inputStyles({ theme }),
-	}));
+	React.memo(
+		React.forwardRef(function UiKitPickersTextField(
+			props: UiKitPickersTextFieldProps,
+			ref: React.ForwardedRef<HTMLDivElement>,
+		) {
+			const { variant = "outlined" } = useThemeProps({
+				props,
+				name: "MuiPickersTextField",
+			});
+			return (
+				<UiKitPickersTextFieldRoot
+					ref={ref}
+					{...props}
+					className={combineClassNames([
+						props.className,
+						variant === "standard" && "CcUiKitPickersTextField-standard",
+					])}
+				/>
+			);
+		}),
+	);
 
 export const InputLabelConfig: InputLabelProps = {
 	shrink: true,
