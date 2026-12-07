@@ -417,6 +417,119 @@ describe("FullFormDialog", () => {
 		expect(new Set(seen).size, "the dispatch changed").toBe(1);
 	});
 
+	it("[ISSUE-3503-ITEM-13] the theme's CcFormDialog content override applies without useCustomClasses", () => {
+		render(
+			<Framework
+				defaultTheme={() => ({
+					components: {
+						CcFormDialog: {
+							styleOverrides: {
+								content: { outline: "3px solid rgb(1, 2, 3)" },
+							},
+						},
+					},
+				})}
+			>
+				<FormDialog dialogTitle={"Plain"}>
+					<div>plain content</div>
+				</FormDialog>
+			</Framework>,
+		);
+		const content = screen.getByText("plain content").parentElement!;
+		expect(content).toHaveClass("MuiDialogContent-root");
+		expect(getComputedStyle(content).outline).toBe("3px solid rgb(1, 2, 3)");
+	});
+
+	it("[ISSUE-3503-ITEM-13] with useCustomClasses the content is the same slot, 80vh tall, with the class CcFormDialog-tall", () => {
+		render(
+			<Framework
+				defaultTheme={() => ({
+					components: {
+						CcFormDialog: {
+							styleOverrides: {
+								content: { outline: "3px solid rgb(1, 2, 3)" },
+							},
+						},
+					},
+				})}
+			>
+				<FormDialog dialogTitle={"Tall"} useCustomClasses>
+					<div>tall content</div>
+				</FormDialog>
+				<FormDialog dialogTitle={"Plain"}>
+					<div>plain content</div>
+				</FormDialog>
+			</Framework>,
+		);
+		const tall = screen.getByText("tall content").parentElement!;
+		const plain = screen.getByText("plain content").parentElement!;
+		expect(tall).toHaveClass("MuiDialogContent-root", "CcFormDialog-tall");
+		// jsdom resolves vh against its window
+		const vh80 = `${(window.innerHeight * 80) / 100}px`;
+		expect(getComputedStyle(tall).height).toBe(vh80);
+		expect(getComputedStyle(tall).outline).toBe("3px solid rgb(1, 2, 3)");
+		expect(plain).not.toHaveClass("CcFormDialog-tall");
+		expect(getComputedStyle(plain).height).not.toBe(vh80);
+	});
+
+	it("[ISSUE-3503-ITEM-13] a theme styles the tall content alone under CcFormDialog-tall", () => {
+		render(
+			<Framework
+				defaultTheme={() => ({
+					components: {
+						CcFormDialog: {
+							styleOverrides: {
+								content: {
+									"&.CcFormDialog-tall": {
+										height: "50vh",
+										outline: "3px solid rgb(1, 2, 3)",
+									},
+								},
+							},
+						},
+					},
+				})}
+			>
+				<FormDialog dialogTitle={"Tall"} useCustomClasses>
+					<div>tall content</div>
+				</FormDialog>
+				<FormDialog dialogTitle={"Plain"}>
+					<div>plain content</div>
+				</FormDialog>
+			</Framework>,
+		);
+		const tall = screen.getByText("tall content").parentElement!;
+		const plain = screen.getByText("plain content").parentElement!;
+		expect(getComputedStyle(tall).height).toBe(
+			`${(window.innerHeight * 50) / 100}px`,
+		);
+		expect(getComputedStyle(tall).outline).toBe("3px solid rgb(1, 2, 3)");
+		expect(getComputedStyle(plain).outline).not.toBe("3px solid rgb(1, 2, 3)");
+	});
+
+	it("[ISSUE-3503-ITEM-13] switching useCustomClasses on an open dialog makes its content tall and keeps it mounted", () => {
+		const mounted = vi.fn();
+		const Probe = () => {
+			useEffect(() => {
+				mounted();
+			}, []);
+			return <div>probe content</div>;
+		};
+		const Dialog = (props: { tall: boolean }) => (
+			<Framework>
+				<FormDialog dialogTitle={"Edit person"} useCustomClasses={props.tall}>
+					<Probe />
+				</FormDialog>
+			</Framework>
+		);
+		const { rerender } = render(<Dialog tall={false} />);
+		const content = () => screen.getByText("probe content").parentElement!;
+		expect(content()).not.toHaveClass("CcFormDialog-tall");
+		rerender(<Dialog tall={true} />);
+		expect(content()).toHaveClass("CcFormDialog-tall");
+		expect(mounted, "the content was mounted anew").toHaveBeenCalledTimes(1);
+	});
+
 	it("[ISSUE-3503-ITEM-18] the open-in-new action is a named button", () => {
 		const link = vi.fn();
 		render(

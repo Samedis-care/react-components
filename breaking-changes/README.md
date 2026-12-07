@@ -49,6 +49,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [Notifications: the notification type is `NotificationData`, exported from the package root](2026-12-07-notifications-notification-data-type.md) | type |
 | 2026-12-07 | [A closing toast's close button and Escape do nothing, so a toast replacing it still shows](2026-12-07-toast-closing-ignores-close-button-and-escape.md) | behavior |
 | 2026-12-07 | [A hidden lazy control's queue follows the Form's current onlySubmitMounted, through the new setCustomFieldMounted](2026-12-07-lazy-crud-connector-hidden-queue-follows-only-submit-mounted.md) | type, behavior |
+| 2026-12-07 | [A theme's CcFormDialog content override reaches every FullFormDialog, not only the tall ones](2026-12-07-full-form-dialog-content-slot-on-every-dialog.md) | behavior, theme |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |

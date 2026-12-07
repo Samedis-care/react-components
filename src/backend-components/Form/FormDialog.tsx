@@ -59,7 +59,11 @@ export interface FormDialogProps {
 	 */
 	fullWidth?: boolean;
 	/**
-	 * Boolean flag to use custom classes
+	 * Tall content: the content area (the `content` slot) is 80vh high however much it holds,
+	 * and scrolls what does not fit. It has the class `CcFormDialog-tall`, under which a theme's
+	 * `content` override styles the tall content only
+	 * (`content: { "&.CcFormDialog-tall": { … } }`).
+	 * @default false
 	 */
 	useCustomClasses?: boolean;
 	/**
@@ -109,23 +113,21 @@ export interface FormDialogProps {
 }
 
 /**
- * The content, with a top padding. The floating label of an outlined field sits 9px above the
- * field, and the content scrolls, so it cuts off what lies above its top edge. MUI's
- * DialogContent has no top padding right after a title, and DialogTitle's row takes it away
- * without a title too, where the content starts right below the close button: the labels of a
- * form's first row of fields would be cut in half.
+ * The content of every FullFormDialog (the `content` slot), with a top padding. The floating
+ * label of an outlined field sits 9px above the field, and the content scrolls, so it cuts off
+ * what lies above its top edge. MUI's DialogContent has no top padding right after a title, and
+ * DialogTitle's row takes it away without a title too, where the content starts right below the
+ * close button: the labels of a form's first row of fields would be cut in half. With
+ * useCustomClasses it has the class `CcFormDialog-tall` and is 80vh tall.
  */
-const Content = styled(DialogContent)(({ theme }) => ({
-	// four classes outrank the title row's rule, which has three
-	"&&&&": { paddingTop: theme.spacing(2) },
-}));
-
-const TallDialogContent = styled(Content, {
+const Content = styled(DialogContent, {
 	name: "CcFormDialog",
 	slot: "content",
-})({
-	height: "80vh",
-});
+})(({ theme }) => ({
+	// four classes outrank the title row's rule, which has three
+	"&&&&": { paddingTop: theme.spacing(2) },
+	"&.CcFormDialog-tall": { height: "80vh" },
+}));
 
 // the size of DialogTitle's close button, which it stands next to
 const OpenInNewButton = styled(IconButton, {
@@ -142,10 +144,12 @@ const OpenInNewIcon = styled(OpenInNew, {
 })({});
 
 /**
- * Slot names of `CcFormDialog`, for theme `styleOverrides`: `content` (the
- * content area with useCustomClasses; its top padding is set under `&&&&`, so
- * an override of it needs four classes too), `openInNewButton` (the "Open in
- * new tab" button) and `openInNewIcon` (its icon)
+ * Slot names of `CcFormDialog`, for theme `styleOverrides`: `content` (the content area of
+ * every FullFormDialog; its top padding is set under `&&&&`, so an override of it needs four
+ * classes too; with useCustomClasses it also has the class `CcFormDialog-tall`, under which
+ * its height of 80vh is set: an override changes that height, or styles only the tall content,
+ * under `"&.CcFormDialog-tall"`), `openInNewButton` (the "Open in new tab" button) and
+ * `openInNewIcon` (its icon)
  */
 export type FormDialogClassKey =
 	"content" | "openInNewButton" | "openInNewIcon";
@@ -327,7 +331,6 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
 		"aria-label": ariaLabel,
 	} = props;
 	const { t } = useCCTranslations();
-	const ContentComp = useCustomClasses ? TallDialogContent : Content;
 	const { paperRef, onPaperFocus } = useLateTitleFocus(!!dialogTitle);
 	// the paper is the element with role="dialog"; a shown title names it through MUI's
 	// aria-labelledby, which wins over aria-label
@@ -378,9 +381,9 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
 			<DialogTitle onClose={onClose} noTitle={!dialogTitle} action={action}>
 				{dialogTitle}
 			</DialogTitle>
-			<ContentComp>
+			<Content className={useCustomClasses ? "CcFormDialog-tall" : undefined}>
 				<Suspense fallback={<Loader />}>{children}</Suspense>
-			</ContentComp>
+			</Content>
 		</Dialog>
 	);
 };
