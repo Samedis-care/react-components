@@ -191,6 +191,8 @@ import {
 	LocalizedKeyboardDatePickerClassKey,
 	LocalizedKeyboardDatePickerProps,
 } from "./standalone/LocalizedDateTimePickers/LocalizedKeyboardDatePicker";
+import { LocalizedDatePickerProps } from "./standalone/LocalizedDateTimePickers/LocalizedDatePicker";
+import { LocalizedDateTimePickerProps } from "./standalone/LocalizedDateTimePickers/LocalizedDateTimePicker";
 import {
 	UiKitInputClassKey,
 	UiKitInputOutlinedClassKey,
@@ -558,6 +560,8 @@ declare module "@mui/material/styles" {
 		CcPortalMenu: Partial<PortalMenuProps>;
 		CcMenuItemMaterial: Partial<MenuItemMaterialProps>;
 		CcLocalizedKeyboardDatePicker: Partial<LocalizedKeyboardDatePickerProps>;
+		CcLocalizedDatePicker: Partial<LocalizedDatePickerProps>;
+		CcLocalizedDateTimePicker: Partial<LocalizedDateTimePickerProps>;
 		CcComponentWithLabel: Partial<ComponentWithLabelProps>;
 		CcCheckbox: Partial<CheckboxProps>;
 		CcUiKitInput: Partial<UiKitInputProps>;
@@ -1000,6 +1004,14 @@ declare module "@mui/material/styles" {
 		CcLocalizedKeyboardDatePicker?: {
 			defaultProps?: ComponentsPropsList["CcLocalizedKeyboardDatePicker"];
 			styleOverrides?: StyleOverridesWithoutOwnerState<LocalizedKeyboardDatePickerClassKey>;
+		};
+		// Default props only: the picker has no styled slot of its own. Style
+		// the field through MUI's picker slots.
+		CcLocalizedDatePicker?: {
+			defaultProps?: ComponentsPropsList["CcLocalizedDatePicker"];
+		};
+		CcLocalizedDateTimePicker?: {
+			defaultProps?: ComponentsPropsList["CcLocalizedDateTimePicker"];
 		};
 		CcComponentWithLabel?: {
 			defaultProps?: ComponentsPropsList["CcComponentWithLabel"];

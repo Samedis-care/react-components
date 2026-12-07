@@ -82,6 +82,13 @@ export interface DateTimeInputProps extends UIInputProps {
 	 */
 	fullWidth?: LocalizedDateTimePickerProps["fullWidth"];
 	/**
+	 * Renders no button that opens the calendar while the input is `disabled`
+	 * or `readOnly`; the info button of `openInfo` stays. Default: the theme's
+	 * `CcLocalizedDateTimePicker` default props, else `false`, a disabled
+	 * button as in MUI. See `LocalizedDateTimePickerProps.hideDisabledIcon`.
+	 */
+	hideDisabledIcon?: LocalizedDateTimePickerProps["hideDisabledIcon"];
+	/**
 	 * Text below the field: a hint, or the message of a validation error or warning
 	 * @remarks The field group's description (`aria-describedby`), so a screen reader
 	 *          reads it when the user reaches the field; its color follows `error` and

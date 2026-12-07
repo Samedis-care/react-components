@@ -104,7 +104,7 @@ describe.each(PICKERS)("%s focus ring", (_name, Picker) => {
 });
 
 describe("LocalizedKeyboardDatePicker open button", () => {
-	it("[ISSUE-3474-ITEM-18] still hides the icon of a disabled picker with hideDisabledIcon", () => {
+	it("[ISSUE-3474-ITEM-18] still hides the open button of a disabled picker with hideDisabledIcon", () => {
 		render(
 			<Wrap>
 				<LocalizedKeyboardDatePicker
@@ -116,12 +116,11 @@ describe("LocalizedKeyboardDatePicker open button", () => {
 				/>
 			</Wrap>,
 		);
-		const button = screen.getByRole("button", { name: /choose date/i });
-		expect(button).toBeDisabled();
-		expect(button.querySelector("svg")).toBeNull();
+		expect(screen.getByRole("group", { name: "Date" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /choose date/i })).toBeNull();
 	});
 
-	it("[ISSUE-3474-ITEM-18] hides the icon of a caller's open button too", () => {
+	it("[ISSUE-3474-ITEM-18] hides a caller's open button too", () => {
 		render(
 			<Wrap>
 				<LocalizedKeyboardDatePicker
@@ -134,8 +133,8 @@ describe("LocalizedKeyboardDatePicker open button", () => {
 				/>
 			</Wrap>,
 		);
-		const button = screen.getByTestId("caller-button");
-		expect(button.querySelector("svg")).toBeNull();
+		expect(screen.getByRole("group", { name: "Date" })).toBeInTheDocument();
+		expect(screen.queryByTestId("caller-button")).toBeNull();
 	});
 
 	it("[ISSUE-3474-ITEM-18] shows the icon of an enabled picker with hideDisabledIcon", () => {

@@ -97,6 +97,10 @@ import usePickerOpen from "./usePickerOpen";
  * again. A controlled `open` shows the calendar only while neither is set
  * (see `usePickerOpen`).
  *
+ * Its default props come from the theme's
+ * `components.CcLocalizedKeyboardDatePicker.defaultProps`, such as
+ * `hideDisabledIcon`; a prop passed to the picker takes their place.
+ *
  * Every date the picker takes or reports is a `Moment`, or `null` for no
  * date: `value`, `defaultValue`, `referenceDate`, `minDate`, `maxDate`, and
  * the dates `onChange`, `onAccept` and `shouldDisableDate` get. MUI types
@@ -108,7 +112,16 @@ import usePickerOpen from "./usePickerOpen";
 export interface LocalizedKeyboardDatePickerProps
 	extends DatePickerProps, Pick<TextFieldWithHelpProps, "disableClearable"> {
 	/**
-	 * Boolean flag to hide Calendar Icon (only used if disabled is truthy)
+	 * Renders no button that opens the calendar while the picker is `disabled`
+	 * or `readOnly`, as MUI's `disableOpenPicker` does: the field shows its date
+	 * without the greyed calendar button, which could not be pressed, and a
+	 * screen reader finds no unavailable button in it. A caller's own
+	 * `slots.openPickerButton` is not rendered either. An enabled picker keeps
+	 * its button. Default `false`: a disabled or read-only picker shows a
+	 * disabled button, as MUI's pickers do. An app sets it for every such
+	 * picker in the theme's `components.CcLocalizedKeyboardDatePicker.defaultProps`,
+	 * and for the other pickers in those of `CcLocalizedDatePicker` and
+	 * `CcLocalizedDateTimePicker`.
 	 */
 	hideDisabledIcon?: boolean;
 	/**
@@ -216,10 +229,6 @@ export interface LocalizedKeyboardDatePickerProps
 
 export type LocalizedKeyboardDatePickerClassKey = never;
 
-const NoIcon = () => {
-	return <></>;
-};
-
 const LocalizedKeyboardDatePicker = (
 	inProps: LocalizedKeyboardDatePickerProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
@@ -239,17 +248,16 @@ const LocalizedKeyboardDatePicker = (
 		"aria-label": ariaLabel,
 		...otherProps
 	} = props;
-	const hideIcon = !!otherProps.disabled && !!hideDisabledIcon;
+	// with hideDisabledIcon, a picker whose calendar cannot be opened renders
+	// no button for it, where MUI renders a disabled one
+	const hideOpenPicker =
+		!!hideDisabledIcon && (!!otherProps.disabled || !!otherProps.readOnly);
 	const consumerSlots = otherProps.slots;
 	// the caller's slots come after the open button with its focus ring, so a
 	// button it passes wins
 	const slots = useMemo(
-		() => ({
-			openPickerButton: OpenPickerButton,
-			...consumerSlots,
-			...(hideIcon && { openPickerIcon: NoIcon }),
-		}),
-		[consumerSlots, hideIcon],
+		() => ({ openPickerButton: OpenPickerButton, ...consumerSlots }),
+		[consumerSlots],
 	);
 	// the language's texts, under the app's, see usePickerLocaleText
 	const localeText = usePickerLocaleText();
@@ -329,6 +337,8 @@ const LocalizedKeyboardDatePicker = (
 				// reported to the caller's onAccept, see onAccept
 				onAccept={draft.accept}
 				onError={validation.onError}
+				// undefined unless hidden or given, so MUI's theme default applies
+				disableOpenPicker={hideOpenPicker || otherProps.disableOpenPicker}
 				slots={slots}
 				slotProps={{
 					...otherProps.slotProps,

@@ -9,7 +9,7 @@ import LocalizedDateTimePicker from "./LocalizedDateTimePicker";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import moment, { type Moment } from "moment";
-import { ThemeProvider, createTheme } from "@mui/material";
+import { Box, ThemeProvider, createTheme } from "@mui/material";
 import { FormHelperTextCC, TextFieldCC } from "../UIKit/MuiFieldState";
 
 // Minimal i18next initialisation so that useCCTranslations does not throw.
@@ -1174,5 +1174,107 @@ export const Issue3474Item34KeyboardDateDialogFitsWithScrollbars: StoryObj = {
 	play: async ({ canvas, userEvent }) => {
 		const dialog = await openedPicker(canvas, userEvent);
 		await expect(mobileDialogFit(dialog)).toEqual(FITS);
+	},
+};
+
+/** A theme that hides the open button of inactive pickers of all three kinds */
+const HIDE_DISABLED_ICON_THEME = createTheme({
+	components: {
+		CcLocalizedKeyboardDatePicker: { defaultProps: { hideDisabledIcon: true } },
+		CcLocalizedDatePicker: { defaultProps: { hideDisabledIcon: true } },
+		CcLocalizedDateTimePicker: { defaultProps: { hideDisabledIcon: true } },
+	},
+});
+
+/** The three kinds of picker, each disabled and read-only */
+const InactivePickers = () => (
+	<Box
+		sx={{
+			display: "grid",
+			gridTemplateColumns: "repeat(2, max-content)",
+			gap: 2,
+		}}
+	>
+		<LocalizedKeyboardDatePicker
+			label="Keyboard date, disabled"
+			value={moment("2026-08-01")}
+			onChange={() => {}}
+			disabled
+		/>
+		<LocalizedKeyboardDatePicker
+			label="Keyboard date, read-only"
+			value={moment("2026-08-01")}
+			onChange={() => {}}
+			readOnly
+		/>
+		<LocalizedDatePicker
+			label="Date, disabled"
+			value={moment("2026-08-01")}
+			onChange={() => {}}
+			disabled
+		/>
+		<LocalizedDatePicker
+			label="Date, read-only"
+			value={moment("2026-08-01")}
+			onChange={() => {}}
+			readOnly
+		/>
+		<LocalizedDateTimePicker
+			label="Date and time, disabled"
+			value={moment("2026-08-01T10:00")}
+			onChange={() => {}}
+			disabled
+		/>
+		<LocalizedDateTimePicker
+			label="Date and time, read-only"
+			value={moment("2026-08-01T10:00")}
+			onChange={() => {}}
+			readOnly
+		/>
+	</Box>
+);
+
+export const Issue3474Item14InactivePickersShowNoOpenButton: StoryObj = {
+	name: "ISSUE-3474-ITEM-14: hideDisabledIcon removes the open button of disabled and read-only pickers",
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3474-ITEM-14: a theme that sets `hideDisabledIcon` in the default props of the three pickers (`CcLocalizedKeyboardDatePicker`, `CcLocalizedDatePicker`, `CcLocalizedDateTimePicker`): a disabled or read-only picker of each kind shows its date without the button that opens the calendar, which could not be pressed, and a screen reader finds no such button either.",
+			},
+		},
+	},
+	render: () => (
+		<ThemeProvider theme={HIDE_DISABLED_ICON_THEME}>
+			<InactivePickers />
+		</ThemeProvider>
+	),
+	play: async ({ canvas }) => {
+		await expect(canvas.getAllByRole("group")).toHaveLength(6);
+		await expect(
+			canvas.queryAllByRole("button", { name: /choose date/i }),
+		).toHaveLength(0);
+	},
+};
+
+export const Issue3474Item14InactivePickersShowMuisDisabledButton: StoryObj = {
+	name: "ISSUE-3474-ITEM-14: without hideDisabledIcon, disabled and read-only pickers show MUI's disabled open button",
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3474-ITEM-14: the default, as in MUI: a disabled or read-only picker of each kind shows the button that opens the calendar, disabled.",
+			},
+		},
+	},
+	render: () => <InactivePickers />,
+	play: async ({ canvas }) => {
+		const buttons = canvas.getAllByRole("button", { name: /choose date/i });
+		await expect(buttons).toHaveLength(6);
+		for (const button of buttons) {
+			await expect(button).toBeDisabled();
+		}
 	},
 };

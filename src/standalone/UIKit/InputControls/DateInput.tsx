@@ -41,9 +41,12 @@ export interface DateInputProps extends Omit<
 	 */
 	onChange: (date: Date | null) => void;
 	/**
-	 * Boolean flag to hide Calendar Icon (only used if disabled is truthy)
+	 * Renders no button that opens the calendar while the input is `disabled`
+	 * or `readOnly`; the info button of `openInfo` stays. Default: the theme's
+	 * `CcLocalizedKeyboardDatePicker` default props, else `false`, a disabled
+	 * button as in MUI. See `LocalizedKeyboardDatePickerProps.hideDisabledIcon`.
 	 */
-	hideDisabledIcon?: boolean;
+	hideDisabledIcon?: LocalizedKeyboardDatePickerProps["hideDisabledIcon"];
 	/**
 	 * Shows an info button ("More information") after the calendar button and
 	 * calls this when it is clicked, e.g. to open a dialog that explains the

@@ -16,7 +16,7 @@ import type {
 	PickerValidDate,
 } from "@mui/x-date-pickers";
 import { MuiFieldStateProps, withMuiFieldState } from "../UIKit/MuiFieldState";
-import { TextFieldProps } from "@mui/material";
+import { TextFieldProps, useThemeProps } from "@mui/material";
 import usePickerLocaleText from "./usePickerLocaleText";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
 import usePickerDraft from "./usePickerDraft";
@@ -122,6 +122,10 @@ const DESKTOP_MODE_MEDIA_QUERY =
  * `onChange`), and `onClose` is called. It stays closed once both are off
  * again. A controlled `open` shows the calendar only while neither is set
  * (see `usePickerOpen`).
+ *
+ * Its default props come from the theme's
+ * `components.CcLocalizedDateTimePicker.defaultProps`, such as
+ * `hideDisabledIcon`; a prop passed to the picker takes their place.
  *
  * Every date the picker takes or reports is a `Moment`, or `null` for no
  * date: `value`, `defaultValue`, `referenceDate`, `minDate`, `maxDate`,
@@ -253,13 +257,31 @@ export interface LocalizedDateTimePickerProps extends DateTimePickerProps {
 	 * so the popup never scrolls the page sideways.
 	 */
 	desktopModeMediaQuery?: DateTimePickerProps["desktopModeMediaQuery"];
+	/**
+	 * Renders no button that opens the calendar while the picker is `disabled`
+	 * or `readOnly`, as MUI's `disableOpenPicker` does: the field shows its date
+	 * without the greyed calendar button, which could not be pressed, and a
+	 * screen reader finds no unavailable button in it. A caller's own
+	 * `slots.openPickerButton` is not rendered either. An enabled picker keeps
+	 * its button. Default `false`: a disabled or read-only picker shows a
+	 * disabled button, as MUI's pickers do. An app sets it for every such
+	 * picker in the theme's `components.CcLocalizedDateTimePicker.defaultProps`,
+	 * and for the other pickers in those of `CcLocalizedKeyboardDatePicker` and
+	 * `CcLocalizedDatePicker`.
+	 */
+	hideDisabledIcon?: boolean;
 }
 
 const LocalizedDateTimePicker = (
-	props: LocalizedDateTimePickerProps,
+	inProps: LocalizedDateTimePickerProps,
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) => {
+	const props = useThemeProps({
+		props: inProps,
+		name: "CcLocalizedDateTimePicker",
+	});
 	const {
+		hideDisabledIcon,
 		required,
 		error,
 		fullWidth,
@@ -345,6 +367,10 @@ const LocalizedDateTimePicker = (
 		disabled: otherProps.disabled,
 		readOnly: otherProps.readOnly,
 	});
+	// with hideDisabledIcon, a picker whose calendar cannot be opened renders
+	// no button for it, where MUI renders a disabled one
+	const hideOpenPicker =
+		!!hideDisabledIcon && (!!otherProps.disabled || !!otherProps.readOnly);
 	const consumerSlots = otherProps.slots;
 	// the caller's slots come after the open button with its focus ring, so a
 	// button it passes wins
@@ -377,6 +403,8 @@ const LocalizedDateTimePicker = (
 				desktopModeMediaQuery={
 					otherProps.desktopModeMediaQuery ?? DESKTOP_MODE_MEDIA_QUERY
 				}
+				// undefined unless hidden or given, so MUI's theme default applies
+				disableOpenPicker={hideOpenPicker || otherProps.disableOpenPicker}
 				slots={slots}
 				slotProps={{
 					...otherProps.slotProps,
