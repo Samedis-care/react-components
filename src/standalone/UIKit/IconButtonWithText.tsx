@@ -12,9 +12,10 @@ import {
  */
 export interface IconButtonWithTextProps {
 	/**
-	 * Props of the IconButton. An `aria-label` or `aria-labelledby` here
-	 * replaces the name taken from `text`, and the caption is then read as
-	 * text of its own.
+	 * Props of the IconButton. `size` defaults to "large". `disabled` also
+	 * keeps a click on the caption from calling `onClick`. An `aria-label` or
+	 * `aria-labelledby` here replaces the name taken from `text`, and the
+	 * caption is then read as text of its own.
 	 */
 	IconButtonProps?: Omit<IconButtonProps, "children" | "onClick">;
 	/**
@@ -35,13 +36,15 @@ export interface IconButtonWithTextProps {
 	icon: IconButtonProps["children"];
 	/**
 	 * Called with the click event by the button, and also by a click on the
-	 * caption (mouse only: the caption is not focusable)
+	 * caption (mouse only: the caption is not focusable). Neither calls it
+	 * while `IconButtonProps.disabled` is set.
 	 */
 	onClick?: IconButtonProps["onClick"];
 }
 
 /**
- * A large IconButton with a caption below it, which names the button
+ * An IconButton, large by default, with a caption below it, which names the
+ * button
  */
 const IconButtonWithText = (props: IconButtonWithTextProps) => {
 	const generatedId = useId();
@@ -56,7 +59,7 @@ const IconButtonWithText = (props: IconButtonWithTextProps) => {
 					onClick={props.onClick}
 					aria-labelledby={namedByCaption ? captionId : undefined}
 					{...props.IconButtonProps}
-					size="large"
+					size={props.IconButtonProps?.size ?? "large"}
 				>
 					{props.icon}
 				</IconButton>
@@ -65,7 +68,7 @@ const IconButtonWithText = (props: IconButtonWithTextProps) => {
 				<Typography
 					variant={"caption"}
 					color={"textSecondary"}
-					onClick={props.onClick}
+					onClick={props.IconButtonProps?.disabled ? undefined : props.onClick}
 					aria-hidden={namedByCaption ? true : undefined}
 					{...props.TypographyProps}
 					id={captionId}

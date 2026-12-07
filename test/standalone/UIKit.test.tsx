@@ -550,6 +550,56 @@ describe("UIKit", () => {
 			);
 			expect(isInaccessible(screen.getByText("Home"))).toBe(false);
 		});
+		it("[ISSUE-3482-ITEM-30] fires nothing from the caption of a disabled button", () => {
+			const onClick = vi.fn();
+			wrap(
+				<IconButtonWithText
+					icon={<HomeIcon />}
+					text={"Home"}
+					onClick={onClick}
+					IconButtonProps={{ disabled: true }}
+				/>,
+			);
+			fireEvent.click(screen.getByText("Home"));
+			expect(onClick).not.toHaveBeenCalled();
+		});
+		it("[ISSUE-3482-ITEM-30] fires onClick from the caption of an enabled button", () => {
+			const onClick = vi.fn();
+			wrap(
+				<IconButtonWithText
+					icon={<HomeIcon />}
+					text={"Home"}
+					onClick={onClick}
+					IconButtonProps={{ disabled: false }}
+				/>,
+			);
+			fireEvent.click(screen.getByText("Home"));
+			expect(onClick).toHaveBeenCalledOnce();
+		});
+		it("[ISSUE-3482-ITEM-30] honours IconButtonProps.size", () => {
+			wrap(
+				<IconButtonWithText
+					icon={<HomeIcon />}
+					text={"Home"}
+					IconButtonProps={{ size: "small" }}
+				/>,
+			);
+			expect(screen.getByRole("button", { name: "Home" })).toHaveClass(
+				"MuiIconButton-sizeSmall",
+			);
+		});
+		it("[ISSUE-3482-ITEM-30] keeps the button large when IconButtonProps leaves size undefined", () => {
+			wrap(
+				<IconButtonWithText
+					icon={<HomeIcon />}
+					text={"Home"}
+					IconButtonProps={{ size: undefined }}
+				/>,
+			);
+			expect(screen.getByRole("button", { name: "Home" })).toHaveClass(
+				"MuiIconButton-sizeLarge",
+			);
+		});
 	});
 	describe("TextFieldWithHelp", () => {
 		it("renders with label", () => {
