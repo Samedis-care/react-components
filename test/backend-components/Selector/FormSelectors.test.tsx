@@ -3,8 +3,6 @@
  * gets the form's current values, and what it returns is selected. Also which of the
  * unit's components and hooks the Selector index (and so the package root) exports.
  */
-// first: BackendSingleSelect cannot be the first components-care module imported (ISSUE-3510-ITEM-17)
-import "../../../src/standalone";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { waitFor } from "@testing-library/react";

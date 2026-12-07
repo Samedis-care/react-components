@@ -1,11 +1,4 @@
-import React, {
-	lazy,
-	Suspense,
-	useCallback,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, waitFor, within } from "storybook/test";
@@ -34,31 +27,17 @@ import type {
 import ApiConnector from "../../backend-integration/Connector/ApiConnector";
 import LazyConnector from "../../backend-integration/Connector/LazyConnector";
 import type { ResponseMeta } from "../../backend-integration/Connector/Connector";
-import type BackendDataGridMultiSelectType from "./BackendDataGridMultiSelect";
-import type CrudMultiSelectWithGroupsType from "./CrudMultiSelectWithGroups";
-
-// Lazy-import to avoid circular dependency at module evaluation time
-const BackendSingleSelect = lazy(() => import("./BackendSingleSelect"));
-
-const BackendMultiSelect = lazy(() => import("./BackendMultiSelect"));
-
-const CrudMultiSelect = lazy(() => import("./CrudMultiSelect"));
-
-const CrudMultiSelectWithGroups = lazy(
-	() => import("./CrudMultiSelectWithGroups"),
-) as unknown as typeof CrudMultiSelectWithGroupsType;
-
-const BackendDataGridMultiSelect = lazy(
-	() => import("./BackendDataGridMultiSelect"),
-) as unknown as typeof BackendDataGridMultiSelectType;
+import BackendSingleSelect from "./BackendSingleSelect";
+import BackendMultiSelect from "./BackendMultiSelect";
+import CrudMultiSelect from "./CrudMultiSelect";
+import CrudMultiSelectWithGroups from "./CrudMultiSelectWithGroups";
+import BackendDataGridMultiSelect from "./BackendDataGridMultiSelect";
 
 const FrameworkDecorator = (Story: React.ComponentType) => (
 	<Framework>
-		<Suspense fallback={<div>Loading…</div>}>
-			<div style={{ padding: 24, maxWidth: 400 }}>
-				<Story />
-			</div>
-		</Suspense>
+		<div style={{ padding: 24, maxWidth: 400 }}>
+			<Story />
+		</div>
 	</Framework>
 );
 
@@ -1266,10 +1245,6 @@ class HeldMemberConnector extends MemberConnector {
 	}
 }
 
-/** the lazy CrudMultiSelect with its generics, which lazy() drops */
-const TypedCrudMultiSelect =
-	CrudMultiSelect as unknown as typeof import("./CrudMultiSelect").default;
-
 /**
  * A team written at once, by a backend that answers only when "Answer the requests" is
  * clicked: a slow network, for as long as you like
@@ -1291,7 +1266,7 @@ const SlowBackendStory = () => {
 	const answer = useCallback(() => connector.answer(), [connector]);
 	return (
 		<>
-			<TypedCrudMultiSelect<ModelUnknown, MemberData>
+			<CrudMultiSelect<ModelUnknown, MemberData>
 				label={"Team"}
 				model={model}
 				connector={connector}
