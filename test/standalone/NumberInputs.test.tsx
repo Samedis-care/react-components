@@ -157,6 +157,18 @@ const TEXT_WITH_LETTERS_BETWEEN_DIGITS: [string, string][] = [
 	["de", "5 kr 3"],
 ];
 
+/**
+ * text with a mark that is no letter and that the field doesn't write: the
+ * symbol of another currency, a percent sign, a dash that is no minus sign
+ */
+const TEXT_WITH_FOREIGN_MARK: [string, string][] = [
+	["en", "$5"],
+	["en", "£5"],
+	["de", "5 ₽"],
+	["en", "75%"],
+	["en", "\u20135"],
+];
+
 describe("IntegerInputField", () => {
 	it("[ISSUE-3484-ITEM-8] does not join the digits on both sides of a decimal separator", () => {
 		const onValue: ValueSpy = vi.fn();
@@ -851,6 +863,40 @@ describe("CurrencyInput", () => {
 			},
 		);
 
+		it.each([
+			["en", "USD"],
+			["de", "GBP"],
+			["ru", "RUB"],
+			["de-CH", "CHF"],
+			// a malformed currency, shown where the language puts a code
+			["en", "€"],
+		])(
+			"[ISSUE-3484-ITEM-39] reads back an edit of the amount it shows in %s with %s, its marks included",
+			async (lng, currency) => {
+				await setLanguage(lng);
+				const onValue: ValueSpy = vi.fn();
+				render(
+					<Controlled initial={-1234.5} onValue={onValue}>
+						{(value, onChange) => (
+							<CurrencyInput
+								label="Amount"
+								currency={currency}
+								disableErrorReporting
+								value={value}
+								onChange={onChange}
+							/>
+						)}
+					</Controlled>,
+				);
+				const edited = field("Amount").value.replace("5", "6");
+				fireEvent.change(field("Amount"), { target: { value: edited } });
+				fireEvent.blur(field("Amount"));
+				expect(reported(onValue)).toEqual([-1234.6]);
+				expect(field("Amount")).toHaveValue(edited);
+				expect(field("Amount")).toHaveAttribute("aria-invalid", "false");
+			},
+		);
+
 		it("[ISSUE-3484-ITEM-12] renders without throwing while the currency is empty", () => {
 			vi.spyOn(console, "error").mockImplementation(noop);
 			expect(() =>
@@ -1487,6 +1533,11 @@ describe("CurrencyInput", () => {
 
 		it.each(TEXT_WITH_LETTERS_BETWEEN_DIGITS)(
 			"[ISSUE-3484-ITEM-38] keeps the amount and says why for %s text %j with letters between the digits",
+			expectAmountKept,
+		);
+
+		it.each(TEXT_WITH_FOREIGN_MARK)(
+			"[ISSUE-3484-ITEM-39] keeps the amount and says why for %s text %j with a mark it doesn't show",
 			expectAmountKept,
 		);
 	});
@@ -2291,6 +2342,11 @@ describe("DecimalInputField", () => {
 
 		it.each(TEXT_WITH_LETTERS_BETWEEN_DIGITS)(
 			"[ISSUE-3484-ITEM-38] keeps the value and says why for %s text %j with letters between the digits",
+			expectValueKept,
+		);
+
+		it.each(TEXT_WITH_FOREIGN_MARK)(
+			"[ISSUE-3484-ITEM-39] keeps the value and says why for %s text %j with a mark its format doesn't write",
 			expectValueKept,
 		);
 	});

@@ -26,6 +26,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [A new value while the user types in a CurrencyInput is no longer reported back](2026-12-07-currency-input-new-value-ends-edit.md) | behavior |
 | 2026-12-07 | [MultiLanguageInput hides a single-line field's language code from assistive technology](2026-12-07-multi-language-input-code-hidden-from-assistive-technology.md) | behavior |
 | 2026-12-07 | [Enter in InputDialog's field acts as Yes](2026-12-07-input-dialog-enter-submits.md) | behavior |
+| 2026-12-07 | [Text with a mark the format doesn't write is no number: "$5" in a euro field and "75%" in a decimal field are flagged in the number inputs](2026-12-07-number-inputs-foreign-marks-are-no-number.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |
 | 2026-12-04 | [A key of initialRecord set to undefined keeps the model's default](2026-12-04-initial-record-undefined-is-no-preset.md) | behavior |

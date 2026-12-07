@@ -132,18 +132,18 @@ describe("parseLocalizedNumber", () => {
 		},
 	);
 
-	it.each<[string, string, number | null]>([
+	it.each<[string, string, number | null, Intl.NumberFormatOptions?]>([
 		["fr", "\u22121 234,5", -1234.5],
 		["en", "-.", NaN],
 		["en", "-0", 0],
 		["en", "-0.00", 0],
 		["en", "5-", 5],
-		["en", "€-5", -5],
+		["en", "€-5", -5, EUR],
 	])(
 		"[ISSUE-3484-ITEM-3] reads %s text %j as %j",
-		async (locale, text, expected) => {
+		async (locale, text, expected, options) => {
 			await ccI18n.changeLanguage(locale);
-			expect(parseLocalizedNumber(text)).toBe(expected);
+			expect(parseLocalizedNumber(text, options)).toBe(expected);
 		},
 	);
 
@@ -326,6 +326,66 @@ describe("parseLocalizedNumber", () => {
 		async (locale, text, expected, options) => {
 			await ccI18n.changeLanguage(locale);
 			expect(parseLocalizedNumber(text, options)).toBe(expected);
+		},
+	);
+
+	const USD: Intl.NumberFormatOptions = { style: "currency", currency: "USD" };
+	it.each<[string, string, number | null, Intl.NumberFormatOptions?]>([
+		// the symbol of another currency
+		["en", "$5", NaN, EUR],
+		["en", "\u00a35", NaN, EUR],
+		["de", "5 \u20bd", NaN, EUR],
+		["de", "5 $", NaN],
+		["en", "\u20ac5", NaN],
+		["en", "$1,234.5", NaN, EUR],
+		// a percent sign where the format writes none
+		["en", "75%", NaN],
+		// other marks
+		["en", "#5", NaN],
+		["en", "5*", NaN],
+		["en", "5/2", NaN],
+		["en", "(5)", NaN],
+		// a dash that is no minus sign
+		["en", "\u20135", NaN],
+		// an apostrophe where the locale doesn't group with it
+		["en", "1'234.5", NaN],
+		// the format's own symbols
+		["en", "$5", 5, USD],
+		["de", "5 \u20ac", 5, EUR],
+		["en", "-$5", -5, USD],
+		// signs, blanks and invisible formatting characters
+		["en", "+5", 5],
+		["en", "\u22125", -5],
+		["en", "\u200e5\u00a0", 5],
+		// an apostrophe that groups, in either form
+		["de-CH", "1'234.5", 1234.5],
+		["de-CH", "1\u2019234.5", 1234.5],
+		["de-CH", "CHF 1\u2019234.50", 1234.5, CHF],
+	])(
+		"[ISSUE-3484-ITEM-39] reads %s text %j as %s",
+		async (locale, text, expected, options) => {
+			await ccI18n.changeLanguage(locale);
+			expect(parseLocalizedNumber(text, options)).toBe(expected);
+		},
+	);
+
+	it.each(["de", "en", "es", "fr", "it", "nl", "ru", "uz", "de-CH", "fi"])(
+		"[ISSUE-3484-ITEM-39] reads back the amounts and signs %s formats",
+		async (locale) => {
+			await ccI18n.changeLanguage(locale);
+			for (const options of [
+				EUR,
+				USD,
+				{ style: "currency", currency: "GBP" },
+				{ style: "currency", currency: "RUB" },
+				{ signDisplay: "always" },
+				{ ...EUR, signDisplay: "exceptZero" },
+			] satisfies Intl.NumberFormatOptions[]) {
+				for (const num of [5, -5, 0.25, 1234.5, -1234567.25]) {
+					const formatted = num.toLocaleString(locale, options);
+					expect(parseLocalizedNumber(formatted, options), formatted).toBe(num);
+				}
+			}
 		},
 	);
 	const PERCENT: Intl.NumberFormatOptions = {
