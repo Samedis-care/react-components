@@ -17,7 +17,12 @@ import {
 	NavigationGuardContext,
 	NavigationGuardEntry,
 } from "../../framework/NavigationGuard";
-import { useDialogContext } from "../../framework/DialogContextProvider";
+import {
+	leadsToAnotherPath,
+	PushedDialogHistoryContext,
+	useDialogContext,
+} from "../../framework/DialogContextProvider";
+import { FrameworkHistory } from "../../framework/History";
 import {
 	showConfirmDialogBool,
 	showErrorDialog,
@@ -134,7 +139,8 @@ const isSameUrl = (a: string, b: string): boolean => {
  * has no url of its own; it stays mounted all the same while that Route is rendered, e.g.
  * on a navigation to a path below it that no entry takes (routed tabs in its form page keep
  * their tab in state and do not navigate). A Form outside of every Route has none, so
- * every navigation leaves it.
+ * every navigation leaves it. The leave guard of a Form in a pushed dialog does not use this:
+ * the dialog decides (see useFormPageGuard).
  * @param routePath The full path of the Form's nearest Route (RouteContext path)
  * @param routeUrl The url the Route currently matches (RouteContext url)
  * @param routeRendersAt Is the Route rendered at a pathname (RouteContext rendersAt)
@@ -156,7 +162,8 @@ const isInsideFormPage = (
  * holds staged changes (FormContextData.stagedDirty), a navigation asks
  * "Leave form page?" (a navigation that keeps the form's Route rendered at the same url
  * passes, also for a disableRouting Form, and so does a move of the page marked with
- * FORM_PAGE_MOVE_STATE),
+ * FORM_PAGE_MOVE_STATE; in a dialog shown with pushDialog, exactly the navigations that close
+ * the dialog ask, those to another path, see DialogContextProvider),
  * closing the browser tab asks (UnsafeToLeave), and so does closing the FullFormDialog the
  * Form is in, and the Form's goBack (FormPageGuard.confirmLeave, useConfirmingCustomProps). A
  * form that is read-only for a reason other than a save takes no guard.
@@ -187,6 +194,9 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 		() => frameworkNavigationGuard ?? new NavigationGuard(),
 		[frameworkNavigationGuard],
 	);
+	// set in a dialog shown with pushDialog: a navigation of this history to another path closes
+	// the dialog
+	const dialogHistory = useContext(PushedDialogHistoryContext);
 	const routeCtx = useContext(RouteContext);
 	const routeUrl = routeCtx ? routeCtx.url : null;
 	const routePath = routeCtx ? routeCtx.path : null;
@@ -239,6 +249,16 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 				transition.location.state === FORM_PAGE_MOVE_STATE
 			) {
 				return false;
+			}
+			// in a pushed dialog, whose provider follows the history the guard blocks: the dialog
+			// closes on a navigation to another path, also one inside the page around it, and stays
+			// on one that keeps the path (only the search or the hash change). Exactly the
+			// navigations that close it leave the form, whatever Routes are around it.
+			if (dialogHistory === FrameworkHistory) {
+				return leadsToAnotherPath(
+					dialogHistory.location.pathname,
+					transition.location.pathname,
+				);
 			}
 			// special handling: routing inside form page (e.g. routed tab panels, routed stepper)
 			if (
@@ -326,6 +346,7 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 		readOnlyBesidesSaving,
 		t,
 		formDialog,
+		dialogHistory,
 		routePath,
 		routeUrl,
 		routeRendersAt,

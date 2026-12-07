@@ -446,7 +446,9 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 	 *          It does not change what the leave guard of a dirty form asks: a navigation that
 	 *          keeps the nearest Route around the Form rendered at the same url passes without
 	 *          "Leave form page?" (e.g. to a path below it that no entry takes), as the Form
-	 *          stays mounted.
+	 *          stays mounted. In a dialog shown with `pushDialog` the dialog decides instead:
+	 *          the guard asks before exactly the navigations that close the dialog (see
+	 *          `useFormPageGuard`).
 	 */
 	disableRouting?: boolean;
 	/**

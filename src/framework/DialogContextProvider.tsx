@@ -7,12 +7,14 @@ import React, {
 	useRef,
 	useState,
 } from "react";
+import { History } from "history";
 import type { IFrameworkProps } from "./Framework";
 import {
 	PushedDialogClose,
 	PushedDialogCloseContext,
 } from "./PushedDialogCloseContext";
 import { HistoryRouterContext } from "../standalone/Routes/HistoryRouter";
+import { decodeSegment } from "../standalone/Routes/matchPath";
 import { FrameworkHistory } from "./History";
 import UnroutedScope from "../standalone/Routes/UnroutedScope";
 
@@ -71,6 +73,39 @@ export const useDialogContext = (): DialogContextType => {
 	return ctx;
 };
 
+/**
+ * Does a navigation lead to another path, so that it closes the pushed dialogs (see
+ * DialogContextProvider)? It does when the pathnames differ in a segment once each is
+ * percent-decoded, as Routes compare them: a browser history keeps its location encoded
+ * (/%C3%BCber/1), while a navigation's target is the path as the app wrote it (/über/1).
+ * Internal, not exported from the package root.
+ * @param from The pathname before the navigation
+ * @param to The pathname the navigation leads to
+ */
+export const leadsToAnotherPath = (from: string, to: string): boolean => {
+	if (from === to) return false;
+	const fromSegments = from.split("/");
+	const toSegments = to.split("/");
+	return (
+		fromSegments.length !== toSegments.length ||
+		fromSegments.some(
+			(segment, index) =>
+				decodeSegment(segment) !== decodeSegment(toSegments[index]),
+		)
+	);
+};
+
+/**
+ * The history whose navigations to another path (leadsToAnotherPath) close the pushed dialog a
+ * component is in: the one its DialogContextProvider follows; null outside of a dialog shown
+ * with pushDialog. DialogContextProvider sets it around the dialogs it shows. The leave guard of
+ * a Form in such a dialog reads it, so that it asks before exactly the navigations that close
+ * the dialog. Internal, not exported from the package root.
+ */
+export const PushedDialogHistoryContext = React.createContext<History | null>(
+	null,
+);
+
 interface PushedDialog {
 	id: number;
 	dialog: DialogType;
@@ -89,12 +124,16 @@ interface PushedDialog {
  * The dialogs belong to the page they were pushed on: a navigation to another path closes
  * them, a link or `navigate()` in a dialog as well as browser Back and Forward, so that the
  * new page is not covered by the dialogs of the old one. A push, a replace and a back/forward
- * navigation count when their pathname differs from the one before. The provider follows the
- * history of the HistoryRouter around it (in Framework that is FrameworkHistory), and
- * FrameworkHistory outside a HistoryRouter.
+ * navigation count when their pathname differs from the one before (in a segment, compared
+ * percent-decoded as Routes compare them). The provider follows the history of the
+ * HistoryRouter around it (in Framework that is FrameworkHistory), and FrameworkHistory outside
+ * a HistoryRouter.
  * - A navigation that changes only the search or the hash keeps the dialogs open (the page
  *   stays), and so does one that a blocker stops, e.g. "Leave form page?" answered with No.
- *   After Yes, the navigation closes the dialog the form is in.
+ * - A Form with unsaved changes in a pushed dialog asks "Leave form page?" before exactly the
+ *   navigations that close the dialog: one to another path, also one inside the page the
+ *   dialog was pushed on (e.g. a routed tab of a CRUD's record page). After Yes, the
+ *   navigation closes the dialog; one that keeps the dialog open does not ask about it.
  * - The dialogs that are open when the navigation happens close, also one pushed right
  *   before it. Push a dialog meant for the new page after navigating.
  * - A dialog closes as with popDialog: it unmounts, without calling its onClose. The promise
@@ -167,7 +206,7 @@ const DialogContextProvider = (props: IFrameworkProps) => {
 		const history = routerHistory ?? FrameworkHistory;
 		let pathname = history.location.pathname;
 		return history.listen(({ location }) => {
-			if (location.pathname === pathname) return;
+			if (!leadsToAnotherPath(pathname, location.pathname)) return;
 			pathname = location.pathname;
 			const closing = openIds.current;
 			if (closing.length === 0) return;
@@ -182,12 +221,15 @@ const DialogContextProvider = (props: IFrameworkProps) => {
 		() => [pushDialog, popDialog],
 		[pushDialog, popDialog],
 	);
+	// the history whose navigations to another path close the dialogs, as the effect above
+	// follows it
+	const dialogHistory = routerHistory ?? FrameworkHistory;
 
 	return (
 		<>
 			<DialogContext.Provider value={dialogActions}>
 				<>{props.children}</>
-				<>
+				<PushedDialogHistoryContext.Provider value={dialogHistory}>
 					{dialogs.map((entry) => (
 						<PushedDialogCloseContext.Provider
 							key={entry.id}
@@ -200,7 +242,7 @@ const DialogContextProvider = (props: IFrameworkProps) => {
 							</UnroutedScope>
 						</PushedDialogCloseContext.Provider>
 					))}
-				</>
+				</PushedDialogHistoryContext.Provider>
 			</DialogContext.Provider>
 		</>
 	);

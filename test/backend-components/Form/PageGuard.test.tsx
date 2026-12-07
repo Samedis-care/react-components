@@ -27,8 +27,11 @@ import BasicFormPage, {
 import { ModelUnknown } from "../../../src/backend-integration";
 import DefaultErrorComponent from "../../../src/backend-components/Form/DefaultErrorComponent";
 import FormDialog from "../../../src/backend-components/Form/FormDialog";
+import DefaultFormPage from "../../../src/backend-components/Form/DefaultFormPage";
+import { CrudFormProps } from "../../../src/backend-components/CRUD";
 import Routes from "../../../src/standalone/Routes/Routes";
 import Route from "../../../src/standalone/Routes/Route";
+import { crudEl, peopleModel, renderRouted } from "../CRUD/crudFixture";
 import {
 	backButton,
 	findLeavePrompt,
@@ -838,5 +841,195 @@ describe("Form page leave guard: Yes leaves", () => {
 		expect(history.location.pathname).toBe("/clean");
 		expect(leavePrompts()).toHaveLength(1);
 		expect(alert).not.toHaveBeenCalled();
+	});
+});
+
+describe("Form page leave guard: a form in a pushed dialog", () => {
+	const InnerPage = makePage();
+
+	/**
+	 * A button "Open inner record" that pushes a FullFormDialog ("Inner record") with a Form of
+	 * record "2" (Bob), whose goBack is popDialog
+	 * @remarks Call it once per test, not in a render
+	 */
+	const makeOpenInnerRecord = () => {
+		const innerModel = makePeopleModel();
+		const DialogForm = () => {
+			const [, popDialog] = useDialogContext();
+			return (
+				<FormDialog dialogTitle={"Inner record"}>
+					<Form
+						model={innerModel}
+						id={"2"}
+						errorComponent={DefaultErrorComponent}
+						customProps={{ goBack: popDialog }}
+						disableRouting
+					>
+						{InnerPage}
+					</Form>
+				</FormDialog>
+			);
+		};
+		const OpenInnerRecord = () => {
+			const [pushDialog] = useDialogContext();
+			return (
+				<button type={"button"} onClick={() => pushDialog(<DialogForm />)}>
+					Open inner record
+				</button>
+			);
+		};
+		return OpenInnerRecord;
+	};
+
+	/**
+	 * Opens the inner record's dialog, changes Bob to BobX and waits until its Save is enabled
+	 * @returns The dialog
+	 */
+	const editInnerRecord = async () => {
+		fireEvent.click(screen.getByRole("button", { name: "Open inner record" }));
+		const inner = await screen.findByDisplayValue("Bob", undefined, LOAD);
+		fireEvent.change(inner, { target: { value: "BobX" } });
+		const dialog = screen.getByRole("dialog", { name: "Inner record" });
+		await waitFor(() =>
+			expect(
+				within(dialog).getByRole("button", { name: "Save" }),
+			).toBeEnabled(),
+		);
+		return dialog;
+	};
+
+	/**
+	 * Mounts a record page (record "1", Alice) with the button "Open inner record", in a Form as
+	 * the element of a Route /rec/:id/*, next to a page at /list, under a memory history with
+	 * these entries, at the last one
+	 * @returns The history
+	 */
+	const mountRecordPage = (entries: string[]) => {
+		const history = createMemoryHistory({
+			initialEntries: entries,
+			initialIndex: entries.length - 1,
+		});
+		setFrameworkHistory(history);
+		const OpenInnerRecord = makeOpenInnerRecord();
+		const RecordPage = makePage({}, <OpenInnerRecord />);
+		render(
+			<Framework>
+				<Routes>
+					{[
+						<Route
+							key="rec"
+							path="/rec/:id/*"
+							element={
+								<Form
+									model={makePeopleModel()}
+									id={"1"}
+									errorComponent={DefaultErrorComponent}
+									customProps={{ goBack: () => {} }}
+								>
+									{RecordPage}
+								</Form>
+							}
+						/>,
+						<Route key="list" path="/list" element={<div>LIST PAGE</div>} />,
+					]}
+				</Routes>
+			</Framework>,
+		);
+		return history;
+	};
+
+	/**
+	 * Goes back in the history and lets the blockers and the dialogs they push render
+	 */
+	const goBack = async (history: ReturnType<typeof createMemoryHistory>) => {
+		act(() => history.back());
+		await act(async () => {});
+	};
+
+	const allDialogs = () => screen.queryAllByRole("dialog", { hidden: true });
+
+	it("[ISSUE-3497-ITEM-32] browser Back from a dirty record page with a dirty FullFormDialog to another page asks once; Yes goes back and closes the dialog", async () => {
+		const history = mountRecordPage(["/list", "/rec/1"]);
+		await makeDirty();
+		await editInnerRecord();
+
+		await goBack(history);
+		const prompt = await findLeavePrompt();
+		expect(leavePrompts()).toHaveLength(1);
+		expect(history.location.pathname).toBe("/rec/1");
+		fireEvent.click(within(prompt).getByRole("button", { name: "Yes" }));
+		await waitFor(() => expect(history.location.pathname).toBe("/list"));
+		await waitFor(() => expect(allDialogs()).toEqual([]));
+		expect(screen.getByText("LIST PAGE")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3497-ITEM-32] a navigation that changes only the search or the hash keeps a dirty FullFormDialog open without asking, and its edits stay guarded", async () => {
+		const history = mountRecordPage(["/rec/1?tab=1", "/rec/1?tab=2"]);
+		await makeDirty();
+		const dialog = await editInnerRecord();
+
+		// browser Back to the same page with another search
+		await goBack(history);
+		expect(leavePrompts()).toHaveLength(0);
+		expect(history.location.search).toBe("?tab=1");
+		await navigate("/rec/1?tab=1#notes");
+		expect(leavePrompts()).toHaveLength(0);
+		expect(history.location.hash).toBe("#notes");
+		expect(dialog).toBeInTheDocument();
+		expect(within(dialog).getByDisplayValue("BobX")).toBeInTheDocument();
+
+		// still guarded: closing the tab and a navigation to another page ask
+		expect(unloadIsBlocked(), "closing the tab is not guarded").toBe(true);
+		await navigate("/list");
+		const prompt = await findLeavePrompt();
+		expect(leavePrompts()).toHaveLength(1);
+		expect(history.location.pathname).toBe("/rec/1");
+		fireEvent.click(within(prompt).getByRole("button", { name: "Yes" }));
+		await waitFor(() => expect(history.location.pathname).toBe("/list"));
+		await waitFor(() => expect(allDialogs()).toEqual([]));
+	});
+
+	it("[ISSUE-3497-ITEM-32] a navigation to the page's own path written as text (/rec/über for /rec/%C3%BCber) keeps a dirty FullFormDialog open without asking", async () => {
+		const history = mountRecordPage(["/rec/%C3%BCber"]);
+		await screen.findByDisplayValue("Alice", undefined, LOAD);
+		const dialog = await editInnerRecord();
+
+		await navigate("/rec/über");
+		expect(leavePrompts()).toHaveLength(0);
+		expect(history.location.pathname).toBe("/rec/über");
+		expect(dialog).toBeInTheDocument();
+		expect(within(dialog).getByDisplayValue("BobX")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3497-ITEM-32] a dirty FullFormDialog opened from a CRUD's record page asks before a navigation inside that page, which closes it: No keeps it with its edits, Yes goes there and closes it", async () => {
+		const OpenInnerRecord = makeOpenInnerRecord();
+		const CrudPage = (props: PageProps<ModelUnknown, CrudFormProps>) => (
+			<DefaultFormPage {...props} autoBack={false}>
+				<FormField name="first_name" />
+				<OpenInnerRecord />
+			</DefaultFormPage>
+		);
+		const history = createMemoryHistory({ initialEntries: ["/rec/1"] });
+		renderRouted(history, crudEl(peopleModel(), {}, undefined, CrudPage));
+		await screen.findByDisplayValue("Alice", undefined, LOAD);
+		const dialog = await editInnerRecord();
+
+		await navigate("/rec/1/more");
+		fireEvent.click(
+			within(await findLeavePrompt()).getByRole("button", { name: "No" }),
+		);
+		await waitFor(() => expect(leavePrompts()).toHaveLength(0));
+		expect(history.location.pathname).toBe("/rec/1");
+		expect(dialog).toBeInTheDocument();
+		expect(within(dialog).getByDisplayValue("BobX")).toBeInTheDocument();
+
+		await navigate("/rec/1/more");
+		fireEvent.click(
+			within(await findLeavePrompt()).getByRole("button", { name: "Yes" }),
+		);
+		await waitFor(() => expect(history.location.pathname).toBe("/rec/1/more"));
+		await waitFor(() => expect(allDialogs()).toEqual([]));
+		// the record page stays
+		expect(screen.getByDisplayValue("Alice")).toBeInTheDocument();
 	});
 });
