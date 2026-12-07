@@ -119,8 +119,10 @@ export interface ToastProps {
 	 * Called when the toast times out or the user closes it: with its close
 	 * button, or with Escape, wherever focus is, unless something else used
 	 * that Escape (an open dialog, menu or autocomplete closes instead, as
-	 * does anything that prevents the key's default). A click elsewhere does
-	 * not call it
+	 * does anything that prevents the key's default). Called without
+	 * arguments. A click elsewhere does not call it, and nothing calls it while
+	 * the toast is closing (open false): its close button and Escape then do
+	 * nothing
 	 */
 	onClose: () => void;
 	/**
@@ -306,6 +308,15 @@ const ToastRaw = (inProps: ToastProps) => {
 				? autoHideDurations[severity]
 				: DEFAULT_AUTO_HIDE_DURATIONS[severity];
 
+	// a closing toast has been closed already: its close button, Escape and
+	// timer do nothing until it opens again. Through the ToastContext, a second
+	// close would drop the toast waiting to replace this one. The Snackbar
+	// starts its timer again when focus or the pointer leaves it, also after it
+	// has closed (focus in the toast leaves it as it closes, see returnFocus)
+	const close = useCallback(() => {
+		if (open) onClose();
+	}, [onClose, open]);
+
 	const handleSnackbarClose = useCallback(
 		(_evt: unknown, reason: SnackbarCloseReason) => {
 			// a click elsewhere belongs to the page. Escape anywhere closes the
@@ -313,24 +324,21 @@ const ToastRaw = (inProps: ToastProps) => {
 			// Escape whose default was prevented, and a dialog or menu stops
 			// the Escape that closes it before it gets there
 			if (reason === "clickaway") return;
-			// the Snackbar starts its timer again when focus or the pointer
-			// leaves it, also after it has closed (focus in the toast leaves it
-			// as it closes, see returnFocus): a closed toast does not time out
-			if (reason === "timeout" && !open) return;
-			onClose();
+			close();
 		},
-		[onClose, open],
+		[close],
 	);
 
 	const handleKeyDown = useCallback(
 		(evt: React.KeyboardEvent) => {
-			if (evt.key !== "Escape") return;
+			// a closing toast leaves Escape to the page (see close)
+			if (evt.key !== "Escape" || !open) return;
 			// handled: the Snackbar's document listener skips it, so onClose is
 			// called once
 			evt.preventDefault();
 			onClose();
 		},
-		[onClose],
+		[onClose, open],
 	);
 
 	const alertRef = useRef<HTMLDivElement | null>(null);
@@ -418,7 +426,7 @@ const ToastRaw = (inProps: ToastProps) => {
 					variant={variant}
 					role={role}
 					closeText={t("standalone.toast.close")}
-					onClose={onClose}
+					onClose={close}
 					onFocus={handleFocus}
 					onKeyDown={handleKeyDown}
 					className={classes?.alert}

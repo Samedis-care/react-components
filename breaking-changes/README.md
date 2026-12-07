@@ -23,6 +23,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [A file upload's restore holds to maxFiles and maxTotalFileSize, and undoes the pick that replaced the file](2026-12-09-file-upload-restore-holds-to-limits.md) | behavior |
 | 2026-12-07 | [The date-time pickers take times on the clock the date-time renderers show them on](2026-12-07-date-time-pickers-take-times-on-the-clock-shown.md) | behavior |
 | 2026-12-07 | [A disableRouting CRUD asks "Leave form page?" before a view switch drops unsaved changes](2026-12-07-crud-disable-routing-switch-asks-on-dirty.md) | behavior |
+| 2026-12-07 | [A closing toast's close button and Escape do nothing, so a toast replacing it still shows](2026-12-07-toast-closing-ignores-close-button-and-escape.md) | behavior |
 | 2026-11-30 | [ScrollableSchedule reads a week's days Sunday-first, as WeeklySchedule](2026-11-30-scrollable-schedule-days-sunday-first.md) | behavior |
 | 2026-11-30 | [A schedule's select filter label is drawn like a text field's label](2026-11-30-schedule-select-filter-label-like-field-label.md) | behavior, theme |
 | 2026-11-30 | [A CRUD select throws when its connector changes: another collection takes a `key`](2026-11-30-crud-select-throws-on-connector-change.md) | behavior |
