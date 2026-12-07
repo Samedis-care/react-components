@@ -38,9 +38,18 @@ export interface CCI18nProviderProps {
  * 31/12/2026), and some of its own differ (es-US). Such a region gets a moment
  * locale of its own name (`en-za`), based on the language's, with the
  * renderers' order of day, month and year and the text between them; where
- * moment has the region, its `L` is changed. Moment's other formats (`LT`,
- * `LL`, …) stay moment's. The `Framework`'s date pickers follow the moment
- * locale once it is applied, also those already shown.
+ * moment has the region, its `L` is changed.
+ *
+ * In the same way, moment's time formats (`LT`, `LTS`) are the ones the
+ * date-time renderers display times in (Intl's, as `toLocaleString` writes
+ * them): their 12- or 24-hour clock and the text between the parts. The
+ * date-time pickers take a time on the clock of `LT` (MUI's default `ampm`),
+ * so on the clock the time is shown on: 24 hours in en-ZA, where moment
+ * falls back to en's 12, and 12 hours in es-MX, where moment's own locale has
+ * 24. Their field writes the time as MUI's does, with a colon. Moment's other
+ * formats (`LL`, `LLL`, …) and its AM/PM text ("PM" where Intl writes "p.m.")
+ * stay moment's. The `Framework`'s date pickers follow the moment locale once
+ * it is applied, also those already shown.
  */
 const CCI18nProvider = (props: CCI18nProviderProps) => {
 	const { disableHtmlLanguageAttributeSetter } = props;

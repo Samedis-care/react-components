@@ -71,12 +71,16 @@ const MomentLocale = () => {
 	useTranslation();
 	return <span data-testid={"moment-locale"}>{moment.locale()}</span>;
 };
-/** moment, <html lang> and a translated component settle on the language */
-const settlesOn = (code: string) =>
+/**
+ * moment, <html lang> and a translated component settle on the language;
+ * moment on a locale of the region's name where the region writes dates or
+ * times otherwise than moment's locale of the language
+ */
+const settlesOn = (code: string, momentLocale = code) =>
 	waitFor(() => {
-		expect(moment.locale()).toBe(code);
+		expect(moment.locale()).toBe(momentLocale);
 		expect(document.documentElement.lang).toBe(code);
-		expect(screen.getByTestId("moment-locale").textContent).toBe(code);
+		expect(screen.getByTestId("moment-locale").textContent).toBe(momentLocale);
 	});
 /** moment and a translated component settle on the language */
 const appliesMomentLocale = (code: string) =>
@@ -160,7 +164,8 @@ describe("CCI18nProvider", () => {
 		// imports of one chunk, so only the end state is checked.
 		await finish(chunks.nl);
 		await finish(chunks.ru);
-		await settlesOn("ru");
+		// ru-RU writes an hour with a leading zero, moment's ru without
+		await settlesOn("ru", "ru-ru");
 	});
 
 	it("[ISSUE-3499-ITEM-20] with disableHtmlLanguageAttributeSetter, a language change leaves <html lang> unchanged", async () => {
