@@ -10,6 +10,12 @@ import TypeNumber from "../../TypeNumber";
 import { DecimalInputFieldProps } from "../../../../../standalone/UIKit/InputControls/DecimalInputField";
 import addSlotAttributes from "../../../../../utils/internal/addSlotAttributes";
 
+/**
+ * The params of ModelDataTypeDecimalRendererCC: props of the
+ * DecimalInputField it renders while the field is editable, except those the
+ * form sets. Its `format` also formats the number in the read-only view and
+ * in grid cells.
+ */
 export type ModelDataTypeDecimalRendererCCParams = Omit<
 	TextFieldProps,
 	| "name"
@@ -28,7 +34,11 @@ export type ModelDataTypeDecimalRendererCCParams = Omit<
 	Omit<DecimalInputFieldProps, "warning" | "value" | "onChange">;
 
 /**
- * Renders a text field
+ * Renders a decimal number: a DecimalInputField while the field is editable,
+ * otherwise the number as text ("<label>: <number>", in a grid cell the number
+ * alone). Both show the number in the components-care language with the
+ * params' `format`, so the read-only view shows the text the field shows,
+ * e.g. 0.75 as "75%" with `{ style: "percent" }`.
  */
 class RendererDecimal extends TypeNumber {
 	props?: ModelDataTypeDecimalRendererCCParams;
@@ -110,7 +120,7 @@ class RendererDecimal extends TypeNumber {
 		return (
 			<Typography>
 				{!visibility.grid && `${label}: `}
-				<NumberFormatter value={value} />
+				<NumberFormatter value={value} options={this.props?.format} />
 			</Typography>
 		);
 	}
