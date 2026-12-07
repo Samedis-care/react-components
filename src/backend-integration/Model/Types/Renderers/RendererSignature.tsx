@@ -7,7 +7,9 @@ import {
 	FormControlCC,
 	labelWithDirtyText,
 } from "../../../../standalone/UIKit/MuiFieldState";
-import SignaturePad from "../../../../non-standalone/SignaturePad/SignaturePad";
+import SignaturePad, {
+	SignaturePadProps,
+} from "../../../../non-standalone/SignaturePad/SignaturePad";
 
 /**
  * The name of the person who signs, for the signature fields
@@ -18,6 +20,34 @@ import SignaturePad from "../../../../non-standalone/SignaturePad/SignaturePad";
  * without a provider) or a blank name means unknown.
  */
 export const SignatureNameContext = React.createContext<string | null>(null);
+
+/**
+ * The value of SignatureOpenContext: SignaturePad's `open`, `onOpen` and
+ * `onClose` (see SignaturePadProps), which the signature fields inside the
+ * provider pass on to their SignaturePad. Each is optional.
+ */
+export type SignatureOpenContextType = Pick<
+	SignaturePadProps,
+	"open" | "onOpen" | "onClose"
+>;
+
+/**
+ * Opens the sign dialog of the signature fields
+ * (ModelDataTypeSignatureRenderer) rendered inside its provider from code, as
+ * SignaturePad's `open` does: wrap the field's FormField in
+ * `SignatureOpenContext.Provider`, as for SignatureNameContext. While `open`
+ * is true the field's own dialog shows, with the field's value, name and
+ * signer name; Save stores into the field and reports its blur, as after a
+ * click on the tile. The dialog shows only while the field is editable and
+ * not read-only. `onClose` reports each close, also the one when the form
+ * turns read-only (set `open` back to false there); `onOpen` reports a click,
+ * Enter or Space on the tile (with `open` set, set it to true there, or the
+ * tile opens nothing). Every signature field inside the provider takes the
+ * value, so wrap a single field. Default (without a provider): an empty
+ * object, so the field keeps the open state itself.
+ */
+export const SignatureOpenContext =
+	React.createContext<SignatureOpenContextType>({});
 
 // fills a parent of definite height. MUI's FormControl is a flex column: the
 // tile, 100% tall, shrinks to what the label and the message leave of it, down
@@ -54,7 +84,8 @@ const SignatureImage = styled("img")({
 /**
  * Renders a signature field (for electronic signing): a label, a SignaturePad
  * tile and the field's message. Wrap FormField with
- * SignatureNameContext.Provider for name context.
+ * SignatureNameContext.Provider for name context, and with
+ * SignatureOpenContext.Provider to open its sign dialog from code.
  *
  * The editable field fills a parent of definite height, e.g. a cell of a
  * fixed height: the tile takes what the label and the message leave, at least
@@ -119,18 +150,25 @@ class RendererSignature extends TypeSignature {
 					<FormLabel id={labelId}>{labelWithDirtyText(label, dirty)}</FormLabel>
 					<SignatureNameContext.Consumer>
 						{(signerName) => (
-							<SignaturePad
-								id={id}
-								name={field}
-								signature={value}
-								setSignature={(newValue) => handleChange(field, newValue)}
-								disabled={visibility.readOnly}
-								signerName={signerName}
-								aria-labelledby={labelId}
-								aria-describedby={describedBy}
-								aria-invalid={!!errorMsg}
-								required={visibility.required}
-							/>
+							<SignatureOpenContext.Consumer>
+								{({ open, onOpen, onClose }) => (
+									<SignaturePad
+										id={id}
+										name={field}
+										signature={value}
+										setSignature={(newValue) => handleChange(field, newValue)}
+										disabled={visibility.readOnly}
+										signerName={signerName}
+										open={open}
+										onOpen={onOpen}
+										onClose={onClose}
+										aria-labelledby={labelId}
+										aria-describedby={describedBy}
+										aria-invalid={!!errorMsg}
+										required={visibility.required}
+									/>
+								)}
+							</SignatureOpenContext.Consumer>
 						)}
 					</SignatureNameContext.Consumer>
 					<FormHelperText id={messageId}>

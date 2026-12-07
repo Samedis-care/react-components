@@ -61,7 +61,9 @@ export interface SignaturePadProps extends Omit<SignPadProps, "openSignPad"> {
 	 * only while the field is not `disabled`. Use it with `onClose`, which
 	 * tells when to set it back to false, and `onOpen`, which tells when the
 	 * user asks to open it. Default: undefined, the field keeps the open state
-	 * itself: opened by the tile, closed by the dialog.
+	 * itself: opened by the tile, closed by the dialog. A form's signature
+	 * field (FormField) takes `open`, `onOpen` and `onClose` from a
+	 * SignatureOpenContext provider around it.
 	 */
 	open?: boolean;
 	/**
