@@ -1157,6 +1157,206 @@ describe("Cell: the filler column", () => {
 	});
 });
 
+describe("Cell: what a hover or a state change re-renders", () => {
+	it("[ISSUE-3493-ITEM-12] hovering a row re-renders only the cells of that row", async () => {
+		const rows = Array.from({ length: 8 }, (_, i) => ({
+			id: String(i + 1),
+			name: `Row ${i + 1}`,
+			role: "r",
+			note: "n",
+		}));
+		// called once by every rendered cell of a loaded row
+		const hook = vi.fn((selected: boolean) => selected);
+		const { container } = render(
+			<Grid
+				isSelected={hook}
+				loadData={() => ({ rowsTotal: rows.length, rows })}
+			/>,
+		);
+		await screen.findByText("Row 8");
+		await idle();
+		hook.mockClear();
+		fireEvent.mouseEnter(cellOf(container, "Row 4"));
+		// a row is 5 cells (checkbox, 3 columns, filler) and its checkbox
+		expect(hook.mock.calls.length).toBeLessThanOrEqual(6);
+	});
+
+	const EIGHT_ROWS = Array.from({ length: 8 }, (_, i) => ({
+		id: String(i + 1),
+		name: `Row ${i + 1}`,
+		role: `r${i + 1}`,
+		note: `n${i + 1}`,
+	}));
+	/**
+	 * The mouse moves from one element to another, as a browser reports it: a
+	 * mouseout on the element it leaves and a mouseover on the one it enters,
+	 * each with the other as relatedTarget (null: outside the window)
+	 */
+	const moveMouse = (from: Element | null, to: Element | null) => {
+		if (from) fireEvent.mouseOut(from, { relatedTarget: to });
+		if (to) fireEvent.mouseOver(to, { relatedTarget: from });
+	};
+	/** the names of the rows whose cells are all marked as hovered or selected */
+	const markedRows = (c: HTMLElement) =>
+		EIGHT_ROWS.map((row) => row.name).filter((name) => {
+			const cells = rowCells(c, name);
+			const marked = cells.filter((cell) =>
+				cell.classList.contains("CcDataGrid-dataCellSelected"),
+			);
+			// a row is marked as a whole or not at all
+			expect(marked.length, name).toBe(marked.length && cells.length);
+			return marked.length > 0;
+		});
+
+	it("[ISSUE-3493-ITEM-12] the mouse marks the row it is over: a move along the row re-renders no cell, a move to the next row only the two rows' cells", async () => {
+		const hook = vi.fn<NonNullable<DataGridProps["isSelected"]>>(
+			(selected) => selected,
+		);
+		const { container } = render(
+			<Grid
+				isSelected={hook}
+				loadData={() => ({ rowsTotal: EIGHT_ROWS.length, rows: EIGHT_ROWS })}
+			/>,
+		);
+		await screen.findByText("Row 8");
+		await idle();
+		expect(markedRows(container)).toEqual([]);
+
+		// the checkbox cell, in the pane of the pinned columns
+		const checkboxCell = rowCells(container, "Row 4")[0];
+		expect(checkboxCell).toContainElement(rowCheckbox(container, "Row 4")!);
+		moveMouse(null, checkboxCell);
+		expect(markedRows(container)).toEqual(["Row 4"]);
+
+		hook.mockClear();
+		moveMouse(checkboxCell, cellOf(container, "Row 4"));
+		moveMouse(cellOf(container, "Row 4"), cellOf(container, "r4"));
+		moveMouse(cellOf(container, "r4"), cellOf(container, "n4"));
+		expect(markedRows(container)).toEqual(["Row 4"]);
+		expect(hook, "calls along the row").not.toHaveBeenCalled();
+
+		hook.mockClear();
+		moveMouse(cellOf(container, "n4"), cellOf(container, "n5"));
+		expect(markedRows(container)).toEqual(["Row 5"]);
+		const ids = hook.mock.calls.map((call) => call[1].id);
+		expect(new Set(ids), "the rows that re-rendered").toEqual(
+			new Set(["4", "5"]),
+		);
+		// the 5 cells of the row left and the 5 of the row entered
+		expect(ids.length).toBeLessThanOrEqual(10);
+	});
+
+	it("[ISSUE-3493-ITEM-12] the mark goes when the mouse leaves the grid or moves onto the header", async () => {
+		const hook = vi.fn((selected: boolean) => selected);
+		const { container } = render(
+			<Grid
+				isSelected={hook}
+				loadData={() => ({ rowsTotal: EIGHT_ROWS.length, rows: EIGHT_ROWS })}
+			/>,
+		);
+		await screen.findByText("Row 8");
+		await idle();
+
+		moveMouse(null, cellOf(container, "r2"));
+		expect(markedRows(container)).toEqual(["Row 2"]);
+		hook.mockClear();
+		moveMouse(cellOf(container, "r2"), document.body);
+		expect(markedRows(container)).toEqual([]);
+		expect(hook.mock.calls.length, "only row 2's cells").toBeLessThanOrEqual(5);
+
+		moveMouse(document.body, cellOf(container, "r3"));
+		expect(markedRows(container)).toEqual(["Row 3"]);
+		const header = headerWrapper(container, "role").closest(
+			".CcDataGrid-headerCell",
+		)!;
+		moveMouse(cellOf(container, "r3"), header);
+		expect(markedRows(container)).toEqual([]);
+
+		// onto a part of the grid that is no cell
+		const search = screen.getByRole("textbox");
+		moveMouse(header, cellOf(container, "r6"));
+		expect(markedRows(container)).toEqual(["Row 6"]);
+		moveMouse(cellOf(container, "r6"), search);
+		expect(markedRows(container)).toEqual([]);
+
+		// out of the window
+		moveMouse(search, cellOf(container, "r7"));
+		moveMouse(cellOf(container, "r7"), null);
+		expect(markedRows(container)).toEqual([]);
+	});
+
+	it("[ISSUE-3493-ITEM-12] the mouse moving from one grid's cell to another grid's cell marks the row of the second grid only", async () => {
+		const { container } = render(
+			<>
+				<div data-testid={"first"}>
+					<Grid
+						loadData={() => ({
+							rowsTotal: EIGHT_ROWS.length,
+							rows: EIGHT_ROWS,
+						})}
+					/>
+				</div>
+				<div data-testid={"second"}>
+					<Grid
+						loadData={() => ({
+							rowsTotal: EIGHT_ROWS.length,
+							rows: EIGHT_ROWS,
+						})}
+					/>
+				</div>
+			</>,
+		);
+		await waitFor(() => expect(screen.getAllByText("Row 8")).toHaveLength(2));
+		const first = within(container).getByTestId("first");
+		const second = within(container).getByTestId("second");
+		moveMouse(null, cellOf(first, "r2"));
+		expect(markedRows(first)).toEqual(["Row 2"]);
+		moveMouse(cellOf(first, "r2"), cellOf(second, "r4"));
+		expect(markedRows(first)).toEqual([]);
+		expect(markedRows(second)).toEqual(["Row 4"]);
+	});
+
+	it("[ISSUE-3493-ITEM-12] a search keystroke re-renders no cell until the rows reload", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const hook = vi.fn((selected: boolean) => selected);
+		render(
+			<Grid
+				isSelected={hook}
+				loadData={() => ({ rowsTotal: EIGHT_ROWS.length, rows: EIGHT_ROWS })}
+			/>,
+		);
+		await screen.findByText("Row 8");
+		await idle();
+		hook.mockClear();
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "R" } });
+		expect(probe!.state.search).toBe("R");
+		expect(hook, "calls before the reload").not.toHaveBeenCalled();
+		passDebounce();
+		await idle();
+		expect(hook, "the reloaded rows render").toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3493-ITEM-12] a click on a cell selects its row and marks it, and the mark stays when the mouse leaves", async () => {
+		const { container } = render(
+			<Grid
+				loadData={() => ({ rowsTotal: EIGHT_ROWS.length, rows: EIGHT_ROWS })}
+			/>,
+		);
+		await screen.findByText("Row 8");
+		await idle();
+		moveMouse(null, cellOf(container, "r3"));
+		fireEvent.click(cellOf(container, "r3"));
+		expect(rowCheckbox(container, "Row 3")).toBeChecked();
+		moveMouse(cellOf(container, "r3"), cellOf(container, "r5"));
+		expect(markedRows(container)).toEqual(["Row 3", "Row 5"]);
+		moveMouse(cellOf(container, "r5"), document.body);
+		expect(markedRows(container)).toEqual(["Row 3"]);
+		fireEvent.click(rowCheckbox(container, "Row 3")!);
+		expect(rowCheckbox(container, "Row 3")).not.toBeChecked();
+		expect(markedRows(container)).toEqual([]);
+	});
+});
+
 describe("Cell: content that updates its row (DataGridUpdateRowContext)", () => {
 	/** A control in a cell that renames its row, as a saved inline edit does */
 	const Rename = (props: { id: string }) => {

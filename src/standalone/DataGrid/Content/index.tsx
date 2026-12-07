@@ -15,7 +15,8 @@ import {
 	useDataGridState,
 } from "../DataGrid";
 import { AutoSizer, Size } from "react-virtualized-auto-sizer";
-import Cell, { CellContext } from "./Cell";
+import Cell, { CellContext, CellContextType } from "./Cell";
+import { RowHoverStore } from "./RowHover";
 import { applyColumnWidthLimits } from "./ColumnHeader";
 import Loader from "../../Loader";
 import useCCTranslations from "../../../utils/useCCTranslations";
@@ -68,7 +69,9 @@ const Content = (props: IDataGridContentProps) => {
 	const [state, setState] = useDataGridState();
 	const [columnWidth, setColumnWidth] = useDataGridColumnsWidthState();
 	const [width, setWidth] = useState(0);
-	const hoverState = useState<number | null>(null);
+	// the hovered row is not Content's state: a hover change re-renders only the
+	// cells of the rows it changes (see RowHoverStore), not Content
+	const [hoverStore] = useState(() => new RowHoverStore());
 	const { pages } = state;
 
 	const onSectionRendered = useCallback(
@@ -283,9 +286,24 @@ const Content = (props: IDataGridContentProps) => {
 		[columnWidth, columns, disableSelection, remainingWidth],
 	);
 
+	// only what the cells show: other changes of the grid state re-render no cell
 	const cellContextValue = useMemo(
-		() => ({ columns, hoverState }),
-		[columns, hoverState],
+		(): CellContextType => ({
+			columns,
+			rows: state.rows,
+			selectAll: state.selectAll,
+			selectedRows: state.selectedRows,
+			setState,
+			hoverStore,
+		}),
+		[
+			columns,
+			state.rows,
+			state.selectAll,
+			state.selectedRows,
+			setState,
+			hoverStore,
+		],
 	);
 
 	return (

@@ -4,7 +4,6 @@ import {
 	DataGridRowData,
 	IDataGridColumnDef,
 	useDataGridProps,
-	useDataGridState,
 } from "../DataGrid";
 import SelectRowView from "./SelectRowView";
 import { getRowLabelDefault } from "./RowLabel";
@@ -18,6 +17,11 @@ export interface IDataGridContentSelectRowProps {
 	 * The visible columns, in the order they are shown
 	 */
 	columns: IDataGridColumnDef[];
+	/**
+	 * Is the row selected? As isSelected computes it for the grid state, which
+	 * the row's cell has done already
+	 */
+	selected: boolean;
 }
 
 const xor = (v1: boolean, v2: boolean): boolean => {
@@ -37,14 +41,9 @@ export const isSelected = (
 };
 
 const SelectRow = (props: IDataGridContentSelectRowProps) => {
-	const { record, columns } = props;
-	const [state] = useDataGridState();
-	const {
-		isSelected: isSelectedHook,
-		canSelectRow,
-		customSelectionControl,
-		getRowLabel,
-	} = useDataGridProps();
+	const { record, columns, selected } = props;
+	const { canSelectRow, customSelectionControl, getRowLabel } =
+		useDataGridProps();
 	const SelectRowControl = customSelectionControl || SelectRowView;
 	const rowLabel = useMemo(
 		() =>
@@ -54,12 +53,7 @@ const SelectRow = (props: IDataGridContentSelectRowProps) => {
 
 	return (
 		<SelectRowControl
-			checked={isSelected(
-				state.selectAll,
-				state.selectedRows,
-				record,
-				isSelectedHook,
-			)}
+			checked={selected}
 			disabled={canSelectRow ? !canSelectRow(record) : false}
 			id={record.id}
 			rowLabel={rowLabel}

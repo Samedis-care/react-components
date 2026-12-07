@@ -2,8 +2,9 @@ import {
 	DataGridCell,
 	DataGridRowData,
 	IDataGridColumnDef,
+	IDataGridState,
 	useDataGridProps,
-	useDataGridState,
+	useDataGridRootRef,
 } from "../DataGrid";
 import React, {
 	Dispatch,
@@ -18,16 +19,39 @@ import SelectAllHeader from "./SelectAllHeader";
 import { Skeleton } from "@mui/material";
 import combineClassNames from "../../../utils/combineClassNames";
 import { RowLabelContext, getRowLabelDefault } from "./RowLabel";
+import { RowHoverStore, isInCellOfGrid, useRowHovered } from "./RowHover";
 
+/**
+ * What Content hands its cells: the parts of the grid state a cell shows, so
+ * that the cells re-render when these change, not on every change of the grid
+ * state (a search keystroke, a scroll to another page)
+ */
 export interface CellContextType {
 	/**
 	 * The grid columns
 	 */
 	columns: IDataGridColumnDef[];
 	/**
-	 * The hover state and set state action
+	 * The loaded rows (IDataGridState.rows)
 	 */
-	hoverState: [number | null, Dispatch<SetStateAction<number | null>>];
+	rows: IDataGridState["rows"];
+	/**
+	 * IDataGridState.selectAll
+	 */
+	selectAll: boolean;
+	/**
+	 * IDataGridState.selectedRows
+	 */
+	selectedRows: string[];
+	/**
+	 * Sets the grid state (a click toggles its row's selection)
+	 */
+	setState: Dispatch<SetStateAction<IDataGridState>>;
+	/**
+	 * The row the mouse is over. Each cell subscribes to its own row's hover,
+	 * so a hover change re-renders only the cells of the rows it changes.
+	 */
+	hoverStore: RowHoverStore;
 }
 export const CellContext = React.createContext<CellContextType | undefined>(
 	undefined,
@@ -40,7 +64,8 @@ export const useCellContext = () => {
 
 const Cell = (props: CellComponentProps): React.ReactElement => {
 	const { columnIndex, rowIndex } = props;
-	const { columns, hoverState } = useCellContext();
+	const { columns, rows, selectAll, selectedRows, setState, hoverStore } =
+		useCellContext();
 	const {
 		onEdit,
 		prohibitMultiSelect,
@@ -52,10 +77,11 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 		classes,
 		getRowLabel,
 	} = useDataGridProps();
-	const [state, setState] = useDataGridState();
-	const [hover, setHover] = hoverState;
-	const record: DataGridRowData | undefined = state.rows[props.rowIndex - 1];
+	const gridRoot = useDataGridRootRef();
+	const hovered = useRowHovered(hoverStore, rowIndex);
+	const record: DataGridRowData | undefined = rows[props.rowIndex - 1];
 	const id = record?.id || "undefined";
+	const selected = isSelected(selectAll, selectedRows, record, isSelectedHook);
 
 	const toggleSelection = useCallback(() => {
 		if (id === "undefined") return;
@@ -105,7 +131,7 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 		content = <ColumnHeader column={column} />;
 	} else if (columnIndex === 0 && !disableSelection) {
 		content = record ? (
-			<SelectRow record={record} columns={columns} />
+			<SelectRow record={record} columns={columns} selected={selected} />
 		) : (
 			<Skeleton variant="rectangular" />
 		);
@@ -139,13 +165,19 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 	}
 
 	const startHover = useCallback(() => {
-		if (rowIndex === 0) return;
-		setHover(rowIndex);
-	}, [setHover, rowIndex]);
+		// the header row is never drawn as hovered
+		hoverStore.set(rowIndex === 0 ? null : rowIndex);
+	}, [hoverStore, rowIndex]);
 
-	const endHover = useCallback(() => {
-		setHover(null);
-	}, [setHover]);
+	const endHover = useCallback(
+		(evt: React.MouseEvent) => {
+			// the mouse moves on to another cell, whose mouseenter follows and sets
+			// its row: a move along a row changes nothing
+			if (isInCellOfGrid(gridRoot.current, evt.relatedTarget)) return;
+			hoverStore.set(null);
+		},
+		[gridRoot, hoverStore],
+	);
 
 	return (
 		<DataGridCell
@@ -170,14 +202,7 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 						: "CcDataGrid-rowOdd"),
 				props.rowIndex !== 0 && column && `column-${column.field}`,
 				isFiller && "CcDataGrid-fillerCell",
-				(hover == rowIndex ||
-					isSelected(
-						state.selectAll,
-						state.selectedRows,
-						record,
-						isSelectedHook,
-					)) &&
-					"CcDataGrid-dataCellSelected",
+				(hovered || selected) && "CcDataGrid-dataCellSelected",
 			])}
 		>
 			{content}
