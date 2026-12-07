@@ -97,6 +97,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [A Matrix entry's label keeps clear of its corners and of the "+N" marker](2026-12-07-matrix-labels-keep-clear-of-corners.md) | behavior |
 | 2026-12-07 | [A Form in a pushed dialog asks "Leave form page?" before exactly the navigations that close the dialog](2026-12-07-dialog-form-asks-before-navigations-that-close-the-dialog.md) | behavior |
 | 2026-12-07 | [ErrorDialog: the message is in a `<div>`, not a `<span>`](2026-12-07-error-dialog-message-in-div.md) | behavior |
+| 2026-12-07 | [A button in a date field's adornment keeps the focus when it is activated](2026-12-07-date-field-adornment-click-keeps-focus.md) | behavior |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |

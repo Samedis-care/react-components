@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import React, { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
 import { createTheme, ThemeProvider } from "@mui/material";
 import { LocalizationProvider, PickersTextField } from "@mui/x-date-pickers";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
@@ -112,6 +118,40 @@ describe("PickersTextFieldWithHelp", () => {
 			);
 			expect(openInfo).toHaveBeenCalledTimes(1);
 			expect(slotOpenInfo).not.toHaveBeenCalled();
+		});
+
+		it("[ISSUE-3483-ITEM-14] keeps focus on DateInput's info button when it is clicked", async () => {
+			const openInfo = vi.fn();
+			wrap(
+				<DateInput
+					label="Day"
+					value={DAY}
+					onChange={noop}
+					openInfo={openInfo}
+				/>,
+			);
+			const info = await screen.findByRole("button", {
+				name: "More information",
+			});
+			act(() => info.focus());
+			fireEvent.mouseDown(info);
+			fireEvent.click(info);
+			expect(openInfo).toHaveBeenCalledTimes(1);
+			expect(document.activeElement).toBe(info);
+		});
+
+		it("[ISSUE-3483-ITEM-14] still moves focus into the date on a click on the field's own padding", async () => {
+			wrap(
+				<>
+					<button type="button">outside</button>
+					<DateInput label="Day" value={DAY} onChange={noop} openInfo={noop} />
+				</>,
+			);
+			await screen.findByRole("button", { name: "More information" });
+			act(() => screen.getByRole("button", { name: "outside" }).focus());
+			// a click without a mousedown before it, as assistive technology sends
+			fireEvent.click(screen.getByRole("group", { name: "Day" }));
+			expect(document.activeElement).toBe(screen.getAllByRole("spinbutton")[0]);
 		});
 	});
 	describe("touch Clear in DateInput", () => {

@@ -8,7 +8,7 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { ThemeProvider, createTheme } from "@mui/material";
+import { IconButton, ThemeProvider, createTheme } from "@mui/material";
 import { LocalizationProvider, PickersTextField } from "@mui/x-date-pickers";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import DateInput, {
@@ -770,5 +770,35 @@ describe("DateInput bugs", () => {
 		});
 		expect(reported(report)).toEqual([null]);
 		expect(onAccept).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3485-ITEM-17] keeps focus on a consumer's adornment button when it is clicked", async () => {
+		const onClick = vi.fn();
+		wrap(
+			<DateInput
+				label="Day"
+				value={DAY}
+				onChange={noop}
+				slotProps={{
+					textField: {
+						slotProps: {
+							input: {
+								startAdornment: (
+									<IconButton aria-label="Calculate" onClick={onClick}>
+										C
+									</IconButton>
+								),
+							},
+						},
+					},
+				}}
+			/>,
+		);
+		const button = await screen.findByRole("button", { name: "Calculate" });
+		act(() => button.focus());
+		fireEvent.mouseDown(button);
+		fireEvent.click(button);
+		expect(onClick).toHaveBeenCalledTimes(1);
+		expect(document.activeElement).toBe(button);
 	});
 });

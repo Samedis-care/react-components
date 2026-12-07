@@ -13,10 +13,12 @@ import {
 } from "@mui/material";
 import { CacheProvider } from "@emotion/react";
 import createCache from "@emotion/cache";
+import moment from "moment";
 import TextFieldWithHelp from "./TextFieldWithHelp";
 import GroupBox from "../GroupBox";
 import readableTextColor from "../../utils/internal/readableTextColor";
 import DateInput from "./InputControls/DateInput";
+import DateTimeInput from "./InputControls/DateTimeInput";
 import MuiPickerUtils from "../../framework/MuiPickerUtils";
 
 /**
@@ -647,6 +649,39 @@ export const Issue3482Item13RequiredSaidInText: Story = {
 		await expect(placeholderLook(field)).toEqual(
 			placeholderLook(canvas.getByRole("textbox", { name: "MUI" })),
 		);
+	},
+};
+
+export const Issue3483Item14InfoButtonKeepsFocusInDateField: Story = {
+	args: { openInfo: fn() },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3483-ITEM-14: activating the info button of a date field moves keyboard focus into the date's first section, so a dialog opened by openInfo returns focus there instead of to the button (WCAG 2.4.3).",
+			},
+		},
+	},
+	render: (args) => (
+		<MuiPickerUtils>
+			<Box sx={{ width: 360 }}>
+				<DateTimeInput
+					label="When"
+					value={moment("2026-08-01T10:00:00")}
+					onChange={noop}
+					openInfo={args.openInfo}
+				/>
+			</Box>
+		</MuiPickerUtils>
+	),
+	play: async ({ canvas, userEvent, args }) => {
+		const info = await canvas.findByRole("button", {
+			name: "More information",
+		});
+		info.focus();
+		await userEvent.keyboard("{Enter}");
+		await expect(args.openInfo).toHaveBeenCalledTimes(1);
+		await expect(info).toHaveFocus();
 	},
 };
 

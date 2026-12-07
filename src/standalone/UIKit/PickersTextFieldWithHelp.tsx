@@ -18,7 +18,10 @@ import { useRefComposer } from "react-ref-composer";
 
 export interface PickersTextFieldWithHelpProps extends UIInputProps {
 	/**
-	 * Optional callback which opens a dialog with information about the field
+	 * Renders a "More information" button at the end of the field and calls
+	 * this when it is clicked, e.g. to open a dialog with information about the
+	 * field. Focus stays on the button, so such a dialog returns it there when
+	 * it closes. Default: none, so the field has no info button.
 	 */
 	openInfo?: () => void;
 	/**
@@ -58,6 +61,7 @@ const TextFieldWithHelp: React.ForwardRefExoticComponent<
 		warning,
 		dirty,
 		onChange,
+		onClick,
 		...muiProps
 	} = props;
 	const { t } = useCCTranslations();
@@ -93,6 +97,28 @@ const TextFieldWithHelp: React.ForwardRefExoticComponent<
 		[onChange],
 	);
 
+	// The field's onClick, which the picker supplies, moves focus into the date's
+	// first section unless the field is focused already. A click on a button in
+	// an adornment (the info button, a caller's start or end adornment, also when
+	// pressed with Enter or Space) bubbles to it and would take the focus away
+	// from that button. Only a click on the sections or on the field's own
+	// padding reaches it, as for MUI X's mousedown handling and MUI's InputBase,
+	// so a click in an adornment does not reach a caller's onClick either.
+	const handleClick = useCallback(
+		(evt: React.MouseEvent<HTMLDivElement>) => {
+			const target = evt.target as Node;
+			const sections = sectionListRef.current?.getRoot();
+			if (
+				target !== evt.currentTarget &&
+				sections &&
+				!sections.contains(target)
+			)
+				return;
+			onClick?.(evt);
+		},
+		[onClick],
+	);
+
 	// render
 	const inputSlotProps = muiProps.slotProps?.input;
 	const existingEndAdornment = inputSlotProps?.endAdornment;
@@ -113,6 +139,7 @@ const TextFieldWithHelp: React.ForwardRefExoticComponent<
 			warning={warning}
 			dirty={dirty}
 			onChange={handleChange}
+			onClick={handleClick}
 			sectionListRef={composeSectionListRef(
 				sectionListRef,
 				muiProps.sectionListRef,
