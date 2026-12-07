@@ -1176,6 +1176,170 @@ describe("useCrudSelect bugs", () => {
 		expect(be.create).not.toHaveBeenCalled();
 	});
 
+	it("[ISSUE-3509-ITEM-9] the PartialApplyError names an entry without a label by its value instead of throwing", async () => {
+		const be = makeBackend([
+			{ id: "j1", source_id: "s1" },
+			{ id: "j2", source_id: "s2" },
+		]);
+		be.del.mockImplementation(() => Promise.reject(new Error("refused")));
+		const { result } = mountJoins(be, {
+			// entries as untyped code builds them: without a label, or with an empty one
+			deserialize: (record) =>
+				({
+					value: record.id as string,
+					label: record.id === "j2" ? "" : undefined,
+					source_id: record.source_id as string,
+				}) as unknown as SourceJoinData,
+		});
+		await waitFor(() => expect(result.current.selected).toHaveLength(2));
+		let thrown: unknown = null;
+		await act(async () => {
+			try {
+				await result.current.handleSelect([], []);
+			} catch (e) {
+				thrown = e;
+			}
+		});
+		expect(thrown).toBeNull();
+		const error = result.current.error as PartialApplyError<SourceJoinData>;
+		expect(error).toBeInstanceOf(PartialApplyError);
+		expect(error.message).toBe("j1: refused; j2: refused");
+		expect(values(result.current.selected)).toEqual(["j1", "j2"]);
+	});
+
+	it("[ISSUE-3509-ITEM-9] a prepareNewEntry that rejects with something other than an Error is reported, not thrown", async () => {
+		const be = makeBackend();
+		let reason: unknown = undefined;
+		const { result } = mountJoins(be, {
+			// the bug is about rejections that are not Errors
+			// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+			prepareNewEntry: () => Promise.reject(reason),
+		});
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		let thrown: unknown = null;
+		await act(async () => {
+			try {
+				await result.current.handleSelect(["to-create-s1"], [pick("s1")]);
+			} catch (e) {
+				thrown = e;
+			}
+		});
+		expect(thrown).toBeNull();
+		let error = result.current.error as PartialApplyError<SourceJoinData>;
+		expect(error).toBeInstanceOf(PartialApplyError);
+		expect(error.failures[0].error).toBeInstanceOf(Error);
+		expect(error.message).toBe("Ls1: undefined");
+
+		// a string is the reason's text, and the reason is kept as its cause
+		reason = "no date";
+		await act(async () => {
+			await result.current.handleSelect(["to-create-s2"], [pick("s2")]);
+		});
+		error = result.current.error as PartialApplyError<SourceJoinData>;
+		expect(error.message).toBe("Ls2: no date");
+		expect(error.failures[0].error.cause).toBe("no date");
+		expect(be.create).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3509-ITEM-9] writes the connector refuses with something other than an Error, and a deserialize that fails so after a create, are reported, and addToSelection rejects with the report", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const createImpl = be.create.getMockImplementation()!;
+		// the bug is about rejections that are not Errors
+		// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+		be.del.mockImplementation(() => Promise.reject(undefined));
+		be.create.mockImplementation((data: Record<string, unknown>) =>
+			data.source_id === "s2"
+				? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+					Promise.reject("duplicate")
+				: createImpl(data),
+		);
+		let failDeserialize = false;
+		const { ref, result } = mountJoins(be, {
+			deserialize: (record) =>
+				failDeserialize
+					? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+						Promise.reject("lookup failed")
+					: joinDeserialize(record),
+		});
+		await waitFor(() => expect(result.current.selected).toHaveLength(1));
+
+		let thrown: unknown = null;
+		await act(async () => {
+			try {
+				await result.current.handleSelect([], []);
+			} catch (e) {
+				thrown = e;
+			}
+		});
+		expect(thrown).toBeNull();
+		expect(result.current.error).toBeInstanceOf(PartialApplyError);
+		expect(result.current.error?.message).toBe("Ls1: undefined");
+		expect(values(result.current.selected)).toEqual(["j1"]);
+
+		const outcome = await startAdd(ref, pick("s2")).then(
+			() => null,
+			(e: unknown) => e,
+		);
+		await flush();
+		expect(outcome).toBeInstanceOf(PartialApplyError);
+		expect(outcome).toBe(result.current.error);
+		expect((outcome as Error).message).toBe("Ls2: duplicate");
+
+		failDeserialize = true;
+		await act(async () => {
+			await result.current.handleSelect(
+				["j1", "to-create-s3"],
+				[joinDeserialize({ id: "j1", source_id: "s1" }), pick("s3")],
+			);
+		});
+		const error = result.current.error as PartialApplyError<SourceJoinData>;
+		expect(error.failures.map((failure) => failure.action)).toEqual(["read"]);
+		expect(error.failures[0].error).toBeInstanceOf(Error);
+		expect(error.message).toBe("Ls3: lookup failed");
+		expect(values(result.current.selected)).toEqual(["j1", "100"]);
+	});
+
+	it("[ISSUE-3509-ITEM-9] with a LazyConnector, a save the backend refuses with something other than an Error rejects with the error that names the entry", async () => {
+		const be = makeBackend();
+		// the bug is about rejections that are not Errors
+		// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+		be.create.mockImplementation(() => Promise.reject(undefined));
+		const lazy = new LazyConnector(
+			be.connector as unknown as ApiConnector,
+			false,
+		);
+		const { result } = renderHook(() =>
+			useCrudSelect(joinParams(lazy), { current: null }),
+		);
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await act(async () => {
+			await result.current.handleSelect(["to-create-s1"], [pick("s1")]);
+		});
+		let outcome: unknown = null;
+		await act(async () => {
+			outcome = await lazy.workQueue().then(
+				() => null,
+				(e: unknown) => e,
+			);
+		});
+		expect(outcome).toBeInstanceOf(PartialApplyError);
+		const error = outcome as PartialApplyError<SourceJoinData>;
+		expect(error.message).toBe("Ls1: undefined");
+		expect(error.failures[0].error).toBeInstanceOf(Error);
+	});
+
+	it("[ISSUE-3509-ITEM-9] a load the connector refuses with something other than an Error is reported as a failed load", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		onTestFinished(() => warn.mockRestore());
+		const be = makeBackend();
+		// the bug is about rejections that are not Errors
+		// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+		be.index.mockImplementation(() => Promise.reject(undefined));
+		const { result } = mountJoins(be);
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		expect(result.current.loadError).toBeInstanceOf(Error);
+	});
+
 	it("[ISSUE-3505-ITEM-10] a mount lists the connector's rows and writes nothing, also under StrictMode and with an initialSelected passed from untyped code", async () => {
 		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
 		const { result } = renderHook(

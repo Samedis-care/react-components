@@ -3,7 +3,7 @@ import {
 	ModelRecord,
 	ModelUnknown,
 } from "../../backend-integration";
-import { BaseSelectorData } from "../../standalone";
+import { BaseSelectorData, getStringLabel } from "../../standalone";
 import {
 	ForwardedRef,
 	useCallback,
@@ -154,10 +154,15 @@ export interface UseCrudSelectResult<
 	 * `addToSelection`) that wrote or tried to, naming the writes that failed and a
 	 * `prepareNewEntry` that threw. Null again once a change goes through; a change that
 	 * writes nothing leaves it as it is.
+	 * @remarks Its message names each failure by the entry's label, or by its `value` if
+	 *          it has none, followed by the failure's message. A reason that is not an Error
+	 *          (a string, `undefined`) is reported as an Error with the reason's text
+	 *          (`String(reason)`) as its message and the reason as its `cause`.
 	 */
 	error: Error | null;
 	/**
-	 * Error while fetching initial data
+	 * Error while fetching initial data: what the connector's index or `deserialize`
+	 * rejected with, wrapped in an Error as for `error` if it is not one
 	 */
 	loadError: Error | null;
 	/**
@@ -206,7 +211,9 @@ export interface UseCrudSelectResult<
 	 * @param newSelected The new selected entries. A listed entry whose id is in `ids` but
 	 *        that is missing here stays as it is, in its place: BackendMultiSelect reports
 	 *        an entry that is still loading by its id only.
-	 * @returns Resolves once the change is applied, after the changes made before it
+	 * @returns Resolves once the change is applied, after the changes made before it. A
+	 *   write or a `prepareNewEntry` that failed does not reject it: it is reported in
+	 *   `error`.
 	 * @remarks Ignores the change while the control is disabled. The change is the
 	 *          difference between `selected` of the render this handler comes from and
 	 *          `newSelected`: it creates the entries that are not listed yet, deletes the
@@ -271,9 +278,17 @@ export interface CrudSelectDispatch<DataT extends BaseSelectorData> {
 	addToSelection: (entry: DataT) => Promise<void>;
 }
 
-// the entry as the field names it, for the message of a write that failed
+// the entry as the field names it, for the message of a write that failed: its value if it
+// has no label (an entry from untyped code, e.g. a deserialize that leaves the label out)
 const labelOf = (entry: BaseSelectorData): string =>
-	typeof entry.label === "string" ? entry.label : entry.label[0];
+	getStringLabel(entry) || entry.value;
+
+// why a write or a callback failed, as an Error: a reason that is not one (a string,
+// undefined) is wrapped in one with its text as the message and the reason as its cause
+const toError = (reason: unknown): Error =>
+	reason instanceof Error
+		? reason
+		: new Error(String(reason), { cause: reason });
 
 const toPartialApplyError = <DataT extends BaseSelectorData>(
 	failures: PartialApplyFailure<DataT>[],
@@ -317,7 +332,7 @@ const createEntry = async <DataT extends BaseSelectorData>(
 		return {
 			record,
 			entry: { ...entry, value: (record as Record<"id", string>).id },
-			readError: e as Error,
+			readError: toError(e),
 		};
 	}
 };
@@ -488,7 +503,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 				failures.map((failure, index) => ({
 					entry: entries[index],
 					action: failure.operation,
-					error: failure.error,
+					error: toError(failure.error),
 				})),
 			);
 		});
@@ -634,7 +649,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 						failures.push({
 							entry: entries[index],
 							action,
-							error: result.reason as Error,
+							error: toError(result.reason),
 						});
 				});
 				return results;
@@ -662,7 +677,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 					if (prepared == null) continue;
 					entriesToCreate.push(prepared);
 				} catch (e) {
-					failures.push({ entry, action: "create", error: e as Error });
+					failures.push({ entry, action: "create", error: toError(e) });
 				}
 			}
 
@@ -905,7 +920,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 					e,
 				);
 				loadFailed.current = true;
-				setLoadError(e as Error);
+				setLoadError(toError(e));
 			} finally {
 				// the changes made meanwhile wait for the load that counts (or the unmount)
 				if (!cancelled) {
