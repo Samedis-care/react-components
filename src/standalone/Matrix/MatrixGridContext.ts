@@ -22,6 +22,7 @@ export type MatrixGridClassKey =
 	| "addHintIcon"
 	| "addChip"
 	| "addChipLabel"
+	| "touchAddHint"
 	| "extraRowHeader"
 	| "extraCell"
 	| "badge"
@@ -176,8 +177,8 @@ export interface MatrixGridProps<TCell> {
 	) => boolean;
 	/**
 	 * Whether a cell renders anything at all — decides whether a selectable
-	 * cell offers "add" with the hover hint over the whole cell, or as
-	 * occupiedAddAffordance says
+	 * cell offers "add" with the hover hint over the whole cell (on a touch
+	 * device: a "+" in its middle, at rest), or as occupiedAddAffordance says
 	 * @default cells the row has an entry for
 	 */
 	isCellOccupied?: (
@@ -212,9 +213,12 @@ export interface MatrixGridProps<TCell> {
 	/**
 	 * How a cell that is selectable but already has contents offers "add".
 	 *
-	 * A blank cell always shows the full-cell hint and starts a range on a press
-	 * anywhere. A cell whose contents cover it cannot do that — an entry
-	 * swallows the press — so it needs an affordance of its own:
+	 * A blank cell shows the full-cell hint while hovered and starts a range on
+	 * a press anywhere. On a touch device, where nothing hovers, it shows a "+"
+	 * in its middle at rest instead, the same "+" as the aggregate rows' cells
+	 * that report a click, and a tap anywhere on it still adds. A cell whose
+	 * contents cover it cannot do that — an entry swallows the press — so it
+	 * needs an affordance of its own:
 	 *
 	 * - chip: a 24x24px button in the bottom right corner, shown while the cell
 	 *   is hovered or the chip has the keyboard focus, and reachable by

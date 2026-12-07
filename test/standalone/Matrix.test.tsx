@@ -1360,6 +1360,14 @@ describe("MatrixGrid", () => {
 			expect(extraCellNames()).toEqual(["Add", "Add", "0", "Add"]);
 		});
 	});
+	it('[ISSUE-3481-ITEM-25] shows no "+" on a free cell at rest on a device that hovers: the add hint shows on hover there', () => {
+		renderGrid({
+			selectable: true,
+			addLabel: "Add",
+			classes: { touchAddHint: "t-touch-hint" },
+		});
+		expect(document.querySelector(".t-touch-hint")).toBeNull();
+	});
 	describe("touch mode", () => {
 		beforeEach(() => {
 			window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -1424,6 +1432,67 @@ describe("MatrixGrid", () => {
 			renderGrid({ selectable: true, addLabel: "Add" });
 			fireEvent.mouseOver(cellOf("r1", "c1"));
 			expect(screen.queryByText("Add")).not.toBeInTheDocument();
+		});
+		describe("a free cell that accepts an entry", () => {
+			const marked = (rowKey: string) =>
+				COLUMNS.map(
+					(column) =>
+						!!cellOf(rowKey, column.key).querySelector(".t-touch-hint"),
+				);
+			it('[ISSUE-3481-ITEM-25] shows a "+" at rest, as the aggregate row does on its empty days', () => {
+				renderGrid({
+					selectable: true,
+					addLabel: "Add",
+					classes: { touchAddHint: "t-touch-hint" },
+				});
+				// r1: c2 holds an entry, which the default isCellSelectable
+				// rejects; r2 is a row that takes no entries
+				expect(marked("r1")).toEqual([true, false, true, true]);
+				expect(marked("r2")).toEqual([false, false, false, false]);
+			});
+			it('[ISSUE-3481-ITEM-25] shows no "+" on an occupied cell, which has the add chip, nor in a grid that takes no entries', () => {
+				const { rerender } = render(
+					gridElement({
+						selectable: true,
+						addLabel: "Add",
+						isCellSelectable: () => true,
+						classes: { touchAddHint: "t-touch-hint" },
+					}),
+				);
+				// c2 takes one more entry: the chip offers it, not the "+"
+				expect(
+					screen.getByRole("button", { name: "Add, Row one, 2" }),
+				).toBeInTheDocument();
+				expect(marked("r1")).toEqual([true, false, true, true]);
+				rerender(
+					gridElement({
+						addLabel: "Add",
+						isCellSelectable: () => true,
+						classes: { touchAddHint: "t-touch-hint" },
+					}),
+				);
+				expect(document.querySelector(".t-touch-hint")).toBeNull();
+			});
+			it('[ISSUE-3481-ITEM-25] keeps the "+" a mark: hidden from assistive technology, and a tap on it reports its cell', () => {
+				const onSelectRange = vi.fn();
+				renderGrid({
+					selectable: true,
+					addLabel: "Add",
+					onSelectRange,
+					classes: { touchAddHint: "t-touch-hint" },
+				});
+				const plus = cellOf("r1", "c3").querySelector(".t-touch-hint");
+				if (!plus) throw new Error('the free cell shows no "+"');
+				expect(plus).toHaveAttribute("aria-hidden", "true");
+				fireEvent.mouseDown(plus);
+				fireEvent.mouseUp(window);
+				expect(onSelectRange).toHaveBeenCalledWith({
+					rowKey: "r1",
+					fromColumnKey: "c3",
+					toColumnKey: "c3",
+					columnKeys: ["c3"],
+				});
+			});
 		});
 		it("falls back to a visible chip on an occupied cell, in either mode", () => {
 			const onSelectRange = vi.fn();

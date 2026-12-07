@@ -189,6 +189,30 @@ export const MatrixAddHintIcon = styled("span", {
 });
 
 /**
+ * The "+" on a free cell that accepts an entry, on a touch device. Nothing
+ * hovers there to show the add hint with, so the cell shows this at rest, as
+ * the aggregate row's cells show theirs (MatrixExtraCellAddHint), in the same
+ * size and color. It is only a mark: the whole cell is the tap target, and a
+ * press on the "+" goes through to it.
+ */
+export const MatrixTouchAddHint = styled(Add, {
+	name: "CcMatrixGrid",
+	slot: "touchAddHint",
+})(({ theme }) => ({
+	position: "absolute",
+	// below the frame of a range, the add hint and the chip
+	zIndex: 1,
+	inset: 0,
+	margin: "auto",
+	fontSize: 15,
+	pointerEvents: "none",
+	// The color of MUI's default IconButton, as the aggregate row's "+": it is
+	// all that shows the cell takes an entry, so it needs 3:1 on the cell and
+	// on the column tints (WCAG 1.4.11).
+	color: theme.palette.action.active,
+}));
+
+/**
  * The add affordance on a cell that is selectable but not blank.
  *
  * A cell whose contents already cover it cannot be pressed to start a range —
@@ -382,6 +406,10 @@ const MatrixBodyCell = <TCell,>(props: MatrixBodyCellProps<TCell>) => {
 		cellSelectable && !touch && occupiedAddAffordance === "overlay"
 			? occupied
 			: false;
+	// A free cell has no affordance of its own: a press anywhere on it adds.
+	// On a device that hovers, the add hint shows that; on a touch device a
+	// "+" at rest does, or such a cell would look like one that takes nothing.
+	const touchHint = cellSelectable && touch && !occupied;
 	// named by its contents, see MatrixAddChipLabel
 	const chipActivation = useMatrixActivation(chip ? addToCell : undefined);
 	// The chip's name says what it does and on which cell, or every chip of the
@@ -429,6 +457,7 @@ const MatrixBodyCell = <TCell,>(props: MatrixBodyCellProps<TCell>) => {
 			onMouseLeave={handleMouseLeave}
 		>
 			{content}
+			{touchHint && <MatrixTouchAddHint className={classes?.touchAddHint} />}
 			{chip && (
 				<MatrixAddChip
 					data-cc-matrix-add-chip={""}

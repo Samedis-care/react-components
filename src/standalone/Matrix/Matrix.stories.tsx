@@ -2819,6 +2819,151 @@ export const Issue3481Item23PlusShowsTheLabelAsItsTooltip: Story = {
 	},
 };
 
+/** one name per palette: two regions of one name are one landmark twice */
+const TOUCH_LABELS = ["Ward D roster", "Ward D roster, dark"];
+
+/** stable selectors for the slots the play function measures */
+const TOUCH_CLASSES = {
+	cell: "touch-cell",
+	touchAddHint: "touch-add-hint",
+	addChip: "touch-add-chip",
+};
+
+/**
+ * [ISSUE-3481-ITEM-25] Alice takes entries: her second day holds someone
+ * else's entry and takes one more, the rest are free. Eva's row takes none.
+ */
+const TOUCH_ROWS: MatrixRow<TileCell>[] = [
+	{
+		key: "a",
+		label: "Alice Weber",
+		cells: {
+			[ITEM_23_COLUMNS[1].key]: { items: [{ ...EARLY, dimmed: true }] },
+		},
+	},
+	{ key: "e", label: "Eva Sommer", selectable: false, cells: {} },
+];
+
+const acceptFreeOrDimmed = (cell: TileCell | undefined) =>
+	!cell || cell.items.every((item) => !!item.dimmed);
+
+const renderTouchCell = (cell: TileCell | undefined) => (
+	<MatrixCellTile items={cell?.items ?? []} />
+);
+
+const TouchRoster = (props: {
+	label: string;
+	onSelectRange?: (selection: MatrixRangeSelection) => void;
+}) => (
+	<MatrixGrid<TileCell>
+		columns={ITEM_23_COLUMNS}
+		rows={TOUCH_ROWS}
+		label={props.label}
+		corner={"Ward D"}
+		classes={TOUCH_CLASSES}
+		selectable
+		addLabel={"Add"}
+		isCellSelectable={acceptFreeOrDimmed}
+		onSelectRange={props.onSelectRange}
+		renderRowHeader={renderTileRowHeader}
+		renderCell={renderTouchCell}
+	/>
+);
+
+/**
+ * ISSUE-3481-ITEM-25: on a touch device a free cell that accepts an entry
+ * shows a "+" at rest, as the aggregate row does on its empty days, with 3:1
+ * on every column tint in the light and the dark palette; a press on it
+ * reaches the cell.
+ */
+export const Issue3481Item25FreeCellsShowAPlusOnTouch: Story = {
+	parameters: { a11y: { test: "error" } },
+	beforeEach: stubTouchOnly,
+	render: (args) => (
+		<>
+			{ITEM_23_THEMES.map((theme, index) => (
+				<ThemeProvider key={index} theme={theme}>
+					{/* the theme's text color, as an app's CssBaseline sets it on
+					the body: axe checks the dark palette too */}
+					<Box data-palette={index} sx={{ mb: 2, color: "text.primary" }}>
+						<TouchRoster
+							label={TOUCH_LABELS[index]}
+							onSelectRange={args.onSelectRange}
+						/>
+					</Box>
+				</ThemeProvider>
+			))}
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		const palettes = Array.from(
+			canvasElement.querySelectorAll<HTMLElement>("[data-palette]"),
+		);
+		await expect(palettes).toHaveLength(ITEM_23_THEMES.length);
+		for (const [index, palette] of palettes.entries()) {
+			const scroller = within(palette).getByRole("region", {
+				name: TOUCH_LABELS[index],
+			});
+			const cells = Array.from(
+				palette.querySelectorAll<HTMLElement>(`.${TOUCH_CLASSES.cell}`),
+			);
+			await expect(cells).toHaveLength(
+				TOUCH_ROWS.length * ITEM_23_COLUMNS.length,
+			);
+			// touch mode is on: the occupied cell's chip shows at rest
+			const chip = palette.querySelector(`.${TOUCH_CLASSES.addChip}`);
+			if (!chip) throw new Error(`palette ${index} has no add chip`);
+			await expect(getComputedStyle(chip).opacity).toBe("1");
+			for (const [cellIndex, cell] of cells.entries()) {
+				const row = TOUCH_ROWS[Math.floor(cellIndex / ITEM_23_COLUMNS.length)];
+				const column = ITEM_23_COLUMNS[cellIndex % ITEM_23_COLUMNS.length];
+				const what = `${row.label}, ${column.key} in palette ${index}`;
+				const plus = cell.querySelector<HTMLElement>(
+					`.${TOUCH_CLASSES.touchAddHint}`,
+				);
+				// Eva's row takes nothing; Alice's busy day has the chip
+				if (row.selectable === false || column === ITEM_23_COLUMNS[1]) {
+					await expect(plus, what).toBeNull();
+					continue;
+				}
+				if (!plus) throw new Error(`${what} shows no "+"`);
+				const style = getComputedStyle(plus);
+				await expect(style.opacity, what).toBe("1");
+				await expect(plus, what).toBeVisible();
+				// in the middle of the cell, as the aggregate row's "+" is
+				const cellBox = cell.getBoundingClientRect();
+				const plusBox = plus.getBoundingClientRect();
+				const middle = {
+					x: cellBox.left + cellBox.width / 2,
+					y: cellBox.top + cellBox.height / 2,
+				};
+				await expect(
+					Math.abs(plusBox.left + plusBox.width / 2 - middle.x),
+					what,
+				).toBeLessThanOrEqual(1);
+				await expect(
+					Math.abs(plusBox.top + plusBox.height / 2 - middle.y),
+					what,
+				).toBeLessThanOrEqual(1);
+				// the only sign that the cell takes an entry: WCAG 1.4.11 asks
+				// for 3:1
+				const cellBackground = over(
+					parseColor(getComputedStyle(cell).backgroundColor),
+					backgroundOf(scroller),
+				);
+				await expect(
+					contrast(parseColor(style.color), cellBackground),
+					what,
+				).toBeGreaterThanOrEqual(3);
+				// a press on the "+" is the cell's
+				const hit = document.elementFromPoint(middle.x, middle.y);
+				await expect(hit && cell.contains(hit), what).toBe(true);
+				await expect(hit && plus.contains(hit), what).toBe(false);
+			}
+		}
+	},
+};
+
 /** ISSUE-3481-ITEM-26: a third entry in a cell disappears without a trace. */
 const NIGHT: MatrixTileItem = {
 	key: "night",
