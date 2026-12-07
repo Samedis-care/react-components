@@ -90,11 +90,16 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 > &
 	BackendSingleSelectSwitchProps & {
 		/**
-		 * The model to use
+		 * The model the search lists its options from (`model.index`)
 		 */
 		model: M;
 		/**
-		 * The model to use for fetch requests (to enable request batching)
+		 * The model the selected record and the LRU entries are loaded through (see
+		 * `disableRequestBatching`); `model` only serves the search. A `modelFetch` without
+		 * the filter of a `model` that leaves records out (e.g. inactive ones) still loads a
+		 * selected record the search does not list; the LRU entries, loaded through it too,
+		 * can then offer such a record while the search is empty.
+		 * @default model
 		 * @remarks One with other react-query keys than the previous one (another model id
 		 *          or cache keys) loads the shown record again through it. A new instance
 		 *          of the same model (same keys) does not: it loads the same records.
@@ -117,13 +122,14 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 			modelData: ModelRecord<M>,
 		) => Promise<BaseSelectorData> | BaseSelectorData;
 		/**
-		 * The amount of search results to load (defaults to 25)
+		 * The amount of search results to load (`rows` of `model.index`)
+		 * @default 25
 		 */
 		searchResultLimit?: number;
 		/**
 		 * Selection change handler: called when the user changes the selection in the field,
 		 * and without user action with `null` when `onLoadError` drops the selected id (see
-		 * there)
+		 * there). While free text is shown, `onSelectFreeSolo("")` comes first (see there).
 		 * @param value The id of the new selection, or null
 		 */
 		onSelect?: (value: string | null) => void;
@@ -158,7 +164,8 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		 */
 		initialData?: ModelRecord<M>[];
 		/**
-		 * LRU settings
+		 * LRU settings: the recently picked records, loaded through `modelFetch` as the
+		 * selected record is (see `disableRequestBatching`)
 		 */
 		lru?: BackendSingleSelectLruOptions<BaseSelectorData>;
 		/**
@@ -190,23 +197,37 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		 */
 		onLoadError?: (error: Error, id: string) => string | null | undefined;
 		/**
-		 * Disable request batching
+		 * Loads the records through the connector's `read` instead of batched lookups. By
+		 * default the selected record and the LRU entries are loaded batched, whatever the
+		 * model's `enableRequestBatching` says: the lookups that start together (also those
+		 * of other fields over the same model) go into one `modelFetch.index` request
+		 * filtered by `id inSet <ids>`, and the records arrive as overview records, the kind
+		 * the search lists. Set it for a model whose index does not support that filter;
+		 * `modelToSelectorData` then gets the record `read` returns.
+		 * @default false
 		 */
 		disableRequestBatching?: boolean;
 		/**
-		 * onSelect handler for free solo values
-		 * @param value The value selected
+		 * Free text handler (with `freeSolo`, which requires it: the field throws while
+		 * rendering without it). Called with the text the user commits, and with `""` when
+		 * the user picks a record or clears the field while free text is shown (before
+		 * `onSelect`), so the parent stores either the text or the record. Committing free
+		 * text does not call `onSelect`: as the text is shown instead of `selected`, the
+		 * parent clears the id itself.
+		 * @param value The committed text, or `""` when the free text is replaced
 		 */
 		onSelectFreeSolo?: (value: string) => void;
 		/**
-		 * Currently selected freeSolo value
+		 * The free text the field shows. While it is a non-empty string it is shown instead
+		 * of `selected`; `null`, `undefined` and `""` show `selected`.
 		 */
 		selectedFreeSolo?: string | null;
 	};
 
 /**
  * Themable subset of BackendSingleSelectProps (used for theme defaultProps)
- * @remarks Excludes the props which are specific to a single instance (model, selection, callbacks)
+ * @remarks Excludes the props which are specific to a single instance (model, selection,
+ *          callbacks), and `freeSolo`, which takes an `onSelectFreeSolo` of the instance
  */
 export type BackendSingleSelectThemeProps = DistributiveOmit<
 	BackendSingleSelectProps<ModelUnknown>,
@@ -217,6 +238,7 @@ export type BackendSingleSelectThemeProps = DistributiveOmit<
 	| "onSelect"
 	| "initialData"
 	| "lru"
+	| "freeSolo"
 	| "selectedFreeSolo"
 	| "onSelectFreeSolo"
 >;
@@ -364,12 +386,15 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 				if (onSelectFreeSolo) onSelectFreeSolo(selected.value);
 				return;
 			}
+			// the free text is shown instead of selected: a pick or a clear replaces it, so
+			// the parent is told to clear it before it gets the pick
+			if (selectedFreeSolo && onSelectFreeSolo) onSelectFreeSolo("");
 			setPicked(selected);
 			if (onSelect) {
 				onSelect(selected ? selected.value : null);
 			}
 		},
-		[onSelect, onSelectFreeSolo],
+		[onSelect, onSelectFreeSolo, selectedFreeSolo],
 	);
 
 	// the entry of selected: taken or loaded once per id, converted again by a new

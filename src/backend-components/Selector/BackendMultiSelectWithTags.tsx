@@ -15,6 +15,7 @@ import {
 } from "../../backend-integration";
 import {
 	BackendMultiSelectLruOptions,
+	BackendMultiSelectProps,
 	useSelectedCache,
 } from "./BackendMultiSelect";
 import { DataGridSortSetting } from "../../standalone/DataGrid/DataGrid";
@@ -83,7 +84,8 @@ export type BackendMultiSelectWithTagsProps<
 > &
 	BackendMultiSelectWithTagsSwitchProps & {
 		/**
-		 * The selected data record IDs
+		 * The selected data record IDs, resolved as BackendMultiSelect's `selected` (through
+		 * `dataModelFetch`, see `disableRequestBatching`)
 		 */
 		selected: string[];
 		/**
@@ -102,9 +104,15 @@ export type BackendMultiSelectWithTagsProps<
 		 */
 		initialData?: ModelRecord<DataModelT>[];
 		/**
-		 * The data source for groups
+		 * The model the group search lists its options from (`groupModel.index`)
 		 */
 		groupModel: GroupModelT;
+		/**
+		 * The model the picked group's record and the group LRU entries (`lruGroup`) are
+		 * loaded through; `groupModel` only serves the group search
+		 * @default groupModel
+		 */
+		groupModelFetch?: GroupModelT;
 		/**
 		 * Callback that converts a model entry to a base selector entry
 		 * @param data The record data (overview)
@@ -116,7 +124,9 @@ export type BackendMultiSelectWithTagsProps<
 		) => Promise<GroupDataT> | GroupDataT;
 		/**
 		 * Callback that gets the group entries for a given group record
-		 * @param data The record data (detailed)
+		 * @param data The picked group's record, loaded through `groupModelFetch.getCached`
+		 *        as its model's `enableRequestBatching` says (with `disableRequestBatching`,
+		 *        through the connector's `read`)
 		 * @returns Data selector entries
 		 * @remarks Selector data value must be set to ID of data record
 		 */
@@ -124,12 +134,40 @@ export type BackendMultiSelectWithTagsProps<
 			data: ModelGetResponse<GroupModelT>,
 		) => Promise<DataDataT[]> | DataDataT[];
 		/**
-		 * The data source for data entries
+		 * The model the data search lists its options from (`dataModel.index`)
+		 */
+		dataModel: DataModelT;
+		/**
+		 * The model the selected records and the data LRU entries (`lruData`) are loaded
+		 * through, as BackendMultiSelect's `modelFetch`; `dataModel` only serves the data
+		 * search
+		 * @default dataModel
 		 * @remarks One with other react-query keys than the previous one (another model id
 		 *          or cache keys) loads the listed records again through it. A new instance
 		 *          of the same model (same keys) does not: it loads the same records.
 		 */
-		dataModel: DataModelT;
+		dataModelFetch?: DataModelT;
+		/**
+		 * Loads the records through the connector's `read` instead of batched lookups: the
+		 * selected records, the LRU entries of both fields and the picked group's record. By
+		 * default the selected records and the LRU entries are loaded batched, whatever the
+		 * models' `enableRequestBatching` says, as in BackendMultiSelect (see its
+		 * `disableRequestBatching`), and the picked group's record as its model says.
+		 * @default false
+		 */
+		disableRequestBatching?: boolean;
+		/**
+		 * The amount of search results to load (`rows` of `groupModel.index` and
+		 * `dataModel.index`)
+		 * @default 25
+		 */
+		searchResultLimit?: number;
+		/**
+		 * Load error event: what the field lists for a selected id whose record fails to
+		 * load, as BackendMultiSelect's `onLoadError` (see there); a drop is reported through
+		 * `onChange`
+		 */
+		onLoadError?: BackendMultiSelectProps<DataModelT, DataDataT>["onLoadError"];
 		/**
 		 * Callback that converts a model entry to a multi selector entry
 		 * @param data The record data (overview)
@@ -163,11 +201,13 @@ export type BackendMultiSelectWithTagsProps<
 		 */
 		dataSort?: DataGridSortSetting[];
 		/**
-		 * LRU options for group selector
+		 * LRU options for group selector: the recently picked groups, loaded through
+		 * `groupModelFetch` (see `disableRequestBatching`)
 		 */
 		lruGroup?: BackendSingleSelectLruOptions<GroupDataT>;
 		/**
-		 * LRU options for data selector
+		 * LRU options for data selector: the recently picked records, loaded through
+		 * `dataModelFetch` as the selected records are (see `disableRequestBatching`)
 		 */
 		lruData?: BackendMultiSelectLruOptions<DataDataT>;
 	};
@@ -184,7 +224,9 @@ export type BackendMultiSelectWithTagsThemeProps = DistributiveOmit<
 		MultiSelectorData
 	>,
 	| "groupModel"
+	| "groupModelFetch"
 	| "dataModel"
+	| "dataModelFetch"
 	| "convGroup"
 	| "convData"
 	| "getGroupDataEntries"
@@ -196,7 +238,12 @@ export type BackendMultiSelectWithTagsThemeProps = DistributiveOmit<
 >;
 
 /**
- * Backend connected MultiSelectWithTags
+ * Backend connected MultiSelectWithTags: the group field searches `groupModel` and a
+ * picked group adds the entries `getGroupDataEntries` returns for it; the data field
+ * searches `dataModel`. The selection is a list of data record ids, resolved as
+ * BackendMultiSelect's. It takes BackendMultiSelect's options: those of a model or a
+ * search once per field (`groupModelFetch` and `dataModelFetch`, `groupSort` and
+ * `dataSort`, …), `searchResultLimit` and `disableRequestBatching` for both.
  * @remarks Doesn't support custom data
  * @constructor
  */
@@ -219,14 +266,19 @@ const BackendMultiSelectWithTags = <
 	});
 	const {
 		groupModel,
+		groupModelFetch: groupModelFetchProp,
 		convGroup,
 		getGroupDataEntries,
 		dataModel,
+		dataModelFetch: dataModelFetchProp,
 		convData,
 		switchFilterNameData,
 		switchFilterNameGroup,
 		initialData,
 		onChange,
+		onLoadError,
+		disableRequestBatching,
+		searchResultLimit,
 		groupSearchDebounceTime,
 		dataSearchDebounceTime,
 		selected: selectedIds,
@@ -238,21 +290,31 @@ const BackendMultiSelectWithTags = <
 		busy,
 		...selectorProps
 	} = props;
+	const groupModelFetch = groupModelFetchProp ?? groupModel;
+	const dataModelFetch = dataModelFetchProp ?? dataModel;
 
 	const { handleSelect, selected, loadError, loading, convert } =
 		useSelectedCache({
 			model: dataModel,
+			modelFetch: dataModelFetch,
+			disableRequestBatching,
 			modelToSelectorData: convData,
 			initialData,
 			onSelect: onChange,
+			onLoadError,
 			selected: selectedIds,
 		});
 
 	const loadGroupEntries = useCallback(
 		async (data: BaseSelectorData) => {
-			return getGroupDataEntries(await groupModel.getCached(data.value));
+			return getGroupDataEntries(
+				await groupModelFetch.getCached(
+					data.value,
+					disableRequestBatching ? { batch: false } : undefined,
+				),
+			);
 		},
-		[getGroupDataEntries, groupModel],
+		[getGroupDataEntries, groupModelFetch, disableRequestBatching],
 	);
 	const loadGroupOptions = useCallback(
 		async (
@@ -261,6 +323,7 @@ const BackendMultiSelectWithTags = <
 		): Promise<BaseSelectorLoadResult<GroupDataT>> => {
 			const [records, meta] = await groupModel.index({
 				page: 1,
+				rows: searchResultLimit ?? 25,
 				quickFilter: query,
 				sort: groupSort,
 				additionalFilters: switchFilterNameGroup
@@ -274,7 +337,13 @@ const BackendMultiSelectWithTags = <
 				total: meta.filteredRows ?? meta.totalRows,
 			};
 		},
-		[convGroup, groupModel, groupSort, switchFilterNameGroup],
+		[
+			convGroup,
+			groupModel,
+			searchResultLimit,
+			groupSort,
+			switchFilterNameGroup,
+		],
 	);
 	const loadDataOptions = useCallback(
 		async (
@@ -283,6 +352,7 @@ const BackendMultiSelectWithTags = <
 		): Promise<BaseSelectorLoadResult<DataDataT>> => {
 			const [records, meta] = await dataModel.index({
 				page: 1,
+				rows: searchResultLimit ?? 25,
 				quickFilter: query,
 				sort: dataSort,
 				additionalFilters: switchFilterNameData
@@ -294,15 +364,20 @@ const BackendMultiSelectWithTags = <
 				total: meta.filteredRows ?? meta.totalRows,
 			};
 		},
-		[convert, dataModel, dataSort, switchFilterNameData],
+		[convert, dataModel, searchResultLimit, dataSort, switchFilterNameData],
 	);
 
+	// the LRU entries are looked up as the selected records are: batched, as overview
+	// records, unless disableRequestBatching
 	const handleLoadGroupRecord = useCallback(
 		async (id: string): Promise<GroupDataT> => {
-			const [data] = await groupModel.getCached(id);
+			const [data] = await groupModelFetch.getCached(id, {
+				batch: !disableRequestBatching,
+				dontReportNotFoundInBatch: true,
+			});
 			return convGroup(data);
 		},
-		[groupModel, convGroup],
+		[groupModelFetch, convGroup, disableRequestBatching],
 	);
 
 	const lruGroupConfig: SelectorLruOptions<GroupDataT> | undefined = useMemo(
@@ -318,10 +393,13 @@ const BackendMultiSelectWithTags = <
 
 	const handleLoadDataRecord = useCallback(
 		async (id: string): Promise<DataDataT> => {
-			const [data] = await dataModel.getCached(id);
+			const [data] = await dataModelFetch.getCached(id, {
+				batch: !disableRequestBatching,
+				dontReportNotFoundInBatch: true,
+			});
 			return convert(data);
 		},
-		[dataModel, convert],
+		[dataModelFetch, convert, disableRequestBatching],
 	);
 
 	const lruDataConfig: SelectorLruOptions<DataDataT> | undefined = useMemo(

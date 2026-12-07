@@ -62,10 +62,23 @@ const isLoadingPlaceholder = (entry: MultiSelectorData): boolean =>
  * The switch of a backend multi select. `switchLabel` is required while a
  * `switchFilterName` shows the switch: the visible label is its accessible name.
  */
-export type BackendMultiSelectSwitchProps =
+export type BackendMultiSelectSwitchProps = {
+	/**
+	 * Whether the switch is on when it appears: when the field mounts with
+	 * `switchFilterName`, and each time `switchFilterName` is set after none. Changes
+	 * while the switch is shown are ignored; from then on the user sets it. Removing
+	 * `switchFilterName` turns the switch off.
+	 * @default false
+	 */
+	defaultSwitchValue?: boolean;
+} & (
 	| {
 			/**
-			 * Name of the switch filter or undefined if disabled
+			 * Name of the filter a switch above the field sets, e.g. `"include_inactive"` for a
+			 * "Show inactive" switch. With it the field shows the switch, and every search sends
+			 * `additionalFilters: { [switchFilterName]: true }` to `model.index` while the switch
+			 * is on (`false` while it is off), so toggling it reloads the options. A new name
+			 * applies from the next search.
 			 * @default undefined (no switch, searches send no additionalFilters)
 			 */
 			switchFilterName?: undefined;
@@ -76,16 +89,13 @@ export type BackendMultiSelectSwitchProps =
 			switchLabel?: React.ReactNode;
 	  }
 	| {
-			/**
-			 * Name of the switch filter: with it the field shows a switch, and searches
-			 * send `additionalFilters: { [switchFilterName]: switchValue }`.
-			 */
 			switchFilterName: string;
 			/**
 			 * Label of the switch: its visible text and its accessible name.
 			 */
 			switchLabel: React.ReactNode;
-	  };
+	  }
+);
 
 /** Props of BackendMultiSelect */
 export type BackendMultiSelectProps<
@@ -93,22 +103,40 @@ export type BackendMultiSelectProps<
 	DataT extends MultiSelectorData,
 > = DistributiveOmit<
 	MultiSelectProps<DataT>,
-	"onLoad" | "selected" | "onSelect" | "lru" | "displaySwitch" | "switchLabel"
+	| "onLoad"
+	| "selected"
+	| "onSelect"
+	| "lru"
+	| "displaySwitch"
+	| "switchLabel"
+	| "defaultSwitchValue"
 > &
 	BackendMultiSelectSwitchProps & {
 		/**
-		 * The model to use
+		 * The model the search lists its options from (`model.index`)
 		 */
 		model: M;
 		/**
-		 * The model to use for fetch requests (to enable request batching)
+		 * The model the selected records and the LRU entries are loaded through (see
+		 * `disableRequestBatching`); `model` only serves the search. A `modelFetch` without
+		 * the filter of a `model` that leaves records out (e.g. inactive ones) still loads
+		 * selected records the search does not list; the LRU entries, loaded through it too,
+		 * can then offer such a record while the search is empty.
+		 * @default model
 		 * @remarks One with other react-query keys than the previous one (another model id
 		 *          or cache keys) loads the listed records again through it. A new instance
 		 *          of the same model (same keys) does not: it loads the same records.
 		 */
 		modelFetch?: M;
 		/**
-		 * Disable the use of request batching
+		 * Loads the records through the connector's `read` instead of batched lookups. By
+		 * default the selected records and the LRU entries are loaded batched, whatever the
+		 * model's `enableRequestBatching` says: the lookups that start together (also those
+		 * of other fields over the same model) go into one `modelFetch.index` request
+		 * filtered by `id inSet <ids>`, and the records arrive as overview records, the kind
+		 * the search lists. Set it for a model whose index does not support that filter;
+		 * `modelToSelectorData` then gets the records `read` returns.
+		 * @default false
 		 */
 		disableRequestBatching?: boolean;
 		/**
@@ -128,7 +156,8 @@ export type BackendMultiSelectProps<
 		 */
 		modelToSelectorData: (modelData: ModelRecord<M>) => Promise<DataT> | DataT;
 		/**
-		 * The amount of search results to load (defaults to 25)
+		 * The amount of search results to load (`rows` of `model.index`)
+		 * @default 25
 		 */
 		searchResultLimit?: number;
 		/**
@@ -171,7 +200,8 @@ export type BackendMultiSelectProps<
 		 */
 		sort?: DataGridSortSetting[];
 		/**
-		 * LRU config
+		 * LRU config: the recently picked records, loaded through `modelFetch` as the
+		 * selected records are (see `disableRequestBatching`)
 		 */
 		lru?: BackendMultiSelectLruOptions<DataT>;
 		/**

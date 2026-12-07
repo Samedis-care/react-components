@@ -17,13 +17,24 @@ import {
 import useDebouncedLoad from "./useDebouncedLoad";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 
-/** Props of BackendMultipleSelect */
+/**
+ * Props of BackendMultipleSelect: BackendMultiSelect's (see there; the selection is
+ * resolved the same way), with BaseSelector's `classes`. The props of BackendMultiSelect's
+ * list of selected entries (`selectedEntryRenderer`, `selectedSort`, `confirmDelete`,
+ * `added`, `removed`, `readOnly`) are left out: the selection is shown in the field.
+ */
 export type BackendMultipleSelectProps<
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,
 > = DistributiveOmit<
 	BackendMultiSelectProps<M, DataT>,
-	"classes" | "readOnly"
+	| "classes"
+	| "readOnly"
+	| "selectedEntryRenderer"
+	| "selectedSort"
+	| "confirmDelete"
+	| "added"
+	| "removed"
 > &
 	Pick<BaseSelectorProps<DataT, true>, "classes">;
 

@@ -28,6 +28,10 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [Enter in InputDialog's field acts as Yes](2026-12-07-input-dialog-enter-submits.md) | behavior |
 | 2026-12-07 | [Text with a mark the format doesn't write is no number: "$5" in a euro field and "75%" in a decimal field are flagged in the number inputs](2026-12-07-number-inputs-foreign-marks-are-no-number.md) | behavior |
 | 2026-12-07 | [The delete confirmation names the rows and counts what select all deletes; onDelete gets the selection's details](2026-12-07-data-grid-delete-confirmation-names-rows.md) | behavior, type, i18n |
+| 2026-12-07 | [BackendMultiSelectWithTags sends rows with its searches and looks its LRU entries up batched](2026-12-07-backend-multi-select-with-tags-sibling-options.md) | behavior |
+| 2026-12-07 | [BackendSingleSelect reports the free text as cleared when a record replaces it](2026-12-07-backend-single-select-pick-replaces-free-text.md) | behavior |
+| 2026-12-07 | [BackendSingleSelect's freeSolo is no theme default](2026-12-07-backend-single-select-free-solo-not-themable.md) | type |
+| 2026-12-07 | [BackendMultipleSelect no longer takes the props of BackendMultiSelect's list](2026-12-07-backend-multiple-select-takes-no-list-props.md) | type |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |

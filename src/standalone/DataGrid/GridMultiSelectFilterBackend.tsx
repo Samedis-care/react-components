@@ -4,18 +4,28 @@ import { useDataGridProps } from "./DataGrid";
 import { Breakpoint } from "@mui/material/styles";
 import { GridSize } from "@mui/material/Grid";
 import { MultiSelectorData } from "../Selector";
-import BackendMultipleSelect, {
-	BackendMultipleSelectProps,
-} from "../../backend-components/Selector/BackendMultipleSelect";
-import BackendMultiSelect from "../../backend-components/Selector/BackendMultiSelect";
+import BackendMultipleSelect from "../../backend-components/Selector/BackendMultipleSelect";
+import BackendMultiSelect, {
+	BackendMultiSelectProps,
+} from "../../backend-components/Selector/BackendMultiSelect";
 import { ModelUnknown } from "../../backend-integration";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 import useFilterPanelLists from "./CustomFilterDialog/useFilterPanelLists";
 
+/**
+ * Props of GridMultiSelectFilterBackend: BackendMultiSelect's without `classes` and
+ * `readOnly`. The props of its list of selected entries (`selectedEntryRenderer`,
+ * `selectedSort`, `confirmDelete`, `added`, `removed`) apply only where the filter panel
+ * lists the selection (BackendMultiSelect, not on a phone): the bar's selector
+ * (BackendMultipleSelect) shows the selection in its field.
+ */
 export type GridMultiSelectFilterBackendProps<
 	M extends ModelUnknown,
 	DataT extends MultiSelectorData,
-> = DistributiveOmit<BackendMultipleSelectProps<M, DataT>, "classes"> & {
+> = DistributiveOmit<
+	BackendMultiSelectProps<M, DataT>,
+	"classes" | "readOnly"
+> & {
 	/**
 	 * Whether the filter is in the filter panel: pass
 	 * IDataGridFilterBarProps.inDialog. The panel shows a selector with the
