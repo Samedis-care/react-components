@@ -1,7 +1,6 @@
 import React, {
 	type ForwardedRef,
 	useCallback,
-	useEffect,
 	useId,
 	useMemo,
 	useState,
@@ -70,7 +69,9 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	currency: string;
 	/**
 	 * The amount, or `null` for an empty field, which shows the currency beside
-	 * the input (see `currency`)
+	 * the input (see `currency`). A new value replaces text the user is typing,
+	 * which is then no edit: the blur, Enter or unmount after it report nothing.
+	 * A new `currency` or language does the same.
 	 */
 	value: number | null;
 	/**
@@ -270,17 +271,26 @@ const CurrencyInput = (
 		"currency",
 		currency,
 	);
+	// the text typed since the last commit, shown while there is a change event
 	const [valueInternal, setValueInternal] = useState(valueFormatted);
 	// set by a blur whose text does not parse, and shown as the helper text
 	const [parseError, setParseError] = useState(false);
-	// a new value, currency or language replaces the text, and with it its error
-	useEffect(() => {
-		setValueInternal(formatNumber(value));
-		setParseError(false);
-	}, [formatNumber, value]);
 	const [lastChangeEvent, setLastChangeEvent] = useState<React.ChangeEvent<
 		HTMLTextAreaElement | HTMLInputElement
 	> | null>(null);
+	// a new value, currency or language ends the edit: the field shows the new value
+	// in place of the typed text and drops its error, and a blur, Enter or unmount
+	// after it report nothing (Object.is, so a NaN value is no change)
+	const [shownProps, setShownProps] = useState({ value, currency, locale });
+	if (
+		!Object.is(shownProps.value, value) ||
+		shownProps.currency !== currency ||
+		shownProps.locale !== locale
+	) {
+		setShownProps({ value, currency, locale });
+		setLastChangeEvent(null);
+		setParseError(false);
+	}
 	// the loss of onChange makes the field read-only: it drops the typed text and its error
 	if (!onChange && (lastChangeEvent !== null || parseError)) {
 		setLastChangeEvent(null);

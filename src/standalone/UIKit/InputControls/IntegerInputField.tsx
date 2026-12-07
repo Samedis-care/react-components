@@ -45,7 +45,8 @@ export interface IntegerInputFieldProps extends TextFieldWithHelpProps {
 	 * negative ("-56"). While the user types, the field shows that number
 	 * grouped, and shows digits typed after the decimal separator, and a minus
 	 * without a digit yet, as typed, although they are not part of the number.
-	 * A new `value` replaces the typed text.
+	 * A new `value` replaces the typed text, which is then no edit: the blur,
+	 * Enter or unmount after it report nothing.
 	 *
 	 * Not called while the whole number is outside `Number.MIN_SAFE_INTEGER` to
 	 * `Number.MAX_SAFE_INTEGER` (±9,007,199,254,740,991), where a `number` no longer holds

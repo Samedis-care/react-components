@@ -25,7 +25,8 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * components-care language, and follows every change of the three. After a
 	 * commit it shows the value the parent keeps, which can differ from the
 	 * typed text (a clamped or rounded number). A new value also replaces text
-	 * the user is typing.
+	 * the user is typing, which is then no edit: the blur, Enter or unmount
+	 * after it report nothing.
 	 */
 	value: number | null;
 	/**

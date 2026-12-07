@@ -712,6 +712,36 @@ describe("CurrencyInput", () => {
 			expect(reported(onValue)).toEqual([null]);
 			expect(field("Amount")).toHaveValue("");
 		});
+
+		it("[ISSUE-3484-ITEM-26] shows the amount in a currency or language that changes while the user types, and reports nothing", async () => {
+			const onChange = vi.fn<NumberChange>();
+			const { rerender } = render(
+				<CurrencyInput
+					label="Amount"
+					currency="EUR"
+					value={3.45}
+					onChange={onChange}
+				/>,
+			);
+			fireEvent.change(field("Amount"), { target: { value: "45" } });
+			rerender(
+				<CurrencyInput
+					label="Amount"
+					currency="JPY"
+					value={3.45}
+					onChange={onChange}
+				/>,
+			);
+			expect(field("Amount")).toHaveValue(fmt("en", 3.45, JPY));
+			fireEvent.blur(field("Amount"));
+			expect(onChange).not.toHaveBeenCalled();
+
+			fireEvent.change(field("Amount"), { target: { value: "45" } });
+			await setLanguage("de");
+			expect(field("Amount")).toHaveValue(fmt("de", 3.45, JPY));
+			fireEvent.blur(field("Amount"));
+			expect(onChange).not.toHaveBeenCalled();
+		});
 	});
 
 	describe("locales and currencies", () => {
@@ -2510,6 +2540,47 @@ describe("all three number inputs", () => {
 				expect(input).not.toHaveAttribute("readonly");
 				fireEvent.blur(input);
 				expect(onChange).not.toHaveBeenCalled();
+			});
+
+			it.each<[string, (input: HTMLInputElement, unmount: () => void) => void]>(
+				[
+					["a blur", (input) => fireEvent.blur(input)],
+					["Enter", (input) => fireEvent.keyDown(input, { key: "Enter" })],
+					["an unmount", (_input, unmount) => unmount()],
+				],
+			)(
+				"[ISSUE-3484-ITEM-26] shows a new value that arrives while the user types in place of the typed text, and reports nothing on %s",
+				(_end, end) => {
+					const onChange = vi.fn<NumberChange>();
+					const view = (value: number) => (
+						<>
+							{make({ label: "Nine", value: 9, onChange: noop })}
+							{make({ label: "Qty", name: "qty", value, onChange })}
+						</>
+					);
+					const { rerender, unmount } = render(view(3));
+					const input = field("Qty");
+					act(() => input.focus());
+					fireEvent.change(input, { target: { value: "45" } });
+					expect(input).toHaveValue("45");
+					// e.g. a background refetch, or an app that sets the field
+					rerender(view(9));
+					expect(input).toHaveValue(field("Nine").value);
+					end(input, unmount);
+					expect(onChange).not.toHaveBeenCalled();
+				},
+			);
+
+			it("[ISSUE-3484-ITEM-26] reports the next edit after a new value replaced the typed text", () => {
+				const onChange = vi.fn<NumberChange>();
+				const { rerender } = render(make({ label: "Qty", value: 3, onChange }));
+				const input = field("Qty");
+				fireEvent.focus(input);
+				fireEvent.change(input, { target: { value: "45" } });
+				rerender(make({ label: "Qty", value: 9, onChange }));
+				fireEvent.change(input, { target: { value: "2" } });
+				fireEvent.blur(input);
+				expect(onChange.mock.calls.map(([, value]) => value)).toEqual([2]);
 			});
 		});
 
