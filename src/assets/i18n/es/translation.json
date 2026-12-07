@@ -85,6 +85,7 @@
 		"data-grid": {
 			"content": {
 				"filter": "Filtrar",
+				"filter-column": "Filtrar {{COLUMN}}",
 				"reset-column-filter": "Borrar filtro",
 				"bool-filter": {
 					"true": "Sí",

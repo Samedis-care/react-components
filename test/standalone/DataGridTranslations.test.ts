@@ -48,4 +48,19 @@ describe("DataGrid header, footer and settings texts", () => {
 		);
 		expect(left).toEqual([]);
 	});
+
+	it("[ISSUE-3493-ITEM-16] every language names a column's filter popup after the column", () => {
+		const key = "standalone.data-grid.content.filter-column";
+		const wrong = langs.filter((lng) => {
+			const text = ccI18n.getResource(lng, "translation", key) as unknown;
+			return (
+				typeof text !== "string" ||
+				!ccI18n.getFixedT(lng)(key, { COLUMN: "Xyz" }).includes("Xyz")
+			);
+		});
+		expect(wrong, "languages without the name or the column").toEqual([]);
+		expect(ccI18n.getFixedT("de")(key, { COLUMN: "Name" })).toBe(
+			"Name filtern",
+		);
+	});
 });

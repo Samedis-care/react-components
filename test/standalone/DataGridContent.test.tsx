@@ -648,6 +648,54 @@ describe("ColumnHeaderContent: filter popup", () => {
 		expect(document.querySelector(".pop-id")).toBeNull();
 		expect(document.querySelector(".pop-generic")).not.toBeNull();
 	});
+
+	it("[ISSUE-3493-ITEM-16] the header filter button exposes its popup, and the popup is a named dialog", async () => {
+		const { container } = render(<Grid />);
+		await screen.findByText("Alice");
+		const button = within(headerWrapper(container, "name")).getByRole(
+			"button",
+			{ name: /filter/i },
+		);
+		expect(button).toHaveAttribute("aria-haspopup");
+		expect(button).toHaveAttribute("aria-expanded", "false");
+		fireEvent.click(button);
+		expect(button).toHaveAttribute("aria-expanded", "true");
+		expect(
+			await screen.findByRole("dialog", { name: /Name/ }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3493-ITEM-16] the filter popup is a modal dialog named after the column's name, which the button controls while it is open", async () => {
+		const cols: IDataGridColumnDef[] = [
+			{
+				field: "device",
+				headerName: "Device\ntype",
+				headerLabel: <span>DT</span>,
+				type: "string",
+				filterable: true,
+			},
+		];
+		const { container } = render(
+			<Grid
+				columns={cols}
+				loadData={() => ({ rowsTotal: 1, rows: [{ id: "1", device: "d1" }] })}
+			/>,
+		);
+		await screen.findByText("d1");
+		const button = filterButton(container, "device");
+		expect(button).toHaveAttribute("aria-haspopup", "dialog");
+		expect(button).not.toHaveAttribute("aria-controls");
+		fireEvent.click(button);
+		// the column's name with its lines joined, not its label
+		const dialog = await screen.findByRole("dialog", {
+			name: "Filter Device type",
+		});
+		expect(dialog).toHaveAttribute("aria-modal", "true");
+		expect(button).toHaveAttribute("aria-controls", dialog.id);
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		expect(button).toHaveAttribute("aria-expanded", "false");
+		expect(button).not.toHaveAttribute("aria-controls");
+	});
 });
 
 describe("Content / ColumnHeader: widths", () => {

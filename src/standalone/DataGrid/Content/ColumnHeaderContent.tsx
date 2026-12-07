@@ -1,5 +1,18 @@
-import React, { SyntheticEvent, useCallback, useState } from "react";
-import { Box, Grid, Popover, PopoverOrigin, Tooltip } from "@mui/material";
+import React, {
+	SyntheticEvent,
+	useCallback,
+	useId,
+	useMemo,
+	useState,
+} from "react";
+import {
+	Box,
+	Grid,
+	Popover,
+	PopoverOrigin,
+	PopoverProps,
+	Tooltip,
+} from "@mui/material";
 import { ArrowDownward, ArrowUpward } from "@mui/icons-material";
 import FilterEntry, { IFilterDef } from "./FilterEntry";
 import { ModelFilterType } from "../../../backend-integration/Model";
@@ -31,6 +44,11 @@ export interface IDataGridContentColumnHeaderContentProps {
 	 * The header columnHeaderLabel
 	 */
 	headerName: NonNullable<React.ReactNode>;
+	/**
+	 * The column's name as plain text (IDataGridColumnDef.headerName): names
+	 * the filter popup, "Filter <name>", with each "\n" in it read as a space
+	 */
+	columnName: string;
 	/**
 	 * Allow resizing of column (disabled for locked columns)
 	 */
@@ -107,6 +125,24 @@ const ColumnHeaderContent = (
 	const { classes } = useDataGridProps();
 	const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(
 		null,
+	);
+	const filterOpen = filterAnchorEl !== null;
+	const filterPopupId = useId();
+	const filterPopupName = t("standalone.data-grid.content.filter-column", {
+		COLUMN: props.columnName.replace(/\s*\n\s*/g, " "),
+	});
+	// the popup is a modal dialog (focus trap, the page behind is hidden from
+	// assistive technology), named after its column
+	const filterPopoverSlotProps = useMemo(
+		(): PopoverProps["slotProps"] => ({
+			paper: {
+				id: filterPopupId,
+				role: "dialog",
+				"aria-modal": true,
+				"aria-label": filterPopupName,
+			},
+		}),
+		[filterPopupId, filterPopupName],
 	);
 
 	const openFilter = useCallback(
@@ -226,6 +262,9 @@ const ColumnHeaderContent = (
 								])}
 								onClick={openFilter}
 								size="large"
+								aria-haspopup="dialog"
+								aria-expanded={filterOpen}
+								aria-controls={filterOpen ? filterPopupId : undefined}
 							>
 								<CurrentFilterIcon
 									className={
@@ -248,12 +287,13 @@ const ColumnHeaderContent = (
 				/>
 			)}
 			<Popover
-				open={filterAnchorEl !== null}
+				open={filterOpen}
 				anchorEl={filterAnchorEl}
 				onClose={closeFilter}
 				anchorOrigin={anchorOrigin}
 				transformOrigin={transformOrigin}
 				onClick={preventPropagation}
+				slotProps={filterPopoverSlotProps}
 			>
 				<Box sx={{ m: 2 }}>
 					<ColumnHeaderFilterPopupComp

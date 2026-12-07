@@ -81,6 +81,7 @@
 		"data-grid": {
 			"content": {
 				"filter": "Фильтр",
+				"filter-column": "Фильтр столбца «{{COLUMN}}»",
 				"reset-column-filter": "Очистить фильтр",
 				"bool-filter": {
 					"true": "да",
