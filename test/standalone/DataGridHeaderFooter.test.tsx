@@ -192,8 +192,7 @@ const Grid = ({ classes, ...props }: Partial<DataGridProps>) => (
 );
 
 /** no load running or queued */
-const idle = () =>
-	waitFor(() => expect(probe?.state.refreshData).toBe(0), { timeout: 3000 });
+const idle = () => waitFor(() => expect(probe?.state.refreshData).toBe(0));
 /** past the 500ms debounce of the reload after a query change */
 const passDebounce = () => act(() => void vi.advanceTimersByTime(700));
 
@@ -1465,11 +1464,8 @@ describe("export", () => {
 			/>,
 		);
 		// past the reload's debounce
-		await waitFor(
-			() => expect(loadData.mock.calls.length).toBeGreaterThan(loads),
-			{
-				timeout: 3000,
-			},
+		await waitFor(() =>
+			expect(loadData.mock.calls.length).toBeGreaterThan(loads),
 		);
 		await idle();
 		await openMenu("Export");

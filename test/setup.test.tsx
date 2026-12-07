@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import { unstable_NormalPriority, unstable_scheduleCallback } from "scheduler";
 import useCCTranslations from "../src/utils/useCCTranslations";
 
@@ -96,5 +96,47 @@ describe("unit test setup", () => {
 
 	it("runs the tasks a test queued in React's scheduler before the next test starts", () => {
 		expect(queuedTask.ran).toBe(true);
+	});
+});
+
+describe("unit test setup, how long waitFor and findBy wait", () => {
+	it("[TOOLING-WAITFOR-TIMEOUT-UNDER-LOAD] keeps them waiting past Testing Library's 1 s default, for a condition a busy machine meets after 5 s", async () => {
+		// the clock also moves on by itself, for Testing Library's setTimeout(0) after a met wait
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		try {
+			const { container } = render(<div />);
+			let met = false;
+			setTimeout(() => {
+				met = true;
+				const late = document.createElement("span");
+				late.textContent = "late";
+				container.append(late);
+			}, 5000);
+			const waits = Promise.allSettled([
+				waitFor(() => expect(met).toBe(true)),
+				screen.findByText("late"),
+			]);
+			await vi.advanceTimersByTimeAsync(5000);
+			expect((await waits).map((wait) => wait.status)).toEqual([
+				"fulfilled",
+				"fulfilled",
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("[TOOLING-WAITFOR-TIMEOUT-UNDER-LOAD] still fails a wait that is never met after 10 s, with the condition's own error, well before the 30 s test timeout", async () => {
+		vi.useFakeTimers();
+		try {
+			const met = false;
+			const failed = expect(
+				waitFor(() => expect(met).toBe(true)),
+			).rejects.toThrow("expected false to be true");
+			await vi.advanceTimersByTimeAsync(10000);
+			await failed;
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

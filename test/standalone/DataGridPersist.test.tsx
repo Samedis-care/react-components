@@ -317,8 +317,7 @@ const Grid = (props: Partial<DataGridProps>) => (
 );
 
 /** the grid has mounted and no load is running or queued */
-const gridIdle = () =>
-	waitFor(() => expect(grid?.state.refreshData).toBe(0), { timeout: 3000 });
+const gridIdle = () => waitFor(() => expect(grid?.state.refreshData).toBe(0));
 
 /** A provider handing out the given data, with a stable context value */
 const ValueProvider = (props: {

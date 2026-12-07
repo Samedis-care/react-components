@@ -143,8 +143,7 @@ const Grid = (props: Partial<DataGridProps>) => (
 	</ThemeProvider>
 );
 /** no load running or queued */
-const idle = () =>
-	waitFor(() => expect(probe?.state.refreshData).toBe(0), { timeout: 3000 });
+const idle = () => waitFor(() => expect(probe?.state.refreshData).toBe(0));
 /** the first render's width distribution has run */
 const sized = () =>
 	waitFor(() => expect(probe?.state.initialResize).toBe(true));

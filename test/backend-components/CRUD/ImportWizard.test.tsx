@@ -37,12 +37,10 @@ describe("CrudImport: bugs", () => {
 		await screen.findByText("Upload data", undefined, LOAD);
 		await upload(container);
 		pickFile(container, xlsxFile([["Data", [["n"], ["Carol"]]]], "other.xlsx"));
-		await waitFor(
-			() =>
-				expect(
-					screen.getAllByText(/other\.xlsx|Invalid file selected/).length,
-				).toBeGreaterThan(0),
-			{ timeout: 3000 },
+		await waitFor(() =>
+			expect(
+				screen.getAllByText(/other\.xlsx|Invalid file selected/).length,
+			).toBeGreaterThan(0),
 		);
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.queryByText("people.xlsx")).toBeNull();

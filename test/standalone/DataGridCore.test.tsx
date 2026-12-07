@@ -158,8 +158,7 @@ const Grid = (
 };
 
 /** no load running or queued */
-const idle = () =>
-	waitFor(() => expect(probe?.state.refreshData).toBe(0), { timeout: 3000 });
+const idle = () => waitFor(() => expect(probe?.state.refreshData).toBe(0));
 
 describe("filters active / reset filters", () => {
 	const DEFAULT_FILTER = [

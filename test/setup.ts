@@ -27,8 +27,15 @@ const reactSchedulerDrained = () =>
 // a closed MUI dialog has left the DOM but not yet given the page back (aria-hidden, body
 // styles). Testing Library's wrapper therefore also waits for React's queued work, while it
 // still has React's act environment turned off.
+// They give up after Testing Library's asyncUtilTimeout, 1 s unless set. On a busy machine
+// (a full run next to other work, more workers than cores) a form's first load or a popup's
+// opening can take several seconds, and a test failed on a wait that would have been met
+// later. A wait returns as soon as its condition is met, so the longer limit only slows a
+// test that fails anyway; it stays well below the 30 s test timeout, so a wait that is never
+// met still fails with its own error.
 const testingLibrary = getConfig();
 configure({
+	asyncUtilTimeout: 10000,
 	asyncWrapper: (cb) =>
 		testingLibrary.asyncWrapper(async () => {
 			const result: unknown = await cb();

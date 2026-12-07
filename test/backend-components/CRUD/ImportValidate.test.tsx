@@ -192,9 +192,7 @@ describe("GenericDataPreview", () => {
 		);
 		expect(await screen.findByText("A-one", undefined, LOAD)).toBeVisible();
 		fireEvent.click(screen.getByRole("button", { name: "Swap" }));
-		expect(
-			await screen.findByText("B-one", undefined, { timeout: 3000 }),
-		).toBeVisible();
+		expect(await screen.findByText("B-one")).toBeVisible();
 	});
 
 	it("[ISSUE-3508-ITEM-20] renders the rows with a new model", async () => {
@@ -235,9 +233,7 @@ describe("GenericDataPreview", () => {
 			await screen.findByText("Engineering", undefined, LOAD),
 		).toBeVisible();
 		fireEvent.click(screen.getByRole("button", { name: "Swap" }));
-		expect(
-			await screen.findByText("Technik", undefined, { timeout: 3000 }),
-		).toBeVisible();
+		expect(await screen.findByText("Technik")).toBeVisible();
 		expect(screen.queryByText("Engineering")).toBeNull();
 	});
 
@@ -278,9 +274,7 @@ describe("GenericDataPreview", () => {
 			await screen.findByText("Name: ungültig", undefined, LOAD),
 		).toBeVisible();
 		fireEvent.click(screen.getByRole("button", { name: "Swap" }));
-		expect(
-			await screen.findByText("Name: invalid", undefined, { timeout: 3000 }),
-		).toBeVisible();
+		expect(await screen.findByText("Name: invalid")).toBeVisible();
 		expect(screen.queryByText("Alice")).toBeNull();
 		expect(screen.getByText(/Filtered: 1/)).toBeInTheDocument();
 	});

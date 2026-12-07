@@ -89,12 +89,10 @@ describe("Step 1: unreadable files", () => {
 			);
 			act(() => result.current.result.onChange!(picked(broken)));
 			// a dialog like the refused-file one, or an inline alert
-			await waitFor(
-				() =>
-					expect(
-						document.querySelector("[role=dialog], [role=alert]"),
-					).not.toBeNull(),
-				{ timeout: 3000 },
+			await waitFor(() =>
+				expect(
+					document.querySelector("[role=dialog], [role=alert]"),
+				).not.toBeNull(),
 			);
 			expect(rejections).toEqual([]);
 			expect(result.current.state.files).toEqual([]);
