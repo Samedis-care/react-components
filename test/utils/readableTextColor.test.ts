@@ -67,10 +67,53 @@ describe("readableTextColor", () => {
 		expect(contrast(result, "#e0e0e0")).toBeGreaterThanOrEqual(4.5);
 	});
 
+	it("[ISSUE-3483-ITEM-27] reaches 4.5:1 against translucent surfaces laid over the backgrounds", () => {
+		// MUI's filled input grey at rest and while hovered
+		const result = readableTextColor(light, "#ed6c02", [
+			"rgba(0, 0, 0, 0.06)",
+			"rgba(0, 0, 0, 0.09)",
+		]);
+
+		// the greys as they show over white
+		const rest = "rgb(239.7, 239.7, 239.7)";
+		const hovered = "rgb(232.05, 232.05, 232.05)";
+		expect(contrast(result, rest)).toBeGreaterThanOrEqual(4.5);
+		expect(contrast(result, hovered)).toBeGreaterThanOrEqual(4.5);
+		// as close to the theme's color as the darker grey allows
+		expect(contrast(result, hovered)).toBeLessThan(4.6);
+	});
+
+	it("[ISSUE-3483-ITEM-27] lightens against a surface lighter than a dark background", () => {
+		const dark = createTheme({ palette: { mode: "dark" } });
+		const page = dark.palette.background.default;
+		// an orange that reads on the dark page, but not on the filled input's grey
+		const orange = "#d47a00";
+		expect(readableTextColor(dark, orange)).toBe(orange);
+
+		const result = readableTextColor(dark, orange, [
+			"rgba(255, 255, 255, 0.13)",
+		]);
+
+		expect(luminance(result)).toBeGreaterThan(luminance(orange));
+		// the grey as it shows over the page, #121212
+		const grey = decomposeColor(page).values.map(
+			(channel) => channel * 0.87 + 255 * 0.13,
+		);
+		expect(contrast(result, `rgb(${grey.join(", ")})`)).toBeGreaterThanOrEqual(
+			4.5,
+		);
+	});
+
 	it("[ISSUE-3474-ITEM-19] returns a color it cannot measure as it is", () => {
 		expect(readableTextColor(light, "var(--warning)")).toBe("var(--warning)");
 		const theme = createTheme();
 		theme.palette.background.default = "var(--page)";
 		expect(readableTextColor(theme, "#ed6c02")).toBe("#ed6c02");
+	});
+
+	it("[ISSUE-3483-ITEM-27] returns the color as it is when it cannot measure a surface", () => {
+		expect(readableTextColor(light, "#ed6c02", ["var(--grey)"])).toBe(
+			"#ed6c02",
+		);
 	});
 });

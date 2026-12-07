@@ -5,6 +5,7 @@ import {
 	Checkbox,
 	createTheme,
 	FormControlLabel,
+	getContrastRatio,
 	Theme,
 	ThemeProvider,
 } from "@mui/material";
@@ -321,5 +322,30 @@ describe("dirty marker in forced colors", () => {
 			forcedColorAdjust: "none",
 			backgroundColor: "canvastext",
 		});
+	});
+});
+
+describe("warning on a filled field", () => {
+	it("[ISSUE-3483-ITEM-27] darkens the label against the filled input's grey that a theme with CSS variables sets", () => {
+		// a darker grey than MUI's own, set where the filled input takes it from
+		const grey = "rgba(0, 0, 0, 0.2)";
+		const varsTheme = createTheme({
+			cssVariables: true,
+			colorSchemes: {
+				light: { palette: { FilledInput: { bg: grey, hoverBg: grey } } },
+			},
+		});
+		wrap(
+			<TextFieldCC variant="filled" label="Serial" value="x" warning />,
+			varsTheme,
+		);
+		const label = screen.getByRole<HTMLInputElement>("textbox", {
+			name: "Serial",
+		}).labels![0];
+
+		// the grey as it shows over the white page
+		expect(
+			getContrastRatio(getComputedStyle(label).color, "rgb(204, 204, 204)"),
+		).toBeGreaterThanOrEqual(4.5);
 	});
 });

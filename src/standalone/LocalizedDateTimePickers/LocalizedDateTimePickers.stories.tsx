@@ -348,17 +348,7 @@ export const Issue3474Item9WarningOutlinesThePicker: StoryObj = {
 export const Issue3474Item9WarningStylesTheUnderlines: StoryObj = {
 	name: "ISSUE-3474-ITEM-9: warning colours a standard and a filled picker's underline",
 	parameters: {
-		a11y: {
-			test: "error",
-			config: {
-				// the filled picker's warning label sits on the input's grey fill:
-				// #c15801 on rgba(0, 0, 0, 0.06) over white is 3.95:1, below the
-				// 4.5:1 text needs. That is the filled variant's own contrast, not
-				// the underline this story is about; listed as a follow-up on
-				// ISSUE-3474, and the same on a filled TextFieldCC
-				rules: [{ id: "color-contrast", enabled: false }],
-			},
-		},
+		a11y: { test: "error" },
 		docs: {
 			description: {
 				story:

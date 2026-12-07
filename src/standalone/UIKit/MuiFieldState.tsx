@@ -7,6 +7,7 @@ import {
 	FormHelperTextProps,
 	FormLabel,
 	FormLabelProps,
+	PaletteFilledInput,
 	styled,
 	TextField,
 	TextFieldProps,
@@ -33,6 +34,8 @@ export interface MuiFieldStateProps {
 	 *          `palette.warning.main`, and the label and helper text in the same
 	 *          colour, darkened (lightened on a dark background) just enough to
 	 *          reach the 4.5:1 that text needs against `palette.background`. The
+	 *          label of a filled field sits on the input's grey instead and
+	 *          reaches it against that grey, at rest and while hovered. The
 	 *          underline of a standard or filled field is drawn like an error's:
 	 *          1px at rest and while hovered, 2px only while focused. Hovering
 	 *          and focusing the field keep the colour, as they keep an error's.
@@ -242,10 +245,34 @@ export const labelWithDirtyText = (
  * 4.5:1 that text needs (MUI's default orange has 3.11:1 on white). Outlines and
  * underlines need only 3:1 and keep `palette.warning.main`.
  * @param theme The theme
+ * @param surfaces What the text sits on in front of the page, if anything (see
+ * {@link readableTextColor})
  * @returns The colour for the label and helper text of a field with a warning
  */
-const warningTextColor = (theme: Theme): string =>
-	readableTextColor(theme, theme.palette.warning.main);
+const warningTextColor = (theme: Theme, surfaces?: readonly string[]): string =>
+	readableTextColor(theme, theme.palette.warning.main, surfaces);
+
+/**
+ * The greys a filled input lays over the page, at rest and while the pointer is on
+ * it: what the label of a filled field sits on. MUI's FilledInput and the date
+ * pickers' filled input draw the same ones, from the palette in a theme with CSS
+ * variables and from these constants otherwise.
+ * @param theme The theme
+ * @returns The two greys, as CSS colours
+ */
+const filledInputGreys = (theme: Theme): string[] => {
+	// only a theme with CSS variables has them in its palette
+	const palette = (
+		theme.palette as Theme["palette"] & { FilledInput?: PaletteFilledInput }
+	).FilledInput;
+	const light = theme.palette.mode === "light";
+	return [
+		palette?.bg ??
+			(light ? "rgba(0, 0, 0, 0.06)" : "rgba(255, 255, 255, 0.09)"),
+		palette?.hoverBg ??
+			(light ? "rgba(0, 0, 0, 0.09)" : "rgba(255, 255, 255, 0.13)"),
+	];
+};
 
 /**
  * How much horizontal room {@link dirtyMarkerStyles} takes up (dot plus its margin)
@@ -368,6 +395,13 @@ export const withMuiFieldState = <T extends MuiFieldStateSourceProps>(
 				{
 					color: warningTextColor(theme),
 				},
+			// a filled field's label sits on the input's grey rather than on the page,
+			// so it is darkened against that grey, the hovered one included. As
+			// specific as the rule above and after it, so a theme's override of that
+			// rule still reaches it.
+			"& > .MuiInputLabel-filled:not(.Mui-error)": {
+				color: warningTextColor(theme, filledInputGreys(theme)),
+			},
 			// standard and filled inputs are drawn as MUI draws an error: the idle 1px
 			// underline and the 2px focus underline take the colour, the latter still
 			// only while focused, so focus stays visible. With an error MUI's own

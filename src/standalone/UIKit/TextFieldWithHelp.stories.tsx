@@ -6,6 +6,8 @@ import {
 	Box,
 	Button,
 	createTheme,
+	decomposeColor,
+	getContrastRatio,
 	hexToRgb,
 	InputAdornment,
 	MenuItem,
@@ -420,11 +422,6 @@ export const Issue3483Item17WarningFieldShowsFocus: Story = {
 
 export const Issue3483Item17WarningUnderlineDrawnLikeError: Story = {
 	parameters: {
-		a11y: {
-			// the warning label of the filled field reaches 4.5:1 against the page,
-			// not against the input's grey (3.95:1); every other rule runs
-			config: { rules: [{ id: "color-contrast", enabled: false }] },
-		},
 		docs: {
 			description: {
 				story:
@@ -604,6 +601,81 @@ export const Issue3483Item6WarningLabelKeptOnFocus: Story = {
 			await color(canvas.getByText("Lot is invalid")),
 			"error helper text",
 		).toBe(ERROR);
+	},
+};
+
+/**
+ * What a translucent fill shows over an opaque background, e.g. a filled input's grey
+ * over the page, as an `rgb()` color
+ */
+const over = (fill: string, background: string) => {
+	const [r, g, b, a = 1] = decomposeColor(fill).values;
+	const behind = decomposeColor(background).values;
+	const shown = [r, g, b].map(
+		(channel, i) => channel * a + behind[i] * (1 - a),
+	);
+	return `rgb(${shown.join(", ")})`;
+};
+
+/** The grey MUI's FilledInput lays over the page while the pointer is on it */
+const FILLED_HOVER = "rgba(0, 0, 0, 0.09)";
+
+export const Issue3483Item27FilledWarningLabelReadable: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3483-ITEM-27: the label of a filled field sits on the input's grey rather than on the page, so with `warning` it is darkened against that grey: it reaches the 4.5:1 that text needs there, with a value and without, at rest and while the pointer is on the field (WCAG 1.4.3). The helper text below the grey keeps the colour it has on the page.",
+			},
+		},
+	},
+	render: (args) => (
+		<Box sx={{ width: 300, display: "grid", gap: 4 }}>
+			<TextFieldWithHelp
+				{...args}
+				variant="filled"
+				label="Serial"
+				value="x"
+				warning
+				helperText="Serial looks unusual"
+			/>
+			<TextFieldWithHelp
+				{...args}
+				variant="filled"
+				label="Batch"
+				value=""
+				warning
+			/>
+		</Box>
+	),
+	play: async ({ canvas }) => {
+		/** The settled colour of an element: after the transition MUI gives a label */
+		const color = async (el: Element) => {
+			await Promise.all(el.getAnimations().map((anim) => anim.finished));
+			return getComputedStyle(el).color;
+		};
+		const page = getComputedStyle(document.body).backgroundColor;
+		for (const name of ["Serial", "Batch"]) {
+			const input = await canvas.findByRole<HTMLInputElement>("textbox", {
+				name,
+			});
+			const text = await color(input.labels![0]);
+			const grey = getComputedStyle(
+				input.closest(".MuiFilledInput-root")!,
+			).backgroundColor;
+			await expect(
+				getContrastRatio(text, over(grey, page)),
+				`${name} on the input's grey`,
+			).toBeGreaterThanOrEqual(4.5);
+			await expect(
+				getContrastRatio(text, over(FILLED_HOVER, page)),
+				`${name} on the hovered input's grey`,
+			).toBeGreaterThanOrEqual(4.5);
+		}
+		await expect(
+			await color(canvas.getByText("Serial looks unusual")),
+			"helper text",
+		).toBe(WARNING_TEXT);
 	},
 };
 
