@@ -1322,6 +1322,118 @@ describe("bugs", () => {
 		},
 	);
 
+	it("[ISSUE-3486-ITEM-14] puts no aria-label on an element without a role", () => {
+		const { container } = render(
+			<>
+				<MultiLanguageInput
+					enabledLanguages={["en", "de"]}
+					label="Title"
+					name="title"
+					variant="standard"
+					values={{}}
+					onChange={noop}
+				/>
+				<MultiLanguageInput
+					enabledLanguages={["en", "de"]}
+					label="Desc"
+					name="desc"
+					multiline
+					variant="standard"
+					values={{}}
+					onChange={noop}
+				/>
+			</>,
+		);
+		fireEvent.click(toggle());
+		const generic = Array.from(
+			container.querySelectorAll<HTMLElement>("[aria-label]"),
+		)
+			.filter((el) => !el.closest('[aria-hidden="true"]'))
+			.filter(
+				(el) =>
+					["SPAN", "DIV", "P"].includes(el.tagName) && !el.hasAttribute("role"),
+			)
+			.map((el) => `${el.tagName} "${el.getAttribute("aria-label")}"`);
+		expect(generic).toEqual([]);
+	});
+
+	it("[ISSUE-3486-ITEM-14] hides the single-line language codes from assistive technology, which reads the language in the field's name", async () => {
+		render(<Controlled initial={{}} />);
+		fireEvent.click(toggle());
+		const code = (lang: Lang) =>
+			within(
+				field(`title-${lang}`)!.closest<HTMLElement>(".MuiInputBase-root")!,
+			).getByText(lang);
+		for (const lang of ["en", "de", "fr"] as Lang[]) {
+			expect(code(lang).closest('[aria-hidden="true"]'), lang).not.toBeNull();
+			expect(code(lang), lang).not.toHaveAttribute("aria-label");
+		}
+		expect(field("title-en")).toHaveAccessibleName(
+			labelledName("Title", "English"),
+		);
+		expect(field("title-de")).toHaveAccessibleName("Title (German)");
+		// also while the code's tooltip is open
+		fireEvent.mouseOver(code("de"));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"German Deutsch",
+		);
+		expect(code("de").closest('[aria-hidden="true"]')).not.toBeNull();
+		expect(code("de")).not.toHaveAttribute("aria-label");
+		expect(field("title-de")).toHaveAccessibleName("Title (German)");
+	});
+
+	it.each<{ ui: string; lang: Lang; tooltip: string }>([
+		{ ui: "en", lang: "en", tooltip: "English" },
+		{ ui: "en", lang: "de", tooltip: "German Deutsch" },
+		{ ui: "en", lang: "fr", tooltip: "French français" },
+		{ ui: "de", lang: "de", tooltip: "Deutsch" },
+		{ ui: "de", lang: "en", tooltip: "Englisch English" },
+	])(
+		"[ISSUE-3486-ITEM-14] UI $ui: the $lang code's tooltip names the language ($tooltip)",
+		async ({ ui, lang, tooltip }) => {
+			await setLanguage(ui);
+			render(
+				<MultiLanguageInput
+					enabledLanguages={["en", "de", "fr"]}
+					label="Title"
+					name="title"
+					values={{}}
+					onChange={noop}
+				/>,
+			);
+			fireEvent.click(screen.getByRole("button"));
+			const code = within(
+				field(`title-${lang}`)!.closest<HTMLElement>(".MuiInputBase-root")!,
+			).getByText(lang);
+			fireEvent.mouseOver(code);
+			expect((await screen.findByRole("tooltip")).textContent).toBe(tooltip);
+		},
+	);
+
+	it.each<{ ui: string; lang: Lang; tooltip: string }>([
+		{ ui: "en", lang: "en", tooltip: "English" },
+		{ ui: "en", lang: "de", tooltip: "German Deutsch" },
+		{ ui: "de", lang: "en", tooltip: "Englisch English" },
+	])(
+		"[ISSUE-3486-ITEM-14] UI $ui: the multiline $lang button is named after its language and shows the name as its tooltip ($tooltip)",
+		async ({ ui, lang, tooltip }) => {
+			await setLanguage(ui);
+			render(
+				<MultiLanguageInput
+					enabledLanguages={["en", "de", "fr"]}
+					label="Desc"
+					name="desc"
+					multiline
+					values={{}}
+					onChange={noop}
+				/>,
+			);
+			expect(labelCode(lang)).toHaveAccessibleName(tooltip);
+			fireEvent.mouseOver(labelCode(lang));
+			expect((await screen.findByRole("tooltip")).textContent).toBe(tooltip);
+		},
+	);
+
 	it("[ISSUE-3486-ITEM-18] makes defaultLanguage the first, labelled and required field, whatever the UI language", async () => {
 		render(
 			<MultiLanguageInput

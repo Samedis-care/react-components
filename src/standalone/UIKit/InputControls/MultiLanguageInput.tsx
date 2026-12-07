@@ -305,7 +305,9 @@ export type MultiLanguageInputProps = Omit<
 	 * the labelled field reads the language with its label (visually hidden),
 	 * the other languages' fields, which show only their code, carry the name as
 	 * `aria-label`. Without a label each field is named with its language only.
-	 * In single-line mode the toggle is named and tooltipped after the label,
+	 * The language code before a single-line field is hidden from assistive
+	 * technology, which reads the language in that name; hovering the code
+	 * shows the language's name as a tooltip. In single-line mode the toggle is named and tooltipped after the label,
 	 * e.g. "Show translations of Title"; without a label it keeps the generic
 	 * name.
 	 */
@@ -771,10 +773,15 @@ const MultiLanguageInput = (inProps: MultiLanguageInputProps) => {
 							lang && !textFieldProps.multiline ? (
 								<>
 									<InputAdornment position={"start"}>
-										<Tooltip title={getLanguageName(lang)}>
+										{/* the field's name says its language, so the code
+										    is hidden from assistive technology; describeChild
+										    keeps MUI from naming the span, which may not carry
+										    a name, after the tooltip */}
+										<Tooltip title={getLanguageName(lang)} describeChild>
 											<LanguageLabelInputAdornment
 												variant={"caption"}
 												color={"textSecondary"}
+												aria-hidden
 											>
 												{lang}
 											</LanguageLabelInputAdornment>

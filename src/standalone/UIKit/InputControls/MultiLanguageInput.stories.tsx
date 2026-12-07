@@ -48,6 +48,22 @@ const BetweenButtons = function BetweenButtons(props: Props) {
 	);
 };
 
+/** A single-line field and a multiline one, for the language names */
+const SingleAndMultiline = function SingleAndMultiline(props: Props) {
+	return (
+		<Box sx={{ display: "grid", gap: 4, maxWidth: 480 }}>
+			<StatefulMultiLanguageInput {...props} />
+			<StatefulMultiLanguageInput
+				{...props}
+				label={"Description"}
+				name={"description"}
+				multiline
+				values={{ en: "Delivers fluids" }}
+			/>
+		</Box>
+	);
+};
+
 /**
  * A text field with one value per language, for localized strings
  * (`{ en: "…", de: "…" }`).
@@ -582,6 +598,46 @@ export const Issue3486Item13MissingTranslationsMarker: Story = {
 		);
 		await expect(toggle).not.toHaveAttribute("aria-describedby");
 		await waitFor(() => expect(size()).toBe(0));
+	},
+};
+
+export const Issue3486Item14LanguageNames: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3486-ITEM-14: MUI's tooltip named each language code's span after the language, a name ARIA does not allow on a span (axe lists `aria-prohibited-attr` for review), and a screen reader read only the code. Now the code before a single-line field is hidden from assistive technology, which reads the language in the field's name (\"Title (German)\"), and shows the language's name on hover; the multiline language buttons are named after their language and show the name as a tooltip on keyboard focus too.",
+			},
+		},
+	},
+	render: (args) => <SingleAndMultiline {...args} />,
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const page = within(canvasElement.ownerDocument.body);
+		// single-line: the code is hidden, the field's name says the language
+		await userEvent.click(await canvas.findByRole("button", { name: TOGGLE }));
+		const german = await canvas.findByRole("textbox", {
+			name: "Title (German)",
+		});
+		const code = within(
+			german.closest<HTMLElement>(".MuiInputBase-root")!,
+		).getByText("de");
+		await expect(code.closest('[aria-hidden="true"]')).not.toBeNull();
+		await expect(code).not.toHaveAttribute("aria-label");
+		await userEvent.hover(code);
+		await expect(await page.findByRole("tooltip")).toHaveTextContent(
+			/^German Deutsch$/,
+		);
+		await userEvent.unhover(code);
+		await waitFor(() => expect(page.queryByRole("tooltip")).toBeNull());
+		// multiline: a language button shows its name on keyboard focus
+		canvas.getByRole("textbox", { name: /Description/ }).focus();
+		await userEvent.tab();
+		await userEvent.keyboard("{ArrowRight}");
+		const button = canvas.getByRole("button", { name: "German Deutsch" });
+		await waitFor(() => expect(button).toHaveFocus());
+		await expect(await page.findByRole("tooltip")).toHaveTextContent(
+			/^German Deutsch$/,
+		);
 	},
 };
 
