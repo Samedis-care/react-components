@@ -326,6 +326,12 @@
 			"tile-highlighted": "mis en évidence",
 			"tile-dimmed": "atténué",
 			"extra-cell-add": "Ajouter"
+		},
+		"kanban-board": {
+			"empty": "Aucun élément",
+			"count_one": "{{COUNT}} élément",
+			"count_many": "{{COUNT}} éléments",
+			"count_other": "{{COUNT}} éléments"
 		}
 	},
 	"non-standalone": {

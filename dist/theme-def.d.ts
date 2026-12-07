@@ -50,6 +50,7 @@ import { PageTitleClassKey, PageTitleProps } from "./non-standalone/PageTitle/Pa
 import { InfiniteScrollClassKey, InfiniteScrollProps } from "./standalone/InfiniteScroll";
 import { NotificationsClassKey, NotificationsProps } from "./standalone/Notifications";
 import { ToastClassKey, ToastProps } from "./standalone/Toast";
+import { KanbanBoardClassKey, KanbanBoardProps } from "./standalone/KanbanBoard";
 import { DayContentsButtonOwnerState, DayContentsClassKey, DayContentsProps } from "./standalone/Schedule/Common/DayContents";
 import { WeekViewDayClassKey, WeekViewDayProps } from "./standalone/Schedule/Weekly/WeekViewDay";
 import { ScrollableScheduleClassKey, ScrollableScheduleProps } from "./standalone/Schedule/Scrollable";
@@ -210,6 +211,7 @@ declare module "@mui/material/styles" {
         CcInfiniteScroll: InfiniteScrollClassKey;
         CcNotifications: NotificationsClassKey;
         CcToast: ToastClassKey;
+        CcKanbanBoard: KanbanBoardClassKey;
         CcMultiSelectWithTags: MultiSelectWithTagsClassKey;
         CcMultiSelectWithoutGroup: MultiSelectWithoutGroupClassKey;
         CcDayContents: DayContentsClassKey;
@@ -302,6 +304,7 @@ declare module "@mui/material/styles" {
         CcInfiniteScroll: Partial<InfiniteScrollProps>;
         CcNotifications: Partial<NotificationsProps>;
         CcToast: Partial<ToastProps>;
+        CcKanbanBoard: Partial<KanbanBoardProps>;
         CcMultiSelectWithTags: PartialExcept<MultiSelectWithTagsProps<MultiSelectorData, BaseSelectorData>, "displaySwitch" | "switchLabel">;
         CcMultiSelectWithoutGroup: PartialExcept<MultiSelectWithoutGroupProps<BaseSelectorData>, "displaySwitch" | "switchLabel">;
         CcDayContents: Partial<DayContentsProps>;
@@ -632,6 +635,10 @@ declare module "@mui/material/styles" {
             defaultProps?: ComponentsPropsList["CcToast"];
             styleOverrides?: StyleOverridesWithoutOwnerState<ToastClassKey>;
             variants?: VariantsWithoutOwnerState<Pick<ToastProps, "open" | "anchorOrigin" | "autoHideDuration">>;
+        };
+        CcKanbanBoard?: {
+            defaultProps?: ComponentsPropsList["CcKanbanBoard"];
+            styleOverrides?: StyleOverridesWithoutOwnerState<KanbanBoardClassKey>;
         };
         CcMultiSelectWithTags?: {
             defaultProps?: ComponentsPropsList["CcMultiSelectWithTags"];
