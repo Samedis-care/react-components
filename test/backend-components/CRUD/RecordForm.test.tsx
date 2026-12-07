@@ -22,8 +22,11 @@ import FormField from "../../../src/backend-components/Form/Field";
 import DefaultFormPage from "../../../src/backend-components/Form/DefaultFormPage";
 import DefaultErrorComponent from "../../../src/backend-components/Form/DefaultErrorComponent";
 import { ModelUnknown } from "../../../src/backend-integration";
+import { Framework } from "../../../src/framework";
 import {
+	ALL,
 	connectorOf,
+	CP,
 	crudEl,
 	fillCreateForm,
 	gridLog,
@@ -36,9 +39,14 @@ import {
 	RefLessGrid,
 	renderPlain,
 	renderRouted,
+	SetPerms,
 	setupCrudTests,
 } from "./crudFixture";
-import { findLeavePrompt, PeopleModel } from "../Form/pageFixture";
+import {
+	findLeavePrompt,
+	leavePrompts,
+	PeopleModel,
+} from "../Form/pageFixture";
 
 setupCrudTests();
 
@@ -68,6 +76,21 @@ const freezeDate = () => {
 		vi.setSystemTime(clock);
 	};
 };
+
+/**
+ * Renders the CRUD again with other props, in the tree renderPlain mounted it in
+ * @param result What renderPlain returned
+ * @param el The CRUD element
+ */
+const rerenderPlain = (
+	result: ReturnType<typeof renderPlain>,
+	el: React.ReactElement,
+) =>
+	result.rerender(
+		<Framework>
+			<SetPerms perms={ALL}>{el}</SetPerms>
+		</Framework>,
+	);
 
 /**
  * Answers the "Leave form page?" prompt with Yes
@@ -196,7 +219,9 @@ describe("after a save", () => {
 		await fillCreateForm();
 		fireEvent.click(saveButton());
 		await waitFor(() => expect(held.spy).toHaveBeenCalled());
+		// the form has unsaved changes while it saves, so leaving asks first
 		act(() => ref.current!.showOverview());
+		await confirmLeave();
 		await waitFor(() => expect(screen.queryByTestId("form-id")).toBeNull());
 		await held.release();
 		await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -357,6 +382,7 @@ describe("after a save", () => {
 		fireEvent.click(saveButton());
 		await waitFor(() => expect(held.spy).toHaveBeenCalled());
 		act(() => ref.current!.openView("1"));
+		await confirmLeave();
 		await screen.findByDisplayValue("Alice", undefined, LOAD);
 		await held.release();
 		await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -418,6 +444,7 @@ describe("after a save", () => {
 		fireEvent.click(saveButton());
 		await waitFor(() => expect(held.spy).toHaveBeenCalled());
 		act(() => ref.current!.showOverview());
+		await confirmLeave();
 		await waitFor(() => expect(screen.queryByTestId("form-id")).toBeNull());
 		act(() => ref.current!.openView("new"));
 		const [input] = await screen.findAllByRole("textbox", undefined, LOAD);
@@ -511,6 +538,162 @@ describe("switching records", () => {
 		);
 		expect(screen.queryByDisplayValue("Alice")).toBeNull();
 		expect(h.location.pathname).toBe("/rec/new");
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: opening another record from a dirty one asks first", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(
+			crudEl(peopleModel(), { disableRouting: true, initialView: "1" }, ref),
+		);
+		await editAlice("Edited on 1");
+		act(() => ref.current!.openView("2"));
+		expect(await findLeavePrompt()).toBeInTheDocument();
+		expect(screen.getByDisplayValue("Edited on 1")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: showOverview from outside the form asks before dropping a dirty record", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(
+			crudEl(peopleModel(), { disableRouting: true, initialView: "1" }, ref),
+		);
+		await editAlice("Edited on 1");
+		act(() => ref.current!.showOverview());
+		expect(await findLeavePrompt()).toBeInTheDocument();
+		expect(screen.getByDisplayValue("Edited on 1")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: No keeps the dirty record with its edit, calls no goBackCallback, and it still asks", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		const goBackCallback = vi.fn();
+		renderPlain(
+			crudEl(
+				peopleModel(),
+				{ disableRouting: true, initialView: "1", goBackCallback },
+				ref,
+			),
+		);
+		await editAlice("Edited on 1");
+		act(() => ref.current!.showOverview());
+		fireEvent.click(
+			within(await findLeavePrompt()).getByRole("button", { name: "No" }),
+		);
+		await waitFor(() => expect(leavePrompts()).toHaveLength(0));
+		await act(async () => {});
+		expect(goBackCallback).not.toHaveBeenCalled();
+		expect(screen.getByTestId("form-id")).toHaveTextContent("1");
+		expect(screen.getByDisplayValue("Edited on 1")).toBeInTheDocument();
+		act(() => ref.current!.openView("2"));
+		expect(await findLeavePrompt()).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: after Yes the page's open shows the other record, and the edit is gone", async () => {
+		renderPlain(
+			crudEl(peopleModel(), { disableRouting: true, initialView: "1" }),
+		);
+		await editAlice("Edited on 1");
+		act(() => pageLog.current!.customProps.open("2"));
+		await confirmLeave();
+		expect(
+			await screen.findByDisplayValue("Bob", undefined, LOAD),
+		).toBeInTheDocument();
+		expect(screen.getByTestId("form-id")).toHaveTextContent("2");
+		// record 2 is clean: back to record 1 without asking
+		act(() => pageLog.current!.customProps.open("1"));
+		expect(
+			await screen.findByDisplayValue("Alice", undefined, LOAD),
+		).toBeInTheDocument();
+		expect(screen.queryByDisplayValue("Edited on 1")).toBeNull();
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: the page's goBack asks once, and goBackCallback runs only after Yes", async () => {
+		const goBackCallback = vi.fn();
+		renderPlain(
+			crudEl(peopleModel(), {
+				disableRouting: true,
+				initialView: "1",
+				goBackCallback,
+			}),
+		);
+		await editAlice("Edited on 1");
+		// a block body: the page's goBack returns a promise (it may ask first)
+		act(() => {
+			pageLog.current!.customProps.goBack();
+		});
+		fireEvent.click(
+			within(await findLeavePrompt()).getByRole("button", { name: "No" }),
+		);
+		await waitFor(() => expect(leavePrompts()).toHaveLength(0));
+		await act(async () => {});
+		expect(goBackCallback).not.toHaveBeenCalled();
+		expect(screen.getByTestId("form-id")).toHaveTextContent("1");
+		act(() => {
+			pageLog.current!.customProps.goBack();
+		});
+		await confirmLeave();
+		// CRUD's own switch, which goBack starts, does not ask a second time
+		await waitFor(() => expect(screen.queryByTestId("form-id")).toBeNull());
+		expect(goBackCallback).toHaveBeenCalledTimes(1);
+		expect(gridWrapper()).not.toHaveClass("Mui-hidden");
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: a switch while the question is open asks no second time, and Yes shows the latest view", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		const goBackCallback = vi.fn();
+		renderPlain(
+			crudEl(
+				peopleModel(),
+				{ disableRouting: true, initialView: "1", goBackCallback },
+				ref,
+			),
+		);
+		await editAlice("Edited on 1");
+		act(() => ref.current!.showOverview());
+		await findLeavePrompt();
+		act(() => ref.current!.openView("2"));
+		await act(async () => {});
+		expect(leavePrompts()).toHaveLength(1);
+		await confirmLeave();
+		expect(
+			await screen.findByDisplayValue("Bob", undefined, LOAD),
+		).toBeInTheDocument();
+		// the overview was replaced by the later switch
+		expect(goBackCallback).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: Yes calls the goBackCallback of the latest render", async () => {
+		const model = peopleModel();
+		const ref = React.createRef<CrudDispatch>();
+		const first = vi.fn();
+		const second = vi.fn();
+		const props = (goBackCallback: () => void): CP => ({
+			disableRouting: true,
+			initialView: "1",
+			goBackCallback,
+		});
+		const result = renderPlain(crudEl(model, props(first), ref));
+		await editAlice("Edited on 1");
+		act(() => ref.current!.showOverview());
+		await findLeavePrompt();
+		rerenderPlain(result, crudEl(model, props(second), ref));
+		await confirmLeave();
+		await waitFor(() => expect(screen.queryByTestId("form-id")).toBeNull());
+		expect(first).not.toHaveBeenCalled();
+		expect(second).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3507-ITEM-2] disableRouting: a question whose record page is gone holds back no later switch", async () => {
+		const model = peopleModel();
+		const ref = React.createRef<CrudDispatch>();
+		const extra: CP = { disableRouting: true, initialView: "1" };
+		const result = renderPlain(crudEl(model, extra, ref));
+		await editAlice("Edited on 1");
+		act(() => ref.current!.openView("2"));
+		await findLeavePrompt();
+		// the app drops the record page, and its question with it
+		rerenderPlain(result, crudEl(model, extra, ref, false));
+		await waitFor(() => expect(leavePrompts()).toHaveLength(0));
+		act(() => ref.current!.showOverview());
+		expect(gridWrapper()).not.toHaveClass("Mui-hidden");
 	});
 
 	it("[ISSUE-3507-ITEM-5] opening another record within the same millisecond still starts a fresh page", async () => {

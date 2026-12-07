@@ -46,7 +46,9 @@ export interface FormPageGuard {
 	 * without asking, as it takes no guard. A navigation go starts passes without asking about
 	 * this form's changes again, and so does a close of the FullFormDialog the form is in
 	 * (FormDialogDispatch.close); either still asks about the changes of other dirty forms it
-	 * leaves. When go does not leave the form, the form stays guarded. Only the user's No
+	 * leaves. A confirmLeave of this form that go calls, such as the view switch of a
+	 * disableRouting CRUD that its goBack starts, runs its own go at once, without asking
+	 * again. When go does not leave the form, the form stays guarded. Only the user's No
 	 * (Escape, a backdrop click) cancels: an error thrown by go or by the question is reported
 	 * (captureError, source "BasicFormPage.goBack") and shown in an error dialog.
 	 * @param go Leaves the form, e.g. the goBack of the customProps passed to the Form; a
@@ -208,7 +210,8 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 	// applies or releases the guards; null while the form takes none
 	const applyGuardsRef = useRef<((isDirty: boolean) => void) | null>(null);
 	// how many runs of leave are in progress: the user has confirmed leaving the form then,
-	// so the form lets the FullFormDialog it is in close without asking about it
+	// so the form lets the FullFormDialog it is in close without asking about it, and a
+	// confirmLeave called meanwhile does not ask again
 	const leaving = useRef(0);
 	// holds the FullFormDialog from closing without asking while the form is guarded, and
 	// lets it go while leave runs; null while the form takes no guard
@@ -363,7 +366,9 @@ const useFormPageGuard = (params: UseFormPageGuardParams): FormPageGuard => {
 					enabled.current &&
 					dirtyRef.current &&
 					!state.readOnlyBesidesSaving &&
-					!force
+					!force &&
+					// not while go of a confirmed leave runs: the user has confirmed leaving
+					leaving.current === 0
 				) {
 					const question = showConfirmDialogBool(state.pushDialog, {
 						title: state.t("backend-components.form.back-on-dirty.title"),
