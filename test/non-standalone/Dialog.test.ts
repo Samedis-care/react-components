@@ -15,11 +15,6 @@ vi.mock("../../src/i18n", () => ({
 	},
 }));
 
-// Mock isValidationError from backend-components
-vi.mock("../../src/backend-components", () => ({
-	isValidationError: (e: Error) => e.name === "CcValidationError",
-}));
-
 import {
 	showConfirmDialog,
 	showConfirmDialogBool,

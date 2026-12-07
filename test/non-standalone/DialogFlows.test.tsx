@@ -17,8 +17,6 @@ import DialogContextProvider, {
 	useDialogContext,
 } from "../../src/framework/DialogContextProvider";
 import ccI18n from "../../src/i18n";
-// Dialog/Utils must come before the component modules: importing the Dialog
-// index first runs into an import cycle
 import {
 	showConfirmDialog,
 	showConfirmDialogBool,
