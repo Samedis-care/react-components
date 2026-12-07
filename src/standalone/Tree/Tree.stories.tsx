@@ -585,6 +585,9 @@ export const Issue3476Item15FocusStaysWithItsEntry: Story = {
 			canvas.getByRole("button", { name: "Expand public" }),
 		);
 		await canvas.findByText("index.html");
+		// package.json is the fifth row now, which the virtualized list draws once
+		// it has measured itself, and focus goes back to it then
+		await canvas.findByText("package.json", {}, { timeout: 5000 });
 		const row = document.activeElement?.closest("[data-react-window-index]");
 		await expect(row).toHaveTextContent("package.json");
 	},
@@ -614,7 +617,8 @@ export const Issue3476Item16KeepsFocusWhenScrolledAway: Story = {
 		await expect(box).toHaveFocus();
 		const scroller = scrollerOf(canvasElement);
 		scroller.scrollTop = scroller.scrollHeight;
-		await canvas.findByText("leaf 99");
+		// the last row, which the virtualized list draws once it has measured itself
+		await canvas.findByText("leaf 99", {}, { timeout: 5000 });
 		await expect(document.activeElement).not.toBe(document.body);
 		await expect(canvasElement.contains(document.activeElement)).toBe(true);
 	},
