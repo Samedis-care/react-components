@@ -3,6 +3,7 @@ import { Typography } from "@mui/material";
 import ModelRenderParams from "../../../RenderParams";
 import ccI18n from "../../../../../i18n";
 import getCurrentLocale from "../../../../../utils/getCurrentLocale";
+import { ToLocaleStringCalendarOptions } from "../../../../../constants";
 import { DateTimeInput } from "../../../../../standalone";
 import TypeDateTime from "../../TypeDateTime";
 import moment from "moment";
@@ -84,7 +85,10 @@ class RendererDateTime extends TypeDateTime {
 		return (
 			<Typography>
 				{!visibility.grid && `${label}: `}
-				{value.toLocaleString(getCurrentLocale(ccI18n))}
+				{value.toLocaleString(
+					getCurrentLocale(ccI18n),
+					ToLocaleStringCalendarOptions,
+				)}
 			</Typography>
 		);
 	}

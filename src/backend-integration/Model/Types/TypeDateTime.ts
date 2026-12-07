@@ -4,6 +4,7 @@ import { ModelRenderParams } from "../index";
 import FilterType from "../FilterType";
 import ccI18n from "../../../i18n";
 import getCurrentLocale from "../../../utils/getCurrentLocale";
+import { ToLocaleStringCalendarOptions } from "../../../constants";
 
 /**
  * Type for non-nullable dates with time
@@ -26,7 +27,10 @@ abstract class TypeDateTime implements Type<Date> {
 	}
 
 	stringify(value: Date): string {
-		return value.toLocaleString(getCurrentLocale(ccI18n));
+		return value.toLocaleString(
+			getCurrentLocale(ccI18n),
+			ToLocaleStringCalendarOptions,
+		);
 	}
 
 	serialize = (value: Date): unknown => {

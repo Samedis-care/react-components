@@ -298,6 +298,36 @@ describe("dateOnlyUtils", () => {
 				),
 			).toBe("2026-08-13");
 		});
+
+		it.each([
+			// Intl's own: the Persian calendar in Eastern Arabic digits, ۱۴۰۴-۱۰-۱۵
+			["uz-AF", "2026-01-05"],
+			// Intl's own: the Buddhist calendar, 05/01/2569
+			["th-TH", "05/01/2026"],
+			["de-DE", "05.01.2026"],
+		])(
+			"[ISSUE-3474-ITEM-41] in %s, writes 2026-01-05 in the Gregorian calendar and Latin digits the date pickers take",
+			(locale, shownAs) => {
+				const value = parseDateOnly("2026-01-05");
+				expect(formatDateOnly(value, locale, ToDateLocaleStringOptions)).toBe(
+					shownAs,
+				);
+				// also with the locale's own date format, as `TypeDate.stringify` writes it
+				expect(formatDateOnly(value, locale)).toMatch(/^[\d\p{P}\s]*$/u);
+				expect(formatDateOnly(value, locale)).toContain("2026");
+			},
+		);
+
+		it("[ISSUE-3474-ITEM-41] writes the calendar and digits the options choose", () => {
+			const value = parseDateOnly("2026-01-05");
+			expect(
+				formatDateOnly(value, "uz-AF", {
+					...ToDateLocaleStringOptions,
+					calendar: "persian",
+					numberingSystem: "arabext",
+				}),
+			).toContain("۱۴۰۴-۱۰-۱۵");
+		});
 	});
 
 	describe("dateOnlyFromDateTime (instant → date-only value)", () => {

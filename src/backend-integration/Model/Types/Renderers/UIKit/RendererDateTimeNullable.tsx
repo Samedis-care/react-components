@@ -3,6 +3,7 @@ import { Typography } from "@mui/material";
 import ModelRenderParams from "../../../RenderParams";
 import ccI18n from "../../../../../i18n";
 import getCurrentLocale from "../../../../../utils/getCurrentLocale";
+import { ToLocaleStringCalendarOptions } from "../../../../../constants";
 import { DateTimeInput } from "../../../../../standalone";
 import TypeDateTimeNullable from "../../TypeDateTimeNullable";
 import moment from "moment";
@@ -72,7 +73,10 @@ class RendererDateTimeNullable extends TypeDateTimeNullable {
 			<Typography>
 				{!visibility.grid && `${label}: `}
 				{value
-					? value.toLocaleString(getCurrentLocale(ccI18n))
+					? value.toLocaleString(
+							getCurrentLocale(ccI18n),
+							ToLocaleStringCalendarOptions,
+						)
 					: ccI18n.t("backend-integration.model.types.renderers.date.not-set")}
 			</Typography>
 		);

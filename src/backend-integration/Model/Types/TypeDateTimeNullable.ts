@@ -4,6 +4,7 @@ import { ModelRenderParams } from "../index";
 import FilterType from "../FilterType";
 import ccI18n from "../../../i18n";
 import getCurrentLocale from "../../../utils/getCurrentLocale";
+import { ToLocaleStringCalendarOptions } from "../../../constants";
 
 /**
  * Type for nullable dates
@@ -27,7 +28,10 @@ abstract class TypeDateTimeNullable implements Type<Date | null> {
 
 	stringify(value: Date | null): string {
 		return value
-			? value.toLocaleString(getCurrentLocale(ccI18n))
+			? value.toLocaleString(
+					getCurrentLocale(ccI18n),
+					ToLocaleStringCalendarOptions,
+				)
 			: ccI18n.t("backend-integration.model.types.date-nullable.not-set");
 	}
 

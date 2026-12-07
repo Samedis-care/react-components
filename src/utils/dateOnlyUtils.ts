@@ -18,6 +18,8 @@
  * - {@link formatDateOnly} — date-only value → localized string
  */
 
+import { ToLocaleStringCalendarOptions } from "../constants";
+
 /**
  * Do the years 0–99 need putting back?
  *
@@ -167,6 +169,12 @@ export const denormalizeDate = (date: Date): Date => {
  *
  * Formats by the value's UTC parts, so the stored day is shown in every
  * timezone. The UTC anchor cannot be overridden through `options`.
+ *
+ * Writes the date in the Gregorian calendar and Latin digits, which the date
+ * pickers take, also in a locale whose own calendar or digits are others:
+ * 2026-01-05 is `2026-01-05` in uz-AF (Intl's own: `۱۴۰۴-۱۰-۱۵`, Persian) and
+ * `05/01/2026` in th-TH (Intl's own: `05/01/2569`, Buddhist). `options` can
+ * choose others (`calendar`, `numberingSystem`).
  * @param date A date-only value
  * @param locale The locale to format in (see `getCurrentLocale`)
  * @param options Additional format options (e.g. `ToDateLocaleStringOptions`)
@@ -176,4 +184,9 @@ export const formatDateOnly = (
 	date: Date,
 	locale: string,
 	options?: Intl.DateTimeFormatOptions,
-): string => date.toLocaleDateString(locale, { ...options, timeZone: "UTC" });
+): string =>
+	date.toLocaleDateString(locale, {
+		...ToLocaleStringCalendarOptions,
+		...options,
+		timeZone: "UTC",
+	});

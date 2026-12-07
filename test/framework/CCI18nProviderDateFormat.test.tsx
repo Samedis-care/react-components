@@ -179,6 +179,24 @@ describe("CCI18nProvider's date format", () => {
 		},
 	);
 
+	it("[ISSUE-3474-ITEM-41] in uz-AF, a renderer shows the Gregorian date in Latin digits the date picker takes", async () => {
+		// Intl's own date of uz-AF is the Persian calendar's, in Eastern Arabic
+		// digits (۱۴۰۴-۱۰-۱۵), which the picker can't take
+		await act(async () => {
+			await ccI18n.changeLanguage("uz-AF");
+		});
+		const handleChange = renderField();
+		await applied("uz");
+		expect(shownDate()).toBe("2026-01-05");
+
+		typeShownDate(shownDate());
+
+		expect(handleChange).toHaveBeenLastCalledWith(
+			"due_at",
+			new Date("2026-01-05T12:00:00.000Z"),
+		);
+	});
+
 	it("[ISSUE-3474-ITEM-38] a date picker shown while the language changes takes the date as shown in the new one", async () => {
 		await act(async () => {
 			await ccI18n.changeLanguage("de-DE");
