@@ -1454,10 +1454,21 @@ describe("FlowEngine: bugs", () => {
 		await waitFor(() => expect(document.documentElement.lang).not.toBe(""), {
 			timeout: 10000,
 		});
+		// Save is marked with aria-disabled, never the native disabled (toBeEnabled always passes)
+		expect(
+			screen.getByRole("button", { name: "Save" }),
+			"nothing to save before the first keystroke",
+		).toHaveAttribute("aria-disabled", "true");
 		const input = inputOf(container, "title");
 		fireEvent.change(input, { target: { value: "x" } });
 		await settle();
-		expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+		// the first keystroke makes the form dirty, which renders the button once more, now
+		// available: wait for that before counting, so only the next two keystrokes count
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute(
+				"aria-disabled",
+			),
+		);
 		renders = 0;
 		fireEvent.change(input, { target: { value: "xy" } });
 		fireEvent.change(input, { target: { value: "xyz" } });
