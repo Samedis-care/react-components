@@ -738,5 +738,80 @@ describe("ColorInput", () => {
 			fireEvent.click(toggle);
 			expect(shown()).toEqual(["#336699"]);
 		});
+
+		it.each([
+			// a color with an alpha opens in the rgb view: r, g, b and a
+			["rgb", "r", "200", "#c8669980"],
+			["rgb", "g", "200", "#33c89980"],
+			["rgb", "b", "200", "#3366c880"],
+			// one click on: h, s, l and a
+			["hsl", "h", "120", "#33993380"],
+			["hsl", "s", "80%", "#1466b880"],
+			["hsl", "l", "60%", "#6699cc80"],
+		])(
+			"[ISSUE-3485-ITEM-30] keeps the alpha when a value is typed into the %s view's %s field",
+			(view, channel, typed, reported) => {
+				const onChange = vi.fn();
+				wrap(<Host initial="#33669980" onChange={onChange} />);
+				clickField();
+				if (view === "hsl")
+					fireEvent.click(
+						screen.getByRole("button", { name: "Change color format" }),
+					);
+				fireEvent.change(screen.getByLabelText(channel), {
+					target: { value: typed },
+				});
+				expect(onChange).toHaveBeenLastCalledWith(reported);
+				expect(field()).toHaveValue(reported);
+				expect(screen.getByLabelText("a")).toHaveValue("0.5");
+				expect(screen.getByRole("slider", { name: "Opacity" })).toHaveAttribute(
+					"aria-valuenow",
+					"50",
+				);
+			},
+		);
+
+		it("[ISSUE-3485-ITEM-30] keeps the alpha when an arrow key changes a channel", () => {
+			const onChange = vi.fn();
+			wrap(<Host initial="#33669980" onChange={onChange} />);
+			clickField();
+			fireEvent.keyDown(screen.getByLabelText("r"), {
+				key: "ArrowUp",
+				keyCode: 38,
+			});
+			expect(onChange).toHaveBeenLastCalledWith("#34669980");
+		});
+
+		it("[ISSUE-3485-ITEM-30] keeps an alpha of 0 when a channel is typed", () => {
+			const onChange = vi.fn();
+			wrap(<Host initial="#33669900" onChange={onChange} />);
+			clickField();
+			fireEvent.change(screen.getByLabelText("r"), {
+				target: { value: "200" },
+			});
+			expect(onChange).toHaveBeenLastCalledWith("#c8669900");
+		});
+
+		it("[ISSUE-3485-ITEM-30] keeps a value's own alpha when a channel is typed with disableAlpha", () => {
+			const onChange = vi.fn();
+			wrap(<Host initial="#33669980" disableAlpha onChange={onChange} />);
+			clickField();
+			fireEvent.change(screen.getByLabelText("r"), {
+				target: { value: "200" },
+			});
+			expect(onChange).toHaveBeenLastCalledWith("#c8669980");
+		});
+
+		it("[ISSUE-3485-ITEM-30] offers the hex field only for an opaque color, as a hex value it takes has no alpha", () => {
+			wrap(<Host initial="#33669980" />);
+			clickField();
+			const toggle = screen.getByRole("button", {
+				name: "Change color format",
+			});
+			for (let click = 1; click <= 3; click++) {
+				fireEvent.click(toggle);
+				expect(screen.queryByLabelText("hex"), `click ${click}`).toBeNull();
+			}
+		});
 	});
 });

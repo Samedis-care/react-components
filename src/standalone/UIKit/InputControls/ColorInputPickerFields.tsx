@@ -32,12 +32,16 @@ interface EditableFieldProps {
 const EditableField =
 	EditableInput as unknown as React.ComponentType<EditableFieldProps>;
 
-/** A change the fields report to react-color's picker state (ColorWrap) */
+/**
+ * A change the fields report to react-color's picker state (ColorWrap): a
+ * typed channel comes with the color's alpha, which ColorWrap would read as 1
+ * without it
+ */
 export type ColorFieldsChange =
 	| { hex: string; source: "hex" }
-	| { r: FieldValue; g: FieldValue; b: FieldValue; source: "rgb" }
+	| { r: FieldValue; g: FieldValue; b: FieldValue; a: number; source: "rgb" }
 	| { h: number; s: number; l: number; a: number; source: "rgb" }
-	| { h: FieldValue; s: number; l: number; source: "hsl" };
+	| { h: FieldValue; s: number; l: number; a: number; source: "hsl" };
 
 export interface ColorInputPickerFieldsProps {
 	/** The picker's color as RGB, channels from 0 to 255, alpha from 0 to 1 */
@@ -125,9 +129,10 @@ const nextView = (view: FieldsView, alpha: number): FieldsView => {
  * or per channel as RGB or HSL (with an alpha field unless `disableAlpha`),
  * and a button ("Change color format") that switches between the three.
  * react-color's ChromeFields, with that button in place of its unnamed icon
- * that only a pointer could use; what the fields report is ChromeFields'.
- * A color with an alpha opens in the rgb view, and the hex view, which shows
- * no alpha, switches to rgb once the color gets one.
+ * that only a pointer could use; what the fields report is ChromeFields',
+ * except that a typed channel keeps the color's alpha, which ChromeFields
+ * drops. A color with an alpha opens in the rgb view, and the hex view, which
+ * shows no alpha, switches to rgb once the color gets one.
  */
 const ColorInputPickerFields = (props: ColorInputPickerFieldsProps) => {
 	const { rgb, hsl, hex, disableAlpha, onChange } = props;
@@ -146,9 +151,12 @@ const ColorInputPickerFields = (props: ColorInputPickerFieldsProps) => {
 		[alpha],
 	);
 
-	// react-color's ChromeFields.handleChange, as it is
+	// react-color's ChromeFields.handleChange, which drops the alpha of a typed
+	// r, g, b, h, s or l: here the color keeps it
 	const handleChange = (data: FieldChange, event: React.SyntheticEvent) => {
 		if (data.hex) {
+			// the hex view shows only while the color is opaque (see shownView),
+			// so there is no alpha to keep
 			if (isValidHex(String(data.hex)))
 				onChange({ hex: String(data.hex), source: "hex" }, event);
 		} else if (data.r || data.g || data.b) {
@@ -157,6 +165,7 @@ const ColorInputPickerFields = (props: ColorInputPickerFieldsProps) => {
 					r: data.r || rgb.r,
 					g: data.g || rgb.g,
 					b: data.b || rgb.b,
+					a: alpha,
 					source: "rgb",
 				},
 				event,
@@ -184,6 +193,7 @@ const ColorInputPickerFields = (props: ColorInputPickerFieldsProps) => {
 					h: data.h || hsl.h,
 					s: Number(s !== undefined ? s : hsl.s),
 					l: Number(l !== undefined ? l : hsl.l),
+					a: alpha,
 					source: "hsl",
 				},
 				event,
