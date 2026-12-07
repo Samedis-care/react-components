@@ -55,10 +55,12 @@ export const MatrixTileItemContent = styled("div", {
 	fontWeight: 700,
 	lineHeight: 1,
 	// Its natural size, never shrunk to the entry's: the entry measures it,
-	// and content that does not fit is scaled down (useMatrixTileFit). A
-	// scale, not a smaller font, so the layout and the measurement stay put.
+	// and content that does not fit, or lies on a corner, is scaled down and
+	// moved off the middle (useMatrixTileFit). A scale and a translate, not a
+	// smaller font or a margin, so the layout and the measurement stay put.
 	flexShrink: 0,
 	scale: `var(${matrixVars.tileFit}, none)`,
+	translate: `var(${matrixVars.tileShift}, none)`,
 	fontSize: cssVar(matrixVars.tileFontSize),
 	[`&.${matrixClasses.flowHorizontal}`]: {
 		flexDirection: "row",
@@ -110,10 +112,16 @@ export interface MatrixTileItemProps {
 	 * low for the vertical flow, so the secondary label goes beside the label
 	 */
 	stacked?: boolean;
+	/**
+	 * The tile's "+N" marker, when it lies in this entry's top right corner
+	 * (the entry at the tile's top right), else null or undefined: the
+	 * entry's content keeps clear of it as of a corner
+	 */
+	marker?: HTMLElement | null;
 }
 
 const MatrixTileItem = (props: MatrixTileItemProps) => {
-	const { item, index, stacked } = props;
+	const { item, index, stacked, marker = null } = props;
 	const { onItemClick, classes } = useMatrixCellTileProps();
 	const theme = useTheme();
 	const activate = useCallback(() => {
@@ -141,6 +149,8 @@ const MatrixTileItem = (props: MatrixTileItemProps) => {
 		contentRef,
 		MATRIX_TILE_MIN_FONT_SIZE /
 			(item.secondaryLabel != null ? secondaryFontSize : fontSize),
+		item.corners,
+		marker,
 	);
 	const style = useMemo(() => {
 		const colors = tileColors(
@@ -222,5 +232,6 @@ export default React.memo(
 	(prev, next) =>
 		prev.index === next.index &&
 		prev.stacked === next.stacked &&
+		(prev.marker ?? null) === (next.marker ?? null) &&
 		sameTileItem(prev.item, next.item),
 );

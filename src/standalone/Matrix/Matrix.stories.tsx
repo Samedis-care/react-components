@@ -2612,6 +2612,139 @@ export const Issue3481Item26LeftOutEntriesAreMarked: Story = {
 	},
 };
 
+/** ISSUE-3481-ITEM-30: a corner adornment, or the "+N" marker, lies on the label of a small entry. */
+const CORNER_ICON = <PanTool sx={{ fontSize: 12 }} />;
+
+const ITEM_30_ROWS: MatrixRow<TileCell>[] = [
+	{
+		key: "a",
+		label: "Alice Weber",
+		cells: {
+			// a split pair, each entry with a bottom corner
+			t2: {
+				items: [
+					{ ...EARLY, corners: { bottomRight: CORNER_ICON } },
+					{ ...LATE, corners: { bottomLeft: CORNER_ICON } },
+				],
+			},
+			// a stacked pair whose entries point somewhere, beside their labels
+			t3: {
+				items: [
+					{
+						...EARLY,
+						secondaryLabel: "ICU",
+						corners: { bottomRight: CORNER_ICON },
+					},
+					{ ...LATE, secondaryLabel: "OP", corners: { topLeft: CORNER_ICON } },
+				],
+				column: true,
+			},
+			// a split pair whose entries point somewhere, below their labels
+			t4: {
+				items: [
+					{
+						...EARLY,
+						secondaryLabel: "ICU",
+						corners: { topLeft: CORNER_ICON, bottomRight: CORNER_ICON },
+					},
+					{
+						...LATE,
+						secondaryLabel: "OP",
+						corners: { topRight: CORNER_ICON, bottomLeft: CORNER_ICON },
+					},
+				],
+			},
+			// three-letter codes under the "+N" marker, stacked and split
+			t5: {
+				items: [{ ...EARLY, label: "ICU" }, { ...LATE, label: "OPS" }, NIGHT],
+				column: true,
+			},
+			t6: {
+				items: [{ ...EARLY, label: "ICU" }, { ...LATE, label: "OPS" }, NIGHT],
+			},
+		},
+	},
+];
+
+/**
+ * The parts an entry lays out and draws, as drawn (scaled and moved): the
+ * label, the arrow and the secondary label, not the visually hidden words.
+ * Their boxes, not those of their text: a text's box is as high as the
+ * font's ascent and descent, more than the line its letters are drawn in.
+ */
+const drawnParts = (entry: HTMLElement) =>
+	Array.from(entry.firstElementChild?.children ?? [])
+		.filter((part) => getComputedStyle(part).clipPath === "none")
+		.map((part) => ({
+			name: part.textContent || part.tagName,
+			box: part.getBoundingClientRect(),
+		}));
+
+/** a and b share more than half a pixel each way */
+const intersect = (a: DOMRect, b: DOMRect) =>
+	Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+	Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+
+const CORNER_SELECTOR = [
+	matrixClasses.cornerTopLeft,
+	matrixClasses.cornerTopRight,
+	matrixClasses.cornerBottomLeft,
+	matrixClasses.cornerBottomRight,
+]
+	.map((name) => `.${name}`)
+	.join(", ");
+
+export const Issue3481Item30LabelsKeepClearOfTheCorners: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<TileRoster onItemClick={args.onItemClick} rows={ITEM_30_ROWS} readOnly />
+	),
+	play: async ({ canvasElement }) => {
+		for (const column of [1, 2, 3, 4, 5]) {
+			const cell = tileCell(canvasElement, 0, column);
+			const entries = Array.from(
+				cell.querySelectorAll<HTMLElement>("[role=button]"),
+			);
+			await expect(entries, `t${column + 1}`).toHaveLength(2);
+			const marker = within(cell).queryByText(/^\+\d+$/)?.parentElement;
+			const obstacles = [
+				...Array.from(cell.querySelectorAll<HTMLElement>(CORNER_SELECTOR)),
+				...(marker ? [marker] : []),
+			];
+			await expect(obstacles.length, `t${column + 1}`).toBeGreaterThan(0);
+			for (const entry of entries) {
+				// the label, the arrow and the secondary label: on no corner and
+				// not under the marker ...
+				const parts = drawnParts(entry);
+				await expect(parts.length).toBeGreaterThan(0);
+				for (const { name, box } of parts)
+					for (const obstacle of obstacles)
+						await expect(
+							intersect(box, obstacle.getBoundingClientRect()),
+							`t${column + 1} "${name}" and ${obstacle.className}`,
+						).toBe(false);
+				// ... and still inside their entry
+				await expect(textOutside(entry), `t${column + 1}`).toEqual([]);
+			}
+		}
+		// where the label is clear of the corners anyway, it keeps its size and
+		// its place, in the middle of its entry
+		for (const entry of entriesIn(canvasElement, [1])) {
+			await expect(drawnScale(entry)).toBe(1);
+			const label = within(entry)
+				.getByText(/^[FS]$/)
+				.getBoundingClientRect();
+			const box = entry.getBoundingClientRect();
+			await expect(
+				Math.abs(label.left + label.width / 2 - (box.left + box.width / 2)),
+			).toBeLessThan(0.5);
+			await expect(
+				Math.abs(label.top + label.height / 2 - (box.top + box.height / 2)),
+			).toBeLessThan(0.5);
+		}
+	},
+};
+
 export const Issue3473Item16HiddenNamesStayInside: Story = {
 	globals: { viewport: { value: "mobile1", isRotated: false } },
 	parameters: {

@@ -85,6 +85,11 @@ export const matrixVars = {
 	/** the scale an entry's content is drawn at to fit the entry; unset: 1 */
 	tileFit: "--cc-matrix-tile-fit",
 	/**
+	 * how far an entry's content is moved off the middle to keep clear of its
+	 * corners, as a translate ("-9px 0px"); unset: not moved
+	 */
+	tileShift: "--cc-matrix-tile-shift",
+	/**
 	 * fill of an aggregate row's badges: warning.main, darkened (behind dark
 	 * text: lightened) until the badge's text has 4.5:1 on it; set on each
 	 * aggregate row

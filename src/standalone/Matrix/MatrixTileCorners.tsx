@@ -5,6 +5,14 @@ import { matrixClasses } from "./matrixClasses";
 import { sameTileCorners } from "./sameTileItem";
 import { MatrixTileCorner, MatrixTileItem } from "./types";
 
+/**
+ * How far in from the entry's edges its corners are drawn, in px. The "+N"
+ * marker lies as far in from the entry beneath it (MatrixTileOverflow).
+ */
+export const MATRIX_TILE_CORNER_INSET = 1;
+
+const inset = MATRIX_TILE_CORNER_INSET;
+
 export const MatrixTileCornerRoot = styled("div", {
 	name: "CcMatrixCellTile",
 	slot: "corner",
@@ -12,20 +20,22 @@ export const MatrixTileCornerRoot = styled("div", {
 	position: "absolute",
 	display: "flex",
 	alignItems: "center",
-	[`&.${matrixClasses.cornerTopLeft}`]: { top: 1, left: 1 },
-	[`&.${matrixClasses.cornerTopRight}`]: { top: 1, right: 1 },
-	[`&.${matrixClasses.cornerBottomLeft}`]: { bottom: 1, left: 1 },
-	[`&.${matrixClasses.cornerBottomRight}`]: { bottom: 1, right: 1 },
+	[`&.${matrixClasses.cornerTopLeft}`]: { top: inset, left: inset },
+	[`&.${matrixClasses.cornerTopRight}`]: { top: inset, right: inset },
+	[`&.${matrixClasses.cornerBottomLeft}`]: { bottom: inset, left: inset },
+	[`&.${matrixClasses.cornerBottomRight}`]: { bottom: inset, right: inset },
 });
 
-const CORNER_CLASS: Record<MatrixTileCorner, string> = {
+/** The state class of each corner, by which an entry finds it (useMatrixTileFit) */
+export const MATRIX_TILE_CORNER_CLASS: Record<MatrixTileCorner, string> = {
 	topLeft: matrixClasses.cornerTopLeft,
 	topRight: matrixClasses.cornerTopRight,
 	bottomLeft: matrixClasses.cornerBottomLeft,
 	bottomRight: matrixClasses.cornerBottomRight,
 };
 
-const ALL_CORNERS: MatrixTileCorner[] = [
+/** The four corners, in the order they are drawn */
+export const ALL_CORNERS: MatrixTileCorner[] = [
 	"topLeft",
 	"topRight",
 	"bottomLeft",
@@ -39,7 +49,7 @@ const ALL_CORNERS: MatrixTileCorner[] = [
  * @param value The corner's adornment
  * @returns true if the corner is to be drawn
  */
-const drawsCorner = (value: React.ReactNode): boolean =>
+export const drawsCorner = (value: React.ReactNode): boolean =>
 	value != null && typeof value !== "boolean" && value !== "";
 
 export interface MatrixTileCornersProps {
@@ -69,7 +79,7 @@ const MatrixTileCorners = (props: MatrixTileCornersProps) => {
 						key={corner}
 						className={combineClassNames([
 							props.className,
-							CORNER_CLASS[corner],
+							MATRIX_TILE_CORNER_CLASS[corner],
 						])}
 					>
 						{corners[corner]}

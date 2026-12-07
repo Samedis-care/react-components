@@ -196,6 +196,9 @@ export interface MatrixTileItem {
 	 * MatrixGrid's default columnWidth and rowHeight, codes of up to three
 	 * characters fit an entry of a split pair, and up to six an entry alone
 	 * in its tile.
+	 *
+	 * They also keep clear of the corners (see corners) and of the tile's
+	 * "+N" marker (see MatrixCellTileProps.items).
 	 */
 	label: React.ReactNode;
 	/**
@@ -275,6 +278,19 @@ export interface MatrixTileItem {
 	 * `flag && <Icon />` leaves the corner empty. An adornment that sets no
 	 * color of its own (MUI icons inherit theirs) is drawn in the entry's text
 	 * color, as its label is (see textColor).
+	 *
+	 * The label, the arrow and the secondaryLabel keep clear of the corners.
+	 * They stay in the middle of the entry as long as they lie on no corner
+	 * there. Where they would, they are drawn smaller (down to 8px, see
+	 * label), and moved off the middle where the room between the left and the
+	 * right corners, or between the top and the bottom ones, holds them at a
+	 * larger size: a short label beside a corner in a stacked pair keeps its
+	 * size and moves away from it. An entry too small to hold them clear of
+	 * its corners even at 8px draws them there at 8px, on the corners they
+	 * have no room beside: keep the corners few in small entries. In a stacked
+	 * pair at MatrixGrid's default sizes, for example, "F -> ICU" has no room
+	 * clear of a topLeft and a bottomRight corner. The corners themselves
+	 * never move, shrink or hide.
 	 * @remarks A diagonal pair renders only the first entry's bottomLeft corner,
 	 * in that entry's text color, see MatrixCellTileProps.pairLayout.
 	 *

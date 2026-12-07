@@ -14,9 +14,11 @@ import visuallyHidden from "../../utils/internal/visuallyHidden";
 
 /**
  * The "+N" marker: a small badge in the tile's top right corner, where the
- * topRight corner of the entry beneath it would be, so it never lies on a
- * label. Its body and its border are the grid's background and text colors:
- * whatever fill it lies on, one of the two stands out from it.
+ * topRight corner of the entry beneath it would be (the tile's padding plus
+ * MATRIX_TILE_CORNER_INSET in from its edges). That entry's label keeps clear
+ * of it, as of a corner (useMatrixTileFit). Its body and its border are the
+ * grid's background and text colors: whatever fill it lies on, one of the two
+ * stands out from it.
  */
 export const MatrixTileOverflowRoot = styled("div", {
 	name: "CcMatrixCellTile",
@@ -103,7 +105,10 @@ export interface MatrixTileOverflowProps {
  * shift), RD") and is ringed when one of them is highlighted. Not a control:
  * it opens nothing, and a press on it is a press on the cell.
  */
-const MatrixTileOverflow = (props: MatrixTileOverflowProps) => {
+const MatrixTileOverflow = (
+	props: MatrixTileOverflowProps,
+	ref: React.ForwardedRef<HTMLDivElement>,
+) => {
 	const { items } = props;
 	const { classes } = useMatrixCellTileProps();
 	const theme = useTheme();
@@ -141,6 +146,7 @@ const MatrixTileOverflow = (props: MatrixTileOverflowProps) => {
 		// name to replace
 		<Tooltip title={list} enterDelay={400} describeChild>
 			<MatrixTileOverflowRoot
+				ref={ref}
 				className={combineClassNames([
 					classes?.overflow,
 					items.some((item) => item.highlighted) &&
@@ -170,7 +176,7 @@ const MatrixTileOverflow = (props: MatrixTileOverflowProps) => {
 // Rendered again only when an entry left out draws something else, see
 // MatrixTileItem
 export default React.memo(
-	MatrixTileOverflow,
+	React.forwardRef(MatrixTileOverflow),
 	(prev, next) =>
 		prev.items.length === next.items.length &&
 		prev.items.every((item, index) => sameTileItem(item, next.items[index])),

@@ -1,4 +1,10 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import React, {
+	useCallback,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { styled, useThemeProps } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 import { matrixClasses } from "./matrixClasses";
@@ -88,6 +94,11 @@ const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
 		return renderItem ? renderItem(item, highlighted) : highlighted;
 	};
 
+	// The "+N" marker, once drawn: the entry beneath it, at the tile's top
+	// right, keeps its label clear of it. Set as the marker mounts, before the
+	// browser paints, so the label never shows under it.
+	const [marker, setMarker] = useState<HTMLDivElement | null>(null);
+
 	let content: React.ReactNode;
 	if (items.length === 0) {
 		// != null, not truthiness: 0 is a placeholder a consumer may well pass
@@ -99,13 +110,21 @@ const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
 			) : null;
 	} else if (items.length === 1 || pairLayout === "split") {
 		const stacked = items.length > 1 && splitDirection === "column";
+		// the entry at the tile's top right: the upper one of a stacked pair,
+		// the right one of a pair side by side
+		const topRight = stacked ? 0 : 1;
 		content = items
 			.slice(0, 2)
 			.map((item, index) => (
 				<React.Fragment key={item.key}>
 					{wrap(
 						item,
-						<MatrixTileItem item={item} index={index} stacked={stacked} />,
+						<MatrixTileItem
+							item={item}
+							index={index}
+							stacked={stacked}
+							marker={index === topRight ? marker : null}
+						/>,
 					)}
 				</React.Fragment>
 			));
@@ -157,7 +176,9 @@ const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
 				])}
 			>
 				{content}
-				{leftOut.length > 0 && <MatrixTileOverflow items={leftOut} />}
+				{leftOut.length > 0 && (
+					<MatrixTileOverflow ref={setMarker} items={leftOut} />
+				)}
 			</MatrixCellTileRoot>
 		</MatrixCellTilePropsContext.Provider>
 	);

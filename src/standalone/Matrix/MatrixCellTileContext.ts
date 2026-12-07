@@ -30,12 +30,13 @@ export interface MatrixCellTileProps<
 	 *
 	 * The entries after them are not lost: a "+N" marker in the tile's top
 	 * right corner counts them. It lies over the topRight corner of the entry
-	 * beneath it. Pointing at it shows them in a tooltip (each by its label,
-	 * in its colors, and its tooltip), screen readers read them with the cell,
-	 * each with its state ("2 more: N, highlighted (Night shift), RD"), and it
-	 * is ringed when one of them is highlighted. They cannot be clicked or dragged in the tile: to offer
-	 * that, or to show them differently, collapse them yourself and pass at
-	 * most two.
+	 * beneath it, whose label keeps clear of it as of a corner (see
+	 * MatrixTileItem.corners). Pointing at it shows them in a tooltip (each
+	 * by its label, in its colors, and its tooltip), screen readers read them
+	 * with the cell, each with its state ("2 more: N, highlighted (Night
+	 * shift), RD"), and it is ringed when one of them is highlighted. They
+	 * cannot be clicked or dragged in the tile: to offer that, or to show them
+	 * differently, collapse them yourself and pass at most two.
 	 *
 	 * An entry may carry fields of its own beyond MatrixTileItem's (see
 	 * TItem): the tile ignores them, and hands onItemClick and renderItem the
@@ -78,8 +79,9 @@ export interface MatrixCellTileProps<
 	 * tile of 54px or more in this direction. In a MatrixGrid the tile is 1px
 	 * less than columnWidth and rowHeight (the cell's border).
 	 *
-	 * A label that does not fit its entry is drawn smaller, down to 8px (see
-	 * MatrixTileItem.label).
+	 * A label that does not fit its entry, or lies on one of its corners, is
+	 * drawn smaller, down to 8px (see MatrixTileItem.label and
+	 * MatrixTileItem.corners).
 	 * @default "row"
 	 */
 	splitDirection?: "row" | "column";
