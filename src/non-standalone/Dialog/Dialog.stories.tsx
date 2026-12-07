@@ -452,6 +452,44 @@ export const Issue3497Item24FieldHasInstructionsAndPurpose: StoryObj<EmailInputD
 		},
 	};
 
+export const Issue3497Item25EnterSubmits: StoryObj<EmailInputDialogArgs> = {
+	args: { onYes: fn(), onNo: fn() },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3497-ITEM-25: Enter in the field acts as Change (Yes), validation included. A rejected value keeps the dialog open and focus in the field, and a status region reads the error text out; the browser shows no message of its own for the `required` e-mail field.",
+			},
+		},
+	},
+	render: (args) => <EmailInputDialogDemo {...args} />,
+	play: async ({ args }) => {
+		await userEvent.click(
+			page().getByRole("button", { name: "Change e-mail address" }),
+		);
+		const input = await page().findByRole("textbox", {
+			name: "New e-mail address",
+		});
+		const status = within(page().getByRole("dialog")).getByRole("status");
+		await expect(status).toBeEmptyDOMElement();
+
+		await userEvent.type(input, "max@{Enter}");
+		await expect(args.onYes).not.toHaveBeenCalled();
+		await expect(input).toHaveFocus();
+		await expect(input).toHaveAttribute("aria-invalid", "true");
+		await expect(status).toHaveTextContent(
+			"Enter an e-mail address, e.g. name@example.com",
+		);
+
+		await userEvent.type(input, "example.com");
+		await expect(status).toBeEmptyDOMElement();
+		await userEvent.keyboard("{Enter}");
+		await expect(args.onYes).toHaveBeenCalledWith("max@example.com");
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+	},
+};
+
 const alertDialogSlotProps = { dialog: { role: "alertdialog" as const } };
 
 const AlertConfirmDialogDemo = (props: ConfirmDialogArgs) => {

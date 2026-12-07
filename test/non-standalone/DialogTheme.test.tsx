@@ -44,7 +44,7 @@ const commonSlots = [
 	"actions",
 	"button",
 ] as const;
-type Slot = (typeof commonSlots)[number] | "textField";
+type Slot = (typeof commonSlots)[number] | "textField" | "status";
 
 /**
  * the elements of the open dialog, per slot. `button`: the last button, which no dialog
@@ -64,6 +64,7 @@ const slotElements = (): Record<Slot, HTMLElement | null> => {
 			".MuiDialogActions-root > .MuiButton-root:last-child",
 		),
 		textField: paper.querySelector<HTMLElement>(".MuiTextField-root"),
+		status: paper.querySelector<HTMLElement>('[role="status"]'),
 	};
 };
 
@@ -82,7 +83,7 @@ const slotClasses = <K extends Slot>(slots: readonly K[], prefix: string) =>
 
 /** a distinct outline offset per slot, which no dialog part sets itself */
 const slotOffset = (slot: Slot) =>
-	`${["root", "title", "content", "message", "actions", "button", "textField"].indexOf(slot) + 1}px`;
+	`${["root", "title", "content", "message", "actions", "button", "textField", "status"].indexOf(slot) + 1}px`;
 
 type OffsetOverride = (props: {
 	theme: Pick<Theme, "spacing">;
@@ -270,7 +271,7 @@ describe("ErrorDialog, InfoDialog and ConfirmDialog: CcErrorDialog", () => {
 });
 
 describe("InputDialog: CcInputDialog", () => {
-	const inputSlots = [...commonSlots, "textField"] as const;
+	const inputSlots = [...commonSlots, "textField", "status"] as const;
 
 	it("[ISSUE-3497-ITEM-28] the theme's CcInputDialog styleOverrides style each slot", () => {
 		const theme = createTheme({

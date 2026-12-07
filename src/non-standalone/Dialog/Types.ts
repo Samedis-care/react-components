@@ -256,7 +256,8 @@ export interface IDialogConfigInput extends Omit<
 	"handlerButtonYes" | "classes" | "slotProps"
 > {
 	/**
-	 * The callback for the yes button (dialog closes automatically)
+	 * Called on Yes, or Enter in the field, once `textFieldValidator` accepts the value
+	 * (the dialog closes automatically)
 	 * @param value The value provided in the input
 	 */
 	handlerButtonYes: (value: string) => void;
@@ -278,9 +279,10 @@ export interface IDialogConfigInput extends Omit<
 	 */
 	textFieldHelperText?: React.ReactNode;
 	/**
-	 * The validator for the input field. Runs on every change and when Yes is clicked.
-	 * While it returns false, the field is marked invalid and shows `textFieldErrorText`,
-	 * and Yes moves focus to the field instead of closing the dialog.
+	 * The validator for the input field. Runs on every change and on Yes or Enter in the
+	 * field. While it returns false, the field is marked invalid and shows
+	 * `textFieldErrorText`, and Yes and Enter keep the dialog open: Yes moves focus to the
+	 * field, Enter has the error text read out.
 	 * @param value The current input
 	 * @returns Value valid?
 	 */
@@ -304,7 +306,8 @@ export interface IDialogConfigInput extends Omit<
 		/**
 		 * Props of the MUI `TextField`, e.g. `type: "email"`, `autoComplete: "email"` and
 		 * `required: true`; see InputDialogTextFieldProps. Set `required` when
-		 * `textFieldValidator` rejects an empty value.
+		 * `textFieldValidator` rejects an empty value. The browser does not check `required`
+		 * or `type` on Yes or Enter: `textFieldValidator` decides.
 		 */
 		textField?: InputDialogTextFieldProps;
 	};
@@ -405,8 +408,10 @@ export type ErrorDialogClassKey =
  * `components.CcInputDialog.styleOverrides`: those of ErrorDialogClassKey (`content` holds
  * the message and the text field, `button` is each of the two buttons) and
  * - `textField`: MUI's TextField the value is entered in (its root, `.MuiTextField-root`)
+ * - `status`: the visually hidden status region (`role="status"`) that has the error
+ *   text read out when Enter in the field is rejected
  */
-export type InputDialogClassKey = ErrorDialogClassKey | "textField";
+export type InputDialogClassKey = ErrorDialogClassKey | "textField" | "status";
 
 /**
  * Slots of FormDialog (the message dialog with inputs, not FullFormDialog, whose theme name

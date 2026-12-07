@@ -8,6 +8,7 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Typography } from "@mui/material";
 import { createMemoryHistory, MemoryHistory } from "history";
 import { setFrameworkHistory } from "../../src/framework/History";
@@ -518,6 +519,18 @@ describe("rejected button handlers", () => {
 });
 
 describe("InputDialog and showInputDialog", () => {
+	it("[ISSUE-3497-ITEM-25] Enter in the field submits the value", async () => {
+		const user = userEvent.setup();
+		mount();
+		const yes = vi.fn();
+		push(<InputDialog {...inputProps({ handlerButtonYes: yes })} />);
+		await user.type(
+			screen.getByRole("textbox", { name: "Name" }),
+			"Pump{Enter}",
+		);
+		expect(yes).toHaveBeenCalledWith("Pump");
+	});
+
 	it("[ISSUE-3497-ITEM-8] an InputDialog pushed from another InputDialog's Save handler starts with an empty field", () => {
 		mount();
 		push(
@@ -635,6 +648,145 @@ describe("InputDialog validation", () => {
 		fireEvent.click(btn("Save"));
 		expect(yes).toHaveBeenCalledWith("pump@example.com");
 		expect(openTitles()).toEqual([]);
+	});
+});
+
+describe("InputDialog: Enter in the field", () => {
+	it("[ISSUE-3497-ITEM-25] Yes is the submit button of the field's form, and No is not", () => {
+		mount();
+		push(<InputDialog {...inputProps()} />);
+		const input = screen.getByRole<HTMLInputElement>("textbox", {
+			name: "Name",
+		});
+		const yes = screen.getByRole<HTMLButtonElement>("button", {
+			name: "Save",
+		});
+		const no = screen.getByRole<HTMLButtonElement>("button", {
+			name: "Cancel",
+		});
+		expect(input.form).not.toBeNull();
+		expect(yes).toHaveAttribute("type", "submit");
+		expect(yes.form).toBe(input.form);
+		expect(no).toHaveAttribute("type", "button");
+		expect(no.form).toBeNull();
+	});
+
+	it("[ISSUE-3497-ITEM-25] slotProps.yesButton does not change Yes's type or form", () => {
+		mount();
+		push(
+			<InputDialog
+				{...inputProps({
+					slotProps: { yesButton: { type: "button", form: "other" } },
+				})}
+			/>,
+		);
+		const yes = screen.getByRole<HTMLButtonElement>("button", {
+			name: "Save",
+		});
+		expect(yes).toHaveAttribute("type", "submit");
+		expect(yes.form).toBe(
+			screen.getByRole<HTMLInputElement>("textbox", { name: "Name" }).form,
+		);
+	});
+
+	it("[ISSUE-3497-ITEM-25] a rejected Enter keeps the dialog open and focus in the field, and a status region reads the error text out", async () => {
+		const user = userEvent.setup();
+		mount();
+		const yes = vi.fn();
+		push(
+			<InputDialog
+				{...inputProps({
+					textFieldValidator: (v) => v.length >= 3,
+					textFieldErrorText: "Enter at least 3 characters",
+					handlerButtonYes: yes,
+				})}
+			/>,
+		);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		// in the page before it has anything to say, so screen readers follow it
+		const status = within(screen.getByRole("dialog")).getByRole("status");
+		expect(status).toBeEmptyDOMElement();
+
+		await user.type(input, "ab{Enter}");
+		expect(yes).not.toHaveBeenCalled();
+		expect(openTitles()).toEqual(["Rename"]);
+		expect(input).toHaveFocus();
+		expect(input).toHaveAttribute("aria-invalid", "true");
+		expect(input).toHaveAccessibleDescription("Enter at least 3 characters");
+		expect(status).toHaveTextContent(/^Enter at least 3 characters$/);
+
+		// a second rejected Enter is read out again: the text is a new node
+		const first = status.firstChild;
+		await user.keyboard("{Enter}");
+		expect(status).toHaveTextContent(/^Enter at least 3 characters$/);
+		expect(status.firstChild).not.toBe(first);
+
+		// a change ends the announcement
+		await user.type(input, "c");
+		expect(status).toBeEmptyDOMElement();
+		await user.keyboard("{Enter}");
+		expect(yes).toHaveBeenCalledExactlyOnceWith("abc");
+		expect(openTitles()).toEqual([]);
+	});
+
+	it("[ISSUE-3497-ITEM-25] a rejected Yes moves focus to the field, whose description says what is wrong, and adds nothing to the status region", async () => {
+		const user = userEvent.setup();
+		mount();
+		push(<InputDialog {...inputProps({ textFieldValidator: () => false })} />);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		await user.click(btn("Save"));
+		expect(input).toHaveFocus();
+		expect(input).toHaveAccessibleDescription(
+			ccI18n.t("non-standalone.dialog.input-dialog.invalid"),
+		);
+		expect(
+			within(screen.getByRole("dialog")).getByRole("status"),
+		).toBeEmptyDOMElement();
+	});
+
+	it("[ISSUE-3497-ITEM-25] the browser does not check required and type on Yes: textFieldValidator decides and the dialog shows its error text", () => {
+		mount();
+		const yes = vi.fn();
+		push(
+			<InputDialog
+				{...inputProps({
+					textFieldValidator: (v) => v.includes("@"),
+					textFieldErrorText: "Enter an e-mail address",
+					handlerButtonYes: yes,
+					slotProps: { textField: { type: "email", required: true } },
+				})}
+			/>,
+		);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		btn("Save").focus();
+		fireEvent.click(btn("Save"));
+		expect(input).toHaveAttribute("aria-invalid", "true");
+		expect(input).toHaveAccessibleDescription("Enter an e-mail address");
+		expect(input).toHaveFocus();
+
+		// not an e-mail address to the browser, but textFieldValidator accepts it
+		fireEvent.change(input, { target: { value: "max@" } });
+		fireEvent.click(btn("Save"));
+		expect(yes).toHaveBeenCalledExactlyOnceWith("max@");
+	});
+
+	it("[ISSUE-3497-ITEM-25] Enter or Yes in an InputDialog rendered in a form submits only the dialog", async () => {
+		const user = userEvent.setup();
+		const outer = vi.fn((evt: React.FormEvent) => evt.preventDefault());
+		const yes = vi.fn();
+		render(
+			<form onSubmit={outer}>
+				<InputDialog {...inputProps({ handlerButtonYes: yes })} />
+			</form>,
+		);
+		await user.type(
+			screen.getByRole("textbox", { name: "Name" }),
+			"Pump{Enter}",
+		);
+		expect(yes).toHaveBeenCalledExactlyOnceWith("Pump");
+		await user.click(btn("Save"));
+		expect(yes).toHaveBeenCalledTimes(2);
+		expect(outer).not.toHaveBeenCalled();
 	});
 });
 

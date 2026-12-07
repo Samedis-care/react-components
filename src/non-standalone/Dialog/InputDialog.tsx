@@ -1,5 +1,6 @@
 import React, {
 	ChangeEvent,
+	FormEvent,
 	useCallback,
 	useContext,
 	useId,
@@ -22,6 +23,7 @@ import FocusRingButton from "../../utils/internal/FocusRingButton";
 import ReflowDialog from "../../utils/internal/ReflowDialog";
 import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
+import visuallyHidden from "../../utils/internal/visuallyHidden";
 import useDialogSlotProps from "./useDialogSlotProps";
 
 const Root = styled(ReflowDialog, {
@@ -43,6 +45,10 @@ const Field = styled(TextField, {
 	name: "CcInputDialog",
 	slot: "textField",
 })({});
+const Status = styled("div", {
+	name: "CcInputDialog",
+	slot: "status",
+})(visuallyHidden);
 const Actions = styled(DialogActions, {
 	name: "CcInputDialog",
 	slot: "actions",
@@ -73,7 +79,12 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 	const closeThisDialog = pushedClose?.pushed ? pushedClose.close : null;
 	const [valid, setValid] = useState(true);
 	const [value, setValue] = useState("");
+	// how often the error text was read out since the last change, 0 for not read out:
+	// each time is a new node in the status region, which screen readers read again
+	const [errorAnnouncement, setErrorAnnouncement] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
+	// the field is in a form whose submit button is Yes, so Enter in it acts as Yes
+	const formId = useId();
 	// the message is the dialog's description
 	const messageId = useId();
 	// the title names the dialog, and its message while that scrolls
@@ -85,6 +96,7 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 		(evt: ChangeEvent<HTMLInputElement>) => {
 			setValue(evt.target.value);
 			setValid(textFieldValidator(evt.target.value));
+			setErrorAnnouncement(0);
 		},
 		[textFieldValidator],
 	);
@@ -99,16 +111,35 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 		handlerButtonNo();
 	}, [closeThisDialog, handlerButtonNo]);
 
-	const handleYes = React.useCallback(() => {
-		if (textFieldValidator(value)) {
-			closeThisDialog?.();
-			handlerButtonYes(value);
-		} else {
+	// Yes, and Enter in the field
+	const handleSubmit = React.useCallback(
+		(evt: FormEvent<HTMLFormElement>) => {
+			evt.preventDefault();
+			// React passes the event on through the portal: a form the dialog is rendered in
+			// (e.g. a Form page's) must not submit too
+			evt.stopPropagation();
+			if (textFieldValidator(value)) {
+				closeThisDialog?.();
+				handlerButtonYes(value);
+				return;
+			}
 			setValid(false);
-			// the field's description says what is wrong: focusing the field reads it out
-			inputRef.current?.focus();
-		}
-	}, [value, handlerButtonYes, textFieldValidator, closeThisDialog, setValid]);
+			const input = inputRef.current;
+			if (!input) return;
+			if (input.ownerDocument.activeElement === input) {
+				// Enter (or a click on Yes in a browser that doesn't focus a clicked button): focus
+				// is in the field already, so moving it there reads nothing
+				setErrorAnnouncement((prev) => prev + 1);
+			} else {
+				// the field's description says what is wrong: focusing the field reads it out
+				input.focus();
+			}
+		},
+		[value, handlerButtonYes, textFieldValidator, closeThisDialog, setValid],
+	);
+
+	const errorText =
+		textFieldErrorText || t("non-standalone.dialog.input-dialog.invalid");
 
 	return (
 		<Root
@@ -130,32 +161,36 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 				<Message component={"div"} id={messageId} className={classes?.message}>
 					{props.message}
 				</Message>
-				<Field
-					autoFocus
-					margin="dense"
-					type="text"
-					fullWidth
-					{...slotProps?.textField}
-					label={props.textFieldLabel}
-					placeholder={props.textFieldPlaceholder}
-					value={value}
-					onChange={updateValue}
-					inputRef={inputRef}
-					error={!valid}
-					// one helper text, as MUI's: the error text takes the place of the instructions
-					helperText={
-						valid
-							? textFieldHelperText
-							: textFieldErrorText ||
-								t("non-standalone.dialog.input-dialog.invalid")
-					}
-					className={
-						combineClassNames([
-							classes?.textField,
-							slotProps?.textField?.className,
-						]) || undefined
-					}
-				/>
+				{/* noValidate: textFieldValidator decides, and the dialog shows its error text,
+				    not the browser's message for `required` or `type` */}
+				<form id={formId} noValidate onSubmit={handleSubmit}>
+					<Field
+						autoFocus
+						margin="dense"
+						type="text"
+						fullWidth
+						{...slotProps?.textField}
+						label={props.textFieldLabel}
+						placeholder={props.textFieldPlaceholder}
+						value={value}
+						onChange={updateValue}
+						inputRef={inputRef}
+						error={!valid}
+						// one helper text, as MUI's: the error text takes the place of the instructions
+						helperText={valid ? textFieldHelperText : errorText}
+						className={
+							combineClassNames([
+								classes?.textField,
+								slotProps?.textField?.className,
+							]) || undefined
+						}
+					/>
+					<Status role="status" className={classes?.status}>
+						{errorAnnouncement > 0 && (
+							<span key={errorAnnouncement}>{errorText}</span>
+						)}
+					</Status>
+				</form>
 			</Content>
 			<Actions className={classes?.actions}>
 				<Button
@@ -173,7 +208,8 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 				</Button>
 				<Button
 					{...slotProps?.yesButton}
-					onClick={handleYes}
+					type="submit"
+					form={formId}
 					color="primary"
 					className={
 						combineClassNames([
@@ -194,8 +230,16 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
  * `textButtonYes`. Show it with `pushDialog(<InputDialog … />)`, or use `showInputDialog`.
  *
  * Yes, once `textFieldValidator` accepts the value, closes the dialog and calls
- * `handlerButtonYes`. While the validator rejects the value, the field is marked invalid
- * and described by `textFieldErrorText`, and Yes moves focus to the field instead.
+ * `handlerButtonYes`. Enter in the field does the same: the field is in a form whose submit
+ * button is Yes (`type="submit"`, which `slotProps.yesButton` does not change), so Enter
+ * does nothing while Yes is disabled, and in a `multiline` field it starts a new line.
+ * While the validator rejects the value, the field is marked invalid and described by
+ * `textFieldErrorText`, and the dialog stays open: Yes moves focus to the field, which
+ * reads the error text out, and Enter, with focus in the field already, has it read out
+ * by a visually hidden status region (`role="status"`). The browser's own checks of the
+ * field (`required`, `type: "email"`) do not stop Yes or Enter and show no message of
+ * their own: `textFieldValidator` decides. Rendered in a form of the page (without
+ * pushDialog), the dialog does not submit that form.
  * No closes it and calls `handlerButtonNo`; Escape and a backdrop click
  * close it and call `onClose`.
  *
