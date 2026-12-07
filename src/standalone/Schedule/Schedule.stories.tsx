@@ -858,6 +858,186 @@ export const Issue3478Item13InlineActionIsVisible: Story = {
 	},
 };
 
+export const Issue3478Item14ButtonsShowFocusRing: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-14: a keyboard-focused header button only gets MUI's focus ripple (about 1.3-1.7:1 against the header, nothing in forced colors). Expected: a focus outline.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		const todayButton = todayButtonOf(canvasElement);
+		await userEvent.tab();
+		await expect(todayButton).toHaveFocus();
+		await waitFor(() => expect(todayButton).toHaveClass("Mui-focusVisible"));
+		const style = getComputedStyle(todayButton);
+		await expect(style.outlineStyle).not.toBe("none");
+		await expect(parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+	},
+};
+
+/** contrast of an element's outline against what is painted behind the element */
+const outlineContrast = (el: Element) => {
+	const bg = backgroundBehind(el);
+	return contrast(over(parseColor(getComputedStyle(el).outlineColor), bg), bg);
+};
+
+/**
+ * expects the keyboard focus ring of a focused button: a solid outline of at
+ * least 2px, with at least 3:1 against what it is drawn on
+ */
+const expectFocusRing = async (button: HTMLElement) => {
+	await waitFor(() => expect(button).toHaveClass("Mui-focusVisible"));
+	const style = getComputedStyle(button);
+	await expect(style.outlineStyle).toBe("solid");
+	await expect(parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+	await expect(outlineContrast(button)).toBeGreaterThanOrEqual(3);
+};
+
+export const Issue3478Item14HeaderButtonsRingInTheBarsTextColor: Story = {
+	args: {
+		filters: DASHBOARD_FILTERS,
+		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-14: Tab onto the date button and on to the gear: each draws a 2px ring in the header bar's text color, at least 3:1 against the bar. The date button's ring is inside it, as the button is flush with the bar's edges. The date button is an inherit-colored button, as the inline action, so its hover tint shows on the bar.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		const todayButton = todayButtonOf(canvasElement);
+		await userEvent.tab();
+		await expect(todayButton).toHaveFocus();
+		await expectFocusRing(todayButton);
+		const style = getComputedStyle(todayButton);
+		await expect(
+			parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth),
+		).toBeLessThanOrEqual(0);
+		// MUI's hover tint of an inherit-colored button (text.primary), where a
+		// primary-colored one tints with the bar's own color
+		await expect(todayButton).toHaveClass("MuiButton-colorInherit");
+		await userEvent.tab();
+		const gear = canvas.getByRole("button", { name: "Filter settings" });
+		await expect(gear).toHaveFocus();
+		await expectFocusRing(gear);
+	},
+};
+
+export const Issue3478Item14InlineActionShowsFocusRing: Story = {
+	args: {
+		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-14: Tab onto a single inline action: it draws a 2px ring in the header bar's text color, at least 3:1 against the bar.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		await userEvent.tab();
+		await userEvent.tab();
+		const subscribe = canvas.getByRole("button", { name: "Subscribe" });
+		await expect(subscribe).toHaveFocus();
+		await expectFocusRing(subscribe);
+	},
+};
+
+export const Issue3478Item14SettingsActionsShowFocusRing: Story = {
+	args: {
+		filters: DASHBOARD_FILTERS,
+		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-14: an action in the settings popup draws a 2px ring on keyboard focus, at least 3:1 against the popup, where MUI shows only its focus ripple.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		canvas.getByRole("button", { name: "Filter settings" }).focus();
+		await userEvent.keyboard("{Enter}");
+		const dialog = await within(document.body).findByRole("dialog");
+		await waitFor(() =>
+			expect(within(dialog).getByRole("combobox")).toHaveFocus(),
+		);
+		await userEvent.tab();
+		await userEvent.tab();
+		const subscribe = within(dialog).getByRole("button", {
+			name: "Subscribe",
+		});
+		await expect(subscribe).toHaveFocus();
+		await expectFocusRing(subscribe);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(within(document.body).queryByRole("dialog")).toBeNull(),
+		);
+	},
+};
+
+/** a theme that restyles the header bar: primary text on the paper color */
+const RESTYLED_HEADER_BAR_THEME = createTheme({
+	components: {
+		CcScrollableSchedule: {
+			styleOverrides: {
+				today: ({ theme }) => ({
+					backgroundColor: theme.palette.background.paper,
+					color: theme.palette.primary.main,
+				}),
+			},
+		},
+	},
+});
+
+export const Issue3478Item14RingFollowsARestyledHeaderBar: Story = {
+	args: {
+		filters: DASHBOARD_FILTERS,
+		actions: [{ id: "subscribe", label: "Subscribe", onClick: fn() }],
+	},
+	decorators: [
+		(Story) => (
+			<ThemeProvider theme={RESTYLED_HEADER_BAR_THEME}>
+				<Story />
+			</ThemeProvider>
+		),
+	],
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-14: in a theme that gives the header bar the paper color and primary text, the rings of the date button and the gear take that text color, at least 3:1 against the bar.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, args }) => {
+		await waitForFill(canvasElement, args.loadWeekCallback);
+		const todayButton = todayButtonOf(canvasElement);
+		await userEvent.tab();
+		await expect(todayButton).toHaveFocus();
+		await expectFocusRing(todayButton);
+		await userEvent.tab();
+		const gear = canvas.getByRole("button", { name: "Filter settings" });
+		await expect(gear).toHaveFocus();
+		await expectFocusRing(gear);
+	},
+};
+
 export const Issue3478Item17WeeksAndDaysHaveStructure: Story = {
 	parameters: {
 		a11y: { test: "error" },

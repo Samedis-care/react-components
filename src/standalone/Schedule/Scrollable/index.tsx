@@ -9,6 +9,7 @@ import React, {
 import {
 	Box,
 	Button,
+	buttonBaseClasses,
 	Divider,
 	Grid,
 	IconButton,
@@ -31,6 +32,7 @@ import combineClassNames from "../../../utils/combineClassNames";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import ScrollableFilterRenderer from "../Common/ScheduleFilterRenderers";
 import throwError from "../../../utils/throwError";
+import FocusRingButton from "../../../utils/internal/FocusRingButton";
 
 /**
  * Callback to load week data from a data source
@@ -145,6 +147,17 @@ interface ScrollableScheduleState<
 	listKey: number;
 }
 
+/**
+ * The header bar. Its buttons (the date, the gear, a single inline action)
+ * take its text color. While one has keyboard focus, it draws a 2px ring in
+ * that color, where MUI shows only its focus ripple, faint on the bar and not
+ * drawn in forced colors. The text color contrasts with the bar also when a
+ * theme restyles it, while the primary color of CC's other rings and of the
+ * ring of MUI's `focusVisible` theme option is the default bar's own color:
+ * the bar draws this ring also when the theme sets `focusVisible`. The ring
+ * is inside the button, as the date button is flush with the bar's edges: a
+ * ring outside it would be drawn on the page and covered by the list below.
+ */
 const TodayButtonWrapper = styled(Grid, {
 	name: "CcScrollableSchedule",
 	slot: "today",
@@ -152,6 +165,10 @@ const TodayButtonWrapper = styled(Grid, {
 	backgroundColor: theme.palette.primary.main,
 	color: theme.palette.primary.contrastText,
 	borderRadius: `${theme.shape.borderRadius}px ${theme.shape.borderRadius}px 0 0`,
+	[`& .${buttonBaseClasses.focusVisible}`]: {
+		outline: "2px solid currentColor",
+		outlineOffset: -2,
+	},
 }));
 
 const TodayButton = styled(Button, {
@@ -160,7 +177,6 @@ const TodayButton = styled(Button, {
 })({
 	textTransform: "none",
 	textAlign: "left",
-	color: "inherit",
 	display: "block",
 });
 
@@ -450,6 +466,10 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 						<TodayButton
 							className={classes?.todayBtn}
 							onClick={jumpToToday}
+							// the header bar's text color, as MUI's buttons on an AppBar
+							// take it, with MUI's hover tint for such a button (a primary
+							// tint would not show on the bar)
+							color="inherit"
 							fullWidth
 						>
 							<Box sx={{ m: 2 }}>{state.today.format("ddd DD MMMM")}</Box>
@@ -466,6 +486,9 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 									<>
 										<IconButton
 											id={filterSettingsBtnId}
+											// the header bar's text color, for the focus ring and the
+											// ripple; the icon has its own (filterSettingsBtn slot)
+											color="inherit"
 											onClick={openFilterSettings}
 											aria-label={t("standalone.schedule.filter-settings")}
 											aria-haspopup="dialog"
@@ -510,13 +533,13 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 													)}
 													{actions.map((action) => (
 														<Grid key={"action-" + action.id} size={12}>
-															<Button
+															<FocusRingButton
 																onClick={action.onClick}
 																disabled={action.disabled}
 																fullWidth
 															>
 																{action.label}
-															</Button>
+															</FocusRingButton>
 														</Grid>
 													))}
 												</Grid>
