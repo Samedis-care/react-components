@@ -122,7 +122,8 @@ const ErrorDialogRaw = (inProps: IDialogConfigSimple) => {
 				{props.title}
 			</Title>
 			<Content titleId={titleId} className={classes?.content}>
-				<Message component={"span"} id={messageId} className={classes?.message}>
+				{/* a <div>, not MUI's <p> or a <span>: the message may be block content */}
+				<Message component={"div"} id={messageId} className={classes?.message}>
 					{props.message}
 				</Message>
 			</Content>

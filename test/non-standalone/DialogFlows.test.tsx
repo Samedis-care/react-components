@@ -1414,6 +1414,82 @@ describe("message content and description", () => {
 			expect(pAncestorOfBlock()).toBeNull();
 		},
 	);
+	/**
+	 * the tag of the closest <span> or <p> around the element, null without one. Both may
+	 * hold only inline content: a block inside one is invalid HTML, which React does not
+	 * report for a <span>
+	 */
+	const inlineAncestor = (element: HTMLElement) =>
+		element.parentElement?.closest("span, p")?.tagName ?? null;
+	it.each([
+		[
+			"ErrorDialog",
+			() =>
+				push(
+					<ErrorDialog title="T" message={block} buttons={[{ text: "OK" }]} />,
+				),
+		],
+		[
+			"InfoDialog",
+			() =>
+				push(
+					<InfoDialog title="T" message={block} buttons={[{ text: "OK" }]} />,
+				),
+		],
+		[
+			"ConfirmDialog",
+			() =>
+				push(
+					<ConfirmDialog
+						{...confirmProps}
+						message={block}
+						handlerButtonYes={() => {}}
+						handlerButtonNo={() => {}}
+					/>,
+				),
+		],
+		[
+			"showInfoDialog",
+			() =>
+				act(() => {
+					void showInfoDialog(ctx[0], { title: "T", message: block });
+				}),
+		],
+		[
+			"InputDialog",
+			() => push(<InputDialog {...inputProps({ message: block })} />),
+		],
+		[
+			"FormDialog",
+			() =>
+				push(
+					<FormDialog
+						title="T"
+						message={block}
+						inputs={null}
+						buttons={[{ text: "OK" }]}
+					/>,
+				),
+		],
+	])(
+		"[ISSUE-3497-ITEM-31] %s renders a block message with no <span> or <p> around it",
+		(_label, open) => {
+			mount();
+			open();
+			expect(inlineAncestor(screen.getByText(blockText))).toBeNull();
+		},
+	);
+	it("[ISSUE-3497-ITEM-31] showErrorDialog lists a ValidationError's messages with no <span> or <p> around the list", () => {
+		mount();
+		act(() => {
+			void showErrorDialog(
+				ctx[0],
+				new ValidationError("error", { name: "Name is required" }),
+			);
+		});
+		const list = within(screen.getByRole("dialog")).getByRole("list");
+		expect(inlineAncestor(list)).toBeNull();
+	});
 	it.each([
 		[
 			"ConfirmDialog",
