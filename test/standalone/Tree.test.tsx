@@ -1154,6 +1154,23 @@ describe("TreeView lazy loading bugs", () => {
 		await waitFor(() => expect(capture.row("a").childrenLoading).toBe(false));
 	});
 
+	it("[ISSUE-3476-ITEM-2] does not load children when the toggle collapses the entry", async () => {
+		const capture = createCapture();
+		const onLoadChildren = vi.fn();
+		const onToggleExpanded = vi.fn();
+		render(
+			<TreeView
+				data={node("a", { hasChildren: true, expanded: true })}
+				renderer={capture.renderer}
+				onToggleExpanded={onToggleExpanded}
+				onLoadChildren={onLoadChildren}
+			/>,
+		);
+		await settle(() => capture.row("a").onToggleExpanded("a"));
+		expect(onLoadChildren).not.toHaveBeenCalled();
+		expect(onToggleExpanded).toHaveBeenCalledExactlyOnceWith("a");
+	});
+
 	it("[ISSUE-3476-ITEM-1] reports a failed load instead of leaving it unhandled, and does not toggle the entry", async () => {
 		const before = { ...getErrorReportingConfig() };
 		const report = vi.fn();
@@ -1874,5 +1891,31 @@ describe("TreeView keyboard", () => {
 			/>,
 		);
 		expect(tabStops()).toEqual(["folder"]);
+	});
+
+	it("[ISSUE-3476-ITEM-2] collapses an expanded entry without children in data on ArrowLeft without loading, and loads them on the next expand", async () => {
+		const onToggleExpanded = vi.fn();
+		const onLoadChildren = vi.fn(() => Promise.resolve());
+		render(
+			<ControlledTree
+				tree={node("root", {
+					hasChildren: true,
+					children: [node("lazy", { hasChildren: true, children: null })],
+				})}
+				initial={["root", "lazy"]}
+				onToggleExpanded={onToggleExpanded}
+				onLoadChildren={onLoadChildren}
+			/>,
+		);
+		act(() => rowOf("lazy").focus());
+		expect(rowOf("lazy")).toHaveAttribute("aria-expanded", "true");
+		await settle(() => press("ArrowLeft"));
+		expect(onLoadChildren).not.toHaveBeenCalled();
+		expect(rowOf("lazy")).toHaveAttribute("aria-expanded", "false");
+		expect(focusedId()).toBe("lazy");
+		await settle(() => press("ArrowRight"));
+		expect(onLoadChildren).toHaveBeenCalledExactlyOnceWith("lazy");
+		expect(rowOf("lazy")).toHaveAttribute("aria-expanded", "true");
+		expect(onToggleExpanded.mock.calls).toEqual([["lazy"], ["lazy"]]);
 	});
 });

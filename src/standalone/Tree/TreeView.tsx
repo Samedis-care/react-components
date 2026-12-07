@@ -43,6 +43,12 @@ export interface TreeData {
 	onAuxClick?: React.MouseEventHandler;
 	/**
 	 * Entry expanded?
+	 *
+	 * TreeView loads an entry's children only when the user expands it (see
+	 * {@link TreeViewProps.onLoadChildren}). An entry that is already expanded
+	 * in `data` but has no children there, such as a restored state or an entry
+	 * whose load the app started itself, is not loaded: add its children
+	 * yourself. Collapsing it loads nothing.
 	 */
 	expanded: boolean;
 	/**
@@ -55,7 +61,8 @@ export interface TreeData {
 	expandLocked?: boolean;
 	/**
 	 * Has the record children?
-	 * If true and children is not defined lazy load of children may be requested
+	 * If true and its children are not in `data`, expanding the entry calls
+	 * {@link TreeViewProps.onLoadChildren} first.
 	 */
 	hasChildren: boolean;
 	/**
@@ -280,10 +287,15 @@ export interface TreeViewProps extends TreeViewRendererCallbacks {
 	rendererItemHeight?: number;
 	/**
 	 * Loads the children of the given record. TreeView calls it when the user
-	 * toggles an entry that has `hasChildren` and no children in `data`, marks
+	 * expands an entry that has `hasChildren` and no children in `data`, marks
 	 * the entry `childrenLoading` and its row `aria-busy` until the load ends,
 	 * and calls `onToggleExpanded(id)` once it succeeded. Add the children to
 	 * `data` before the returned promise resolves.
+	 *
+	 * A toggle that collapses an entry never calls it, and TreeView never calls
+	 * it on its own: an entry that is `expanded` in `data` without children is
+	 * not loaded on mount, and collapsing it calls `onToggleExpanded(id)` right
+	 * away.
 	 *
 	 * If it throws or its promise rejects, TreeView ends the entry's loading
 	 * state without toggling it, so the next toggle loads again, and passes the
@@ -659,19 +671,23 @@ const TreeView = React.forwardRef(function TreeView(
 					!toggleRecord.childrenLoaded
 				) {
 					if (toggleRecord.childrenLoading) return;
-					setLoading((prev) => [...prev, id]);
-					try {
-						await onLoadChildren(id);
-					} catch (e) {
-						// nothing was loaded: leave the entry as it is, so that the next
-						// toggle loads again
-						captureError(e, {
-							source: "TreeView.onLoadChildren",
-							extra: { id },
-						});
-						return;
-					} finally {
-						setLoading((prev) => prev.filter((entry) => entry !== id));
+					// only a toggle that expands the entry loads its children: one that
+					// collapses it would load what it is about to hide
+					if (!toggleRecord.expanded) {
+						setLoading((prev) => [...prev, id]);
+						try {
+							await onLoadChildren(id);
+						} catch (e) {
+							// nothing was loaded: leave the entry as it is, so that the next
+							// toggle loads again
+							captureError(e, {
+								source: "TreeView.onLoadChildren",
+								extra: { id },
+							});
+							return;
+						} finally {
+							setLoading((prev) => prev.filter((entry) => entry !== id));
+						}
 					}
 				}
 				onToggleExpanded(id);
