@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+	describe,
+	it,
+	expect,
+	expectTypeOf,
+	vi,
+	beforeEach,
+	afterEach,
+} from "vitest";
 import React from "react";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,9 +21,11 @@ import {
 } from "@testing-library/react";
 import { ThemeProvider, createTheme, Theme } from "@mui/material";
 import Notifications, {
-	Notification,
+	NotificationData,
+	NotificationsClassKey,
 	NotificationsProps,
 } from "../../src/standalone/Notifications";
+import type * as PackageRoot from "../../src";
 import timestampToAge from "../../src/utils/timestampToAge";
 import ccI18n from "../../src/i18n";
 
@@ -25,7 +35,7 @@ const wrap = (ui: React.ReactNode) =>
 
 const now = new Date("2026-03-17T12:00:00Z");
 
-const makeNotifications = (): Notification[] => [
+const makeNotifications = (): NotificationData[] => [
 	{
 		id: "1",
 		message: "Unread notification",
@@ -95,7 +105,7 @@ describe("Notifications component", () => {
 	});
 
 	it("filters out expired notifications from badge count", async () => {
-		const expired: Notification = {
+		const expired: NotificationData = {
 			id: "exp",
 			message: "Expired",
 			created: new Date(now.getTime() - 10000),
@@ -265,7 +275,9 @@ describe("timestampToAge utility", () => {
 
 const MINUTE = 60_000;
 
-const mk = (over: Partial<Notification> & { id: string }): Notification => ({
+const mk = (
+	over: Partial<NotificationData> & { id: string },
+): NotificationData => ({
 	message: `Message ${over.id}`,
 	created: new Date(Date.now() - 5 * MINUTE),
 	read: false,
@@ -848,7 +860,7 @@ describe("Notifications: accessibility", () => {
 	});
 
 	it("[ISSUE-3468-ITEM-13] puts each row of a custom renderer into a list item, and adds no text to it", () => {
-		const CustomRow = (notification: Notification) => (
+		const CustomRow = (notification: NotificationData) => (
 			<p>{notification.message}</p>
 		);
 		const { bell } = renderN(
@@ -1190,5 +1202,25 @@ describe("Notifications: translations", () => {
 			})
 			.map((entry) => entry.name);
 		expect(missing).toEqual([]);
+	});
+});
+
+describe("Notifications: exports", () => {
+	it("[ISSUE-3468-ITEM-10] exports Notifications and its types from the package root", () => {
+		// checked by tsc (tsconfig-test.json), not at runtime
+		expectTypeOf<typeof PackageRoot.Notifications>().toEqualTypeOf<
+			typeof Notifications
+		>();
+		expectTypeOf<PackageRoot.NotificationData>().toEqualTypeOf<NotificationData>();
+		expectTypeOf<PackageRoot.NotificationsProps>().toEqualTypeOf<NotificationsProps>();
+		expectTypeOf<PackageRoot.NotificationsClassKey>().toEqualTypeOf<NotificationsClassKey>();
+	});
+	it("[ISSUE-3468-ITEM-10] names the notification type apart from the browser's Notification", () => {
+		// checked by tsc (tsconfig-test.json), not at runtime
+		expectTypeOf<
+			NonNullable<NotificationsProps["notificationRenderer"]>
+		>().toEqualTypeOf<React.ComponentType<NotificationData>>();
+		// @ts-expect-error -- the package root exports no type that shadows the browser's global Notification
+		expectTypeOf<PackageRoot.Notification>().toBeObject();
 	});
 });

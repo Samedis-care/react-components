@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 // eslint-disable-next-line import/no-unresolved
 import { fn, expect, userEvent, waitFor, within } from "storybook/test";
-import Notifications, { Notification, NotificationsProps } from "./index";
+import Notifications, { NotificationData, NotificationsProps } from "./index";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -20,7 +20,7 @@ const DAY = 24 * HOUR;
 /** Dates relative to the time the stories load, so the ages read as commented */
 const ago = (ms: number) => new Date(Date.now() - ms);
 
-const sampleNotifications: Notification[] = [
+const sampleNotifications: NotificationData[] = [
 	{
 		id: "1",
 		message: "Your report is ready",
@@ -50,7 +50,7 @@ const sampleNotifications: Notification[] = [
 	},
 ];
 
-const expiredNotification: Notification = {
+const expiredNotification: NotificationData = {
 	id: "expired",
 	message: "This notification should not show",
 	created: ago(100 * 1000),
@@ -146,7 +146,7 @@ export const WithLoadUnread: Story = {
 export const WithCustomRenderer: Story = {
 	args: {
 		notifications: sampleNotifications,
-		notificationRenderer: (notification: Notification) => (
+		notificationRenderer: (notification: NotificationData) => (
 			<div
 				key={notification.id}
 				style={{
@@ -195,7 +195,7 @@ const LONG_MESSAGE =
 const HeaderWithLateRows = (
 	args: Omit<NotificationsProps, "notifications" | "loadRead" | "loadLatest">,
 ) => {
-	const [rows, setRows] = useState<Notification[]>([]);
+	const [rows, setRows] = useState<NotificationData[]>([]);
 	const [polls, setPolls] = useState(0);
 	const filled = useRef(false);
 	const loadRead = useCallback(() => {
@@ -395,7 +395,7 @@ export const Issue3468Item7ThemeSettingsReachThePaper: Story = {
 
 // ─── Loading unread notifications on top ──────────────────────────────────────
 
-const olderNotifications: Notification[] = Array.from(
+const olderNotifications: NotificationData[] = Array.from(
 	{ length: 8 },
 	(_, i) => ({
 		id: `older-${i}`,
@@ -406,7 +406,7 @@ const olderNotifications: Notification[] = Array.from(
 	}),
 );
 
-const newerNotifications: Notification[] = Array.from(
+const newerNotifications: NotificationData[] = Array.from(
 	{ length: 3 },
 	(_, i) => ({
 		id: `newer-${i}`,
@@ -486,7 +486,7 @@ const HeaderWithArrivals = (
 		"notifications" | "unreadCount" | "loadLatest"
 	>,
 ) => {
-	const [rows, setRows] = useState<Notification[]>([]);
+	const [rows, setRows] = useState<NotificationData[]>([]);
 	const [unreadCount, setUnreadCount] = useState(0);
 	const loadLatest = useCallback(async () => {
 		await new Promise((resolve) => setTimeout(resolve, 200));

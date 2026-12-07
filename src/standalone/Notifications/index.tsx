@@ -33,7 +33,14 @@ import useCCTranslations from "../../utils/useCCTranslations";
 import useCurrentLocale from "../../utils/useCurrentLocale";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
 
-export interface Notification {
+/**
+ * One notification, as the app passes it in `notifications` (e.g. converted
+ * from an API record) and as a `notificationRenderer` gets it as its props.
+ * Not named `Notification`: that is the browser's global type of the Web
+ * Notifications API, which a file that uses the name without importing it
+ * would get instead.
+ */
+export interface NotificationData {
 	/**
 	 * An unique identifier for the notification
 	 */
@@ -76,6 +83,10 @@ export interface Notification {
 	read: boolean;
 }
 
+/**
+ * Props of {@link Notifications}. Theme defaults go in
+ * `theme.components.CcNotifications.defaultProps`.
+ */
 export interface NotificationsProps {
 	/**
 	 * Properties to pass to the notification count badge. A `badgeContent` of
@@ -192,7 +203,7 @@ export interface NotificationsProps {
 	 * itself does not keep the ages current.
 	 * @param notification The notification to render
 	 */
-	notificationRenderer?: React.ComponentType<Notification>;
+	notificationRenderer?: React.ComponentType<NotificationData>;
 	/**
 	 * The notifications to display (should be updated by loadMore)
 	 *
@@ -203,7 +214,7 @@ export interface NotificationsProps {
 	 * place. Keep the array while nothing changed: a new one lets the list
 	 * check again whether it needs more (see `loadRead`).
 	 */
-	notifications: Notification[];
+	notifications: NotificationData[];
 	/**
 	 * Number of unread notifications, shown by the badge and part of the bell's
 	 * accessible name ("Notifications, 2 unread"). When omitted, the number of
@@ -266,7 +277,7 @@ const MAX_EXPIRY_CHECK_DELAY = 60000;
  * without an `expires`, `NaN` for an invalid date, which counts as expired
  * @param notification The notification
  */
-const getExpiry = ({ expires }: Notification): number =>
+const getExpiry = ({ expires }: NotificationData): number =>
 	expires ? Number(expires) : Infinity;
 
 /**
@@ -332,7 +343,9 @@ const readStyle: CSSProperties = {
  */
 const UnreadLabel = styled("span")(visuallyHidden);
 
-const DefaultRenderer = (notification: Notification): React.ReactElement => {
+const DefaultRenderer = (
+	notification: NotificationData,
+): React.ReactElement => {
 	const locale = useCurrentLocale();
 	const { t } = useCCTranslations();
 	// renders the row again whenever its age can have changed, so the age
@@ -724,4 +737,11 @@ const Notifications = (inProps: NotificationsProps) => {
 	);
 };
 
+/**
+ * A notification bell: a button whose badge shows the unread count and that
+ * opens a popover listing the notifications. The app loads them and passes
+ * them in `notifications`: Notifications calls `loadLatest` on mount, at
+ * `refreshInterval` and on window focus, and `loadRead` and `loadUnread`
+ * while the open list needs more. Theme name `CcNotifications`.
+ */
 export default React.memo(Notifications);

@@ -27,6 +27,7 @@ export * from "./UIKit";
 export * from "./SignPad";
 export { default as SignPad } from "./SignPad";
 export { default as SignalPortlet } from "./SignalPortlet";
+export * from "./Notifications";
 export { default as Notifications } from "./Notifications";
 export * from "./Routes";
 export type { CountryCode } from "./CountryFlags";
