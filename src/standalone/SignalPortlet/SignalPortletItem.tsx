@@ -16,6 +16,11 @@ import combineClassNames from "../../utils/combineClassNames";
 import focusRing from "../../utils/internal/focusRing";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
 
+/**
+ * Props of {@link SignalPortletItem}: one counter of SignalPortlet, as passed
+ * in its `items`. Theme defaults for every row go in
+ * `theme.components.CcSignalPortletItem.defaultProps`.
+ */
 export interface SignalPortletItemProps {
 	/**
 	 * The number to show. `null` or `undefined` shows a spinner (loading),
@@ -236,4 +241,12 @@ const SignalPortletItem = (inProps: SignalPortletItemProps) => {
 	);
 };
 
+/**
+ * One counter row of SignalPortlet: the count in a round avatar next to its
+ * text, as a link when `link` is set. SignalPortlet renders one for each entry
+ * of its `items`, which is the usual way to show them. Rendered on its own,
+ * the row is a list item (`<li>`), so put it into a List (`<ul>`); a row with
+ * `link` also needs a HistoryRouter above it (Framework renders one). Theme
+ * name `CcSignalPortletItem`.
+ */
 export default React.memo(SignalPortletItem);

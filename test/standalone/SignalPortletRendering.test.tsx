@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	expectTypeOf,
+	it,
+	vi,
+} from "vitest";
 import React from "react";
 import {
 	act,
@@ -11,8 +19,14 @@ import {
 import { createTheme, Theme, ThemeProvider } from "@mui/material";
 import { createMemoryHistory, MemoryHistory } from "history";
 import SignalPortlet, {
+	SignalPortletClassKey,
 	SignalPortletProps,
 } from "../../src/standalone/SignalPortlet";
+import SignalPortletItem, {
+	SignalPortletItemClassKey,
+	SignalPortletItemProps,
+} from "../../src/standalone/SignalPortlet/SignalPortletItem";
+import type * as PackageRoot from "../../src";
 import HistoryRouter from "../../src/standalone/Routes/HistoryRouter";
 import ccI18n, { langs } from "../../src/i18n";
 import timestampToAge from "../../src/utils/timestampToAge";
@@ -713,5 +727,31 @@ describe("SignalPortlet: translations", () => {
 				expect(first, `${lng} ${text}`).toBe(first.toLocaleLowerCase(lng));
 			}
 		}
+	});
+});
+
+describe("SignalPortlet: exports", () => {
+	const importTimeout = 90000;
+	it(
+		"[ISSUE-3469-ITEM-11] exports SignalPortlet and SignalPortletItem from the package root",
+		async () => {
+			const root = (await import("../../src")) as Record<string, unknown>;
+			expect(
+				root.SignalPortlet,
+				"SignalPortlet is missing from the package root",
+			).toBe(SignalPortlet);
+			expect(
+				root.SignalPortletItem,
+				"SignalPortletItem is missing from the package root",
+			).toBe(SignalPortletItem);
+		},
+		importTimeout,
+	);
+	it("[ISSUE-3469-ITEM-11] exports the props and class key types of SignalPortlet and SignalPortletItem from the package root", () => {
+		// checked by tsc (tsconfig-test.json), not at runtime
+		expectTypeOf<PackageRoot.SignalPortletProps>().toEqualTypeOf<SignalPortletProps>();
+		expectTypeOf<PackageRoot.SignalPortletClassKey>().toEqualTypeOf<SignalPortletClassKey>();
+		expectTypeOf<PackageRoot.SignalPortletItemProps>().toEqualTypeOf<SignalPortletItemProps>();
+		expectTypeOf<PackageRoot.SignalPortletItemClassKey>().toEqualTypeOf<SignalPortletItemClassKey>();
 	});
 });

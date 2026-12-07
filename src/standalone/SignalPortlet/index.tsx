@@ -24,6 +24,10 @@ import focusRing from "../../utils/internal/focusRing";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
 import { captureError } from "../../framework/ErrorReporting";
 
+/**
+ * Props of {@link SignalPortlet}. Theme defaults go in
+ * `theme.components.CcSignalPortlet.defaultProps`.
+ */
 export interface SignalPortletProps {
 	/**
 	 * The title of the portlet

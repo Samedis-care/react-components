@@ -26,7 +26,11 @@ export * from "./Icons";
 export * from "./UIKit";
 export * from "./SignPad";
 export { default as SignPad } from "./SignPad";
+export * from "./SignalPortlet";
 export { default as SignalPortlet } from "./SignalPortlet";
+// SignalPortlet/index.tsx holds the component, so its row is exported here
+export * from "./SignalPortlet/SignalPortletItem";
+export { default as SignalPortletItem } from "./SignalPortlet/SignalPortletItem";
 export * from "./Notifications";
 export { default as Notifications } from "./Notifications";
 export * from "./Routes";
