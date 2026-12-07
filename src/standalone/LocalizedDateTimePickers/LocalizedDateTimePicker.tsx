@@ -147,7 +147,9 @@ export interface LocalizedDateTimePickerProps extends DateTimePickerProps {
 	/**
 	 * Whether the time is on a 12-hour clock with AM/PM, in the field and in
 	 * the calendar's time columns. Default: the clock of the adapter's locale
-	 * (12 hours in English, 24 in German), as in MUI. The picker's message
+	 * (12 hours in English, 24 in German), as in MUI; inside `Framework` the
+	 * clock the date-time renderers show times on in the current locale (24
+	 * hours in en-ZA, 12 in es-MX, see `CCI18nProvider`). The picker's message
 	 * writes its time limits on the same clock.
 	 */
 	ampm?: DateTimePickerProps["ampm"];
