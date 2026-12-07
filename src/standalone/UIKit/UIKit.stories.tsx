@@ -1617,6 +1617,89 @@ export const Issue3482Item2IndeterminateCheckboxIsMixed: ActionButtonStory = {
 	),
 };
 
+// the icon next to a checkbox's input, which the box is drawn on
+const checkboxIcon = (input: HTMLElement) => {
+	const icon = input.parentElement?.querySelector(":scope > svg");
+	if (!icon) throw new Error("the checkbox has no icon next to its input");
+	return icon;
+};
+
+export const Issue3482Item18IndeterminateCheckboxDrawsADash: ActionButtonStory =
+	{
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"ISSUE-3482-ITEM-18: an indeterminate Checkbox draws a dash in the tick's stroke, centred in the same box as the tick, instead of MUI's filled icon with its own frame.",
+				},
+			},
+		},
+		render: () => (
+			<>
+				<Checkbox
+					checked
+					readOnly
+					slotProps={{ input: { "aria-label": "All rows" } }}
+				/>
+				<Checkbox
+					indeterminate
+					slotProps={{ input: { "aria-label": "Some rows" } }}
+				/>
+			</>
+		),
+		play: async ({ canvas }) => {
+			const tickBox = checkboxIcon(
+				canvas.getByRole("checkbox", { name: "All rows" }),
+			);
+			const dashBox = checkboxIcon(
+				canvas.getByRole("checkbox", { name: "Some rows" }),
+			);
+			const boxLook = (box: Element) => {
+				const { width, height } = box.getBoundingClientRect();
+				const style = getComputedStyle(box);
+				return {
+					width,
+					height,
+					border: style.borderTopColor,
+					background: style.backgroundColor,
+					color: style.color,
+				};
+			};
+			await expect(boxLook(dashBox)).toEqual(boxLook(tickBox));
+
+			const shapes = dashBox.querySelectorAll(
+				"path, polyline, polygon, line, rect, circle, ellipse",
+			);
+			await expect(shapes).toHaveLength(1);
+			const [dash] = shapes;
+			const tick = tickBox.querySelector("polyline")!;
+			const strokeLook = (shape: Element) => {
+				const style = getComputedStyle(shape);
+				return {
+					fill: style.fill,
+					stroke: style.stroke,
+					width: style.strokeWidth,
+				};
+			};
+			await expect(strokeLook(dash)).toEqual(strokeLook(tick));
+
+			// a horizontal dash in the middle of the box
+			const box = dashBox.getBoundingClientRect();
+			const line = dash.getBoundingClientRect();
+			await expect(line.width).toBeGreaterThan(box.width / 3);
+			await expect(line.height).toBeLessThan(line.width / 3);
+			await expect(line.left + line.width / 2).toBeCloseTo(
+				box.left + box.width / 2,
+				0,
+			);
+			await expect(line.top + line.height / 2).toBeCloseTo(
+				box.top + box.height / 2,
+				0,
+			);
+		},
+	};
+
 export const CheckboxDisabled: ActionButtonStory = {
 	render: () => <Checkbox disabled />,
 };

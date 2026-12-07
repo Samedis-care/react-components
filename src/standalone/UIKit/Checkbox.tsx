@@ -78,6 +78,18 @@ const _checkedIcon = (
 		></polyline>
 	</SvgIcon>
 );
+// a dash in the tick's stroke, centred in the box; MUI's own icon would
+// draw a filled box with a frame inside this one
+const _indeterminateIcon = (
+	<SvgIcon viewBox="-3.5 -4.5 24 24">
+		<polyline
+			fill="transparent"
+			stroke="currentColor"
+			strokeWidth="3.5"
+			points="2.5 7.5 14.5 7.5"
+		></polyline>
+	</SvgIcon>
+);
 
 /**
  * MUI's Checkbox with its own icons: a bordered box, and a tick in it when
@@ -95,6 +107,7 @@ const Checkbox = (
 			color="primary"
 			icon={_uncheckedIcon}
 			checkedIcon={_checkedIcon}
+			indeterminateIcon={_indeterminateIcon}
 			{...props}
 		/>
 	);

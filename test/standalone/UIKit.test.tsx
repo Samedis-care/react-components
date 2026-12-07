@@ -949,6 +949,34 @@ describe("UIKit", () => {
 			expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
 		});
 
+		it("[ISSUE-3482-ITEM-18] draws the indeterminate state with CC's own icon", () => {
+			const { container } = wrap(<Checkbox indeterminate />);
+			expect(
+				container.querySelector('[data-testid="IndeterminateCheckBoxIcon"]'),
+			).toBeNull();
+		});
+
+		it("[ISSUE-3482-ITEM-18] draws the indeterminateIcon of its props or the theme's defaultProps instead", () => {
+			wrap(
+				<>
+					<Checkbox
+						indeterminate
+						indeterminateIcon={<svg data-testid="prop-icon" />}
+					/>
+					<Checkbox indeterminate />
+				</>,
+				themeWith({
+					CcCheckbox: {
+						defaultProps: {
+							indeterminateIcon: <svg data-testid="theme-icon" />,
+						},
+					},
+				}),
+			);
+			expect(screen.getByTestId("prop-icon")).toBeInTheDocument();
+			expect(screen.getByTestId("theme-icon")).toBeInTheDocument();
+		});
+
 		/**
 		 * The colors the page's styles give `element` in forced colors. jsdom
 		 * matches no media feature, so the rules of every

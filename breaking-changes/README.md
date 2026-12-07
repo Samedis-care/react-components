@@ -100,6 +100,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [ErrorDialog: the message is in a `<div>`, not a `<span>`](2026-12-07-error-dialog-message-in-div.md) | behavior |
 | 2026-12-07 | [A button in a date field's adornment keeps the focus when it is activated](2026-12-07-date-field-adornment-click-keeps-focus.md) | behavior |
 | 2026-12-07 | [A filled field's warning label is darkened against the input's grey](2026-12-07-filled-warning-label-contrast.md) | behavior |
+| 2026-12-07 | [An indeterminate Checkbox draws a dash in its box](2026-12-07-checkbox-indeterminate-dash.md) | behavior |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |
