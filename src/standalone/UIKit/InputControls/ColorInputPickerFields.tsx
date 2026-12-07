@@ -1,36 +1,15 @@
 import React, { useCallback, useState } from "react";
 import { HSLColor, RGBColor } from "react-color";
-import { EditableInput } from "react-color/lib/components/common";
 import { isValidHex } from "react-color/lib/helpers/color";
 import { IconButton, styled } from "@mui/material";
 import { UnfoldMore as UnfoldMoreIcon } from "@mui/icons-material";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import focusRing from "../../../utils/internal/focusRing";
-
-/** A field's text as typed, or a number its arrow keys made of it */
-type FieldValue = string | number;
-
-/**
- * What react-color's `EditableInput` reports: the field's value, keyed by its
- * `label` (`{ r: "200" }`)
- */
-type FieldChange = Partial<
-	Record<"hex" | "r" | "g" | "b" | "a" | "h" | "s" | "l", FieldValue>
->;
-
-/** The props react-color's `EditableInput` reads (its types list others) */
-interface EditableFieldProps {
-	/** The field's caption below it, and the key of its reports */
-	label: string;
-	/** The value shown while the field does not have focus */
-	value: FieldValue;
-	/** How much ArrowUp and ArrowDown change the number, 1 by default */
-	arrowOffset?: number;
-	/** Called on every change, with the value keyed by `label` */
-	onChange: (change: FieldChange, event: React.SyntheticEvent) => void;
-}
-const EditableField =
-	EditableInput as unknown as React.ComponentType<EditableFieldProps>;
+import ColorInputPickerField, {
+	FieldChange,
+	FieldKey,
+	FieldValue,
+} from "./ColorInputPickerField";
 
 /**
  * A change the fields report to react-color's picker state (ColorWrap): a
@@ -205,11 +184,15 @@ const ColorInputPickerFields = (props: ColorInputPickerFieldsProps) => {
 	if (shownView === "hex") {
 		fields = (
 			<div className="CcColorInputPickerFields-field">
-				<EditableField label="hex" value={hex} onChange={handleChange} />
+				<ColorInputPickerField
+					label="hex"
+					value={hex}
+					onChange={handleChange}
+				/>
 			</div>
 		);
 	} else {
-		const channels =
+		const channels: { label: FieldKey; value: FieldValue }[] =
 			shownView === "rgb"
 				? [
 						{ label: "r", value: rgb.r },
@@ -225,7 +208,7 @@ const ColorInputPickerFields = (props: ColorInputPickerFieldsProps) => {
 			<>
 				{channels.map((channel) => (
 					<div key={channel.label} className="CcColorInputPickerFields-field">
-						<EditableField
+						<ColorInputPickerField
 							label={channel.label}
 							value={channel.value}
 							onChange={handleChange}
@@ -233,7 +216,7 @@ const ColorInputPickerFields = (props: ColorInputPickerFieldsProps) => {
 					</div>
 				))}
 				<div className={`CcColorInputPickerFields-field ${ALPHA_CLASS}`}>
-					<EditableField
+					<ColorInputPickerField
 						label="a"
 						value={shownView === "rgb" ? (rgb.a ?? 1) : alpha}
 						arrowOffset={0.01}

@@ -36,6 +36,16 @@
 			},
 			"color-input": {
 				"change-format": "Farbformat wechseln",
+				"fields": {
+					"alpha": "Alpha",
+					"blue": "Blau",
+					"green": "Grün",
+					"hex": "Hex-Code",
+					"hue": "Farbton",
+					"lightness": "Helligkeit",
+					"red": "Rot",
+					"saturation": "Sättigung"
+				},
 				"hue": "Farbton",
 				"opacity": "Deckkraft",
 				"open-picker": "Farbe auswählen",

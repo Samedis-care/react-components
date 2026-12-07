@@ -56,8 +56,9 @@ const ColorInputWithHelp = function ColorInputWithHelp(props: Props) {
  * except on its info and Clear buttons (not while `disabled`). The
  * open picker is a dialog named after the field; it takes focus, and shows a
  * focus ring when the keyboard opened it. Its saturation area, hue track and
- * opacity track are sliders the keyboard reaches and moves, and a named button
- * switches its fields between hex, RGB and HSL. Typed text is
+ * opacity track are sliders the keyboard reaches and moves, its fields are
+ * named in words (Red, Green, …), and a named button switches them between
+ * hex, RGB and HSL. Typed text is
  * reported as typed, on every keystroke; the picker reports lowercase
  * `#rrggbb`, or `#rrggbbaa` for a color with an alpha below 1 (`disableAlpha`
  * hides the picker's alpha slider and field). ColorInput checks nothing (a

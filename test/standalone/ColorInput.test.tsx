@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { InputAdornment, ThemeProvider, createTheme } from "@mui/material";
 import { computeAccessibleName } from "dom-accessibility-api";
 import ColorInput from "../../src/standalone/UIKit/InputControls/ColorInput";
+import ccI18n, { langs } from "../../src/i18n";
 
 /**
  * ColorInput: a TextFieldWithHelp holding a color string, with react-color's
@@ -813,5 +814,163 @@ describe("ColorInput", () => {
 				expect(screen.queryByLabelText("hex"), `click ${click}`).toBeNull();
 			}
 		});
+	});
+});
+
+describe("ColorInput's picker fields", () => {
+	it("[ISSUE-3485-ITEM-15] names the picker's fields in words, not single letters", () => {
+		wrap(<Host />);
+		clickField();
+		fireEvent.click(viewToggle() as HTMLElement);
+		const names = pickerFields()
+			.filter(isDisplayed)
+			.map((input) => computeAccessibleName(input));
+		expect(names.length).toBeGreaterThan(0);
+		for (const name of names) expect(name).not.toMatch(/^\w$/);
+	});
+
+	/** The names of the shown fields, and their captions */
+	const shownFields = () =>
+		pickerFields()
+			.filter(isDisplayed)
+			.map((input) => [
+				computeAccessibleName(input),
+				input.labels?.[0]?.textContent,
+			]);
+
+	it("[ISSUE-3485-ITEM-15] names each field of the hex, rgb and hsl views in words, with its abbreviation as a caption hidden from assistive technology", () => {
+		wrap(<Host />);
+		clickField();
+		const toggle = screen.getByRole("button", { name: "Change color format" });
+		expect(shownFields()).toEqual([["Hex code", "hex"]]);
+		fireEvent.click(toggle);
+		expect(shownFields()).toEqual([
+			["Red", "r"],
+			["Green", "g"],
+			["Blue", "b"],
+			["Alpha", "a"],
+		]);
+		fireEvent.click(toggle);
+		expect(shownFields()).toEqual([
+			["Hue", "h"],
+			["Saturation", "s"],
+			["Lightness", "l"],
+			["Alpha", "a"],
+		]);
+		const captions = picker()?.querySelectorAll("label") ?? [];
+		expect(captions).toHaveLength(4);
+		for (const caption of captions)
+			expect(caption).toHaveAttribute("aria-hidden", "true");
+	});
+
+	it("[ISSUE-3485-ITEM-15] names the fields in the library's language, also when it changes while the picker is open", async () => {
+		const initial = ccI18n.language;
+		try {
+			wrap(<Host />);
+			clickField();
+			fireEvent.click(
+				screen.getByRole("button", { name: "Change color format" }),
+			);
+			expect(shownFields().map(([name]) => name)).toEqual([
+				"Red",
+				"Green",
+				"Blue",
+				"Alpha",
+			]);
+			await act(() => ccI18n.changeLanguage("de"));
+			expect(shownFields().map(([name]) => name)).toEqual([
+				"Rot",
+				"Grün",
+				"Blau",
+				"Alpha",
+			]);
+			fireEvent.click(
+				screen.getByRole("button", { name: "Farbformat wechseln" }),
+			);
+			expect(shownFields().map(([name]) => name)).toEqual([
+				"Farbton",
+				"Sättigung",
+				"Helligkeit",
+				"Alpha",
+			]);
+		} finally {
+			await act(() => ccI18n.changeLanguage(initial));
+		}
+	});
+
+	it("[ISSUE-3485-ITEM-15] every locale names each of the picker's fields", async () => {
+		await ccI18n.loadLanguages(langs);
+		const fields = [
+			"hex",
+			"red",
+			"green",
+			"blue",
+			"alpha",
+			"hue",
+			"saturation",
+			"lightness",
+		];
+		const missing = langs.flatMap((lng) =>
+			fields
+				.filter(
+					(key) =>
+						!ccI18n.getResource(
+							lng.split("-")[0],
+							"translation",
+							`standalone.uikit.color-input.fields.${key}`,
+						),
+				)
+				.map((key) => `${lng}: ${key}`),
+		);
+		expect(missing, "names missing in a locale").toEqual([]);
+	});
+
+	it("[ISSUE-3485-ITEM-15] shows a field's value in upper case, and what was typed while it has focus, until focus leaves", () => {
+		const onChange = vi.fn();
+		wrap(<Host initial="#aabbcc" onChange={onChange} />);
+		clickField();
+		const hex = screen.getByRole("textbox", { name: "Hex code" });
+		expect(hex).toHaveValue("#AABBCC");
+		act(() => hex.focus());
+		// no color yet: nothing is reported, and the text stays
+		fireEvent.change(hex, { target: { value: "#ff00a" } });
+		expect(hex).toHaveValue("#ff00a");
+		expect(onChange).not.toHaveBeenCalled();
+		fireEvent.change(hex, { target: { value: "#ff00aa" } });
+		expect(onChange).toHaveBeenLastCalledWith("#ff00aa");
+		expect(hex).toHaveValue("#ff00aa");
+		fireEvent.change(hex, { target: { value: "#ff00a" } });
+		act(() => hex.blur());
+		expect(hex).toHaveValue("#FF00AA");
+		expect(onChange).toHaveBeenCalledTimes(1);
+		// a change without focus (autofill, a script) shows the color it made
+		fireEvent.change(hex, { target: { value: "#0af" } });
+		expect(onChange).toHaveBeenLastCalledWith("#00aaff");
+		expect(hex).toHaveValue("#00AAFF");
+	});
+
+	it("[ISSUE-3485-ITEM-15] changes a channel by 1 and the alpha by 0.01 with ArrowUp and ArrowDown", () => {
+		const onChange = vi.fn();
+		wrap(<Host onChange={onChange} />);
+		clickField();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Change color format" }),
+		);
+		const red = screen.getByRole("textbox", { name: "Red" });
+		fireEvent.keyDown(red, { key: "ArrowUp", keyCode: 38 });
+		expect(onChange).toHaveBeenLastCalledWith("#346699");
+		expect(red).toHaveValue("52");
+		fireEvent.keyDown(screen.getByRole("textbox", { name: "Green" }), {
+			key: "ArrowDown",
+			keyCode: 40,
+		});
+		expect(onChange).toHaveBeenLastCalledWith("#346599");
+		const alpha = screen.getByRole("textbox", { name: "Alpha" });
+		fireEvent.keyDown(alpha, { key: "ArrowDown", keyCode: 40 });
+		expect(onChange).toHaveBeenLastCalledWith("#346599fc");
+		expect(alpha).toHaveValue("0.99");
+		// other keys are left to the input
+		fireEvent.keyDown(red, { key: "ArrowLeft", keyCode: 37 });
+		expect(onChange).toHaveBeenCalledTimes(3);
 	});
 });

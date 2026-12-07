@@ -36,6 +36,16 @@
 			},
 			"color-input": {
 				"change-format": "Kleurformaat wijzigen",
+				"fields": {
+					"alpha": "Alfa",
+					"blue": "Blauw",
+					"green": "Groen",
+					"hex": "Hexcode",
+					"hue": "Tint",
+					"lightness": "Lichtheid",
+					"red": "Rood",
+					"saturation": "Verzadiging"
+				},
 				"hue": "Tint",
 				"opacity": "Dekking",
 				"open-picker": "Kies kleur",

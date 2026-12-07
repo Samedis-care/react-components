@@ -430,7 +430,10 @@ const ColorInput = (props: ColorInputProps) => {
  * Shift by 10, Page Up and Page Down by 10, Home and End to its ends; in the
  * area, Left, Right, Home and End move the saturation, Up, Down and the page
  * keys the brightness. The button beside the picker's text fields ("Change
- * color format") switches them between hex, RGB and HSL.
+ * color format") switches them between hex, RGB and HSL. The text fields are
+ * named in words in the library's language ("Hex code"; "Red", "Green",
+ * "Blue", "Alpha"; "Hue", "Saturation", "Lightness"), with their
+ * abbreviations (HEX, R, G, B, A, H, S, L) as captions below them.
  *
  * A read-only field (`readOnly` in `slotProps.input` or `slotProps.htmlInput`)
  * opens no picker either, and its palette button is disabled, as in MUI's date

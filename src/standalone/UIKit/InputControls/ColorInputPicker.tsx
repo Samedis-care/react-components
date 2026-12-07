@@ -234,7 +234,8 @@ const MAX_HUE = 359;
  * ColorInput's color picker: react-color's ChromePicker, whose saturation
  * area, hue track and alpha track are sliders the keyboard reaches and moves
  * (see getSliderMove), named in the library's language, with their value, and
- * whose format button is a named button (ColorInputPickerFields). The pointer
+ * whose text fields are named in words and whose format button is a named
+ * button (ColorInputPickerFields). The pointer
  * works as in ChromePicker. Keeps ChromePicker's class `chrome-picker` on its
  * root.
  */

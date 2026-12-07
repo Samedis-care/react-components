@@ -36,6 +36,16 @@
 			},
 			"color-input": {
 				"change-format": "Cambiar el formato de color",
+				"fields": {
+					"alpha": "Alfa",
+					"blue": "Azul",
+					"green": "Verde",
+					"hex": "Código hexadecimal",
+					"hue": "Tono",
+					"lightness": "Luminosidad",
+					"red": "Rojo",
+					"saturation": "Saturación"
+				},
 				"hue": "Tono",
 				"opacity": "Opacidad",
 				"open-picker": "Elegir color",

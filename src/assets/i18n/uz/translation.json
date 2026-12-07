@@ -36,6 +36,16 @@
 			},
 			"color-input": {
 				"change-format": "Rang formatini o'zgartirish",
+				"fields": {
+					"alpha": "Alfa",
+					"blue": "Ko'k",
+					"green": "Yashil",
+					"hex": "HEX kodi",
+					"hue": "Rang tusi",
+					"lightness": "Yorug'lik",
+					"red": "Qizil",
+					"saturation": "To'yinganlik"
+				},
 				"hue": "Rang tusi",
 				"opacity": "Noshaffoflik",
 				"open-picker": "Rangni tanlang",
