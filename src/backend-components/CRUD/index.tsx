@@ -14,8 +14,12 @@ import {
 	ModelUnknown,
 } from "../../backend-integration/Model/Model";
 import BackendDataGrid, { BackendDataGridProps } from "../DataGrid";
-import { Form, FormProps } from "../Form";
-import { FORM_PAGE_MOVE_STATE } from "../Form/FormPageGuard";
+import { Form, FormProps, PageProps } from "../Form";
+import {
+	FORM_PAGE_MOVE_STATE,
+	FormPageGuard,
+	FormPageGuardContext,
+} from "../Form/FormPageGuard";
 import {
 	hasPermission,
 	Permission,
@@ -57,6 +61,8 @@ export interface CrudFormProps {
 	 *          several switches happen in one go, e.g. `await submit();
 	 *          open("new")` on the create form gives an empty create form.
 	 *          Opening the view already shown keeps the page as it is.
+	 *          A record page with unsaved changes asks "Leave form page?" first,
+	 *          routed and with disableRouting, see CrudDispatch.openView.
 	 * @see CrudSpecialIds
 	 */
 	open: (
@@ -292,7 +298,11 @@ export interface CrudProps<M extends ModelUnknown> {
 	 */
 	importUI?: React.ComponentType<CrudImportProps<M>>;
 	/**
-	 * Callback called when goBack is called in form (returning from form to data grid)
+	 * Callback called when goBack is called in form (returning from form to data grid), or
+	 * showOverview, before the list shows. With disableRouting it waits until the user has
+	 * confirmed leaving a record page with unsaved changes (see CrudDispatch.showOverview),
+	 * so a goBackCallback that closes a dialog keeps it open after "No". Routed, it is
+	 * called before the navigation, which such a record page holds back to ask.
 	 */
 	goBackCallback?: () => void;
 }
@@ -344,12 +354,23 @@ export interface CrudDispatch {
 	/**
 	 * Go back to datagrid
 	 * @param forceRefresh refresh grid, default false
+	 * @remarks Leaving a record page with unsaved changes asks "Leave form page?" first, as
+	 *          openView does
 	 */
 	showOverview: (forceRefresh?: boolean) => void;
 	/**
 	 * Open view; a fresh record page for another view, see CrudFormProps.open
 	 * @param id ID to open
 	 * @param forceRefresh force refresh grid, default false
+	 * @remarks Leaving a record page with unsaved changes (its form page's leave guard is on,
+	 *          as DefaultFormPage switches it on) asks "Leave form page?" first, and the view
+	 *          switches only after Yes. Routed, the navigation meets the guard. With
+	 *          disableRouting, CRUD asks the guard itself, from wherever the switch is called
+	 *          (the page's open or goBack, this dispatch, the ref), and the switch, with the
+	 *          grid refresh and goBackCallback that go with it, waits for the answer; without
+	 *          unsaved changes it happens at once. A switch made while the question is open
+	 *          does not ask again: the open question answers for it, and Yes shows the view
+	 *          of the latest switch.
 	 */
 	openView: (
 		id: "import" | "devimport" | "new" | string,
@@ -393,6 +414,32 @@ const FormPageWrapper = <M extends ModelUnknown>(
 			{props.form(params.id ?? "", props.children)}
 		</Suspense>
 	);
+};
+
+/**
+ * The record page as CRUD hands it to the Form: the page component of the app, which also
+ * tells CRUD the leave guard of the Form it is shown in, for the view switches of a
+ * disableRouting CRUD (see showView)
+ * @param Page The page component (CrudProps.children)
+ * @param guardRef Holds the guard while the page is mounted
+ * @returns The page component to pass to the Form; create it once per Page
+ */
+const withRecordPageGuard = <M extends ModelUnknown>(
+	Page: React.ComponentType<PageProps<M, CrudFormProps>>,
+	guardRef: React.RefObject<FormPageGuard | null>,
+) => {
+	const CrudRecordPage = (props: PageProps<M, CrudFormProps>) => {
+		const guard = useContext(FormPageGuardContext);
+		// a layout effect: set before the passive effects of the page run, which may switch
+		useLayoutEffect(() => {
+			guardRef.current = guard;
+			return () => {
+				if (guardRef.current === guard) guardRef.current = null;
+			};
+		}, [guard]);
+		return <Page {...props} />;
+	};
+	return CrudRecordPage;
 };
 
 /**
@@ -516,16 +563,68 @@ const CRUD = <M extends ModelUnknown>(
 		setViewSwitches(latest.switches + 1);
 	}, []);
 
+	// the leave guard of the Form of the record page shown, while its page is mounted (see
+	// withRecordPageGuard); null once a switch leaves it
+	const recordPageGuard = useRef<FormPageGuard | null>(null);
+	const recordPage = useMemo(
+		() =>
+			props.children
+				? withRecordPageGuard(props.children, recordPageGuard)
+				: undefined,
+		[props.children],
+	);
+	// with disableRouting, the switch that the open "Leave form page?" question of a record
+	// page (its guard) decides about: a switch made while it is open takes its place, as a
+	// navigation does routed
+	const pendingSwitch = useRef<{ guard: FormPageGuard; go: () => void } | null>(
+		null,
+	);
+
 	// shows a view: with disableRouting in state, routed by a navigation, which the location
-	// listener below counts
+	// listener below counts. A record page with unsaved changes asks first: routed, its leave
+	// guard holds back the navigation; with disableRouting, the guard is asked here, and the
+	// switch happens after Yes.
+	// onSwitch runs right before the view switches (routed: before the navigation)
 	const showView = useCallback(
-		(view: string | null) => {
-			if (disableRouting) {
+		(view: string | null, onSwitch?: () => void) => {
+			if (!disableRouting) {
+				onSwitch?.();
+				navigate(view === null ? routeUrl : `${routeUrl}/${view}`);
+				return;
+			}
+			const go = () => {
+				onSwitch?.();
+				// the record page is left: it asks no more, also before it unmounts
+				if (latestView.current.id !== view) recordPageGuard.current = null;
 				countViewSwitch(view);
 				setId(view);
-			} else {
-				navigate(view === null ? routeUrl : `${routeUrl}/${view}`);
+			};
+			const guard = recordPageGuard.current;
+			const pending = pendingSwitch.current;
+			if (pending && pending.guard === guard) {
+				pending.go = go;
+				return;
 			}
+			// the open question of a record page that is gone went with it: it decides nothing
+			pendingSwitch.current = null;
+			// no record page to leave (the list, an importer, a Form still loading or forbidden),
+			// or it stays
+			if (!guard || latestView.current.id === view) {
+				go();
+				return;
+			}
+			const question = { guard, go };
+			pendingSwitch.current = question;
+			// never rejects; runs go at once when the page has no unsaved changes
+			void guard
+				.confirmLeave(() => {
+					if (pendingSwitch.current !== question) return;
+					pendingSwitch.current = null;
+					question.go();
+				})
+				.then(() => {
+					if (pendingSwitch.current === question) pendingSwitch.current = null;
+				});
 		},
 		[countViewSwitch, disableRouting, navigate, routeUrl],
 	);
@@ -562,19 +661,24 @@ const CRUD = <M extends ModelUnknown>(
 	const gridRef = useRef<DataGridDispatch>(null);
 	const getGridQuery = useCallback(() => gridRef.current?.getQuery(), []);
 
+	// read when the list shows, which may wait for the user's answer (see showView)
+	const goBackCallbackRef = useRef(goBackCallback);
+	useLayoutEffect(() => {
+		goBackCallbackRef.current = goBackCallback;
+	}, [goBackCallback]);
 	const showOverview = useCallback(
 		(forceRefresh?: boolean) => {
-			if (goBackCallback) goBackCallback();
-			showView(null);
-			if (forceRefresh) refreshGrid();
+			showView(null, () => {
+				goBackCallbackRef.current?.();
+				if (forceRefresh) refreshGrid();
+			});
 		},
-		[goBackCallback, showView, refreshGrid],
+		[showView, refreshGrid],
 	);
 
 	const openView = useCallback(
 		(id: "import" | "devimport" | "new" | string, forceRefresh?: boolean) => {
-			showView(id);
-			if (forceRefresh) refreshGrid();
+			showView(id, forceRefresh ? refreshGrid : undefined);
 		},
 		[showView, refreshGrid],
 	);
@@ -761,7 +865,7 @@ const CRUD = <M extends ModelUnknown>(
 	/**
 	 * The record page for a view, or forbiddenPage if the user may not open it
 	 * @param id "new" or a record id
-	 * @param formComponent The page component of the Form
+	 * @param formComponent The page component of the Form (recordPage)
 	 */
 	const form = (
 		id: string,
@@ -893,8 +997,8 @@ const CRUD = <M extends ModelUnknown>(
 							{id === "devimport" && importer(false)}
 							{id !== "import" &&
 								id !== "devimport" &&
-								props.children &&
-								form(id, props.children)}
+								recordPage &&
+								form(id, recordPage)}
 						</ViewWrapper>
 					)}
 				</>
@@ -922,7 +1026,7 @@ const CRUD = <M extends ModelUnknown>(
 										path={`:id/*`}
 										element={
 											<FormPageWrapper form={form}>
-												{props.children}
+												{recordPage}
 											</FormPageWrapper>
 										}
 									/>
@@ -949,6 +1053,9 @@ export type CrudType = <M extends ModelUnknown>(
  * list or an importer, from code or by a navigation, also several in one go. The one
  * exception is the move of the create form to the record it has just saved, which keeps
  * the Form (see CrudProps.formProps).
+ *
+ * Leaving a record page with unsaved changes asks "Leave form page?" first, routed and with
+ * disableRouting, wherever the switch comes from (see CrudDispatch.openView).
  *
  * The keyboard focus follows a view switch. When a record page (also "new") or the
  * importer opens and the focus was in the list, which is hidden then, or fell to the page,

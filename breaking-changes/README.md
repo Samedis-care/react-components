@@ -35,6 +35,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [The date-time pickers take times on the clock the date-time renderers show them on](2026-12-07-date-time-pickers-take-times-on-the-clock-shown.md) | behavior |
 | 2026-12-07 | [A decimal field's read-only view and grid cells show the number in the field's `format`](2026-12-07-decimal-renderer-view-uses-its-format.md) | behavior |
 | 2026-12-07 | [DateTimeInput's openInfo takes the place of slotProps.textField.openInfo](2026-12-07-date-time-input-open-info-takes-precedence.md) | behavior |
+| 2026-12-07 | [A disableRouting CRUD asks "Leave form page?" before a view switch drops unsaved changes](2026-12-07-crud-disable-routing-switch-asks-on-dirty.md) | behavior |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |
