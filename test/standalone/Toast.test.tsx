@@ -135,6 +135,46 @@ const renderToasts = (strict = false): ToastContextType => {
 	return actions.current;
 };
 
+const closeButtonOf = (region: HTMLElement) =>
+	within(region).getByRole("button", { name: "Close" });
+
+/** Shows A (sticky) and B (an error) through the ToastContext */
+const QueueDemo = (props: { bDuration?: number | null }) => {
+	const [showToast] = useToastContext();
+	const showA = useCallback(
+		() =>
+			showToast({
+				severity: "success",
+				message: "A saved.",
+				autoHideDuration: null,
+			}),
+		[showToast],
+	);
+	const { bDuration } = props;
+	const showB = useCallback(
+		() =>
+			showToast({
+				severity: "info",
+				message: "B arrived.",
+				autoHideDuration: bDuration === undefined ? null : bDuration,
+			}),
+		[showToast, bDuration],
+	);
+	return (
+		<>
+			<button onClick={showA}>Show A</button>
+			<button onClick={showB}>Show B</button>
+		</>
+	);
+};
+
+const renderWithContext = (children: React.ReactNode) =>
+	render(
+		<ThemeProvider theme={theme}>
+			<ToastContextProvider>{children}</ToastContextProvider>
+		</ThemeProvider>,
+	);
+
 describe("Toast: toasts shown in one update", () => {
 	/**
 	 * The text of every toast in the page, the severity's name in front of it:
@@ -238,7 +278,37 @@ describe("Toast: toasts shown in one update", () => {
 	);
 });
 
+describe("Toast through the ToastContext", () => {
+	it("[ISSUE-3470-ITEM-1] closing the outgoing toast during its close animation keeps the toast that replaces it", () => {
+		vi.useFakeTimers();
+		renderWithContext(<QueueDemo />);
+		fireEvent.click(screen.getByText("Show A"));
+		advance(500);
+		const a = screen.getByRole("status");
+		expect(a).toHaveTextContent("A saved.");
+		fireEvent.click(screen.getByText("Show B"));
+		// A is closing; the user's click was aimed at it
+		advance(50);
+		fireEvent.click(closeButtonOf(a));
+		advance(1000);
+		expect(screen.queryByRole("status")?.textContent ?? "no toast shown").toBe(
+			"Info: B arrived.",
+		);
+	});
+});
+
 describe("Toast: bugs", () => {
+	it("[ISSUE-3470-ITEM-1] the close button and Escape do nothing while the toast is closing", () => {
+		vi.useFakeTimers();
+		const { onClose, rerenderToast } = renderToast({ autoHideDuration: null });
+		const button = closeButtonOf(screen.getByRole("status"));
+		rerenderToast({ open: false });
+		tick(50);
+		fireEvent.click(button);
+		fireEvent.keyDown(button, { key: "Escape" });
+		expect(onClose.mock.calls.length, "onClose calls while closing").toBe(0);
+	});
+
 	it("[ISSUE-3470-ITEM-2] leaves the DOM after closing also when no onExited is given", () => {
 		vi.useFakeTimers();
 		const { rerenderToast } = renderToast({
