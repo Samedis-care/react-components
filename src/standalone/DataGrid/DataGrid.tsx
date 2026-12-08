@@ -46,7 +46,11 @@ import debounce from "../../utils/debounce";
 import isObjectEmpty from "../../utils/isObjectEmpty";
 import measureText from "../../utils/measureText";
 import shallowCompareArray from "../../utils/shallowCompareArray";
-import { dataGridApplyRowUpdate, dataGridGetQuery } from "./CallbackUtil";
+import {
+	dataGridApplyCustomData,
+	dataGridApplyRowUpdate,
+	dataGridGetQuery,
+} from "./CallbackUtil";
 import { ModelFilterType, ModelUnknown } from "../../backend-integration/Model";
 import { applyColumnWidthLimits, HEADER_PADDING } from "./Content/ColumnHeader";
 import CustomFilterDialog from "./CustomFilterDialog";
@@ -295,6 +299,21 @@ export interface IDataGridCallbacks {
 	 *          grid keeps persisting the custom data which was stored
 	 */
 	overrideCustomData?: Record<string, unknown>;
+	/**
+	 * Called with the custom data each time the grid's custom data changes:
+	 * through the filter bar or the filter panel, through
+	 * DataGridDispatch.setCustomData, and by a filter reset. Also called once when the grid opens, with the
+	 * custom data it starts with (overrideCustomData, the restored or the
+	 * default custom data), so a control outside the grid can show the current
+	 * value from the start.
+	 * @param customData The grid's custom data
+	 * @remarks Called after the render that shows the new custom data. A set to
+	 *          an equal but new object (e.g. a reset while the custom data is
+	 *          the default) calls it again with the equal value. A grid that
+	 *          is mounted again (e.g. when its persistence provider's storage
+	 *          keys change) reports what it opens with.
+	 */
+	onCustomDataChange?: (customData: DataGridCustomDataType) => void;
 	/**
 	 * Set the (initial) selection of the grid when provided/updated.
 	 * Content: [invert, ids].
@@ -791,6 +810,19 @@ export interface DataGridDispatch {
 	 *          next time, which doesn't include an override
 	 */
 	getQuery: () => DataGridQuery;
+	/**
+	 * Set the custom data from outside the grid, e.g. from a control next to
+	 * it: the same as the filter bar's setCustomData (IDataGridFilterBarProps).
+	 * The filter bar shows the new value, the grid loads from the first page
+	 * and persists the custom data like a change in the filter bar (see
+	 * overrideCustomData).
+	 * @param update The new custom data, or a function which gets the current
+	 *        custom data and returns the new. Set JSON values only: see
+	 *        DataGridCustomDataType
+	 * @remarks DataGridProps.onCustomDataChange reports the change, like any
+	 *          other
+	 */
+	setCustomData: (update: SetStateAction<DataGridCustomDataType>) => void;
 }
 
 export interface IDataGridState {
@@ -1653,6 +1685,7 @@ const DataGrid = (
 		forceRefreshToken,
 		defaultCustomData,
 		overrideCustomData,
+		onCustomDataChange,
 		onSelectionChange,
 		defaultSort,
 		defaultFilter,
@@ -2001,7 +2034,14 @@ const DataGrid = (
 		[setState],
 	);
 
-	// manual row updates, reading the query
+	// custom data set from outside the grid, like the filter bar sets it
+	const setCustomData = useCallback<DataGridDispatch["setCustomData"]>(
+		(update) =>
+			setState((prevState) => dataGridApplyCustomData(prevState, update)),
+		[setState],
+	);
+
+	// manual row updates, reading the query, setting the custom data
 	useImperativeHandle<DataGridDispatch, DataGridDispatch>(
 		ref,
 		() => ({
@@ -2012,9 +2052,31 @@ const DataGrid = (
 					columnsState,
 					getAdditionalFilters,
 				),
+			setCustomData,
 		}),
-		[updateRow, search, customData, columnsState, getAdditionalFilters],
+		[
+			updateRow,
+			search,
+			customData,
+			columnsState,
+			getAdditionalFilters,
+			setCustomData,
+		],
 	);
+
+	// custom data change event, also for the custom data the grid opens with.
+	// The latest callback, without reporting again when only it changes; the
+	// custom data last reported keeps StrictMode's second effect run quiet
+	const onCustomDataChangeRef = useRef(onCustomDataChange);
+	useEffect(() => {
+		onCustomDataChangeRef.current = onCustomDataChange;
+	});
+	const reportedCustomData = useRef<DataGridCustomDataType | null>(null);
+	useEffect(() => {
+		if (reportedCustomData.current === customData) return;
+		reportedCustomData.current = customData;
+		onCustomDataChangeRef.current?.(customData);
+	}, [customData]);
 
 	// selection change event
 	useEffect(() => {

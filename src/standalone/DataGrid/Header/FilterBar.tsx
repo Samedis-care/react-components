@@ -16,6 +16,7 @@ import {
 } from "../DataGrid";
 import CustomFiltersButton from "./CustomFiltersButton";
 import combineClassNames from "../../../utils/combineClassNames";
+import { dataGridApplyCustomData } from "../CallbackUtil";
 
 export interface IDataGridFilterBarProps {
 	/**
@@ -91,23 +92,8 @@ const FilterBar = () => {
 	const enableDialog = enableFilterDialogWidth != null && enableDialogWidth;
 
 	const setCustomData = useCallback(
-		(
-			newState:
-				| DataGridCustomDataType
-				| ((prevState: DataGridCustomDataType) => DataGridCustomDataType),
-		) => {
-			if (typeof newState === "function") {
-				setState((prevState) => ({
-					...prevState,
-					customData: newState(prevState.customData),
-				}));
-			} else {
-				setState((prevState) => ({
-					...prevState,
-					customData: newState,
-				}));
-			}
-		},
+		(newState: SetStateAction<DataGridCustomDataType>) =>
+			setState((prevState) => dataGridApplyCustomData(prevState, newState)),
 		[setState],
 	);
 

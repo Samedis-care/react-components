@@ -1,4 +1,5 @@
 import React, {
+	SetStateAction,
 	Suspense,
 	useCallback,
 	useContext,
@@ -26,6 +27,7 @@ import Loader from "../../standalone/Loader";
 import throwError from "../../utils/throwError";
 import focusContainer from "../../utils/internal/focusContainer";
 import {
+	DataGridCustomDataType,
 	DataGridDispatch,
 	DataGridQuery,
 	IDataGridAddButton,
@@ -162,7 +164,7 @@ export interface CrudProps<M extends ModelUnknown> {
 	/**
 	 * Custom BackendDataGrid component
 	 * @remarks It gets a ref, which it has to pass on to BackendDataGrid for
-	 *          CrudDispatch.getGridQuery
+	 *          CrudDispatch.getGridQuery and CrudDispatch.setGridCustomData
 	 */
 	gridComponent?: React.ComponentType<
 		BackendDataGridProps<M> & React.RefAttributes<DataGridDispatch>
@@ -363,6 +365,17 @@ export interface CrudDispatch {
 	 *          if the gridComponent doesn't pass its ref on
 	 */
 	getGridQuery: () => DataGridQuery | undefined;
+	/**
+	 * Set the grid's custom data, e.g. from a control above the grid: see
+	 * DataGridDispatch.setCustomData. gridProps.onCustomDataChange reports
+	 * the grid's custom data.
+	 * @param update The new custom data, or a function which gets the current
+	 *        custom data and returns the new
+	 * @remarks Does nothing while the grid isn't mounted (disableBackgroundGrid
+	 *          with a form open), while it waits for the state its persistence
+	 *          provider loads, or if the gridComponent doesn't pass its ref on
+	 */
+	setGridCustomData: (update: SetStateAction<DataGridCustomDataType>) => void;
 }
 
 const CrudDispatchContext = React.createContext<CrudDispatch | undefined>(
@@ -561,6 +574,10 @@ const CRUD = <M extends ModelUnknown>(
 
 	const gridRef = useRef<DataGridDispatch>(null);
 	const getGridQuery = useCallback(() => gridRef.current?.getQuery(), []);
+	const setGridCustomData = useCallback<CrudDispatch["setGridCustomData"]>(
+		(update) => gridRef.current?.setCustomData(update),
+		[],
+	);
 
 	const showOverview = useCallback(
 		(forceRefresh?: boolean) => {
@@ -808,8 +825,9 @@ const CRUD = <M extends ModelUnknown>(
 			openView,
 			showOverview,
 			getGridQuery,
+			setGridCustomData,
 		}),
-		[refreshGrid, openView, showOverview, getGridQuery],
+		[refreshGrid, openView, showOverview, getGridQuery, setGridCustomData],
 	);
 
 	useImperativeHandle(ref, () => dispatch, [dispatch]);

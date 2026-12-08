@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { StrictMode, useState } from "react";
 import {
 	afterEach,
 	beforeAll,
@@ -28,6 +28,7 @@ import FilterEntry, {
 import DataGrid, {
 	DataGridPropsContext,
 	type DataGridData,
+	type DataGridDispatch,
 	type DataGridProps,
 	type DataGridSetFilterData,
 	type IDataGridColumnDef,
@@ -37,6 +38,14 @@ import DataGrid, {
 } from "../../src/standalone/DataGrid/DataGrid";
 import type { ModelFilterType } from "../../src/backend-integration/Model";
 import type { IDataGridFilterBarProps } from "../../src/standalone/DataGrid/Header/FilterBar";
+import {
+	DataGridPersistentStateContext,
+	type DataGridPersistentStateContextType,
+} from "../../src/standalone/DataGrid/StatePersistence";
+import {
+	DATA_GRID_PERSIST_VERSION,
+	type DataGridPersistedData,
+} from "../../src/standalone/DataGrid/PersistFormat";
 import CustomFiltersButton from "../../src/standalone/DataGrid/Header/CustomFiltersButton";
 import userEvent from "@testing-library/user-event";
 import fs from "node:fs";
@@ -991,7 +1000,9 @@ const COLS: IDataGridColumnDef[] = [
 	{ field: "name", headerName: "Name", type: "string" },
 ];
 
-const Grid = (p: Partial<DataGridProps>) => (
+const Grid = (
+	p: Partial<DataGridProps> & React.RefAttributes<DataGridDispatch>,
+) => (
 	<ThemeProvider theme={theme}>
 		<DataGrid
 			columns={COLS}
@@ -2074,5 +2085,137 @@ describe("CustomFilterDialog: the footer with the row count, Reset and Show resu
 					.map((key) => `${entry.name}: custom-filters.${key}`);
 			});
 		expect(missing).toEqual([]);
+	});
+});
+
+describe("[#1191] DataGridDispatch.setCustomData, DataGridProps.onCustomDataChange", () => {
+	/** the bar's status select */
+	const statusSelect = () => screen.getByRole("combobox", { name: "Status" });
+	const loadOk = () => vi.fn<DataGridProps["loadData"]>(ok);
+
+	it("[#1191] a value set through the ref shows in the filter bar, reaches loadData as filters from the first page and is persisted", async () => {
+		const ref = React.createRef<DataGridDispatch>();
+		const load = loadOk();
+		const save = vi.fn<DataGridPersistentStateContextType[1]>();
+		const ctx: DataGridPersistentStateContextType = [undefined, save];
+		render(
+			<DataGridPersistentStateContext.Provider value={ctx}>
+				<Grid ref={ref} loadData={load} />
+			</DataGridPersistentStateContext.Provider>,
+		);
+		await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+		expect(statusSelect()).toHaveValue("All");
+		act(() => ref.current!.setCustomData({ status: "a" }));
+		expect(statusSelect()).toHaveValue("A");
+		await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+		// the first page, as the first load
+		expect(load.mock.calls[1][0]).toMatchObject({
+			page: load.mock.calls[0][0].page,
+			additionalFilters: { status: "a" },
+		});
+		expect(save.mock.calls.at(-1)?.[0]).toMatchObject({
+			customData: { status: "a" },
+		});
+		// a function gets the current custom data
+		act(() => ref.current!.setCustomData((old) => ({ ...old, status: "b" })));
+		expect(statusSelect()).toHaveValue("B");
+		expect(ref.current!.getQuery().additionalFilters).toEqual({ status: "b" });
+	});
+	it("[#1191] with the filters in the panel (no filter bar mounted), a value set through the ref shows in the panel", async () => {
+		const ref = React.createRef<DataGridDispatch>();
+		render(<Grid ref={ref} enableFilterDialogWidth={500} />);
+		const button = await filterButton();
+		act(() => ref.current!.setCustomData({ status: "a" }));
+		fireEvent.click(button);
+		expect(screen.getByRole("radio", { name: "A" })).toBeChecked();
+	});
+	it("[#1191] onCustomDataChange reports the default custom data the grid opens with, once, then a change in the filter bar and one through the ref", async () => {
+		const onCustomDataChange = vi.fn();
+		const ref = React.createRef<DataGridDispatch>();
+		render(
+			<StrictMode>
+				<Grid
+					ref={ref}
+					defaultCustomData={{ status: "b" }}
+					onCustomDataChange={onCustomDataChange}
+				/>
+			</StrictMode>,
+		);
+		await waitFor(() => expect(statusSelect()).toHaveValue("B"));
+		expect(onCustomDataChange.mock.calls).toEqual([[{ status: "b" }]]);
+		// the filter bar's select
+		fireEvent.mouseDown(statusSelect());
+		fireEvent.click(await screen.findByRole("option", { name: "A" }));
+		await flush();
+		expect(onCustomDataChange).toHaveBeenLastCalledWith({ status: "a" });
+		// the ref
+		act(() => ref.current!.setCustomData({ status: "" }));
+		expect(onCustomDataChange).toHaveBeenLastCalledWith({ status: "" });
+		expect(onCustomDataChange).toHaveBeenCalledTimes(3);
+	});
+	it("[#1191] onCustomDataChange reports a filter reset", async () => {
+		const onCustomDataChange = vi.fn();
+		const ref = React.createRef<DataGridDispatch>();
+		render(
+			<Grid
+				ref={ref}
+				defaultCustomData={{ status: "b" }}
+				onCustomDataChange={onCustomDataChange}
+			/>,
+		);
+		await waitFor(() => expect(onCustomDataChange).toHaveBeenCalledTimes(1));
+		act(() => ref.current!.setCustomData({ status: "a" }));
+		expect(onCustomDataChange).toHaveBeenLastCalledWith({ status: "a" });
+		fireEvent.click(screen.getByRole("button", { name: "More options" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Reset" }));
+		fireEvent.click(
+			await screen.findByRole("menuitem", { name: "Reset filter" }),
+		);
+		await flush();
+		expect(onCustomDataChange).toHaveBeenLastCalledWith({ status: "b" });
+		expect(statusSelect()).toHaveValue("B");
+	});
+	it("[#1191] onCustomDataChange first reports overrideCustomData, or the restored custom data", async () => {
+		const overridden = vi.fn();
+		const { unmount } = render(
+			<Grid
+				overrideCustomData={{ status: "a" }}
+				defaultCustomData={{ status: "b" }}
+				onCustomDataChange={overridden}
+			/>,
+		);
+		await waitFor(() => expect(overridden).toHaveBeenCalled());
+		expect(overridden.mock.calls).toEqual([[{ status: "a" }]]);
+		unmount();
+
+		const restored = vi.fn();
+		const stored = {
+			v: DATA_GRID_PERSIST_VERSION,
+			customData: { status: "a" },
+		} as DataGridPersistedData;
+		const ctx: DataGridPersistentStateContextType = [stored, vi.fn()];
+		render(
+			<DataGridPersistentStateContext.Provider value={ctx}>
+				<Grid
+					defaultCustomData={{ status: "b" }}
+					onCustomDataChange={restored}
+				/>
+			</DataGridPersistentStateContext.Provider>,
+		);
+		await waitFor(() => expect(restored).toHaveBeenCalled());
+		expect(restored.mock.calls).toEqual([[{ status: "a" }]]);
+	});
+	it("[#1191] a new onCustomDataChange is called for the next change, without a report of its own", async () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		const ref = React.createRef<DataGridDispatch>();
+		const { rerender } = render(<Grid ref={ref} onCustomDataChange={first} />);
+		await waitFor(() => expect(first).toHaveBeenCalledTimes(1));
+		rerender(<Grid ref={ref} onCustomDataChange={second} />);
+		await flush();
+		expect(second).not.toHaveBeenCalled();
+		act(() => ref.current!.setCustomData({ status: "a" }));
+		expect(second.mock.calls).toEqual([[{ status: "a" }]]);
+		expect(first).toHaveBeenCalledTimes(1);
 	});
 });

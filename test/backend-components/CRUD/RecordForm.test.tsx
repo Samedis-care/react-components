@@ -26,12 +26,14 @@ import {
 	connectorOf,
 	crudEl,
 	fillCreateForm,
+	gridLog,
 	gridWrapper,
 	holdCreates,
 	lastGrid,
 	LOAD,
 	pageLog,
 	peopleModel,
+	RefLessGrid,
 	renderPlain,
 	renderRouted,
 	setupCrudTests,
@@ -646,5 +648,43 @@ describe("CrudDispatch", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+	it("[#1191] setGridCustomData passes the update on to the grid's ref, a value and a function alike", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(crudEl(peopleModel(), { disableRouting: true }, ref));
+		await screen.findByTestId("grid");
+		const toMissing = (old: Record<string, unknown>) => ({
+			...old,
+			view: "missing",
+		});
+		act(() => ref.current!.setGridCustomData({ view: "found" }));
+		act(() => ref.current!.setGridCustomData(toMissing));
+		expect(gridLog.customDataSets).toEqual([{ view: "found" }, toMissing]);
+	});
+	it("[#1191] setGridCustomData does nothing, and does not throw, while the grid has no ref", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(
+			crudEl(
+				peopleModel(),
+				{ disableRouting: true, gridComponent: RefLessGrid },
+				ref,
+			),
+		);
+		await screen.findByTestId("grid");
+		expect(() =>
+			act(() => ref.current!.setGridCustomData({ view: "found" })),
+		).not.toThrow();
+		expect(gridLog.customDataSets).toEqual([]);
+	});
+	it("[#1191] gridProps.onCustomDataChange reaches the grid", async () => {
+		const onCustomDataChange = vi.fn();
+		renderPlain(
+			crudEl(peopleModel(), {
+				disableRouting: true,
+				gridProps: { onCustomDataChange },
+			}),
+		);
+		await screen.findByTestId("grid");
+		expect(lastGrid().onCustomDataChange).toBe(onCustomDataChange);
 	});
 });

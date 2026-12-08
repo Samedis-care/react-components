@@ -1,5 +1,7 @@
+import { SetStateAction } from "react";
 import {
 	DataGridCustomDataActionButton,
+	DataGridCustomDataType,
 	DataGridFilterParameters,
 	DataGridQuery,
 	DataGridRowData,
@@ -207,3 +209,19 @@ export const dataGridApplyRowUpdate = (
 		},
 	};
 };
+
+/**
+ * Sets the custom data in the grid's state: what the filter bar's
+ * setCustomData, the filter panel's and DataGridDispatch.setCustomData do
+ * @param state The grid state
+ * @param update The new custom data, or a function which gets the current
+ *        custom data and returns the new
+ * @returns The grid state with the new custom data
+ */
+export const dataGridApplyCustomData = (
+	state: IDataGridState,
+	update: SetStateAction<DataGridCustomDataType>,
+): IDataGridState => ({
+	...state,
+	customData: typeof update === "function" ? update(state.customData) : update,
+});

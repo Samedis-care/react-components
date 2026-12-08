@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { SetStateAction, useCallback } from "react";
 import {
 	DataGridContentOverlayCollapse,
 	DataGridCustomDataType,
@@ -7,6 +7,7 @@ import {
 	useDataGridState,
 } from "../DataGrid";
 import Dialog from "./FilterDialog";
+import { dataGridApplyCustomData } from "../CallbackUtil";
 
 const DataGridCustomFilters = () => {
 	const { filterBar, classes, columns, defaultCustomData, hideReset } =
@@ -21,23 +22,8 @@ const DataGridCustomFilters = () => {
 	}, [setState]);
 
 	const setCustomData = useCallback(
-		(
-			newState:
-				| DataGridCustomDataType
-				| ((prevState: DataGridCustomDataType) => DataGridCustomDataType),
-		) => {
-			if (typeof newState === "function") {
-				setState((prevState) => ({
-					...prevState,
-					customData: newState(prevState.customData),
-				}));
-			} else {
-				setState((prevState) => ({
-					...prevState,
-					customData: newState,
-				}));
-			}
-		},
+		(newState: SetStateAction<DataGridCustomDataType>) =>
+			setState((prevState) => dataGridApplyCustomData(prevState, newState)),
 		[setState],
 	);
 

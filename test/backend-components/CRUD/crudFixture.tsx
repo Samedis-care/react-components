@@ -62,6 +62,8 @@ export const gridLog = {
 	mounts: 0,
 	renders: 0,
 	props: [] as GridProps[],
+	/** what was passed to the ref's setCustomData */
+	customDataSets: [] as Parameters<DataGridDispatch["setCustomData"]>[0][],
 };
 
 /**
@@ -87,7 +89,11 @@ const StubGridInner = (props: GridProps, ref: React.Ref<DataGridDispatch>) => {
 	}, []);
 	useImperativeHandle(
 		ref,
-		() => ({ updateRow: () => {}, getQuery: () => STUB_QUERY }),
+		() => ({
+			updateRow: () => {},
+			getQuery: () => STUB_QUERY,
+			setCustomData: (update) => gridLog.customDataSets.push(update),
+		}),
 		[],
 	);
 	const { onEdit, onImport } = props;
@@ -104,7 +110,8 @@ const StubGridInner = (props: GridProps, ref: React.Ref<DataGridDispatch>) => {
 };
 
 /**
- * A BackendDataGrid stand-in that records its props and forwards a ref with getQuery
+ * A BackendDataGrid stand-in that records its props and forwards a ref with getQuery and
+ * setCustomData (recorded in gridLog.customDataSets)
  */
 export const StubGrid = React.forwardRef(
 	StubGridInner,
@@ -358,6 +365,7 @@ export const setupCrudTests = () => {
 		gridLog.mounts = 0;
 		gridLog.renders = 0;
 		gridLog.props = [];
+		gridLog.customDataSets = [];
 		pageLog.mounts = 0;
 		pageLog.current = null;
 	});
