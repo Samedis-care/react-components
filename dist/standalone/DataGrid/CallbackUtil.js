@@ -144,3 +144,15 @@ export const dataGridApplyRowUpdate = (state, id, update) => {
         },
     };
 };
+/**
+ * Sets the custom data in the grid's state: what the filter bar's
+ * setCustomData, the filter panel's and DataGridDispatch.setCustomData do
+ * @param state The grid state
+ * @param update The new custom data, or a function which gets the current
+ *        custom data and returns the new
+ * @returns The grid state with the new custom data
+ */
+export const dataGridApplyCustomData = (state, update) => ({
+    ...state,
+    customData: typeof update === "function" ? update(state.customData) : update,
+});

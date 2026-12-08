@@ -1,10 +1,10 @@
-import React from "react";
+import React, { SetStateAction } from "react";
 import { ModelUnknown } from "../../backend-integration/Model/Model";
 import { BackendDataGridProps } from "../DataGrid";
 import { FormProps } from "../Form";
 import { Permission } from "../../framework";
 import { CrudImportProps } from "./Import";
-import { DataGridDispatch, DataGridQuery, IDataGridAddButton } from "../../standalone/DataGrid/DataGrid";
+import { DataGridCustomDataType, DataGridDispatch, DataGridQuery, IDataGridAddButton } from "../../standalone/DataGrid/DataGrid";
 import { RouteProps } from "../../standalone/Routes/Route";
 export interface CrudFormProps {
     /**
@@ -99,7 +99,7 @@ export interface CrudProps<M extends ModelUnknown> {
     /**
      * Custom BackendDataGrid component
      * @remarks It gets a ref, which it has to pass on to BackendDataGrid for
-     *          CrudDispatch.getGridQuery
+     *          CrudDispatch.getGridQuery and CrudDispatch.setGridCustomData
      */
     gridComponent?: React.ComponentType<BackendDataGridProps<M> & React.RefAttributes<DataGridDispatch>>;
     /**
@@ -268,6 +268,17 @@ export interface CrudDispatch {
      *          if the gridComponent doesn't pass its ref on
      */
     getGridQuery: () => DataGridQuery | undefined;
+    /**
+     * Set the grid's custom data, e.g. from a control above the grid: see
+     * DataGridDispatch.setCustomData. gridProps.onCustomDataChange reports
+     * the grid's custom data.
+     * @param update The new custom data, or a function which gets the current
+     *        custom data and returns the new
+     * @remarks Does nothing while the grid isn't mounted (disableBackgroundGrid
+     *          with a form open), while it waits for the state its persistence
+     *          provider loads, or if the gridComponent doesn't pass its ref on
+     */
+    setGridCustomData: (update: SetStateAction<DataGridCustomDataType>) => void;
 }
 export declare const useCrudDispatchContext: () => CrudDispatch;
 export declare const CrudSpecialIds: string[];

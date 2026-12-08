@@ -11,7 +11,7 @@ import debounce from "../../utils/debounce";
 import isObjectEmpty from "../../utils/isObjectEmpty";
 import measureText from "../../utils/measureText";
 import shallowCompareArray from "../../utils/shallowCompareArray";
-import { dataGridApplyRowUpdate, dataGridGetQuery } from "./CallbackUtil";
+import { dataGridApplyCustomData, dataGridApplyRowUpdate, dataGridGetQuery, } from "./CallbackUtil";
 import { applyColumnWidthLimits, HEADER_PADDING } from "./Content/ColumnHeader";
 import CustomFilterDialog from "./CustomFilterDialog";
 import SelectAllProvider from "./SelectAllProvider";
@@ -530,7 +530,7 @@ export const getDefaultColumnWidths = (columns, theme) => {
 };
 const DataGrid = (inProps, ref) => {
     const props = useThemeProps({ props: inProps, name: "CcDataGrid" });
-    const { columns, loadData, getAdditionalFilters, forceRefreshToken, defaultCustomData, overrideCustomData, onSelectionChange, defaultSort, defaultFilter, disableFooter, disableSelection, headerHeight, selection, overrideFilter, overrideSearch, globalScrollListener, className, classes, persist, } = props;
+    const { columns, loadData, getAdditionalFilters, forceRefreshToken, defaultCustomData, overrideCustomData, onCustomDataChange, onSelectionChange, defaultSort, defaultFilter, disableFooter, disableSelection, headerHeight, selection, overrideFilter, overrideSearch, globalScrollListener, className, classes, persist, } = props;
     const rowsPerPage = props.rowsPerPage || DATA_GRID_DEFAULT_ROWS_PER_PAGE;
     const theme = useTheme();
     const persistedContext = useContext(DataGridPersistentStateContext);
@@ -783,11 +783,35 @@ const DataGrid = (inProps, ref) => {
     ]);
     // manual row updates: through the ref and, for the cells, DataGridUpdateRowContext
     const updateRow = useCallback((id, update) => setState((prevState) => dataGridApplyRowUpdate(prevState, id, update)), [setState]);
-    // manual row updates, reading the query
+    // custom data set from outside the grid, like the filter bar sets it
+    const setCustomData = useCallback((update) => setState((prevState) => dataGridApplyCustomData(prevState, update)), [setState]);
+    // manual row updates, reading the query, setting the custom data
     useImperativeHandle(ref, () => ({
         updateRow,
         getQuery: () => dataGridGetQuery({ search, customData }, columnsState, getAdditionalFilters),
-    }), [updateRow, search, customData, columnsState, getAdditionalFilters]);
+        setCustomData,
+    }), [
+        updateRow,
+        search,
+        customData,
+        columnsState,
+        getAdditionalFilters,
+        setCustomData,
+    ]);
+    // custom data change event, also for the custom data the grid opens with.
+    // The latest callback, without reporting again when only it changes; the
+    // custom data last reported keeps StrictMode's second effect run quiet
+    const onCustomDataChangeRef = useRef(onCustomDataChange);
+    useEffect(() => {
+        onCustomDataChangeRef.current = onCustomDataChange;
+    });
+    const reportedCustomData = useRef(null);
+    useEffect(() => {
+        if (reportedCustomData.current === customData)
+            return;
+        reportedCustomData.current = customData;
+        onCustomDataChangeRef.current?.(customData);
+    }, [customData]);
     // selection change event
     useEffect(() => {
         // don't trigger selection update event when triggered by prop update

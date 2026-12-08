@@ -1,4 +1,5 @@
-import { DataGridCustomDataActionButton, DataGridFilterParameters, DataGridQuery, DataGridRowData, DataGridRowUpdate, DataGridSortSetting, IDataGridCallbacks, IDataGridColumnsState, IDataGridFieldFilter, IDataGridState } from "./DataGrid";
+import { SetStateAction } from "react";
+import { DataGridCustomDataActionButton, DataGridCustomDataType, DataGridFilterParameters, DataGridQuery, DataGridRowData, DataGridRowUpdate, DataGridSortSetting, IDataGridCallbacks, IDataGridColumnsState, IDataGridFieldFilter, IDataGridState } from "./DataGrid";
 /**
  * Splits the column state into the sorts and the column filters loadData gets
  * @param columnsState The column state
@@ -77,3 +78,12 @@ export declare const dataGridIsCustomDataActionDisabled: (button: DataGridCustom
  * @remarks The row ID can't be changed
  */
 export declare const dataGridApplyRowUpdate: (state: IDataGridState, id: string, update: DataGridRowUpdate) => IDataGridState;
+/**
+ * Sets the custom data in the grid's state: what the filter bar's
+ * setCustomData, the filter panel's and DataGridDispatch.setCustomData do
+ * @param state The grid state
+ * @param update The new custom data, or a function which gets the current
+ *        custom data and returns the new
+ * @returns The grid state with the new custom data
+ */
+export declare const dataGridApplyCustomData: (state: IDataGridState, update: SetStateAction<DataGridCustomDataType>) => IDataGridState;

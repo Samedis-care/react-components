@@ -216,6 +216,21 @@ export interface IDataGridCallbacks {
      */
     overrideCustomData?: Record<string, unknown>;
     /**
+     * Called with the custom data each time the grid's custom data changes:
+     * through the filter bar or the filter panel, through
+     * DataGridDispatch.setCustomData, and by a filter reset. Also called once when the grid opens, with the
+     * custom data it starts with (overrideCustomData, the restored or the
+     * default custom data), so a control outside the grid can show the current
+     * value from the start.
+     * @param customData The grid's custom data
+     * @remarks Called after the render that shows the new custom data. A set to
+     *          an equal but new object (e.g. a reset while the custom data is
+     *          the default) calls it again with the equal value. A grid that
+     *          is mounted again (e.g. when its persistence provider's storage
+     *          keys change) reports what it opens with.
+     */
+    onCustomDataChange?: (customData: DataGridCustomDataType) => void;
+    /**
      * Set the (initial) selection of the grid when provided/updated.
      * Content: [invert, ids].
      * Use together with onSelectionChange for controlled selection.
@@ -692,6 +707,19 @@ export interface DataGridDispatch {
      *          next time, which doesn't include an override
      */
     getQuery: () => DataGridQuery;
+    /**
+     * Set the custom data from outside the grid, e.g. from a control next to
+     * it: the same as the filter bar's setCustomData (IDataGridFilterBarProps).
+     * The filter bar shows the new value, the grid loads from the first page
+     * and persists the custom data like a change in the filter bar (see
+     * overrideCustomData).
+     * @param update The new custom data, or a function which gets the current
+     *        custom data and returns the new. Set JSON values only: see
+     *        DataGridCustomDataType
+     * @remarks DataGridProps.onCustomDataChange reports the change, like any
+     *          other
+     */
+    setCustomData: (update: SetStateAction<DataGridCustomDataType>) => void;
 }
 export interface IDataGridState {
     /**

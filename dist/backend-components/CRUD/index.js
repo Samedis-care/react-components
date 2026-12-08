@@ -177,6 +177,7 @@ const CRUD = (props, ref) => {
     }, []);
     const gridRef = useRef(null);
     const getGridQuery = useCallback(() => gridRef.current?.getQuery(), []);
+    const setGridCustomData = useCallback((update) => gridRef.current?.setCustomData(update), []);
     const showOverview = useCallback((forceRefresh) => {
         if (goBackCallback)
             goBackCallback();
@@ -330,7 +331,8 @@ const CRUD = (props, ref) => {
         openView,
         showOverview,
         getGridQuery,
-    }), [refreshGrid, openView, showOverview, getGridQuery]);
+        setGridCustomData,
+    }), [refreshGrid, openView, showOverview, getGridQuery, setGridCustomData]);
     useImperativeHandle(ref, () => dispatch, [dispatch]);
     // null for the list, else the id of the record page or importer
     const shownView = disableRouting

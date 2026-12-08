@@ -2,6 +2,7 @@ import { Fragment as _Fragment, jsx as _jsx } from "react/jsx-runtime";
 import React, { useCallback } from "react";
 import { DataGridContentOverlayCollapse, getDataGridDefaultState, useDataGridProps, useDataGridState, } from "../DataGrid";
 import Dialog from "./FilterDialog";
+import { dataGridApplyCustomData } from "../CallbackUtil";
 const DataGridCustomFilters = () => {
     const { filterBar, classes, columns, defaultCustomData, hideReset } = useDataGridProps();
     const [state, setState] = useDataGridState();
@@ -11,20 +12,7 @@ const DataGridCustomFilters = () => {
             showFilterDialog: false,
         }));
     }, [setState]);
-    const setCustomData = useCallback((newState) => {
-        if (typeof newState === "function") {
-            setState((prevState) => ({
-                ...prevState,
-                customData: newState(prevState.customData),
-            }));
-        }
-        else {
-            setState((prevState) => ({
-                ...prevState,
-                customData: newState,
-            }));
-        }
-    }, [setState]);
+    const setCustomData = useCallback((newState) => setState((prevState) => dataGridApplyCustomData(prevState, newState)), [setState]);
     // the panel's filters only: "Reset filter" in the header also resets the
     // search and the column filters, and releases an override
     const resetCustomData = useCallback(() => {

@@ -4,6 +4,7 @@ import { Grid } from "@mui/material";
 import { DataGridFilterBarBox, DataGridFilterBarGrid, useDataGridProps, useDataGridState, } from "../DataGrid";
 import CustomFiltersButton from "./CustomFiltersButton";
 import combineClassNames from "../../../utils/combineClassNames";
+import { dataGridApplyCustomData } from "../CallbackUtil";
 /**
  * The default of DataGridProps.enableFilterDialogWidth (in px), used while the
  * grid has a filterBar and sets no enableFilterDialogWidth. The helpers
@@ -54,20 +55,7 @@ const FilterBar = () => {
         };
     }, [enableFilterDialogWidth]);
     const enableDialog = enableFilterDialogWidth != null && enableDialogWidth;
-    const setCustomData = useCallback((newState) => {
-        if (typeof newState === "function") {
-            setState((prevState) => ({
-                ...prevState,
-                customData: newState(prevState.customData),
-            }));
-        }
-        else {
-            setState((prevState) => ({
-                ...prevState,
-                customData: newState,
-            }));
-        }
-    }, [setState]);
+    const setCustomData = useCallback((newState) => setState((prevState) => dataGridApplyCustomData(prevState, newState)), [setState]);
     const openDialog = useCallback(() => {
         setState((prevState) => ({
             ...prevState,
