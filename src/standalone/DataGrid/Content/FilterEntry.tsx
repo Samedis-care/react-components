@@ -1,13 +1,11 @@
 import React, { useCallback, useId, useState } from "react";
 import {
-	Checkbox,
 	FormControl,
 	FormControlLabel,
 	FormLabel,
 	Grid,
 	List,
 	MenuItem,
-	Radio,
 	RadioGroup,
 	TextField,
 	Tooltip,
@@ -33,6 +31,8 @@ import {
 	LocalizedKeyboardDatePicker,
 } from "../../LocalizedDateTimePickers";
 import useCCTranslations from "../../../utils/useCCTranslations";
+import FocusRingCheckbox from "../../../utils/internal/FocusRingCheckbox";
+import FocusRingRadio from "../../../utils/internal/FocusRingRadio";
 import {
 	denormalizeDate,
 	normalizeDate,
@@ -660,17 +660,17 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 						>
 							<FormControlLabel
 								value={""}
-								control={<Radio />}
+								control={<FocusRingRadio />}
 								label={t("standalone.data-grid.content.bool-filter.any")}
 							/>
 							<FormControlLabel
 								value={"true"}
-								control={<Radio />}
+								control={<FocusRingRadio />}
 								label={t("standalone.data-grid.content.bool-filter.true")}
 							/>
 							<FormControlLabel
 								value={"false"}
-								control={<Radio />}
+								control={<FocusRingRadio />}
 								label={t("standalone.data-grid.content.bool-filter.false")}
 							/>
 						</RadioGroup>
@@ -711,7 +711,7 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 								>
 									<FormControlLabel
 										control={
-											<Checkbox
+											<FocusRingCheckbox
 												checked={enumAllTicked}
 												indeterminate={enumSomeTicked}
 												onChange={onFilterValueChangeEnumAll}
@@ -731,7 +731,7 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 									>
 										<FormControlLabel
 											control={
-												<Checkbox
+												<FocusRingCheckbox
 													checked={enumFilterInverted}
 													onChange={onFilterTypeChangeEnum}
 												/>
@@ -778,7 +778,7 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 											) : (
 												<FormControlLabel
 													control={
-														<Checkbox
+														<FocusRingCheckbox
 															value={entry.value || ENUM_FILTER_MAGIC_EMPTY}
 															checked={enumTicked.includes(
 																entry.value || ENUM_FILTER_MAGIC_EMPTY,
@@ -807,7 +807,7 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 						{checkSupport(props.valueType, "notInSet") && (
 							<FormControlLabel
 								control={
-									<Checkbox
+									<FocusRingCheckbox
 										checked={enumFilterInverted}
 										onChange={onFilterTypeChangeEnum}
 									/>

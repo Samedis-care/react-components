@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, ButtonProps, Grid } from "@mui/material";
+import { ButtonProps, Grid } from "@mui/material";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import {
 	DataGridCustomFilterIcon,
@@ -8,6 +8,7 @@ import {
 } from "../DataGrid";
 import combineClassNames from "../../../utils/combineClassNames";
 import { useDataGridCustomFiltersActive } from "../DataGridUtils";
+import FocusRingButton from "../../../utils/internal/FocusRingButton";
 
 /**
  * The "Filter" button that replaces the filter bar in dialog mode (while the
@@ -17,7 +18,8 @@ import { useDataGridCustomFiltersActive } from "../DataGridUtils";
  * name, `standalone.data-grid.header.custom-filter-button-label` ("Filter
  * selection"), starts with that text and sets it apart from the "Filter"
  * buttons of the column headers. `aria-expanded` tells whether the panel is
- * open. Only inside a DataGrid.
+ * open. With keyboard focus it draws a focus ring (the theme's `focusVisible`
+ * ring when the theme sets one). Only inside a DataGrid.
  * @param props Props of the MUI Button; variant is always "outlined". An
  *              `aria-label` or `aria-expanded` given here replaces the
  *              button's own.
@@ -28,7 +30,7 @@ const CustomFiltersButton = (props: Omit<ButtonProps, "outlined">) => {
 	const customDataChanged = useDataGridCustomFiltersActive();
 	const { t } = useCCTranslations();
 	return (
-		<Button
+		<FocusRingButton
 			aria-label={t("standalone.data-grid.header.custom-filter-button-label")}
 			aria-expanded={showFilterDialog}
 			{...props}
@@ -50,7 +52,7 @@ const CustomFiltersButton = (props: Omit<ButtonProps, "outlined">) => {
 					/>
 				</Grid>
 			</Grid>
-		</Button>
+		</FocusRingButton>
 	);
 };
 

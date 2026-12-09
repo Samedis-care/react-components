@@ -1,8 +1,16 @@
 import React, { useCallback } from "react";
-import { Grid, styled, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import {
+	buttonBaseClasses,
+	Grid,
+	styled,
+	ToggleButton,
+	toggleButtonClasses,
+	ToggleButtonGroup,
+} from "@mui/material";
 import type { FilterComboType } from "./FilterEntry";
 import { useDataGridProps } from "../DataGrid";
 import useCCTranslations from "../../../utils/useCCTranslations";
+import focusRing from "../../../utils/internal/focusRing";
 
 interface IProps {
 	/**
@@ -21,14 +29,19 @@ interface IProps {
 const DataGridFilterCombinator = styled(ToggleButtonGroup, {
 	name: "CcDataGrid",
 	slot: "filterCombinator",
-})({});
+})(({ theme }) => ({
+	// keyboard focus on a word: a ring, not only MUI's focus ripple
+	[`& .${toggleButtonClasses.root}.${buttonBaseClasses.focusVisible}`]:
+		focusRing(theme, 2),
+}));
 
 /**
  * The choice between AND and OR that joins two conditions of a column filter
  * chain (FilterEntry). It is a group of two toggle buttons named "Combine
  * conditions", of which one is pressed; a click on a word picks that word.
  * The group is one Tab stop: the arrow keys move the focus between the words,
- * and Space or Enter picks the focused one.
+ * and Space or Enter picks the focused one. The word with keyboard focus draws
+ * a focus ring (the theme's `focusVisible` ring when the theme sets one).
  * @internal
  */
 const FilterCombinator = (props: IProps) => {

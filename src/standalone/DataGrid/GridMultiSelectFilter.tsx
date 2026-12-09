@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo } from "react";
 import {
-	Checkbox,
 	Divider,
 	FormControlLabel,
 	Grid,
@@ -15,6 +14,7 @@ import { GridSize } from "@mui/material/Grid";
 import { getReactLabel, MultiSelectorData } from "../Selector";
 import BaseSelector from "../Selector/BaseSelector";
 import useFilterPanelLists from "./CustomFilterDialog/useFilterPanelLists";
+import FocusRingCheckbox from "../../utils/internal/FocusRingCheckbox";
 
 /**
  * Props of GridMultiSelectFilter
@@ -199,7 +199,7 @@ const GridMultiSelectFilter = (inProps: GridMultiSelectFilterProps) => {
 							) : (
 								<FormControlLabel
 									control={
-										<Checkbox
+										<FocusRingCheckbox
 											name={option.value}
 											checked={selected.includes(option.value)}
 											onChange={handleDialogCheckboxToggle}

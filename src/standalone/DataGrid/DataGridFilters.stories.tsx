@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { Box } from "@mui/material";
+import {
+	Box,
+	createTheme,
+	getContrastRatio,
+	ThemeProvider,
+} from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
 import {
@@ -379,6 +384,178 @@ export const Issue3494Item19AndOrAreToggleButtons: Story = {
 	},
 };
 
+/**
+ * ISSUE-3494-ITEM-21: Tab to the "Admin" checkbox in the Role filter. MUI marks it
+ * focus-visible, but the only cue is the ripple's faint tint.
+ */
+export const Issue3494Item21FilterCheckboxShowsFocus: Story = {
+	args: { columns: COLUMNS, loadData: loadTasks },
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		filterButtonOf(canvasElement, "role").focus();
+		await userEvent.keyboard("{Enter}");
+		const paper = await openPopup();
+		const admin = paper.querySelectorAll<HTMLInputElement>(
+			"input[type=checkbox]",
+		)[1];
+		await waitFor(() =>
+			expect(paper.contains(document.activeElement)).toBe(true),
+		);
+		for (let i = 0; i < 5 && document.activeElement !== admin; i++)
+			await userEvent.tab();
+		await expect(admin).toHaveFocus();
+		const root = admin.parentElement!;
+		await waitFor(() => expect(root).toHaveClass("Mui-focusVisible"));
+		const ring = (element: Element | null) => {
+			if (!element) return false;
+			const style = getComputedStyle(element);
+			return (
+				(style.outlineStyle !== "none" &&
+					parseFloat(style.outlineWidth) >= 2) ||
+				style.boxShadow !== "none"
+			);
+		};
+		await expect(
+			ring(root) || ring(root.querySelector(":scope > svg")),
+			"no outline or ring on the focused checkbox",
+		).toBe(true);
+	},
+};
+
+/**
+ * ISSUE-3494-ITEM-21: asserts the keyboard focus ring on a filter control, a 2px solid
+ * outline of at least 3:1 against the white popup or panel
+ * @param element The element that draws the ring: the icon of a checkbox or radio, a
+ * button itself
+ * @param what The control, for the failure messages
+ */
+const expectFocusRing = async (element: Element | null, what: string) => {
+	if (!element) throw new Error(`${what} is not rendered`);
+	const style = getComputedStyle(element);
+	await expect(
+		{ style: style.outlineStyle, width: parseFloat(style.outlineWidth) },
+		`the outline of ${what}`,
+	).toEqual({ style: "solid", width: 2 });
+	await expect(
+		getContrastRatio(style.outlineColor, "#fff"),
+		`the contrast of the outline of ${what} against the popup`,
+	).toBeGreaterThanOrEqual(3);
+};
+
+/**
+ * ISSUE-3494-ITEM-21: Tabs (at most max times) until control has the focus, and waits
+ * until MUI marks it as keyboard focus
+ * @param control The element to focus: a checkbox's or radio's input, a button
+ * @param max The most Tab presses
+ * @returns The control's root, which MUI marks Mui-focusVisible
+ */
+const tabTo = async (control: HTMLElement, max = 10) => {
+	for (let i = 0; i < max && document.activeElement !== control; i++)
+		await userEvent.tab();
+	await expect(control).toHaveFocus();
+	const root = control.closest<HTMLElement>(".MuiButtonBase-root")!;
+	await waitFor(() => expect(root).toHaveClass("Mui-focusVisible"));
+	return root;
+};
+
+/** ISSUE-3494-ITEM-21: opens a column's filter popup with the keyboard */
+const openPopupByKeyboard = async (
+	canvasElement: HTMLElement,
+	field: string,
+) => {
+	filterButtonOf(canvasElement, field).focus();
+	await userEvent.keyboard("{Enter}");
+	const paper = await openPopup();
+	await waitFor(() =>
+		expect(paper.contains(document.activeElement)).toBe(true),
+	);
+	return paper;
+};
+
+/**
+ * ISSUE-3494-ITEM-21: Tab to the radios of the Active column's filter (a boolean
+ * column), then move down with the arrow key: the focused radio's circle has a focus
+ * ring, not only the ripple's faint tint
+ */
+export const Issue3494Item21BooleanFilterRadioShowsFocus: Story = {
+	args: { columns: COLUMNS, loadData: loadTasks },
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const paper = await openPopupByKeyboard(canvasElement, "active");
+		const [any, yes] = within(paper).getAllByRole("radio");
+		const anyRoot = await tabTo(any);
+		await expectFocusRing(anyRoot.querySelector("svg"), "the focused radio");
+		await userEvent.keyboard("{ArrowDown}");
+		await expect(yes).toHaveFocus();
+		const yesRoot = yes.closest<HTMLElement>(".MuiButtonBase-root")!;
+		await waitFor(() => expect(yesRoot).toHaveClass("Mui-focusVisible"));
+		await expectFocusRing(
+			yesRoot.querySelector("svg"),
+			"the radio the arrow key focused",
+		);
+		await expect(anyRoot.querySelector("svg")).toHaveStyle({
+			outlineStyle: "none",
+		});
+	},
+};
+
+/**
+ * ISSUE-3494-ITEM-21: in a text column's filter, Tab from the value to AND and OR,
+ * which join two conditions: the focused word has a focus ring
+ */
+export const Issue3494Item21AndOrShowsFocus: Story = {
+	args: { columns: COLUMNS, loadData: loadTasks },
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const paper = await openPopupByKeyboard(canvasElement, "name");
+		await userEvent.type(
+			within(paper).getByRole("textbox", { name: "Value" }),
+			"a",
+		);
+		const group = await within(paper).findByRole("group", {
+			name: "Combine conditions",
+		});
+		const and = within(group).getByRole("button", { name: "AND" });
+		await expectFocusRing(await tabTo(and), 'the focused "AND"');
+		await userEvent.keyboard("{ArrowRight}");
+		const or = within(group).getByRole("button", { name: "OR" });
+		await expect(or).toHaveFocus();
+		await waitFor(() => expect(or).toHaveClass("Mui-focusVisible"));
+		await expectFocusRing(or, 'the focused "OR"');
+	},
+};
+
+/** ISSUE-3494-ITEM-21: an app's theme ring, as MUI's createTheme({ focusVisible }) takes it */
+const GREEN_RING = createTheme({
+	focusVisible: { outlineColor: "rgb(0, 128, 0)" },
+});
+
+/**
+ * ISSUE-3494-ITEM-21: with a theme that sets MUI's `focusVisible` ring (here
+ * `outlineColor: rgb(0, 128, 0)`), the focused radio of a boolean column's filter
+ * shows that ring, as MUI's controls do
+ */
+export const Issue3494Item21FilterRadioShowsTheThemeRing: Story = {
+	args: { columns: COLUMNS, loadData: loadTasks },
+	decorators: [
+		(Story) => (
+			<ThemeProvider theme={GREEN_RING}>
+				<Story />
+			</ThemeProvider>
+		),
+	],
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const paper = await openPopupByKeyboard(canvasElement, "active");
+		const root = await tabTo(within(paper).getAllByRole("radio")[0]);
+		const style = getComputedStyle(root.querySelector("svg")!);
+		await expect(
+			{ style: style.outlineStyle, color: style.outlineColor },
+			"the theme's ring around the focused radio",
+		).toEqual({ style: "solid", color: "rgb(0, 128, 0)" });
+	},
+};
+
 /** The bar's "Filter" button, which opens the filter panel */
 const panelButtonOf = (root: HTMLElement) => {
 	const button = root.querySelector<HTMLElement>(
@@ -564,6 +741,48 @@ export const FilterPanelHelpers: Story = {
 		await waitFor(() => expect(count).not.toHaveTextContent("Filtered"));
 		await expect(count).toHaveTextContent("Total: 6");
 		await expect(panel).toBeVisible();
+	},
+};
+
+/**
+ * ISSUE-3494-ITEM-21: Tab to the bar's "Filter" button, open the panel with Enter and
+ * Tab through it: the button, a radio of "Status", a checkbox of "Kinds", "Reset" and
+ * "Show results" each have a focus ring while they have the focus
+ */
+export const Issue3494Item21FilterPanelShowsFocus: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: StatusKindsBar,
+		enableFilterDialogWidth: 100000,
+		classes: { contentOverlayPaper: "story-filter-panel" },
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const button = panelButtonOf(canvasElement);
+		await expectFocusRing(await tabTo(button, 15), 'the "Filter" button');
+		await userEvent.keyboard("{Enter}");
+		const panel = await waitFor(() => {
+			const element = Array.from(
+				canvasElement.querySelectorAll<HTMLElement>(".story-filter-panel"),
+			).find((paper) => paper.textContent.includes("Filter selection"));
+			if (!element) throw new Error("the panel is not open");
+			return element;
+		});
+		const all = within(panel).getByRole("radio", { name: "All" });
+		await expectFocusRing(
+			(await tabTo(all)).querySelector("svg"),
+			'the radio "All"',
+		);
+		const alpha = within(panel).getByRole("checkbox", { name: "Alpha" });
+		await expectFocusRing(
+			(await tabTo(alpha)).querySelector(":scope > svg"),
+			'the checkbox "Alpha"',
+		);
+		for (const name of ["Reset", "Show results"]) {
+			const footerButton = within(panel).getByRole("button", { name });
+			await expectFocusRing(await tabTo(footerButton), `"${name}"`);
+		}
 	},
 };
 

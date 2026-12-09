@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Divider, Grid } from "@mui/material";
+import { Divider, Grid } from "@mui/material";
 import {
 	DataGridContentOverlayClosed,
 	DataGridContentOverlayPaper,
@@ -10,6 +10,7 @@ import {
 import { IDataGridFilterBarProps } from "../Header/FilterBar";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import FilterDialogCount from "./FilterDialogCount";
+import FocusRingButton from "../../../utils/internal/FocusRingButton";
 
 export interface DataGridCustomFilterDialogProps extends Omit<
 	IDataGridFilterBarProps,
@@ -82,15 +83,18 @@ const FilterDialog = (props: DataGridCustomFilterDialogProps) => {
 					<Grid container spacing={1} sx={BUTTONS_SX}>
 						{resetCustomData && (
 							<Grid>
-								<Button onClick={resetCustomData}>
+								<FocusRingButton onClick={resetCustomData}>
 									{t("standalone.data-grid.custom-filters.reset")}
-								</Button>
+								</FocusRingButton>
 							</Grid>
 						)}
 						<Grid>
-							<Button onClick={closeFilterDialog} variant={"contained"}>
+							<FocusRingButton
+								onClick={closeFilterDialog}
+								variant={"contained"}
+							>
 								{t("standalone.data-grid.custom-filters.show-results")}
-							</Button>
+							</FocusRingButton>
 						</Grid>
 					</Grid>
 				</Grid>

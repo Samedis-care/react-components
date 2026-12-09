@@ -5,7 +5,6 @@ import {
 	FormControl,
 	FormControlLabel,
 	Grid,
-	Radio,
 	RadioGroup,
 	styled,
 	Typography,
@@ -17,6 +16,7 @@ import { GridSize } from "@mui/material/Grid";
 import { Breakpoint } from "@mui/material/styles";
 import SingleSelect from "../Selector/SingleSelect";
 import useFilterPanelLists from "./CustomFilterDialog/useFilterPanelLists";
+import FocusRingRadio from "../../utils/internal/FocusRingRadio";
 
 /**
  * Props of GridSingleSelectFilter
@@ -188,7 +188,7 @@ const GridSingleSelectFilter = (inProps: GridSingleSelectFilterProps) => {
 										<Typography>{getReactLabel(option)}</Typography>
 									) : (
 										<FormControlLabel
-											control={<Radio />}
+											control={<FocusRingRadio />}
 											value={option.value}
 											label={getReactLabel(option)}
 											disabled={option.isDisabled}
