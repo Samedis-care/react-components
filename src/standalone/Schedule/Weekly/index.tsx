@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
+import React, {
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import WeekViewDay from "./WeekViewDay";
 import moment, { Moment } from "moment";
 import {
@@ -51,6 +58,11 @@ export interface WeekViewProps {
 	 * named "Loading…" in the library's language, and meanwhile the area below
 	 * the header, which holds the spinner and then the week or the error, is
 	 * `aria-busy`; the header is not.
+	 * A rejection shows the error's `message` in place of the week, in an
+	 * alert (`role="alert"`) that screen readers announce at once, also while
+	 * the focus stays on a header control such as "Next week". Each failed
+	 * call shows a new alert, so it is announced again also when its message
+	 * is the same as the one before.
 	 * @param weekOffset The offset to the current week
 	 * @param filter The selected filter(s)
 	 * @returns The week's entries, directly or as a promise: 7 arrays indexed
@@ -194,6 +206,18 @@ const WeekView = (inProps: WeekViewProps) => {
 	 */
 	const [loadError, setLoadError] = useState<Error | null>(null);
 	/**
+	 * Counts the loads, so each load has a number
+	 */
+	const loadCount = useRef(0);
+	/**
+	 * The number of the load that failed with `loadError`. The error's alert
+	 * is keyed by it, so each failed load inserts a new alert, which screen
+	 * readers announce: React may render the reset of a new load together
+	 * with its error when the load rejects at once, and an alert that stays
+	 * with the same text is not announced again.
+	 */
+	const [failedLoad, setFailedLoad] = useState(0);
+	/**
 	 * The week button while the week picker is open (the anchor of its
 	 * popup), else null
 	 */
@@ -320,6 +344,7 @@ const WeekView = (inProps: WeekViewProps) => {
 		 * a result or error of this load that arrives later is dropped
 		 */
 		let stale = false;
+		const load = ++loadCount.current;
 		setData(null);
 		setLoadError(null);
 
@@ -332,6 +357,7 @@ const WeekView = (inProps: WeekViewProps) => {
 			} catch (loadError) {
 				if (stale) return;
 				setLoadError(loadError as Error);
+				setFailedLoad(load);
 			}
 		})();
 
@@ -556,8 +582,10 @@ const WeekView = (inProps: WeekViewProps) => {
 			    its controls, which may have the focus, stays outside of it */}
 			<Grid container size={12} aria-busy={loading || undefined}>
 				{loadError && (
-					<Grid size={12}>
-						<Typography align={"center"}>{loadError.message}</Typography>
+					<Grid key={failedLoad} size={12}>
+						<Typography align={"center"} role={"alert"}>
+							{loadError.message}
+						</Typography>
 					</Grid>
 				)}
 				{loading && (

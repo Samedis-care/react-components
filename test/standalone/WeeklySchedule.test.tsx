@@ -6,6 +6,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
 	within,
 } from "@testing-library/react";
 import { computeAccessibleName } from "dom-accessibility-api";
@@ -1049,5 +1050,88 @@ describe("loading", () => {
 		});
 		expect(region).toContainElement(screen.getByText("Network failure"));
 		expect(region).not.toHaveAttribute("aria-busy", "true");
+	});
+});
+
+describe("load errors", () => {
+	it("[ISSUE-3477-ITEM-22] a load error is announced", async () => {
+		render(
+			<WeekView
+				loadData={() => Promise.reject(new Error("Network failure"))}
+			/>,
+		);
+		await flush();
+		expect(screen.getByRole("alert")).toHaveTextContent("Network failure");
+	});
+
+	it("[ISSUE-3477-ITEM-22] a week that fails after Next week is announced, and the focus stays on Next week", async () => {
+		const loads = [deferred<IDayData[][]>(), deferred<IDayData[][]>()];
+		render(<WeekView loadData={(offset) => loads[offset].promise} />);
+		await act(async () => {
+			loads[0].resolve(week("w"));
+			await loads[0].promise;
+		});
+		expect(screen.queryByRole("alert")).toBeNull();
+
+		const next = screen.getByRole("button", { name: "Next week" });
+		next.focus();
+		fireEvent.click(next);
+		await flush();
+		expect(screen.queryByRole("alert")).toBeNull();
+		await act(async () => {
+			loads[1].reject(new Error("Network failure"));
+			await loads[1].promise.catch(() => undefined);
+		});
+		expect(screen.getByRole("alert")).toHaveTextContent("Network failure");
+		expect(next).toHaveFocus();
+	});
+
+	it("[ISSUE-3477-ITEM-22] the alert goes once a week loads", async () => {
+		render(
+			<WeekView
+				loadData={(offset) =>
+					offset === 0
+						? Promise.reject(new Error("Network failure"))
+						: week("w")
+				}
+			/>,
+		);
+		await flush();
+		expect(screen.getByRole("alert")).toBeInTheDocument();
+		click("Next week");
+		await flush();
+		expect(screen.getByText("w-idx0")).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("[ISSUE-3477-ITEM-22] each failed load is a new alert, also when it rejects at once with the same message", async () => {
+		// a screen reader announces an alert as it appears or changes: an
+		// alert that stays with the same text says nothing about the new week
+		setNow(WED);
+		render(
+			<WeekView
+				loadData={() => Promise.reject(new Error("Network failure"))}
+			/>,
+		);
+		await flush();
+		const first = screen.getByRole("alert");
+		const weekButton = screen.getByRole("button", { name: /Week 42 2026/ });
+
+		// clicked outside act(), as in a browser: React then renders the reset
+		// of the new load together with its rejection, which arrives in a
+		// microtask, so no spinner shows between the two errors
+		const reactAct = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+		const actEnvironment = reactAct.IS_REACT_ACT_ENVIRONMENT;
+		reactAct.IS_REACT_ACT_ENVIRONMENT = false;
+		try {
+			screen.getByRole("button", { name: "Next week" }).click();
+			await waitFor(() => expect(weekButton).toHaveTextContent("Week 43"));
+		} finally {
+			reactAct.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+		}
+		const second = screen.getByRole("alert");
+		expect(second).toHaveTextContent("Network failure");
+		expect(second).not.toBe(first);
+		expect(first).not.toBeInTheDocument();
 	});
 });
