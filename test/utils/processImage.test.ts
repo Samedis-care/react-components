@@ -9,6 +9,7 @@ import {
 } from "vitest";
 import processImage from "../../src/utils/processImage";
 import ImageLoadError from "../../src/utils/ImageLoadError";
+import { assertImageDecodes } from "../../src/utils/imageCanvas";
 
 const OriginalImage = globalThis.Image;
 
@@ -166,5 +167,25 @@ describe("processImage", () => {
 				"image/png",
 			),
 		).rejects.toThrow("Failed encoding the image");
+	});
+});
+
+describe("assertImageDecodes", () => {
+	it("[ISSUE-3490-ITEM-3] resolves for an image the browser can decode, and revokes its object URL", async () => {
+		mockImage(10, 10);
+		await expect(
+			assertImageDecodes(new File(["x"], "a.png", { type: "image/png" })),
+		).resolves.toBeUndefined();
+		expect(revokeObjectURL).toHaveBeenCalledWith("blob:stub");
+	});
+
+	it("[ISSUE-3490-ITEM-3] rejects with an ImageLoadError of the file's type if the browser can't decode it, and revokes its object URL", async () => {
+		mockImage(10, 10, true);
+		const error = await assertImageDecodes(
+			new File(["%PDF"], "contract.pdf", { type: "application/pdf" }),
+		).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(ImageLoadError);
+		expect((error as ImageLoadError).mimeType).toBe("application/pdf");
+		expect(revokeObjectURL).toHaveBeenCalledWith("blob:stub");
 	});
 });
