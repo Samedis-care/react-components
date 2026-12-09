@@ -17,12 +17,23 @@ import MultiImage, {
 	MultiImageProps,
 } from "../../src/standalone/FileUpload/MultiImage/MultiImage";
 import ImageLoadError from "../../src/utils/ImageLoadError";
+import DialogContextProvider from "../../src/framework/DialogContextProvider";
+import {
+	configureErrorReporting,
+	getErrorReportingConfig,
+} from "../../src/framework/ErrorReporting";
 import ccI18n from "../../src/i18n";
 
 // jsdom has no canvas, so the image pipeline itself is replaced; what is tested here is
 // when MultiImage processes files and what it does with the result
 const processImageMock = vi.hoisted(() => vi.fn());
 vi.mock("../../src/utils/processImage", () => ({ default: processImageMock }));
+// jsdom has no input.capture, so the edit dialog shows no camera tile unless a test says
+// the browser can capture
+const canImageCaptureMock = vi.hoisted(() => vi.fn(() => false));
+vi.mock("../../src/utils/getCanImageCapture", () => ({
+	default: canImageCaptureMock,
+}));
 
 afterEach(cleanup);
 
@@ -208,6 +219,11 @@ const openEdit = () => {
 	);
 	return screen.getByRole("dialog");
 };
+const pick = (container: HTMLElement, files: File[]) =>
+	act(async () => {
+		fireEvent.change(fileInput(container), { target: { files } });
+		await tick();
+	});
 const drop = async (target: HTMLElement, files: File[]) => {
 	let evt!: Event;
 	await act(async () => {
@@ -365,6 +381,46 @@ describe("MultiImage — adding images", () => {
 			await tick();
 		});
 		expect(names(last(log.changes))).toEqual(["x.png", "a.png"]);
+	});
+
+	it("[ISSUE-3491-ITEM-4] maxImages: the add tile and multiple selection are offered until the limit is reached", () => {
+		const onChange = vi.fn();
+		// 0 of 3
+		let ui = renderPlain({ maxImages: 3, onChange });
+		expect(fileInput(ui.container).multiple).toBe(true);
+		expect(openEdit().querySelector(`img[src="${UPLOAD}"]`)).not.toBeNull();
+		cleanup();
+		// 2 of 3: one more image, so no multiple selection
+		ui = renderPlain({
+			maxImages: 3,
+			onChange,
+			images: [mk("a"), mk("b")],
+			primary: "a",
+		});
+		expect(fileInput(ui.container).multiple).toBe(false);
+		expect(openEdit().querySelector(`img[src="${UPLOAD}"]`)).not.toBeNull();
+		cleanup();
+		// 5 of 3 (the owner passed more): no add tile
+		renderPlain({
+			maxImages: 3,
+			onChange,
+			images: ["a", "b", "c", "d", "e"].map((id) => mk(id)),
+			primary: "a",
+		});
+		expect(openEdit().querySelector(`img[src="${UPLOAD}"]`)).toBeNull();
+	});
+
+	it("[ISSUE-3491-ITEM-4] a pick never takes the field beyond maxImages", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const { container } = renderPlain({ maxImages: 2, onChange });
+		await pick(container, [png("a.png"), png("b.png"), png("c.png")]);
+		for (const [, list] of onChange.mock.calls as [
+			string,
+			MultiImageImage[],
+		][]) {
+			expect(list.length).toBeLessThanOrEqual(2);
+		}
 	});
 
 	it("[ISSUE-3491-ITEM-5] clears the input after a pick, so the same file can be picked again", async () => {
@@ -721,5 +777,463 @@ describe("MultiImage — the frame's class", () => {
 		// the theme's class comes back once the own class goes
 		ui.update({ slotProps: undefined });
 		expect(frame()).toHaveClass("t-frame");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// maxImages
+// ---------------------------------------------------------------------------
+
+describe("MultiImage — maxImages", () => {
+	const TOO_MANY = () => t("standalone.file-upload.error.too-many");
+	const LIMIT_REACHED = () => t("standalone.file-upload.error.limit-reached");
+	const addTile = (dialog: HTMLElement) =>
+		within(dialog).queryByRole("button", {
+			name: t("standalone.file-upload.multi-image.add"),
+		});
+	// the ImageBox inside the add tile, which takes drops
+	const addTileBox = (dialog: HTMLElement) =>
+		addTile(dialog)!.querySelector<HTMLElement>('[class*="CcImageBox-root"]')!;
+	const refusals = (onError: ReturnType<typeof vi.fn>) =>
+		(onError.mock.calls as [Error, string][]).map(([error, message]) => [
+			error.name,
+			message,
+		]);
+
+	it("[ISSUE-3491-ITEM-4] a pick with more images than may still be added is refused as a whole, before it is processed, with a message through onError", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		const { container } = renderPlain({
+			maxImages: 3,
+			images: [mk("a")],
+			primary: "a",
+			onChange,
+			onError,
+		});
+		await pick(container, [png("b.png"), png("c.png"), png("d.png")]);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(processImageMock).not.toHaveBeenCalled();
+		expect(refusals(onError)).toEqual([["CcMultiImageLimitError", TOO_MANY()]]);
+	});
+
+	it("[ISSUE-3491-ITEM-4] a pick that fills the field is added", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		const { container } = renderPlain({
+			maxImages: 3,
+			images: [mk("a")],
+			primary: "a",
+			onChange,
+			onError,
+		});
+		await pick(container, [png("b.png"), png("c.png")]);
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(names(onChange.mock.calls[0][1] as MultiImageImage[])).toEqual([
+			"a.png",
+			"b.png",
+			"c.png",
+		]);
+		expect(onError).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3491-ITEM-4] a drop on the page preview of a full field is refused as the limit reached, and reports no primary", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const onPrimaryChange = vi.fn();
+		const onError = vi.fn();
+		const { container } = renderPlain({
+			maxImages: 2,
+			images: [mk("a"), mk("b")],
+			primary: "a",
+			onChange,
+			onPrimaryChange,
+			onError,
+		});
+		await drop(boxOf(pageImg(container)), [png("c.png")]);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(onPrimaryChange).not.toHaveBeenCalled();
+		expect(refusals(onError)).toEqual([
+			["CcMultiImageLimitError", LIMIT_REACHED()],
+		]);
+	});
+
+	it("[ISSUE-3491-ITEM-4] a drop on the add tile with more images than may still be added is refused", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		renderPlain({
+			maxImages: 2,
+			images: [mk("a")],
+			primary: "a",
+			onChange,
+			onError,
+		});
+		const dialog = openEdit();
+		await drop(addTileBox(dialog), [png("b.png"), png("c.png")]);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(refusals(onError)).toEqual([["CcMultiImageLimitError", TOO_MANY()]]);
+		// one image fits
+		await drop(addTileBox(dialog), [png("b.png")]);
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(names(onChange.mock.calls[0][1] as MultiImageImage[])).toEqual([
+			"a.png",
+			"b.png",
+		]);
+	});
+
+	it("[ISSUE-3491-ITEM-4] picks that overlap are counted again once processed, so they cannot take the same place", async () => {
+		const first = deferred<File>();
+		const second = deferred<File>();
+		processImageMock
+			.mockReturnValueOnce(first.promise)
+			.mockReturnValueOnce(second.promise);
+		const onError = vi.fn();
+		const { container, log } = renderOwner({
+			initial: [mk("x")],
+			initialPrimary: "x",
+			maxImages: 2,
+			onError,
+		});
+		const [a, b] = [png("a.png"), png("b.png")];
+		// each fits the one place left when it is picked
+		fireEvent.change(fileInput(container), { target: { files: [a] } });
+		fireEvent.change(fileInput(container), { target: { files: [b] } });
+		await act(async () => {
+			first.resolve(a);
+			await tick();
+		});
+		await act(async () => {
+			second.resolve(b);
+			await tick();
+		});
+		expect(log.changes.map(names)).toEqual([["x.png", "a.png"]]);
+		expect(refusals(onError)).toEqual([
+			["CcMultiImageLimitError", LIMIT_REACHED()],
+		]);
+	});
+
+	it("[ISSUE-3491-ITEM-4] images with excludeFromLimits are listed but not counted", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const { container } = renderPlain({
+			maxImages: 1,
+			images: [{ ...mk("x"), readOnly: true, excludeFromLimits: true }],
+			primary: "x",
+			onChange,
+		});
+		// one more image may be added
+		expect(fileInput(container).multiple).toBe(false);
+		expect(addTile(openEdit())).not.toBeNull();
+		await pick(container, [png("a.png")]);
+		expect(names(onChange.mock.calls[0][1] as MultiImageImage[])).toEqual([
+			"x.png",
+			"a.png",
+		]);
+	});
+
+	it("[ISSUE-3491-ITEM-4] maxImages 0 or unset is no limit", () => {
+		const images = ["a", "b", "c", "d", "e"].map((id) => mk(id));
+		for (const maxImages of [0, undefined]) {
+			const { container } = renderPlain({
+				maxImages,
+				images,
+				primary: "a",
+				onChange: vi.fn(),
+			});
+			expect(fileInput(container).multiple).toBe(true);
+			expect(addTile(openEdit())).not.toBeNull();
+			cleanup();
+		}
+	});
+
+	it("[ISSUE-3491-ITEM-4] removing an image of a full field brings the add tile back", async () => {
+		renderOwner({ initial: [mk("a"), mk("b")], maxImages: 2 });
+		const dialog = openEdit();
+		expect(addTile(dialog)).toBeNull();
+		fireEvent.click(removeButtonOf(entries(dialog)[1]));
+		await flush();
+		expect(addTile(dialog)).not.toBeNull();
+	});
+
+	it("[ISSUE-3491-ITEM-4] when an added image fills the field, the focus moves from the add tile, which goes away, to Close", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const { container } = renderOwner({ initial: [mk("a")], maxImages: 2 });
+		const dialog = openEdit();
+		addTile(dialog)!.focus();
+		expect(addTile(dialog)).toHaveFocus();
+		await pick(container, [png("b.png")]);
+		expect(entries(dialog)).toHaveLength(2);
+		expect(addTile(dialog)).toBeNull();
+		expect(
+			within(dialog).getByRole("button", {
+				name: t("standalone.file-upload.close"),
+			}),
+		).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-4] when an added image fills the field with the focus elsewhere, the focus stays there", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const { container } = renderOwner({ initial: [mk("a")], maxImages: 2 });
+		const dialog = openEdit();
+		const remove = removeButtonOf(entries(dialog)[0]);
+		remove.focus();
+		await pick(container, [png("b.png")]);
+		expect(addTile(dialog)).toBeNull();
+		expect(remove).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-4] without onError, a refusal is shown in an error dialog and not reported as an error", async () => {
+		const configBefore = { ...getErrorReportingConfig() };
+		const report = vi.fn();
+		configureErrorReporting({ report, shouldReport: () => true });
+		try {
+			const onChange = vi.fn();
+			const { container } = render(
+				<ThemeProvider theme={theme}>
+					<DialogContextProvider>
+						<MultiImage
+							label={"Images"}
+							uploadImage={UPLOAD}
+							captureImage={CAPTURE}
+							images={[mk("a")]}
+							primary={"a"}
+							maxImages={1}
+							onChange={onChange}
+						/>
+					</DialogContextProvider>
+				</ThemeProvider>,
+			);
+			await drop(boxOf(pageImg(container)), [png("b.png")]);
+			expect(onChange).not.toHaveBeenCalled();
+			expect(
+				await within(await screen.findByRole("dialog")).findByText(
+					LIMIT_REACHED(),
+				),
+			).toBeInTheDocument();
+			expect(report).not.toHaveBeenCalled();
+		} finally {
+			configureErrorReporting(configBefore);
+		}
+	});
+
+	it("[ISSUE-3491-ITEM-4] the camera tile goes at the limit like the add tile, and a drop on it beyond the limit is refused", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		canImageCaptureMock.mockReturnValue(true);
+		try {
+			const onError = vi.fn();
+			const { log } = renderOwner({
+				initial: [mk("a")],
+				maxImages: 2,
+				capture: "environment",
+				onError,
+			});
+			const dialog = openEdit();
+			const cameraTile = () =>
+				within(dialog).queryByRole("button", {
+					name: t("standalone.file-upload.upload-capture.image"),
+				});
+			const cameraTileBox = () =>
+				cameraTile()!.querySelector<HTMLElement>('[class*="CcImageBox-root"]')!;
+			expect(cameraTile()).not.toBeNull();
+			await drop(cameraTileBox(), [png("b.png"), png("c.png")]);
+			expect(log.changes).toEqual([]);
+			expect(refusals(onError)).toEqual([
+				["CcMultiImageLimitError", TOO_MANY()],
+			]);
+			await drop(cameraTileBox(), [png("b.png")]);
+			expect(log.changes.map(names)).toEqual([["a.png", "b.png"]]);
+			expect(cameraTile()).toBeNull();
+			expect(addTile(dialog)).toBeNull();
+		} finally {
+			canImageCaptureMock.mockReturnValue(false);
+		}
+	});
+
+	it("[ISSUE-3491-ITEM-4] at the limit, photos dropped on an image or picked with Replace swap that image and add none", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onError = vi.fn();
+		const { log } = renderOwner({
+			initial: [mk("a"), mk("b")],
+			initialPrimary: "a",
+			maxImages: 2,
+			onError,
+		});
+		const dialog = openEdit();
+		// only the first photo of a drop on an image replaces it
+		await drop(boxOf(entries(dialog)[0].querySelector("img")!), [
+			png("c.png"),
+			png("d.png"),
+		]);
+		await act(async () => {
+			fireEvent.change(replaceInputOf(entries(dialog)[1]), {
+				target: { files: [png("e.png")] },
+			});
+			await tick();
+		});
+		expect(log.changes.map((list) => list.length)).toEqual([2, 2]);
+		expect(last(log.changes).map((img) => (img.image as File).name)).toEqual([
+			"c.png",
+			"e.png",
+		]);
+		expect(onError).not.toHaveBeenCalled();
+		expect(addTile(dialog)).toBeNull();
+	});
+
+	it("[ISSUE-3491-ITEM-4] selections processed at the same time cannot take the same place", async () => {
+		const first = deferred<File>();
+		const second = deferred<File>();
+		processImageMock
+			.mockReturnValueOnce(first.promise)
+			.mockReturnValueOnce(second.promise);
+		const onError = vi.fn();
+		const { container, log } = renderOwner({
+			initial: [mk("x")],
+			initialPrimary: "x",
+			maxImages: 2,
+			onError,
+		});
+		const [a, b] = [png("a.png"), png("b.png")];
+		fireEvent.change(fileInput(container), { target: { files: [a] } });
+		fireEvent.change(fileInput(container), { target: { files: [b] } });
+		// both are processed before the owner renders the first one
+		await act(async () => {
+			first.resolve(a);
+			second.resolve(b);
+			await tick();
+		});
+		expect(log.changes.map(names)).toEqual([["x.png", "a.png"]]);
+		expect(refusals(onError)).toEqual([
+			["CcMultiImageLimitError", LIMIT_REACHED()],
+		]);
+	});
+
+	// An owner that lists an added image only once it has written it, as CrudMultiImage
+	// does: busy from its onChange until write() passes the images it lists then
+	interface WriterLog {
+		changes: MultiImageImage[][];
+		/** ends the write: lists these images, by default the last change */
+		write: (list?: MultiImageImage[]) => void;
+	}
+	const Writer = (
+		props: Partial<MultiImageProps> & {
+			initial: MultiImageImage[];
+			log: WriterLog;
+		},
+	) => {
+		const { initial, log, ...rest } = props;
+		const [images, setImages] = useState(initial);
+		const [busy, setBusy] = useState(false);
+		log.write = (list) => {
+			setImages(list ?? last(log.changes));
+			setBusy(false);
+		};
+		return (
+			<MultiImage
+				label={"Images"}
+				uploadImage={UPLOAD}
+				captureImage={CAPTURE}
+				images={images}
+				primary={null}
+				busy={busy}
+				onChange={(_name, list) => {
+					log.changes.push(list);
+					setBusy(true);
+				}}
+				{...rest}
+			/>
+		);
+	};
+	const renderWriter = (
+		props: Partial<MultiImageProps> & { initial: MultiImageImage[] },
+	) => {
+		const log: WriterLog = { changes: [], write: () => {} };
+		return {
+			...render(
+				<ThemeProvider theme={theme}>
+					<Writer log={log} {...props} />
+				</ThemeProvider>,
+			),
+			log,
+		};
+	};
+
+	it("[ISSUE-3491-ITEM-4] an added image takes its place while the busy owner does not list it yet: the add tile goes, and another pick or drop is refused", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onError = vi.fn();
+		const { container, log } = renderWriter({
+			initial: [mk("a")],
+			maxImages: 2,
+			onError,
+		});
+		const dialog = openEdit();
+		expect(addTile(dialog)).not.toBeNull();
+		await pick(container, [png("b.png")]);
+		expect(log.changes.map(names)).toEqual([["a.png", "b.png"]]);
+		// reported, being written, not listed yet
+		expect(entries(dialog)).toHaveLength(1);
+		expect(addTile(dialog)).toBeNull();
+		await pick(container, [png("c.png")]);
+		await drop(boxOf(pageImg(container)), [png("d.png")]);
+		expect(log.changes).toHaveLength(1);
+		expect(refusals(onError)).toEqual([
+			["CcMultiImageLimitError", LIMIT_REACHED()],
+			["CcMultiImageLimitError", LIMIT_REACHED()],
+		]);
+		await act(async () => {
+			log.write();
+			await tick();
+		});
+		expect(entries(dialog)).toHaveLength(2);
+		expect(addTile(dialog)).toBeNull();
+	});
+
+	it("[ISSUE-3491-ITEM-4] an added image the busy owner did not take gives its place back once the owner is no longer busy", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const { container, log } = renderWriter({
+			initial: [mk("a")],
+			maxImages: 2,
+		});
+		const dialog = openEdit();
+		await pick(container, [png("b.png")]);
+		expect(addTile(dialog)).toBeNull();
+		// e.g. the backend refused the upload
+		await act(async () => {
+			log.write([mk("a")]);
+			await tick();
+		});
+		expect(addTile(dialog)).not.toBeNull();
+		await pick(container, [png("c.png")]);
+		expect(log.changes.map(names)).toEqual([
+			["a.png", "b.png"],
+			["a.png", "c.png"],
+		]);
+	});
+
+	it("[ISSUE-3491-ITEM-4] an owner that is not busy and does not take an added image gives its place back at once", async () => {
+		processImageMock.mockImplementation((file: File) => Promise.resolve(file));
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		const { container } = renderPlain({
+			maxImages: 2,
+			images: [mk("a")],
+			primary: "a",
+			onChange,
+			onError,
+		});
+		const dialog = openEdit();
+		await pick(container, [png("b.png")]);
+		expect(addTile(dialog)).not.toBeNull();
+		await pick(container, [png("c.png")]);
+		expect(
+			(onChange.mock.calls as [string, MultiImageImage[]][]).map(([, list]) =>
+				names(list),
+			),
+		).toEqual([
+			["a.png", "b.png"],
+			["a.png", "c.png"],
+		]);
+		expect(onError).not.toHaveBeenCalled();
 	});
 });

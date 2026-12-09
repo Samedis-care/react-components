@@ -200,7 +200,7 @@ const meta: Meta<OwnerArgs> = {
 		maxImages: {
 			control: "number",
 			description:
-				"Maximum number of images. Currently inverted and not enforced (ISSUE-3491-ITEM-4)",
+				"Maximum number of images; unset or 0 is no limit. At the limit the edit dialog hides its add and camera tiles, and a pick or drop with more images than may still be added is refused through onError or an error dialog",
 		},
 		capture: {
 			control: "inline-radio",
@@ -238,7 +238,7 @@ const meta: Meta<OwnerArgs> = {
 		},
 		onError: {
 			description:
-				"Called when a picked image cannot be decoded or encoded; replaces the error dialog",
+				"Called when a picked image cannot be decoded or encoded, or a selection would take the field beyond maxImages; replaces the error dialog",
 		},
 		onDelete: { control: false },
 		additionalDialogContent: { control: false },
@@ -1290,5 +1290,63 @@ export const Issue3462Item6FitsMaxHeightOfItsRoot: StoryObj = {
 		await expect(frame.bottom).toBeLessThanOrEqual(root.bottom + 0.5);
 		await expect(picture.top).toBeGreaterThan(frame.top);
 		await expect(picture.height).toBeLessThan(200);
+	},
+};
+
+/** A real PNG of one colour, which the browser decodes like a photo */
+const pngFile = async (name: string, color: string) => {
+	const canvas = document.createElement("canvas");
+	canvas.width = 160;
+	canvas.height = 120;
+	const context = canvas.getContext("2d");
+	if (!context) throw new Error("no canvas");
+	context.fillStyle = color;
+	context.fillRect(0, 0, 160, 120);
+	const blob = await new Promise<Blob | null>((resolve) =>
+		canvas.toBlob(resolve, "image/png"),
+	);
+	if (!blob) throw new Error("no PNG");
+	return new File([blob], name, { type: "image/png" });
+};
+
+export const Issue3491Item4AddTileGoesAtTheLimit: Story = {
+	args: {
+		initialImages: makeImages(2),
+		maxImages: 3,
+	},
+	parameters: {
+		...AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-4: with `maxImages={3}` and two images, the edit dialog offers the add tile, and the file picker takes one file. The third image fills the field: the add tile goes, and the focus it had moves to Close.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const input =
+			canvasElement.querySelector<HTMLInputElement>('input[type="file"]');
+		if (!input) throw new Error("no file input");
+		await expect(input.multiple).toBe(false);
+		const dialog = await openEditDialog(canvasElement);
+		const add = within(dialog).getByRole("button", { name: "Add image" });
+		// the dialog fades in
+		await waitFor(() => expect(add).toBeVisible());
+		add.focus();
+		await expect(add).toHaveFocus();
+		// what the browser does once the user picked a photo in the picker the tile opened
+		const picked = new DataTransfer();
+		picked.items.add(await pngFile("photo-3.png", COLORS[2]));
+		input.files = picked.files;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+		await waitFor(() =>
+			expect(within(dialog).getAllByRole("listitem")).toHaveLength(3),
+		);
+		await expect(
+			within(dialog).queryByRole("button", { name: "Add image" }),
+		).toBeNull();
+		await expect(
+			within(dialog).getByRole("button", { name: "Close" }),
+		).toHaveFocus();
 	},
 };

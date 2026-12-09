@@ -1760,3 +1760,161 @@ describe("CrudMultiImage: primary of an image dropped on the page preview", () =
 		expect(backend.creates[0]).toMatchObject({ name: "c.png", primary: true });
 	});
 });
+
+describe("CrudMultiImage: maxImages", () => {
+	const LIMIT_REACHED = () => t("standalone.file-upload.error.limit-reached");
+	const TOO_MANY = () => t("standalone.file-upload.error.too-many");
+	const addTile = (dialog: HTMLElement) =>
+		within(dialog).queryByRole("button", {
+			name: t("standalone.file-upload.multi-image.add"),
+		});
+	const fileInput = (container: HTMLElement) =>
+		container.querySelector<HTMLInputElement>('input[type="file"]')!;
+	/** The message of each refusal onError got */
+	const refusals = (onError: ReturnType<typeof vi.fn>) =>
+		(onError.mock.calls as [Error, string][]).map(([, message]) => message);
+	/** Lets the held uploads go through, and waits until they are listed */
+	const release = async (upload: { release: () => void }) => {
+		await act(async () => {
+			upload.release();
+			await tick();
+		});
+		await settle();
+	};
+
+	it("[ISSUE-3491-ITEM-4] maxImages counts only the own images, not additionalImages", async () => {
+		usePassThroughImages();
+		const backend = new Backend([{ id: "1", name: "a", image_url: "a.png" }]);
+		const extras = [{ id: "x1", name: "x1", image: "x1.png" }];
+		const onError = vi.fn();
+		const { container } = renderMI({
+			connector: backend,
+			additionalImages: extras,
+			maxImages: 2,
+			onError,
+		});
+		await ready(container);
+		// one own image of two: one more may be added, although three are listed
+		const input =
+			container.querySelector<HTMLInputElement>('input[type="file"]')!;
+		expect(input.multiple).toBe(false);
+		expect(
+			within(openEdit()).queryByRole("button", {
+				name: t("standalone.file-upload.multi-image.add"),
+			}),
+		).not.toBeNull();
+
+		await pick(container, [png("c.png"), png("d.png")]);
+		expect(backend.creates).toEqual([]);
+		expect(onError).toHaveBeenCalledTimes(1);
+
+		await pick(container, [png("c.png")]);
+		await waitFor(() =>
+			expect(backend.creates.map((data) => data.name)).toEqual(["c.png"]),
+		);
+	});
+
+	it("[ISSUE-3491-ITEM-4] an image that takes the last place counts while it uploads: the edit dialog shows no add tile, and another pick is refused", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const upload = gate();
+		backend.createGates = [upload.promise];
+		const onError = vi.fn();
+		const { container } = renderMI({
+			connector: backend,
+			maxImages: 3,
+			onError,
+		});
+		await ready(container);
+		const dialog = openEdit();
+		expect(addTile(dialog)).not.toBeNull();
+
+		await pick(container, [png("c.png")]);
+		// c.png uploads: not listed yet, but its place is taken
+		expect(entries(dialog)).toHaveLength(2);
+		expect(addTile(dialog)).toBeNull();
+		await pick(container, [png("d.png")]);
+		expect(refusals(onError)).toEqual([LIMIT_REACHED()]);
+
+		await release(upload);
+		expect(entries(dialog)).toHaveLength(3);
+		expect(backend.creates.map((data) => data.name)).toEqual(["c.png"]);
+		expect(addTile(dialog)).toBeNull();
+	});
+
+	it("[ISSUE-3491-ITEM-4] a drop on the page preview while the image that takes the last place uploads is refused, and reports no primary", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const upload = gate();
+		backend.createGates = [upload.promise];
+		const onError = vi.fn();
+		const { container, log } = renderOwner({
+			connector: backend,
+			initialPrimary: "1",
+			maxImages: 3,
+			onError,
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png")]);
+		await dropOnPage(container, [png("d.png")]);
+		expect(refusals(onError)).toEqual([LIMIT_REACHED()]);
+		// only c.png was made primary, under its temporary id
+		expect(log.reported).toHaveLength(1);
+
+		await release(upload);
+		expect(backend.creates.map((data) => data.name)).toEqual(["c.png"]);
+		expect(backend.creates[0]).toMatchObject({ primary: true });
+	});
+
+	it("[ISSUE-3491-ITEM-4] an upload the backend refuses gives its place back", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const upload = gate();
+		backend.createGates = [upload.promise];
+		backend.rejectCreates.add("c.png");
+		const { container } = renderMI({ connector: backend, maxImages: 3 });
+		await ready(container);
+		const dialog = openEdit();
+
+		await pick(container, [png("c.png")]);
+		expect(addTile(dialog)).toBeNull();
+
+		await release(upload);
+		expect(entries(dialog)).toHaveLength(2);
+		expect(addTile(dialog)).not.toBeNull();
+	});
+
+	it("[ISSUE-3491-ITEM-4] images still uploading leave only the places that are left", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const upload = gate();
+		backend.createGates = [upload.promise];
+		const onError = vi.fn();
+		const { container } = renderMI({
+			connector: backend,
+			maxImages: 5,
+			onError,
+		});
+		await ready(container);
+		const dialog = openEdit();
+
+		// c.png uploads, d.png waits for it: one place is left
+		await pick(container, [png("c.png")]);
+		expect(fileInput(container).multiple).toBe(true);
+		await pick(container, [png("d.png")]);
+		expect(fileInput(container).multiple).toBe(false);
+		expect(addTile(dialog)).not.toBeNull();
+		await pick(container, [png("e.png"), png("f.png")]);
+		expect(refusals(onError)).toEqual([TOO_MANY()]);
+
+		await release(upload);
+		expect(entries(dialog)).toHaveLength(4);
+		expect(backend.creates.map((data) => data.name)).toEqual([
+			"c.png",
+			"d.png",
+		]);
+		expect(addTile(dialog)).not.toBeNull();
+		expect(fileInput(container).multiple).toBe(false);
+	});
+});

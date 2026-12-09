@@ -882,6 +882,96 @@ export const MultiImageReadOnlyWithAdditionalImages: StoryObj = {
 	},
 };
 
+/**
+ * The images of a record, at most three, behind a connector whose uploads finish only when
+ * the story says so: the window in which an added image has taken its place, but the
+ * control lists it only once its upload is done
+ */
+const LimitedCrudMultiImageStory = () => {
+	const connector = useMemo(() => new GatedConnector(imageConnectorData), []);
+	const [primary, setPrimary] = useState<string | null>("1");
+	const handlePrimaryChange = useCallback(
+		(_name: string | undefined, id: string | null) => setPrimary(id),
+		[],
+	);
+	return (
+		<>
+			<Button onClick={() => connector.finish()}>Finish upload</Button>
+			<div style={{ width: 300 }}>
+				<CrudMultiImage
+					connector={connector}
+					errorComponent={DefaultErrorComponent}
+					serialize={serializeImage}
+					deserialize={deserializeImage}
+					label={"Device images"}
+					uploadImage={ADD_TILE}
+					captureImage={CAMERA_TILE}
+					primary={primary}
+					onPrimaryChange={handlePrimaryChange}
+					maxImages={3}
+				/>
+			</div>
+		</>
+	);
+};
+
+export const Issue3491Item4LastPlaceTakenWhileUploading: StoryObj = {
+	name: "CrudMultiImage — maxImages while an upload runs",
+	parameters: {
+		...MULTI_IMAGE_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-4: at most three images, two of them stored. The third, picked in the edit dialog, takes the last place as soon as it is picked: while it uploads, the dialog shows no add tile, so it cannot take a fourth, and the focus the tile had moves to Close. Once the upload is done (Finish upload), the dialog lists three images and still no add tile.",
+			},
+		},
+	},
+	render: () => <LimitedCrudMultiImageStory />,
+	play: async ({ canvas, canvasElement }) => {
+		const field = await findField(canvasElement, "Device images");
+		const input =
+			canvasElement.querySelector<HTMLInputElement>('input[type="file"]');
+		if (!input) throw new Error("no file input");
+		const entries = (dialog: HTMLElement) =>
+			dialog.querySelectorAll('[class*="CcImageDialogEntry-root"]');
+		within(field).getByText("Edit").click();
+		const dialog = await within(document.body).findByRole("dialog");
+		const add = await within(dialog).findByRole("button", {
+			name: "Add image",
+		});
+		// the dialog fades in
+		await waitFor(() => expect(add).toBeVisible());
+		await expect(entries(dialog)).toHaveLength(2);
+		add.focus();
+		await expect(add).toHaveFocus();
+		// what the browser does once the user picked a photo in the picker the tile opened
+		const picked = new DataTransfer();
+		picked.items.add(await pngFile("third.png", "#43a047"));
+		input.files = picked.files;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+		// the third image uploads: not listed yet, but its place is taken
+		await waitFor(() => expect(field).toHaveAttribute("aria-busy", "true"), {
+			timeout: 5000,
+		});
+		await expect(entries(dialog)).toHaveLength(2);
+		await expect(
+			within(dialog).queryByRole("button", { name: "Add image" }),
+		).toBeNull();
+		await expect(
+			within(dialog).getByRole("button", { name: "Close" }),
+		).toHaveFocus();
+		// behind the dialog, as a backend that answers
+		canvas.getByText("Finish upload").click();
+		await waitFor(() => expect(entries(dialog)).toHaveLength(3), {
+			timeout: 5000,
+		});
+		await expect(field).not.toHaveAttribute("aria-busy", "true");
+		await expect(
+			within(dialog).queryByRole("button", { name: "Add image" }),
+		).toBeNull();
+	},
+};
+
 // ---------------------------------------------------------------------------
 // In a Form
 // ---------------------------------------------------------------------------

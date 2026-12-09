@@ -35,8 +35,9 @@ export interface CrudMultiImageProps extends Omit<
 	/**
 	 * Images of someone else, listed before this control's own
 	 * @remarks Read-only whatever their `readOnly` says: never removed, replaced or
-	 *          written through `connector`. They are told apart from the own images by
-	 *          identity, so pass a stable array (module level or useMemo).
+	 *          written through `connector`, and not counted towards `maxImages`, which limits
+	 *          the own images only. They are told apart from the own images by identity, so
+	 *          pass a stable array (module level or useMemo).
 	 */
 	additionalImages?: MultiImageImage[];
 	/**
@@ -202,7 +203,10 @@ interface ImageChange {
  *          queue is written, so a new image's id is still client-side then.
  *
  *          An image the browser cannot decode is refused by MultiImage, through `onError`
- *          or its own dialog, not through `errorComponent`.
+ *          or its own dialog, not through `errorComponent`. So is a pick or drop beyond
+ *          `maxImages`, which counts the own images, not `additionalImages`: an added image
+ *          from the moment it is added, also while it is still being written (the field is
+ *          busy until then).
  * @throws While it renders, when a render passes another `connector` than the first one
  *         (see CrudMultiImageProps.connector)
  */
@@ -418,10 +422,15 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 	)
 		setShownAdditional({ images: additionalImages });
 	// Read-only whatever the caller passed: they are someone else's, so this control
-	// neither removes nor replaces them. A change recognises them as these objects.
+	// neither removes nor replaces them, nor counts them towards maxImages. A change
+	// recognises them as these objects.
 	const extras = useMemo(
 		(): MultiImageImage[] | undefined =>
-			shownAdditional?.images?.map((img) => ({ ...img, readOnly: true })),
+			shownAdditional?.images?.map((img) => ({
+				...img,
+				readOnly: true,
+				excludeFromLimits: true,
+			})),
 		[shownAdditional],
 	);
 

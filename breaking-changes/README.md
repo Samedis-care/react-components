@@ -54,6 +54,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [MultiSelectWithTags: a group pick leaves out the entries listed in filterIds](2026-12-09-multi-select-with-tags-group-pick-honors-filter-ids.md) | behavior |
 | 2026-12-09 | [ScrollableSchedule fills its parent's height, and `wrapperClass` is optional](2026-12-09-scrollable-schedule-fills-its-parent.md) | type, behavior |
 | 2026-12-09 | [ImageBox's buttons over the image sit on a backing](2026-12-09-image-box-button-backing.md) | behavior |
+| 2026-12-09 | [MultiImage's `maxImages` limits the number of images: the add tile shows below it, and picks and drops beyond it are refused](2026-12-09-multi-image-max-images-enforced.md) | behavior |
 | 2026-12-09 | [MultiImage's edit dialog is titled after the field, and the full-screen view is named after the image it shows](2026-12-09-multi-image-dialogs-named.md) | behavior, i18n, theme |
 | 2026-12-09 | [ImageSelector's modern picture opens its preview from a button](2026-12-09-image-selector-modern-picture-opens-preview-from-a-button.md) | behavior |
 | 2026-12-09 | [ImageSelector's read-only modern variant offers no upload](2026-12-09-image-selector-modern-read-only-offers-no-upload.md) | behavior |

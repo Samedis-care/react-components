@@ -1,6 +1,8 @@
 import React, {
 	useCallback,
+	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -30,6 +32,8 @@ import combineClassNames from "../../../utils/combineClassNames";
 import getCanImageCapture from "../../../utils/getCanImageCapture";
 import useImageError, { ImageErrorHandler } from "../useImageError";
 import useFileActionButtonFocus from "../Generic/useFileActionButtonFocus";
+import { DialogContext } from "../../../framework/DialogContextProvider";
+import { showErrorDialog } from "../../../non-standalone/Dialog/Utils";
 
 export interface MultiImageImage {
 	/**
@@ -48,6 +52,12 @@ export interface MultiImageImage {
 	 * Is the image readonly? Disables delete and replace functionality
 	 */
 	readOnly?: boolean;
+	/**
+	 * Leave the image out of `maxImages`
+	 * @remarks For an image that is listed but not part of what the limit is about, like
+	 *          CrudMultiImage's `additionalImages`.
+	 */
+	excludeFromLimits?: boolean;
 }
 
 /**
@@ -144,7 +154,10 @@ export interface MultiImageProps {
 	onDelete?: (image: MultiImageImage) => Promise<boolean> | boolean;
 	/**
 	 * Called if one of the selected images couldn't be processed (e.g. an image format the browser
-	 * can't decode, like HEIC). If unset an error dialog is shown instead.
+	 * can't decode, like HEIC), and when a selection is refused because the field would hold more
+	 * than `maxImages` images (an Error named "CcMultiImageLimitError"). If unset an error dialog
+	 * is shown instead.
+	 * @remarks A refused selection is not reported to the error reporter.
 	 */
 	onError?: ImageErrorHandler;
 	/**
@@ -152,7 +165,18 @@ export interface MultiImageProps {
 	 */
 	editLabel?: React.ReactNode;
 	/**
-	 * The max amount of images
+	 * The maximum number of images. Unset or 0: no limit.
+	 * @remarks Counts every image in `images` except one with `excludeFromLimits`. Below the
+	 *          limit, the edit dialog shows its add and camera tiles, and the file picker
+	 *          takes several files while more than one image may still be added. At the limit
+	 *          the tiles are hidden. A pick or drop with more images than may still be added
+	 *          is refused as a whole, through `onError` or an error dialog: "Too many files
+	 *          selected", or "Maximum amount of allowed files reached" when none may be added.
+	 *          The images are counted when the selection arrives and again once it is
+	 *          processed, so selections that overlap cannot take the same place. An added
+	 *          image counts from the moment it is reported through `onChange`, also while
+	 *          the owner does not list it yet: until the next render with `busy` false (see
+	 *          `busy`). More images passed in than the limit stay listed.
 	 */
 	maxImages?: number;
 	/**
@@ -168,6 +192,12 @@ export interface MultiImageProps {
 	 * Is the field busy, e.g. writing its changes?
 	 * @remarks Sets `aria-busy` on the field. While it is false, the `aria-busy` of
 	 *          `slotProps.groupBox` applies.
+	 *
+	 *          While it is true, the images the user added since it was last false count
+	 *          towards `maxImages`, whether `images` lists them yet or not. An owner that
+	 *          lists an added image only once it has written it (as CrudMultiImage does
+	 *          after its upload) sets `busy` from its `onChange` until then, so the field
+	 *          cannot take more images than `maxImages` meanwhile.
 	 * @default false
 	 */
 	busy?: boolean;
@@ -364,12 +394,38 @@ export const MultiImageNewIdPrefix = "MultiImage-New-";
 let addedImageCount = 0;
 
 /**
+ * The name of the Error that onError gets for a selection refused because of maxImages
+ */
+const LIMIT_ERROR_NAME = "CcMultiImageLimitError";
+
+/**
+ * How many more images a field with these images may take: maxImages less the images that
+ * count towards it (not excludeFromLimits) and the added images the owner does not list
+ * yet, at least 0, or Infinity without a limit (maxImages unset or 0)
+ */
+const getFreeSlots = (
+	images: MultiImageImage[],
+	maxImages: number | undefined,
+	unlisted: number,
+): number =>
+	maxImages
+		? Math.max(
+				maxImages -
+					images.filter((img) => !img.excludeFromLimits).length -
+					unlisted,
+				0,
+			)
+		: Number.POSITIVE_INFINITY;
+
+/**
  * A field of several images: the page shows one at a time (the primary one first) with
  * Previous and Next, and Edit opens a dialog to add, remove and replace images and to choose
  * the primary one. The dialog is titled and named after the field ("<label>: edit images"),
  * with Close beside the title. When a removal in that dialog takes the focused Remove button
  * away, the focus moves to the next image's Remove button, after the last image to the
- * previous one's, and once no Remove button is left to the add tile, else to Close.
+ * previous one's, and once no Remove button is left to the add tile, else to Close. When an
+ * added image fills the field (see maxImages) and the add or camera tile goes away with the
+ * focus on it, the focus moves to Close.
  */
 const MultiImage = (inProps: MultiImageProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcMultiImage" });
@@ -423,6 +479,8 @@ const MultiImage = (inProps: MultiImageProps) => {
 		);
 	}, [label, t]);
 	const handleImageError = useImageError("MultiImage.processFiles", onError);
+	// this is standalone, so the framework (and with it the error dialog) may be missing
+	const dialogContext = useContext(DialogContext);
 	const frameClassName = useGroupBoxClassName(slotProps?.groupBox?.className);
 
 	const primaryImg = useMemo(
@@ -471,16 +529,49 @@ const MultiImage = (inProps: MultiImageProps) => {
 		return () => onDialogOpenChangeRef.current?.(false);
 	}, [dialogShown]);
 
-	const remainingFiles = useMemo(
-		() =>
-			maxImages
-				? Math.max(images.length - maxImages, 0)
-				: Number.MAX_SAFE_INTEGER,
-		[maxImages, images],
+	// The number of images added that the owner may not list yet. An owner that lists an
+	// added image only once it has written it (CrudMultiImage uploads it first) is busy until
+	// then, and the images it passes lack it meanwhile, so it takes its place of maxImages
+	// from the moment it is reported until a render in which the owner is not busy: by then
+	// the owner lists it, or refused it.
+	const [unlisted, setUnlisted] = useState(0);
+	if (!busy && unlisted !== 0) setUnlisted(0);
+
+	// how many more images may be added
+	const freeSlots = useMemo(
+		() => getFreeSlots(images, maxImages, unlisted),
+		[maxImages, images, unlisted],
 	);
 
 	// the edit dialog's add and camera tiles are shown
-	const showAddTiles = !readOnly && remainingFiles > 0;
+	const showAddTiles = !readOnly && freeSlots > 0;
+	// Set when the add or camera tile went away with the focus on it, as an added image
+	// filled the field: the focus then moves to Close instead of falling to the page. React
+	// detaches a ref before it removes the element, so the focus is still on it there.
+	const tileLostFocus = useRef(false);
+	const cameraTileRef = useRef<HTMLDivElement | null>(null);
+	const [addTileRefCallback, cameraTileRefCallback] = useMemo(() => {
+		const watchTile =
+			(tileRef: React.RefObject<HTMLDivElement | null>) =>
+			(elem: HTMLDivElement | null) => {
+				const prev = tileRef.current;
+				if (!elem && prev?.contains(prev.ownerDocument.activeElement))
+					tileLostFocus.current = true;
+				tileRef.current = elem;
+			};
+		return [watchTile(addTileRef), watchTile(cameraTileRef)];
+	}, []);
+	useLayoutEffect(() => {
+		if (!tileLostFocus.current) return;
+		tileLostFocus.current = false;
+		const close = closeButtonRef.current;
+		if (!close) return;
+		// only take over focus that was lost with the tile, never move it away from elsewhere
+		const active = close.ownerDocument.activeElement;
+		if (active && active !== close.ownerDocument.body && active.isConnected)
+			return;
+		close.focus();
+	});
 	// The Remove button that goes away with its image while it has the focus hands it to the
 	// next image's Remove button, after the last image to the previous one's, and once none
 	// is left to the add tile, else Close: the rule of FileUpload's list of files
@@ -528,8 +619,26 @@ const MultiImage = (inProps: MultiImageProps) => {
 	// The props of the latest render. A change that finishes after an await (a pick being
 	// processed, a delete confirmation) is applied to the images as they are by then and
 	// reported to the handlers passed last, so changes that overlap keep each other.
-	const latest = useRef({ name, images, onChange, onPrimaryChange });
-	latest.current = { name, images, onChange, onPrimaryChange };
+	// unlisted also counts the images added since that render, for a selection that is
+	// counted before the next one.
+	const latest = useRef({
+		name,
+		images,
+		maxImages,
+		unlisted,
+		onChange,
+		onPrimaryChange,
+		onError,
+	});
+	latest.current = {
+		name,
+		images,
+		maxImages,
+		unlisted,
+		onChange,
+		onPrimaryChange,
+		onError,
+	};
 
 	// A primary that is null or names no listed image is repaired: the first image (null
 	// without images) is reported in its place, for the owner to store. Not the image just
@@ -559,21 +668,79 @@ const MultiImage = (inProps: MultiImageProps) => {
 		[],
 	);
 
-	const handleUploadViaDrop = useCallback(
-		async (files: ArrayLike<File>) => {
-			if (!latest.current.onChange) return;
-			let newImages: MultiImageImage[];
+	// Refuses a selection of this many images when the field cannot take all of them (see
+	// maxImages), counted on the images of the latest render and the added images the owner
+	// does not list yet, and says so through onError or an error dialog. A refusal is the
+	// user's input, not a fault, so it is not reported to the error reporter.
+	const refuseIfTooMany = useCallback(
+		(count: number): boolean => {
+			const current = latest.current;
+			const free = getFreeSlots(
+				current.images,
+				current.maxImages,
+				current.unlisted,
+			);
+			if (count <= free) return false;
+			const message = t(
+				free === 0
+					? "standalone.file-upload.error.limit-reached"
+					: "standalone.file-upload.error.too-many",
+			);
+			const error = new Error(message);
+			error.name = LIMIT_ERROR_NAME;
+			if (current.onError) current.onError(error, message);
+			else if (dialogContext) void showErrorDialog(dialogContext[0], message);
+			// no way to reach the user, at least don't fail silently
+			// eslint-disable-next-line no-console
+			else console.warn(`[Components-Care] [MultiImage] ${message}`);
+			return true;
+		},
+		[t, dialogContext],
+	);
+
+	// Processes a selection to add, or refuses it as a whole when it holds more images than
+	// may still be added. Resolves to the processed images, or null when the selection was
+	// refused or could not be processed.
+	const processSelection = useCallback(
+		async (files: ArrayLike<File>): Promise<MultiImageImage[] | null> => {
+			if (refuseIfTooMany(files.length)) return null;
 			try {
-				newImages = await processFiles(files);
+				return await processFiles(files);
 			} catch (e) {
 				// one of the images couldn't be read or the browser couldn't decode it
 				handleImageError(e);
-				return;
+				return null;
 			}
-
-			manipulateImages((current) => current.concat(newImages));
 		},
-		[processFiles, manipulateImages, handleImageError],
+		[processFiles, handleImageError, refuseIfTooMany],
+	);
+
+	// Adds processed images after the images, unless they no longer fit: images added while
+	// they were processed took places too. Counted and added in one go, so selections
+	// processed at the same time cannot take the same place. Returns whether they were
+	// added (and reported through onChange).
+	const addImages = useCallback(
+		(newImages: MultiImageImage[]): boolean => {
+			const current = latest.current;
+			if (!current.onChange) return false;
+			if (refuseIfTooMany(newImages.length)) return false;
+			manipulateImages((images) => images.concat(newImages));
+			// latest.current, not current: an owner that renders at once from onChange has
+			// replaced it
+			latest.current.unlisted += newImages.length;
+			setUnlisted((prev) => prev + newImages.length);
+			return true;
+		},
+		[manipulateImages, refuseIfTooMany],
+	);
+
+	const handleUploadViaDrop = useCallback(
+		async (files: ArrayLike<File>) => {
+			if (!latest.current.onChange) return;
+			const newImages = await processSelection(files);
+			if (newImages) addImages(newImages);
+		},
+		[processSelection, addImages],
 	);
 
 	const handlePreviewDrop = useCallback(
@@ -581,21 +748,16 @@ const MultiImage = (inProps: MultiImageProps) => {
 			if (!latest.current.onChange) return;
 			if (files.length === 0) return;
 
-			let newImages: MultiImageImage[];
-			try {
-				newImages = await processFiles(files);
-			} catch (e) {
-				// one of the images couldn't be read or the browser couldn't decode it
-				handleImageError(e);
-				return;
-			}
-			manipulateImages((current) => current.concat(newImages));
+			const newImages = await processSelection(files);
+			if (!newImages || !addImages(newImages)) return;
+			// reported right after onChange, before anything is awaited: an owner that
+			// writes the change (CrudMultiImage) writes the image as the primary one
 			const current = latest.current;
 			if (!current.onPrimaryChange) return;
 			setDroppedPrimary(newImages[0].id);
 			current.onPrimaryChange(current.name, newImages[0].id);
 		},
-		[processFiles, manipulateImages, handleImageError],
+		[processSelection, addImages],
 	);
 
 	const handleUpload = useCallback(
@@ -703,7 +865,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 			</Frame>
 			<UploadInput
 				type={"file"}
-				multiple={remainingFiles > 1}
+				multiple={freeSlots > 1}
 				accept={"image/*"}
 				capture={capture}
 				ref={fileUpload}
@@ -765,7 +927,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 											}}
 										>
 											<TileButton
-												ref={addTileRef}
+												ref={addTileRefCallback}
 												// it holds the ImageBox's divs
 												component={"div"}
 												onClick={startUpload}
@@ -791,6 +953,7 @@ const MultiImage = (inProps: MultiImageProps) => {
 												}}
 											>
 												<TileButton
+													ref={cameraTileRefCallback}
 													component={"div"}
 													onClick={startUploadCapture}
 													aria-label={t(
