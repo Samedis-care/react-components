@@ -23,7 +23,6 @@ class RendererDateNullable extends TypeDateNullable {
 			visibility,
 			field,
 			value,
-			touched,
 			label,
 			handleChange,
 			handleBlur,
@@ -31,7 +30,7 @@ class RendererDateNullable extends TypeDateNullable {
 			warningMsg,
 			dirty,
 			autoFocus,
-			setFieldTouched,
+			setEntryError,
 		} = params;
 
 		if (visibility.disabled) return <></>;
@@ -60,18 +59,23 @@ class RendererDateNullable extends TypeDateNullable {
 						handleChange(field, date ? normalizeDate(date.toDate()) : null)
 					}
 					onBlur={handleBlur}
-					error={!!errorMsg}
+					// only while the field has a message: otherwise the picker shows its own
+					// invalid state and message, e.g. for a date after its maxDate
+					error={errorMsg ? true : undefined}
 					warning={!!warningMsg}
 					dirty={dirty}
 					autoFocus={autoFocus}
-					onError={(error: React.ReactNode) => {
-						this.error = error
-							? ccI18n.t(
-									"backend-integration.model.types.renderers.date.validation-error",
-								)
-							: "";
-						setFieldTouched(field, touched, true);
-					}}
+					// a date the picker rejects stays in the field, but is not reported to
+					// handleChange: it is an error of this form's field until it changes
+					onError={(error) =>
+						setEntryError?.(
+							error
+								? ccI18n.t(
+										"backend-integration.model.types.renderers.date.validation-error",
+									)
+								: null,
+						)
+					}
 					slotProps={{
 						textField: { helperText: errorMsg || warningMsg || undefined },
 					}}

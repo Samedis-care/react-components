@@ -21,12 +21,12 @@ const theme = createTheme();
 
 interface Handlers {
 	handleChange: Mock<ModelRenderParams<Date>["handleChange"]>;
-	setFieldTouched: Mock<ModelRenderParams<Date>["setFieldTouched"]>;
+	setEntryError: Mock<NonNullable<ModelRenderParams<Date>["setEntryError"]>>;
 }
 
 const handlers = (): Handlers => ({
 	handleChange: vi.fn(),
-	setFieldTouched: vi.fn(),
+	setEntryError: vi.fn(),
 });
 
 const renderParams = (
@@ -50,6 +50,7 @@ const renderParams = (
 		grid: false,
 	},
 	handleBlur: vi.fn(),
+	setFieldTouched: vi.fn(),
 	errorMsg: null,
 	warningMsg: null,
 	setError: vi.fn(),
@@ -88,9 +89,8 @@ describe("ModelDataTypeDateRendererCC", () => {
 
 		const h = emitChange(renderer, stored, null);
 
-		expect(renderer.validate()).toBe("Please enter a valid date");
+		expect(h.setEntryError).toHaveBeenCalledWith("Please enter a valid date");
 		expect(h.handleChange).not.toHaveBeenCalled();
-		expect(h.setFieldTouched).toHaveBeenCalledWith("due_at", false, true);
 	});
 
 	it("stores an entered date and clears the error", () => {
@@ -100,7 +100,7 @@ describe("ModelDataTypeDateRendererCC", () => {
 		const entered = normalizeDate(new Date(2030, 0, 15));
 		const h = emitChange(renderer, stored, entered);
 
-		expect(renderer.validate()).toBeNull();
+		expect(h.setEntryError.mock.calls).toEqual([[null]]);
 		expect(h.handleChange).toHaveBeenCalledWith("due_at", entered);
 	});
 
@@ -123,9 +123,8 @@ describe("ModelDataTypeDateTimeRendererCC", () => {
 
 		const h = emitChange(renderer, stored, null);
 
-		expect(renderer.validate()).toBe("Please enter a valid date");
+		expect(h.setEntryError).toHaveBeenCalledWith("Please enter a valid date");
 		expect(h.handleChange).not.toHaveBeenCalled();
-		expect(h.setFieldTouched).toHaveBeenCalledWith("due_at", false, true);
 	});
 
 	it("stores an entered date and time and clears the error", () => {
@@ -134,7 +133,7 @@ describe("ModelDataTypeDateTimeRendererCC", () => {
 
 		const h = emitChange(renderer, stored, moment("2030-01-15T10:45:00Z"));
 
-		expect(renderer.validate()).toBeNull();
+		expect(h.setEntryError.mock.calls).toEqual([[null]]);
 		expect(h.handleChange).toHaveBeenCalledTimes(1);
 		expect(h.handleChange.mock.calls[0][1].toISOString()).toBe(
 			"2030-01-15T10:45:00.000Z",

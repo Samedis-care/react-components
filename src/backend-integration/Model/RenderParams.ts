@@ -135,6 +135,20 @@ export interface RenderParams<T> {
 	 */
 	setFieldValue: FormContextData<ModelUnknown>["setFieldValue"];
 	/**
+	 * Sets or clears the error of an entry the control shows but does not report as the
+	 * value, such as a date its picker rejects
+	 * @param error What is wrong with the entry, e.g. "Please enter a valid date"; null once
+	 *              the control shows a valid entry or has reported it with `handleChange`
+	 * @remarks Set by `FormField`, for this field and form: the form refuses its save with
+	 *          the error and shows it as the field's `errorMsg` once the field is touched,
+	 *          until it is cleared or the field unmounts (see
+	 *          `FormContextData.setFieldEntryError`). Call it from the control's `onError`,
+	 *          not from render: setting it validates the form. Keep the error here, not on
+	 *          the type, whose instance every form of a model shares. undefined where there
+	 *          is no form behind the control (data grid cells, import previews).
+	 */
+	setEntryError?: (error: string | null) => void;
+	/**
 	 * If the given field has a relation and relation data was fetched while loading the form it can be accessed using this field
 	 */
 	relationData?: Record<ModelFieldName, unknown>[];

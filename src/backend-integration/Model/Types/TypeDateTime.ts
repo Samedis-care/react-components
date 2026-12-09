@@ -10,12 +10,16 @@ import { ToLocaleStringCalendarOptions } from "../../../constants";
  * Type for non-nullable dates with time
  */
 abstract class TypeDateTime implements Type<Date> {
-	protected error = "";
-
 	abstract render(params: ModelRenderParams<Date>): React.ReactElement;
 
+	/**
+	 * Accepts every value. An entry the field's picker rejects is no value of the type:
+	 * the renderer reports it as an error of the form's field (`setEntryError` of the render
+	 * params), which every form keeps for itself.
+	 * @returns null
+	 */
 	validate(): string | null {
-		return this.error || null;
+		return null;
 	}
 
 	getFilterType(): FilterType {

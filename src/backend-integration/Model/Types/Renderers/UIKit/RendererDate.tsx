@@ -33,7 +33,6 @@ class RendererDate extends TypeDate {
 			visibility,
 			field,
 			value,
-			touched,
 			label,
 			handleChange,
 			handleBlur,
@@ -41,7 +40,7 @@ class RendererDate extends TypeDate {
 			warningMsg,
 			dirty,
 			autoFocus,
-			setFieldTouched,
+			setEntryError,
 		} = params;
 
 		if (visibility.disabled) return <></>;
@@ -72,28 +71,34 @@ class RendererDate extends TypeDate {
 						// that is an invalid entry, so it surfaces as a validation error
 						// and the model value stays.
 						if (!date) {
-							this.error = ccI18n.t(
-								"backend-integration.model.types.renderers.date.validation-error",
+							setEntryError?.(
+								ccI18n.t(
+									"backend-integration.model.types.renderers.date.validation-error",
+								),
 							);
-							setFieldTouched(field, touched, true);
 							return;
 						}
-						this.error = "";
+						setEntryError?.(null);
 						handleChange(field, date);
 					}}
 					onBlur={handleBlur}
-					error={!!errorMsg}
+					// only while the field has a message: otherwise the picker shows its own
+					// invalid state and message, e.g. for a date after its maxDate
+					error={errorMsg ? true : undefined}
 					warning={!!warningMsg}
 					dirty={dirty}
 					autoFocus={autoFocus}
-					onError={(error: React.ReactNode) => {
-						this.error = error
-							? ccI18n.t(
-									"backend-integration.model.types.renderers.date.validation-error",
-								)
-							: "";
-						setFieldTouched(field, touched, true);
-					}}
+					// a date the picker rejects stays in the field, but is not reported to
+					// handleChange: it is an error of this form's field until it changes
+					onError={(error) =>
+						setEntryError?.(
+							error
+								? ccI18n.t(
+										"backend-integration.model.types.renderers.date.validation-error",
+									)
+								: null,
+						)
+					}
 					helperText={errorMsg || warningMsg || undefined}
 					fullWidth
 				/>

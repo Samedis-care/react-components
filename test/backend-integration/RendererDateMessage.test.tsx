@@ -37,11 +37,18 @@ const RENDERERS: [string, () => DateRenderer][] = [
 	["Material-UI RendererDateNullable", () => new RendererDateNullableMUI()],
 ];
 
-/** An editable field with the given messages, as FormField renders it */
+/**
+ * An editable field with the given messages, as FormField renders it
+ * @param renderer The renderer
+ * @param errorMsg The field's error message
+ * @param warningMsg The field's warning
+ * @param more More of the render params, e.g. another `value`
+ */
 const mount = (
 	renderer: DateRenderer,
 	errorMsg: string | null,
 	warningMsg: string | null,
+	more: Partial<ModelRenderParams<Date>> = {},
 ) => {
 	const params: ModelRenderParams<Date> = {
 		field: "due_at",
@@ -67,6 +74,7 @@ const mount = (
 		setError: vi.fn(),
 		setFieldValue: vi.fn(),
 		values: {},
+		...more,
 	};
 	return render(
 		<ThemeProvider theme={theme}>
@@ -114,6 +122,38 @@ describe("date renderers' message", () => {
 		(_name, create) => {
 			mount(create(), null, null);
 			expect(group()).not.toHaveAttribute("aria-describedby");
+		},
+	);
+});
+
+/** A day after MUI's default maxDate (2099-12-31), which each of the pickers rejects */
+const AFTER_MAX = new Date("2100-01-15T12:00:00.000Z");
+
+describe("date renderers' entry the picker rejects", () => {
+	it.each(RENDERERS)(
+		"[ISSUE-3501-ITEM-68] %s shows the picker's own message while the field has none",
+		(_name, create) => {
+			mount(create(), null, null, { value: AFTER_MAX });
+			expect(group()).toHaveAttribute("aria-invalid", "true");
+			expect(group()).toHaveAccessibleDescription(/on or before/);
+		},
+	);
+
+	it.each(RENDERERS)(
+		"[ISSUE-3501-ITEM-68] %s shows the field's message in place of the picker's while it has one",
+		(_name, create) => {
+			mount(create(), "Date is required", null, { value: AFTER_MAX });
+			expect(group()).toHaveAttribute("aria-invalid", "true");
+			expect(group()).toHaveAccessibleDescription("Date is required");
+		},
+	);
+
+	it.each(RENDERERS)(
+		"[ISSUE-3501-ITEM-68] %s reports the date its picker rejects to the form's field",
+		(_name, create) => {
+			const setEntryError = vi.fn();
+			mount(create(), null, null, { value: AFTER_MAX, setEntryError });
+			expect(setEntryError.mock.calls).toEqual([["Please enter a valid date"]]);
 		},
 	);
 });

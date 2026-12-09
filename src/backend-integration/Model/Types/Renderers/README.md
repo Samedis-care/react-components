@@ -118,6 +118,16 @@ element as its `aria-describedby`, and render the error or warning message in an
 needs `aria-invalid`. All three are undefined where there is no form behind the control. See
 [Describing a field](../../../../../docs/FormEngine.md#describing-a-field).
 
+A control that keeps an entry it cannot report as the value, such as a date its picker
+rejects, reports what is wrong with it through `setEntryError(message)`, from the control's
+`onError` rather than from render, and clears it with `setEntryError(null)` once the entry is
+valid or reported with `handleChange`. The form then refuses its save with the message, and
+shows it as `errorMsg` once the field is touched. Keep such an error there, not on the type: one
+type instance renders the field in every form of the model, and a type from FormField
+`overrides` is never validated. `setEntryError` is undefined where there is no form behind the
+control. A control that shows its own invalid state and message while `error` is unset, as the
+date pickers do, gets `error` only while `errorMsg` is set (`error={errorMsg ? true : undefined}`).
+
 A control in a frame (`GroupBox`) shows the message's state on the frame, as an outlined MUI
 field shows it on its outline: pass `error={!!errorMsg}` and `warning={!!warningMsg}` to the
 `GroupBox` (or to `FileUpload` and `ImageSelector`, which hand them to their frame), give it

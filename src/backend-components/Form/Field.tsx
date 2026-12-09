@@ -130,6 +130,7 @@ const Field = (props: FieldProps): React.ReactElement => {
 		markFieldMounted,
 		relations,
 		readOnly,
+		setFieldEntryError,
 	} = useFormContext<ModelUnknown>();
 
 	let fieldDef: ModelFieldDefinitionUnknown = model.fields[props.name];
@@ -164,6 +165,17 @@ const Field = (props: FieldProps): React.ReactElement => {
 		markFieldMounted(props.name, true);
 		return () => markFieldMounted(props.name, false);
 	}, [markFieldMounted, props.name]);
+
+	// the error of an entry the field's control shows but did not report as the value. The
+	// control, and with it the entry, goes when the field unmounts
+	const setEntryError = useCallback(
+		(error: string | null) => setFieldEntryError(props.name, error),
+		[setFieldEntryError, props.name],
+	);
+	useEffect(
+		() => () => setFieldEntryError(props.name, null),
+		[setFieldEntryError, props.name],
+	);
 
 	// only while the field mounts: a control that remounts its input later (a
 	// selector refreshing its options) must not pull the focus back to itself
@@ -235,6 +247,7 @@ const Field = (props: FieldProps): React.ReactElement => {
 				warningMsg,
 				setError,
 				setFieldTouched,
+				setEntryError,
 				relationModel,
 				relationData,
 				values,
@@ -261,6 +274,7 @@ const Field = (props: FieldProps): React.ReactElement => {
 			warningMsg,
 			setError,
 			setFieldTouched,
+			setEntryError,
 			initialValue,
 			touch,
 			dirty,

@@ -6,6 +6,7 @@ import React, {
 	useCallback,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -978,6 +979,24 @@ export interface FormContextData<
 	 * Flow engine config
 	 */
 	flowEngineConfig: React.MutableRefObject<FormFlowEngineStageConfig>;
+	/**
+	 * Sets or clears the error of an entry that a field's control shows but does not report
+	 * as the field's value, such as a date its picker rejects (after its `maxDate`, an
+	 * impossible date, a date emptied that cannot be empty)
+	 * @param field The field name
+	 * @param error What is wrong with the entry, e.g. "Please enter a valid date"; null (or
+	 *              "") once the control shows a valid entry or has reported it as the value
+	 * @remarks The form holds it for the field until it is cleared, without rendering:
+	 *          validateForm reports it as the field's error (not as a warning) in place of
+	 *          the model's, which judged the value the form holds rather than the entry the
+	 *          field shows, so the save is refused with it. A change validates the form, as
+	 *          setFieldTouched(field, touched, true) does; the field shows the error once it
+	 *          is touched. A reset or another record does not clear it, the control does once
+	 *          its entry gives way. FormField hands it to the field's type as the render
+	 *          param `setEntryError`, and clears it when the field unmounts. The same
+	 *          function for the life of the Form.
+	 */
+	setFieldEntryError: (field: string, error: string | null) => void;
 }
 
 /**
@@ -1070,6 +1089,7 @@ export type FormContextDataLite<
 	| "showDirtyState"
 	| "flowEngineConfig"
 	| "refetchForm"
+	| "setFieldEntryError"
 >;
 export const FormContextLite =
 	React.createContext<FormContextDataLite<ModelUnknown> | null>(null);
@@ -1988,6 +2008,9 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[props.alwaysSubmitFields, flowEngineConfig.current.alwaysWarnFields],
 	);
+	// the errors of entries that the fields' controls show but did not report as the value,
+	// see FormContextData.setFieldEntryError
+	const entryErrorsRef = useRef<Record<string, string>>({});
 	const validateForm = useCallback(
 		async (
 			mode: "normal" | "hint" = "normal",
@@ -2020,6 +2043,8 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 				fieldsToValidate,
 				mode,
 			);
+			// the model judged the value the form holds, while the field shows another entry
+			if (mode === "normal") Object.assign(errors, entryErrorsRef.current);
 			await Promise.all(
 				Object.entries(
 					mode === "normal"
@@ -2077,6 +2102,31 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			if (validate) void validateField(field);
 		},
 		[setFieldTouchedLite, validateField],
+	);
+	// the latest validateField, so that setFieldEntryError stays the same function
+	const validateFieldRef = useRef(validateField);
+	validateFieldRef.current = validateField;
+	// false once the Form unmounts, so a field going with it clears its entry error without
+	// validating the form. A layout effect: true before the fields' controls report from their
+	// effects, false before the fields clean theirs up
+	const formMountedRef = useRef(false);
+	useLayoutEffect(() => {
+		formMountedRef.current = true;
+		return () => {
+			formMountedRef.current = false;
+		};
+	}, []);
+	const setFieldEntryError = useCallback(
+		(field: string, error: string | null) => {
+			const prev = entryErrorsRef.current;
+			if ((prev[field] ?? null) === (error || null)) return;
+			const next = { ...prev };
+			if (error) next[field] = error;
+			else delete next[field];
+			entryErrorsRef.current = next;
+			if (formMountedRef.current) void validateFieldRef.current(field);
+		},
+		[],
 	);
 	const getFieldValue = useCallback((field: string): unknown => {
 		return getValueByDot(field, valuesRef.current);
@@ -3057,6 +3107,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			readOnlyReasons: readOnlyReasons,
 			flowEngine: !!flowEngine,
 			flowEngineConfig,
+			setFieldEntryError,
 		}),
 		[
 			id,
@@ -3119,6 +3170,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			readOnly,
 			readOnlyReasons,
 			flowEngine,
+			setFieldEntryError,
 		],
 	);
 
@@ -3166,6 +3218,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			showDirtyState: !!showDirtyState,
 			flowEngineConfig,
 			refetchForm: refetch,
+			setFieldEntryError,
 		}),
 		[
 			id,
@@ -3207,6 +3260,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			stagedDirty,
 			showDirtyState,
 			refetch,
+			setFieldEntryError,
 		],
 	);
 

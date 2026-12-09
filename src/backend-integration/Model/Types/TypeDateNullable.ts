@@ -10,12 +10,16 @@ import { formatDateOnly, toDateOnly } from "../../../utils/dateOnlyUtils";
  * Type for nullable dates
  */
 abstract class TypeDateNullable implements Type<Date | null> {
-	protected error = "";
-
 	abstract render(params: ModelRenderParams<Date | null>): React.ReactElement;
 
+	/**
+	 * Accepts every value. An entry the field's picker rejects is no value of the type:
+	 * the renderer reports it as an error of the form's field (`setEntryError` of the render
+	 * params), which every form keeps for itself.
+	 * @returns null
+	 */
 	validate(): string | null {
-		return this.error || null;
+		return null;
 	}
 
 	getFilterType(): FilterType {
