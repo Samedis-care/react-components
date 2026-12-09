@@ -518,6 +518,7 @@
 				"queue": "Navbatda: {{COUNT}}",
 				"success": "Muvaffaqiyatli: {{COUNT}}",
 				"failed": "Muvaffaqiyatsiz: {{COUNT}}",
+				"result": "Import yakunlandi. Import qilindi: {{SUCCESS}}, muvaffaqiyatsiz: {{FAILED}}",
 				"last_error": "Oxirgi xato",
 				"errors": {
 					"file_select": "Yaroqsiz fayl tanlandi",

@@ -5,7 +5,13 @@
  */
 import React, { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { createMemoryHistory } from "history";
 import Step4Import, {
 	useImportStep4Logic,
@@ -30,6 +36,7 @@ import {
 	initState,
 	KeyConnector,
 	renderStep,
+	renderStepComponent,
 	script,
 } from "./importFixture";
 
@@ -38,6 +45,38 @@ setupCrudTests();
 afterEach(() => {
 	vi.unstubAllEnvs();
 });
+
+/**
+ * Holds every create of the connector until the test releases it
+ */
+const holdCreates = (connector: MockConnector) => {
+	const original = connector.create.bind(connector);
+	const held: (() => void)[] = [];
+	let active = 0;
+	let peak = 0;
+	const spy = vi.spyOn(connector, "create").mockImplementation(
+		(data) =>
+			new Promise((resolve) => {
+				active++;
+				peak = Math.max(peak, active);
+				held.push(() => {
+					active--;
+					resolve(original(data));
+				});
+			}) as never,
+	);
+	return {
+		spy,
+		held,
+		peak: () => peak,
+		releaseAll: async () => {
+			await act(async () => {
+				held.splice(0).forEach((release) => release());
+				await Promise.resolve();
+			});
+		},
+	};
+};
 
 /** Runs step 4 over the rows and waits until the import is done */
 const importRows = async (
@@ -313,5 +352,69 @@ describe("Step 4: the update key", () => {
 			destRecord: { email: "c@x.de" },
 			sourceRecord: { "Name ": "Cleo", m: "c@x.de" },
 		});
+	});
+});
+
+describe("Step4Import", () => {
+	it("[ISSUE-3508-ITEM-26] announces the result of the import in a status message", async () => {
+		renderStepComponent(
+			Step4Import,
+			importModel(),
+			initState([{ n: "Alice" }, { n: "Bob" }], {
+				first_name: script((r) => r.n),
+			}),
+		);
+		await screen.findByText("Success: 2", undefined, LOAD);
+		expect(
+			await screen.findByRole("status", undefined, { timeout: 3000 }),
+		).toHaveTextContent(/\b2\b/);
+	});
+
+	it("[ISSUE-3508-ITEM-26] shows the settled rows in a progressbar named after the import, and announces nothing before the end", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const connector = new MockConnector([]);
+		const creates = holdCreates(connector);
+		renderStepComponent(
+			Step4Import,
+			importModel(connector),
+			initState([{ n: "Alice" }, { n: "Bob" }, { n: "Cleo" }], {
+				first_name: script((r) => {
+					if (r.n === "Cleo") throw new Error("Cleo cannot be converted");
+					return r.n;
+				}),
+			}),
+		);
+		const progress = screen.getByRole("progressbar", { name: "Import data" });
+		expect(progress).toHaveAttribute("aria-valuemin", "0");
+		expect(progress).toHaveAttribute("aria-valuemax", "3");
+		// Cleo has failed, Alice and Bob wait for their requests
+		await waitFor(() => expect(creates.held).toHaveLength(2), LOAD);
+		expect(progress).toHaveAttribute("aria-valuenow", "1");
+		const status = screen.getByRole("status");
+		expect(status).toBeEmptyDOMElement();
+		await creates.releaseAll();
+		await waitFor(
+			() =>
+				expect(status).toHaveTextContent(
+					"Import finished: 2 imported, 1 failed",
+				),
+			LOAD,
+		);
+		expect(progress).toHaveAttribute("aria-valuenow", "3");
+		expect(screen.getAllByRole("status")).toHaveLength(1);
+	});
+
+	it("[ISSUE-3508-ITEM-26] shows no progressbar without rows, and announces that none was imported", async () => {
+		renderStepComponent(
+			Step4Import,
+			importModel(),
+			initState([], { first_name: script((r) => r.n) }),
+		);
+		await waitFor(() =>
+			expect(screen.getByRole("status")).toHaveTextContent(
+				"Import finished: 0 imported, 0 failed",
+			),
+		);
+		expect(screen.queryByRole("progressbar")).toBeNull();
 	});
 });

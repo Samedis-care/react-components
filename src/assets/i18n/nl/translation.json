@@ -518,6 +518,7 @@
 				"queue": "In wachtrij: {{COUNT}}",
 				"success": "Succes: {{COUNT}}",
 				"failed": "Mislukt: {{COUNT}}",
+				"result": "Import voltooid: {{SUCCESS}} geïmporteerd, {{FAILED}} mislukt",
 				"last_error": "Laatste error",
 				"errors": {
 					"file_select": "Ongeldig bestand geselecteerd",

@@ -518,6 +518,7 @@
 				"queue": "In Warteschlange: {{COUNT}}",
 				"success": "Erfolg: {{COUNT}}",
 				"failed": "Fehlgeschlagen: {{COUNT}}",
+				"result": "Import abgeschlossen: {{SUCCESS}} importiert, {{FAILED}} fehlgeschlagen",
 				"last_error": "Letzter Fehler",
 				"errors": {
 					"file_select": "Ungültige Datei ausgewählt",

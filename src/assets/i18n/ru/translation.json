@@ -532,6 +532,7 @@
 				"queue": "В очереди: {{COUNT}}",
 				"success": "Успех: {{COUNT}}",
 				"failed": "Ошибка: {{COUNT}}",
+				"result": "Импорт завершён. Импортировано: {{SUCCESS}}, ошибок: {{FAILED}}",
 				"last_error": "Последняя ошибка",
 				"errors": {
 					"file_select": "Выбран недопустимый файл",

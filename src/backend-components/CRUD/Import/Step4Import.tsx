@@ -4,7 +4,13 @@ import convertImportRow, {
 	getImportCreateValues,
 	isImportCreate,
 } from "./convertImportRow";
-import { Grid, TextField, Typography } from "@mui/material";
+import {
+	Grid,
+	LinearProgress,
+	styled,
+	TextField,
+	Typography,
+} from "@mui/material";
 import Model, {
 	useModelMutation,
 } from "../../../backend-integration/Model/Model";
@@ -13,6 +19,16 @@ import { getValueByDot } from "../../../utils/dotUtils";
 import isObjectEmpty from "../../../utils/isObjectEmpty";
 import sleep from "../../../utils/sleep";
 import useCCTranslations from "../../../utils/useCCTranslations";
+import visuallyHidden from "../../../utils/internal/visuallyHidden";
+
+const Root = styled(Grid, { name: "CcCrudImportStep4", slot: "root" })({
+	// the box the visually hidden result is placed in
+	position: "relative",
+});
+
+const Result = styled("div", { name: "CcCrudImportStep4", slot: "result" })(
+	visuallyHidden,
+);
 
 interface ImportCounters {
 	todo: number;
@@ -193,12 +209,33 @@ export const useImportStep4Logic = (props: CrudImporterStepProps) => {
 	return { counters, lastError };
 };
 
+/**
+ * Step 4 of the import wizard (Import data): runs the import when it mounts and shows its
+ * progress, the counters and the last error. The progress is a progressbar named after the
+ * step ("Import data") whose value is the number of settled rows (written or failed) out
+ * of all rows; it is left out when there are no rows. The counters change with every row,
+ * so they are not announced; a status message (`role="status"`, visually hidden) says the
+ * result once the import is done (state.importDone): "Import finished: 2 imported, 0
+ * failed".
+ */
 const Step4Import = (props: CrudImporterStepProps) => {
 	const { counters, lastError } = useImportStep4Logic(props);
 	const { t } = useCCTranslations();
+	const { data, importDone } = props.state;
+	const rows = data.length;
 
 	return (
-		<Grid container spacing={2}>
+		<Root container spacing={2}>
+			{rows > 0 && (
+				<Grid size={12}>
+					<LinearProgress
+						variant="determinate"
+						value={counters.success + counters.failed}
+						max={rows}
+						aria-label={t("backend-components.crud.import.step4")}
+					/>
+				</Grid>
+			)}
 			<Grid size={12}>
 				<Typography>
 					{t("backend-components.crud.import.queue", { COUNT: counters.todo })}
@@ -226,7 +263,17 @@ const Step4Import = (props: CrudImporterStepProps) => {
 					value={lastError}
 				/>
 			</Grid>
-		</Grid>
+			{/* The result follows state.importDone, so it changes in the render in which the
+			    wizard enables Finish and moves the focus there: a screen reader that stops
+			    speaking when the focus moves would cut it off if it came a render earlier */}
+			<Result role="status">
+				{importDone &&
+					t("backend-components.crud.import.result", {
+						SUCCESS: counters.success,
+						FAILED: counters.failed,
+					})}
+			</Result>
+		</Root>
 	);
 };
 

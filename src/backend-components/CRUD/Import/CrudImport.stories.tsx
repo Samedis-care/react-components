@@ -8,6 +8,7 @@ import CRUD from "../index";
 import CrudImport, { CrudImportProps } from "./index";
 import DefaultErrorComponent from "../../Form/DefaultErrorComponent";
 import createTestModel from "../../../stories/test-utils/TestModel";
+import MockConnector from "../../../stories/test-utils/MockConnector";
 import { ModelUnknown } from "../../../backend-integration";
 import { ValidationResult } from "../../Form";
 import {
@@ -77,8 +78,13 @@ const ImporterStory = (props: {
 	importConfig?: CrudImportProps<ModelUnknown>["importConfig"];
 	howTo?: CrudImportProps<ModelUnknown>["howTo"];
 	validate?: CrudImportProps<ModelUnknown>["validate"];
+	/**
+	 * The model to import for. Default: the test model
+	 */
+	model?: ModelUnknown;
 }) => {
-	const model = useMemo(createTestModel, []);
+	const testModel = useMemo(createTestModel, []);
+	const model = props.model ?? testModel;
 	return (
 		<PermissionSetter>
 			<CRUD
@@ -433,6 +439,89 @@ export const Issue3508Item24StepsAreAnnouncedAndHaveHeadings: StoryObj = {
 			["H3", "Source fields"],
 			["H3", "Destination fields"],
 		]);
+		await expect(pageScrollsSideways()).toBe(false);
+	},
+};
+
+/**
+ * The test model, whose connector holds every create until the play calls the function the
+ * create put into `held`
+ */
+const HeldCreatesImporterStory = (props: { held: (() => void)[] }) => {
+	const { held } = props;
+	const model = useMemo(() => {
+		const testModel = createTestModel();
+		const connector = testModel.connector as MockConnector;
+		const create = connector.create.bind(connector);
+		connector.create = (data) =>
+			new Promise((resolve) => {
+				held.push(() => resolve(create(data)));
+			});
+		return testModel;
+	}, [held]);
+	return (
+		<ImporterStory
+			guided
+			importConfig={IMPORT_CONFIG}
+			howTo={HOW_TO}
+			model={model}
+		/>
+	);
+};
+
+/**
+ * ISSUE-3508-ITEM-26: while the import runs, step 4 shows its progress in a progressbar
+ * named after the step, whose value is the number of settled rows out of all rows; the
+ * counters beside it are not announced. The visually hidden status that announces the
+ * result stays empty until the import is done. The play ends with one of four rows
+ * written and the others waiting for their requests, so axe checks the running import.
+ */
+export const Issue3508Item26ImportShowsItsProgress: StoryObj = {
+	loaders: [() => ({ held: [] as (() => void)[] })],
+	render: (_args, { loaded }) => (
+		<HeldCreatesImporterStory held={loaded.held as (() => void)[]} />
+	),
+	parameters: { a11y: { test: "error" } },
+	play: async ({ canvasElement, loaded }) => {
+		const held = loaded.held as (() => void)[];
+		const canvas = within(canvasElement);
+		await canvas.findByText(HOW_TO[0], undefined, LOAD);
+		const next = () => canvas.getByRole("button", { name: "Next" });
+		await pickFile(
+			canvasElement,
+			xlsxFile([
+				...PEOPLE,
+				["Alan", "Turing", "alan@example.com", "Research"],
+				["Edsger", "Dijkstra", "edsger@example.com", "Research"],
+			]),
+		);
+		await waitFor(() => expect(next()).toBeEnabled(), LOAD);
+		await userEvent.click(next());
+		await canvas.findByText("edsger@example.com", undefined, LOAD);
+		await waitFor(() => expect(next()).toBeEnabled(), LOAD);
+		await userEvent.click(next());
+		const step = await canvas.findByRole(
+			"group",
+			{ name: "Step 3 of 3: Import data" },
+			LOAD,
+		);
+		const progress = within(step).getByRole("progressbar", {
+			name: "Import data",
+		});
+		await waitFor(() => expect(held).toHaveLength(4), LOAD);
+		await expect(progress).toHaveAttribute("aria-valuenow", "0");
+		await expect(progress).toHaveAttribute("aria-valuemax", "4");
+		held.shift()!();
+		await waitFor(() => expect(progress).toHaveAttribute("aria-valuenow", "1"));
+		await expect(within(step).getByText("Success: 1")).toBeVisible();
+		const result = step.querySelector<HTMLElement>(
+			'[class*="CcCrudImportStep4-result"]',
+		);
+		await expect(result).toHaveAttribute("role", "status");
+		await expect(result).toBeEmptyDOMElement();
+		// placed in step 4's own box, so it stays inside step 4 in any layout around it
+		await expect(result!.offsetParent).toBe(result!.parentElement);
+		await expect(edgesPast(result!)).toEqual([]);
 		await expect(pageScrollsSideways()).toBe(false);
 	},
 };

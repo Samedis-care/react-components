@@ -525,6 +525,7 @@
 				"queue": "En cola: {{COUNT}}",
 				"success": "Correctos: {{COUNT}}",
 				"failed": "Fallidos: {{COUNT}}",
+				"result": "Importación finalizada. Importados: {{SUCCESS}}, fallidos: {{FAILED}}",
 				"last_error": "Último error",
 				"errors": {
 					"file_select": "Archivo seleccionado no válido",

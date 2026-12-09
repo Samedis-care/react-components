@@ -518,6 +518,7 @@
 				"queue": "In queue: {{COUNT}}",
 				"success": "Success: {{COUNT}}",
 				"failed": "Failed: {{COUNT}}",
+				"result": "Import finished: {{SUCCESS}} imported, {{FAILED}} failed",
 				"last_error": "Last error",
 				"errors": {
 					"file_select": "Invalid file selected",
