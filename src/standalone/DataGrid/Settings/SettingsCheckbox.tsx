@@ -1,6 +1,5 @@
 import React, { ChangeEvent, useMemo } from "react";
-import { Checkbox, styled } from "@mui/material";
-import focusRing from "../../../utils/internal/focusRing";
+import FocusRingCheckbox from "../../../utils/internal/FocusRingCheckbox";
 
 export interface IDataGridSettingsCheckboxProps {
 	/**
@@ -34,16 +33,6 @@ export interface IDataGridSettingsCheckboxProps {
 	 */
 	describedBy?: string;
 }
-
-// MUI shows keyboard focus on a checkbox only as a faint ripple (unless the
-// theme sets its focusVisible ring), which forced colors drop: the ring goes
-// around the box, where MUI draws the theme's ring
-const FocusRingCheckbox = styled(Checkbox)(({ theme }) => ({
-	"&.Mui-focusVisible > svg": {
-		borderRadius: theme.shape.borderRadius,
-		...focusRing(theme, 2),
-	},
-}));
 
 /**
  * A "Visible" or "Pin" checkbox of the column settings table, named by its
