@@ -9,9 +9,34 @@ import { getImportValueErrors } from "./checkImportValue";
 import isObjectEmpty from "../../../utils/isObjectEmpty";
 import useAsyncMemo from "../../../utils/useAsyncMemo";
 import useCCTranslations from "../../../utils/useCCTranslations";
+import { dotInObject, getValueByDot } from "../../../utils/dotUtils";
 import { Loader } from "../../../standalone";
 
 type RecordT = [Record<string, unknown>, Record<string, string>, Error | null];
+
+/**
+ * The cells of a row in the review, one per key, in the row's order: the value of a dotted
+ * field (nested in the record, `{ contact: { email } }`) under the field's name
+ * (`"contact.email"`), in place of the object it is nested in, so that it shows in the
+ * field's column; every other value under its own key, as it is (a localized text's object
+ * included)
+ * @param data The record of the row, or the worksheet row of a row whose conversion threw
+ * @param dottedFields The model's field names that contain a dot
+ */
+const getReviewCells = (
+	data: Record<string, unknown>,
+	dottedFields: string[],
+): Record<string, unknown> => {
+	const cells: Record<string, unknown> = {};
+	Object.entries(data).forEach(([key, value]) => {
+		const nested = dottedFields.filter(
+			(name) => name.startsWith(key + ".") && dotInObject(name, data),
+		);
+		if (nested.length === 0) cells[key] = value;
+		nested.forEach((name) => (cells[name] = getValueByDot(name, data)));
+	});
+	return cells;
+};
 
 export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 	const { model, state, setState, validate, updateKey } = props;
@@ -66,15 +91,23 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 		[model, state.conversionScripts, state.data, updateKey],
 	);
 
+	// the model's field names with a dot: a record holds their values nested
+	const dottedFields = useMemo(
+		() => Object.keys(model.fields).filter((name) => name.includes(".")),
+		[model.fields],
+	);
+
 	const recordsNormalized = useMemo(
 		() =>
 			(records ?? []).map((record) => {
 				const [data, validation, error] = record;
 				// verify that update key is unique in our import data set, otherwise we might create multiple records with the same update key
 				const updateKey = props.updateKey;
-				if (updateKey && !(updateKey in validation) && data[updateKey]) {
+				// read as step 4 reads it: a dotted key's value is nested in the record
+				const keyValue = updateKey ? getValueByDot(updateKey, data) : undefined;
+				if (updateKey && !(updateKey in validation) && keyValue) {
 					const recordsWithUpdateKey = (records ?? []).filter(
-						(r) => r[0][updateKey] === data[updateKey],
+						(r) => getValueByDot(updateKey, r[0]) === keyValue,
 					);
 					if (recordsWithUpdateKey.length > 1) {
 						validation[updateKey] = t(
@@ -99,10 +132,10 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 								)
 								.join("; "),
 					conversion_errors: error?.toString() ?? "-",
-					...data,
+					...getReviewCells(data, dottedFields),
 				};
 			}),
-		[model.fields, props.updateKey, records, t],
+		[dottedFields, model.fields, props.updateKey, records, t],
 	);
 
 	const everythingOkay = useMemo(

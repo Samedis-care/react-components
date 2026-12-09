@@ -17,6 +17,7 @@ import GenericDataPreview, {
 import type { CrudImporterStepProps } from "../../../src/backend-components/CRUD/Import";
 import {
 	ModelDataTypeEnumSelectRenderer,
+	ModelDataTypeLocalizedStringRenderer,
 	ModelVisibilityDisabled,
 } from "../../../src/backend-integration";
 import { Framework } from "../../../src/framework";
@@ -39,6 +40,11 @@ setupCrudTests();
 afterEach(() => {
 	vi.unstubAllEnvs();
 });
+
+const headerLabels = () =>
+	Array.from(
+		document.querySelectorAll("[class*=CcDataGrid-columnHeaderLabel]"),
+	).map((label) => label.textContent);
 
 const fullModel = () =>
 	importModel(new MockConnector([]), { ...baseFields(), ...extraFields() });
@@ -309,6 +315,102 @@ describe("Step 3: the records it validates", () => {
 			},
 		]);
 	});
+
+	it("[ISSUE-3508-ITEM-5] finds repeated update key values of a dotted field", async () => {
+		const { result } = await validateRows(
+			[
+				{ n: "A", m: "a@x.de" },
+				{ n: "B", m: "a@x.de" },
+			],
+			{
+				first_name: script((r) => r.n),
+				"contact.email": script((r) => r.m),
+			},
+			{ updateKey: "contact.email" },
+		);
+		expect(
+			result.current.result.recordsNormalized.map((r) => r.validation_errors),
+		).toEqual([
+			"Contact email: Contact email is not unique in import dataset",
+			"Contact email: Contact email is not unique in import dataset",
+		]);
+	});
+
+	it("[ISSUE-3508-ITEM-5] does not let the import start while a dotted update key value repeats", async () => {
+		const { result } = await validateRows(
+			[
+				{ n: "A", m: "a@x.de" },
+				{ n: "B", m: "a@x.de" },
+			],
+			{
+				first_name: script((r) => r.n),
+				"contact.email": script((r) => r.m),
+			},
+			{ updateKey: "contact.email" },
+		);
+		expect(result.current.result.everythingOkay).toBe(false);
+	});
+
+	it("[ISSUE-3508-ITEM-5] gives each dotted field its own cell in the record's order, and keeps an object value of a field whole", async () => {
+		const fields = { ...baseFields(), ...extraFields() };
+		const { result } = await validateRows(
+			[
+				{ n: "A", m: "a@x.de", p: "1" },
+				{ n: "B", m: "b@x.de", p: "2" },
+			],
+			{
+				first_name: script((r) => r.n),
+				"contact.email": script((r) => r.m),
+				"contact.phone": script((r) => r.p),
+				title: script((r) => ({ en: r.n, de: r.n })),
+			},
+			{ updateKey: "contact.email" },
+			importModel(new MockConnector([]), {
+				...fields,
+				"contact.phone": {
+					...fields["contact.email"],
+					getLabel: () => "Contact phone",
+				},
+				title: {
+					type: new ModelDataTypeLocalizedStringRenderer({
+						enabledLanguages: ["en", "de"],
+					}),
+					getLabel: () => "Title",
+					visibility: EDIT,
+					customData: null,
+				},
+			}),
+		);
+		const rows = result.current.result.recordsNormalized;
+		expect(rows.map((row) => Object.keys(row))).toEqual([
+			[
+				"validation_errors",
+				"conversion_errors",
+				"first_name",
+				"contact.email",
+				"contact.phone",
+				"title",
+			],
+			[
+				"validation_errors",
+				"conversion_errors",
+				"first_name",
+				"contact.email",
+				"contact.phone",
+				"title",
+			],
+		]);
+		// two key values, each once: no repeat
+		expect(rows[1]).toEqual({
+			validation_errors: "-",
+			conversion_errors: "-",
+			first_name: "B",
+			"contact.email": "b@x.de",
+			"contact.phone": "2",
+			title: { en: "B", de: "B" },
+		});
+		expect(rows[0].validation_errors).toBe("-");
+	});
 });
 
 describe("Step3ValidateReview", () => {
@@ -328,6 +430,38 @@ describe("Step3ValidateReview", () => {
 		expect(
 			await screen.findByText("Error: boom", undefined, { timeout: 3000 }),
 		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3508-ITEM-5] shows the values of dotted fields in their own column", async () => {
+		renderStepComponent(
+			Step3ValidateReview,
+			fullModel(),
+			initState([{ n: "Alice", m: "a@x.de" }], {
+				first_name: script((r) => r.n),
+				"contact.email": script((r) => r.m),
+			}),
+		);
+		await screen.findByText("Alice", undefined, LOAD);
+		expect(screen.queryByText("[object Object]")).toBeNull();
+		expect(screen.getByText("a@x.de")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3508-ITEM-5] heads the column of a dotted field with the field's label", async () => {
+		renderStepComponent(
+			Step3ValidateReview,
+			fullModel(),
+			initState([{ n: "Alice", m: "a@x.de" }], {
+				first_name: script((r) => r.n),
+				"contact.email": script((r) => r.m),
+			}),
+		);
+		await screen.findByText("Alice", undefined, LOAD);
+		expect(headerLabels()).toEqual([
+			"Validation errors",
+			"Data conversion errors",
+			"First Name",
+			"Contact email",
+		]);
 	});
 
 	it("[ISSUE-3508-ITEM-4] opens filtered to the rows with either kind of error", async () => {
