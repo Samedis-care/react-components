@@ -3436,3 +3436,38 @@ export const Issue3480Item3PagingBackOpensAtToday: Story = {
 		await expect(scroller.scrollLeft).toBe(atToday);
 	},
 };
+
+// ---- Hidden containers ------------------------------------------------------
+
+/** the roster in a container that is hidden until a button shows it */
+const HiddenThenShown = (props: PlainRosterProps) => {
+	const [shown, setShown] = React.useState(false);
+	const show = useCallback(() => setShown(true), []);
+	return (
+		<>
+			<Button onClick={show}>{"Show roster"}</Button>
+			<div hidden={!shown}>
+				<PlainRoster {...props} />
+			</div>
+		</>
+	);
+};
+
+/**
+ * ISSUE-3480-ITEM-4: a grid mounted in a hidden container (a tab panel that
+ * stays mounted, a layout hidden at a breakpoint) opens at today once it is
+ * shown, as it does when it mounts visible.
+ */
+export const Issue3480Item4ScrollsToTodayWhenShown: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<HiddenThenShown onExtraCellClick={args.onExtraCellClick} />
+	),
+	play: async ({ canvas, canvasElement }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Show roster" }));
+		const scroller = plainScroller(canvasElement);
+		// as when the grid mounts visible: today, the 41st of the 90 days, with
+		// the day before it in view, so 39 days are scrolled past
+		await waitFor(() => expect(scroller.scrollLeft).toBe(39 * 56));
+	},
+};

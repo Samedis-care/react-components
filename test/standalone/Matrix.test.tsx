@@ -1680,18 +1680,21 @@ describe("MatrixGrid", () => {
 	describe("scrolling to a column", () => {
 		let writes: number[] = [];
 		let offsetDescriptor: PropertyDescriptor | undefined;
-		let scrollDescriptor: PropertyDescriptor | undefined;
+		let offsetParentDescriptor: PropertyDescriptor | undefined;
+		/** display: none on the grid or a container */
+		let hidden = false;
 		beforeEach(() => {
 			writes = [];
+			hidden = false;
 			// keep jsdom's own accessors, so later tests are not left with
 			// offsetLeft === undefined
 			offsetDescriptor = Object.getOwnPropertyDescriptor(
 				HTMLElement.prototype,
 				"offsetLeft",
 			);
-			scrollDescriptor = Object.getOwnPropertyDescriptor(
-				Element.prototype,
-				"scrollLeft",
+			offsetParentDescriptor = Object.getOwnPropertyDescriptor(
+				HTMLElement.prototype,
+				"offsetParent",
 			);
 			// Stand in for layout: every cell sits at its position in the grid,
 			// so moving a column really does move its offset.
@@ -1700,6 +1703,13 @@ describe("MatrixGrid", () => {
 				get(this: HTMLElement) {
 					const siblings = Array.from(this.parentElement?.children ?? []);
 					return siblings.indexOf(this) * 200;
+				},
+			});
+			// laid out, unless hidden: then no element has an offset parent
+			Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+				configurable: true,
+				get(this: HTMLElement) {
+					return hidden ? null : this.parentElement;
 				},
 			});
 			Object.defineProperty(HTMLElement.prototype, "scrollLeft", {
@@ -1719,12 +1729,16 @@ describe("MatrixGrid", () => {
 					"offsetLeft",
 					offsetDescriptor,
 				);
-			if (scrollDescriptor)
+			if (offsetParentDescriptor)
 				Object.defineProperty(
-					Element.prototype,
-					"scrollLeft",
-					scrollDescriptor,
+					HTMLElement.prototype,
+					"offsetParent",
+					offsetParentDescriptor,
 				);
+			// the stub above is an own property of HTMLElement.prototype; jsdom's
+			// accessor lives on Element.prototype and shows through once it is gone
+			delete (HTMLElement.prototype as unknown as Record<string, unknown>)
+				.scrollLeft;
 		});
 
 		const current = (key: string) => (column: MatrixColumn) =>
@@ -1822,6 +1836,92 @@ describe("MatrixGrid", () => {
 			rerender(grid(COLUMNS.map(current("c3"))));
 			// the target never moved, so the user's scroll position stands
 			expect(writes).toEqual([450]);
+		});
+
+		describe("in a hidden container", () => {
+			/** the observers the grid started and has not disconnected */
+			let observing: FakeResizeObserver[] = [];
+			class FakeResizeObserver {
+				private readonly callback: ResizeObserverCallback;
+				constructor(callback: ResizeObserverCallback) {
+					this.callback = callback;
+				}
+				observe() {
+					observing.push(this);
+				}
+				unobserve() {}
+				disconnect() {
+					observing = observing.filter((observer) => observer !== this);
+				}
+				report() {
+					this.callback([], this);
+				}
+			}
+			/** the browser reports a new size to every observer */
+			const resize = () => {
+				[...observing].forEach((observer) => observer.report());
+			};
+			beforeEach(() => {
+				observing = [];
+				vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+			});
+			afterEach(() => {
+				vi.unstubAllGlobals();
+			});
+
+			it("[ISSUE-3480-ITEM-4] scrolls to the target once the grid is shown", () => {
+				hidden = true;
+				render(grid(COLUMNS.map(current("c3"))));
+				// the observer reports the hidden target's empty box at once
+				resize();
+				expect(writes).toEqual([]);
+				hidden = false;
+				resize();
+				expect(writes).toEqual([450]);
+			});
+
+			it("[ISSUE-3480-ITEM-4] stops observing once it has scrolled", () => {
+				hidden = true;
+				render(grid(COLUMNS.map(current("c3"))));
+				expect(observing).toHaveLength(1);
+				hidden = false;
+				resize();
+				expect(observing).toEqual([]);
+			});
+
+			it("[ISSUE-3480-ITEM-4] scrolls to the target it has when shown, not the one it was mounted with", () => {
+				hidden = true;
+				const { rerender } = render(grid(COLUMNS.map(current("c3"))));
+				rerender(grid(COLUMNS.map(current("c3")), { scrollToColumn: "c1" }));
+				// the first target's observer is gone
+				expect(observing).toHaveLength(1);
+				hidden = false;
+				resize();
+				// c1 is child 1 -> 200 - 100 - 50
+				expect(writes).toEqual([50]);
+			});
+
+			it("[ISSUE-3480-ITEM-4] stops observing when it unmounts while hidden", () => {
+				hidden = true;
+				const { unmount } = render(grid(COLUMNS.map(current("c3"))));
+				expect(observing).toHaveLength(1);
+				unmount();
+				expect(observing).toEqual([]);
+			});
+
+			it("[ISSUE-3480-ITEM-4] leaves the scroll alone when a grid that was shown is hidden and shown again", () => {
+				const { rerender } = render(grid(COLUMNS.map(current("c3"))));
+				expect(writes).toEqual([450]);
+				// the browser keeps the scroll of a hidden scroller; a column is
+				// appended behind the target meanwhile
+				hidden = true;
+				rerender(
+					grid([...COLUMNS, { key: "c5", label: "5" }].map(current("c3"))),
+				);
+				hidden = false;
+				resize();
+				expect(writes).toEqual([450]);
+			});
 		});
 	});
 });

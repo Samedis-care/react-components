@@ -274,11 +274,34 @@ const MatrixGrid = <TCell,>(inProps: MatrixGridProps<TCell>) => {
 			appliedScrollRef.current = null;
 			return;
 		}
-		const next = Math.max(0, cell.offsetLeft - rowHeaderWidth - columnWidth);
-		const applied = appliedScrollRef.current;
-		if (applied?.key === target && applied.offset === next) return;
-		appliedScrollRef.current = { key: target, offset: next };
-		scroller.scrollLeft = next;
+		const scrollToTarget = () => {
+			const next = Math.max(0, cell.offsetLeft - rowHeaderWidth - columnWidth);
+			const applied = appliedScrollRef.current;
+			if (applied?.key === target && applied.offset === next) return;
+			appliedScrollRef.current = { key: target, offset: next };
+			scroller.scrollLeft = next;
+		};
+		// A target without an offset parent is not laid out: display: none on
+		// the grid or a container (a tab panel that stays mounted, a layout
+		// hidden at a breakpoint). Its offset reads 0 and the scroller ignores
+		// a scroll, so nothing is recorded yet: the grid scrolls once the
+		// target has a box. Checked on the target, not on the scroller, whose
+		// offset parent is null also while it is laid out with position: fixed.
+		if (cell.offsetParent !== null) {
+			scrollToTarget();
+			return;
+		}
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(() => {
+			// also called at once, with the hidden target's empty box
+			if (cell.offsetParent === null) return;
+			observer.disconnect();
+			scrollToTarget();
+		});
+		observer.observe(cell);
+		return () => {
+			observer.disconnect();
+		};
 	}, [
 		target,
 		targetIndex,

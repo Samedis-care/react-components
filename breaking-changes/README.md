@@ -68,6 +68,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [ImageSelector's modern picture opens its preview from a button](2026-12-09-image-selector-modern-picture-opens-preview-from-a-button.md) | behavior |
 | 2026-12-09 | [ImageSelector's read-only modern variant offers no upload](2026-12-09-image-selector-modern-read-only-offers-no-upload.md) | behavior |
 | 2026-12-09 | [ImageSelector calls postEditCallback only with images the browser can decode](2026-12-09-image-selector-post-edit-gets-decodable-images.md) | behavior |
+| 2026-12-09 | [MatrixGrid mounted in a hidden container scrolls to its target column once shown](2026-12-09-matrix-scrolls-to-target-once-shown.md) | behavior |
 | 2026-12-09 | [MatrixGrid scrolls to every new target column, even at the offset it scrolled to last](2026-12-09-matrix-scrolls-to-every-new-target.md) | behavior |
 | 2026-12-09 | [A date the picker rejects is an error of the form's field, kept per form, also for a type from FormField `overrides`](2026-12-09-date-entry-error-is-a-form-field-error.md) | behavior, type |
 | 2026-12-09 | [DataGrid's Refresh clears the ticked rows, and the footer counts the selection](2026-12-09-data-grid-refresh-clears-ticked-rows-and-footer-counts-selection.md) | behavior |
