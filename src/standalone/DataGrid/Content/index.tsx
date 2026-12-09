@@ -5,6 +5,7 @@ import React, {
 	useMemo,
 	useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
 	DataGridProps,
 	IDataGridColumnDef,
@@ -28,7 +29,10 @@ import {
 	useDataGridResetFilters,
 } from "../DataGridUtils";
 import ActionButton from "../../UIKit/ActionButton";
-import { Clear as ResetFilterIcon } from "@mui/icons-material";
+import {
+	Clear as ResetFilterIcon,
+	Tune as ManageColumnsIcon,
+} from "@mui/icons-material";
 import useDocumentBody from "../../../utils/useDocumentBody";
 import { focusDataGridSearch } from "../Header/SearchView";
 
@@ -64,7 +68,7 @@ const Content = (props: IDataGridContentProps) => {
 		globalScrollListener,
 	} = props;
 	const headerHeight = headerHeightOverride ?? 32;
-	const { classes } = useDataGridProps();
+	const { classes, columns: allColumns, hideSettings } = useDataGridProps();
 	const { t } = useCCTranslations();
 	const [state, setState] = useDataGridState();
 	const [columnWidth, setColumnWidth] = useDataGridColumnsWidthState();
@@ -201,6 +205,24 @@ const Content = (props: IDataGridContentProps) => {
 		focusDataGridSearch(gridRoot.current);
 		resetFilters();
 	}, [gridRoot, resetFilters]);
+	// no column is visible: in place of the rows, "No columns" and, unless the
+	// grid has no column settings, "Manage columns", as in MUI X's data grid
+	const noColumns = columns.length === 0;
+	const canManageColumns = !hideSettings && allColumns.length > 0;
+	// "Manage columns" opens the column settings as "Columns" does, then moves
+	// focus to their search, which the settings leave in the header: the
+	// button itself ends up under the settings
+	const handleManageColumns = useCallback(() => {
+		flushSync(() =>
+			setState((prevState) => ({
+				...prevState,
+				showSettings: true,
+				settingsSearch: "",
+				showFilterDialog: false,
+			})),
+		);
+		focusDataGridSearch(gridRoot.current);
+	}, [gridRoot, setState]);
 
 	const noContentRenderer = useCallback(
 		() => (
@@ -215,6 +237,30 @@ const Content = (props: IDataGridContentProps) => {
 						role={"alert"}
 					>
 						{state.dataLoadError.message}
+					</CenteredStickyTypography>
+				) : noColumns ? (
+					<CenteredStickyTypography
+						className={classes?.centeredStickyTypography}
+						variant={"h4"}
+						component={"div"}
+					>
+						<Grid container spacing={2} sx={{ flexDirection: "column" }}>
+							{/* the status holds only the text, the button stays outside it */}
+							<Grid role={"status"}>
+								{t("standalone.data-grid.content.no-columns")}
+							</Grid>
+							{canManageColumns && (
+								<Grid>
+									<ActionButton
+										onClick={handleManageColumns}
+										fullWidth={false}
+										icon={<ManageColumnsIcon />}
+									>
+										{t("standalone.data-grid.content.no-columns-manage")}
+									</ActionButton>
+								</Grid>
+							)}
+						</Grid>
 					</CenteredStickyTypography>
 				) : (
 					<CenteredStickyTypography
@@ -246,9 +292,12 @@ const Content = (props: IDataGridContentProps) => {
 			</>
 		),
 		[
+			canManageColumns,
 			classes?.centeredStickyTypography,
 			filtersActive,
+			handleManageColumns,
 			handleResetFilters,
+			noColumns,
 			state.dataLoadError,
 			state.refreshData,
 			t,
@@ -318,7 +367,10 @@ const Content = (props: IDataGridContentProps) => {
 							(columns.length > 0 ? 1 : 0)
 						}
 						columnWidth={getColumnWidth}
-						rowCount={(state.rowsFiltered ?? state.rowsTotal) + 1}
+						// no column: no row either, the placeholder says why
+						rowCount={
+							noColumns ? 1 : (state.rowsFiltered ?? state.rowsTotal) + 1
+						}
 						rowHeight={getRowHeight}
 						width={width}
 						height={height}
@@ -334,7 +386,8 @@ const Content = (props: IDataGridContentProps) => {
 						styleBottomRightGrid={STYLE_BOTTOM_RIGHT}
 						noContentRenderer={noContentRenderer}
 						// the placeholder has its own status (the Loader's, the empty
-						// message's) and alert, and the Clear filters button outside them
+						// message's, No columns') and alert, and the Clear filters and
+						// Manage columns buttons outside them
 						disableNoContentStatus
 						label={t("standalone.data-grid.content.grid-label")}
 						globalScrollListener={globalScrollListener}

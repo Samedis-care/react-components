@@ -150,6 +150,8 @@
 				},
 				"no-data-reset-filters": "Clear filters",
 				"no-data-filters": "No data matched your filters.",
+				"no-columns": "No columns",
+				"no-columns-manage": "Manage columns",
 				"select-row": "Select {{ROW}}",
 				"select-row-fallback": "Select row",
 				"select-row-only-one": "Only one row can be selected"
@@ -184,6 +186,7 @@
 				"sort-asc": "Sort {{ORDER}}: ascending",
 				"sort-desc": "Sort {{ORDER}}: descending",
 				"filtered": "Filtered",
+				"show-hide-all": "Show/Hide all",
 				"close": "Close"
 			},
 			"custom-filters": {

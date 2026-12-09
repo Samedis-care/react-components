@@ -148,6 +148,8 @@
 				},
 				"no-data-reset-filters": "Очистить фильтры",
 				"no-data-filters": "Данные, соответствующие вашим фильтрам, не найдены.",
+				"no-columns": "Нет столбцов",
+				"no-columns-manage": "Управление столбцами",
 				"select-row": "Выбрать {{ROW}}",
 				"select-row-fallback": "Выбрать строку",
 				"select-row-only-one": "Можно выбрать только одну строку"
@@ -182,6 +184,7 @@
 				"sort-asc": "Сортировка {{ORDER}}: по возрастанию",
 				"sort-desc": "Сортировка {{ORDER}}: по убыванию",
 				"filtered": "Отфильтрован",
+				"show-hide-all": "Показать/скрыть все",
 				"close": "Закрыть"
 			},
 			"custom-filters": {

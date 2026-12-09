@@ -42,7 +42,9 @@ export interface IDataGridHeaderProps {
 	 */
 	keepExportMenuOpenAfterDownload?: boolean;
 	/**
-	 * Hide user column settings
+	 * Hide user column settings: the "Columns" button, and the "Manage
+	 * columns" button the grid shows while no column is visible
+	 * @default false
 	 */
 	hideSettings?: boolean;
 	/**

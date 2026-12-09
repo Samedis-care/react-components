@@ -143,6 +143,8 @@
 					"numbered": "Shart {{NUMBER}}"
 				},
 				"no-data-filters": "Filtrlaringizga mos keladigan maʼlumotlar topilmadi.",
+				"no-columns": "Ustunlar yo'q",
+				"no-columns-manage": "Ustunlarni boshqarish",
 				"no-data-reset-filters": "Filtrlarni tozalash",
 				"select-row": "{{ROW}} belgilash",
 				"select-row-fallback": "Qatorni belgilash",
@@ -178,7 +180,8 @@
 				"close": "Yopish",
 				"sort-asc": "Saralash {{ORDER}}: o'sish bo'yicha",
 				"sort-desc": "Saralash {{ORDER}}: kamayish bo'yicha",
-				"filtered": "Filtrlangan"
+				"filtered": "Filtrlangan",
+				"show-hide-all": "Hammasini ko'rsatish/yashirish"
 			},
 			"custom-filters": {
 				"title": "Filtrni tanlash",

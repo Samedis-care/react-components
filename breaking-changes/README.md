@@ -110,6 +110,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [WeeklySchedule's loading spinner is named "Loading…", and the week is aria-busy while it loads](2026-12-09-weekly-schedule-loading-named-and-busy.md) | behavior, DOM |
 | 2026-12-09 | [A field's Clear and info buttons draw a keyboard focus ring](2026-12-09-field-buttons-focus-ring.md) | behavior |
 | 2026-12-09 | [The import shows its progress in a progress bar and announces its result](2026-12-09-import-progress-and-result-announced.md) | behavior, theme |
+| 2026-12-09 | [DataGrid column settings list the columns in their order, offer "Show/Hide all", and the grid says "No columns" when every column is hidden](2026-12-09-data-grid-column-settings-order-show-hide-all.md) | behavior, i18n |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |
 | 2026-12-07 | [An InfoBox without a message shows only its header, which is static](2026-12-07-info-box-without-message-shows-only-its-header.md) | behavior, type |
@@ -150,6 +151,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-07 | [DateInput and DateTimeInput pad their input like TextFieldWithHelp](2026-12-07-date-field-input-padding.md) | behavior |
 | 2026-12-07 | [With `mergeClassNameAndStyle`, the CC components join className and style with the theme's](2026-12-07-theme-merge-class-name-and-style.md) | behavior |
 | 2026-12-06 | [The library's i18next instance logs its debug output only when localStorage asks for it](2026-12-06-i18n-debug-output-on-request.md) | behavior |
+||||||| parent of 7cc36c3a7 (DataGrid: the column settings list the columns in their order and end with Show/Hide all, and a grid with every column hidden says No columns, with Manage columns to open the settings again)
 | 2026-12-04 | [IntegerInputField reports an edit when the user is done, and the number inputs are read-only without onChange](2026-12-04-number-inputs-one-commit-model.md) | behavior |
 | 2026-12-04 | [ColorInput's picker: the color areas are sliders the keyboard moves, and the format switch is a named button](2026-12-04-color-input-picker-keyboard-sliders.md) | behavior |
 | 2026-12-04 | [A key of initialRecord set to undefined keeps the model's default](2026-12-04-initial-record-undefined-is-no-preset.md) | behavior |

@@ -54,6 +54,19 @@ const DataGridSettings = (props: IDataGridColumnProps) => {
 		},
 		[setState],
 	);
+	// "Show/Hide all": as hiding one column, it leaves the query as it is
+	const setColumnsVisible = useCallback(
+		(fields: string[], visible: boolean) => {
+			setState((prevState) => ({
+				...prevState,
+				columnHidden: {
+					...prevState.columnHidden,
+					...Object.fromEntries(fields.map((field) => [field, !visible])),
+				},
+			}));
+		},
+		[setState],
+	);
 	// what each column puts on the query, as loadData gets it; a new object
 	// only when a sort or filter changes, so the table skips every other grid
 	// state change
@@ -75,7 +88,7 @@ const DataGridSettings = (props: IDataGridColumnProps) => {
 	// the column search ignores case and the spaces around the query
 	const columnQuery = settingsSearch.trim().toLowerCase();
 	// a new list only when the columns or the column search change, so the
-	// table (memoized, it sorts the list) skips every other grid state change
+	// table (memoized) skips every other grid state change
 	const matchingColumns = useMemo(
 		() =>
 			columnQuery
@@ -96,6 +109,7 @@ const DataGridSettings = (props: IDataGridColumnProps) => {
 				closeGridSettings={closeGridSettings}
 				toggleColumnLock={toggleColumnLock}
 				toggleColumnVisibility={toggleColumnVisibility}
+				setColumnsVisible={setColumnsVisible}
 				columnPinned={columnPinned}
 				columnHidden={columnHidden}
 				columnQuery={queryByColumn}

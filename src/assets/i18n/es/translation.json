@@ -152,6 +152,8 @@
 				},
 				"no-data-reset-filters": "Borrar filtros",
 				"no-data-filters": "Ningún dato coincide con sus filtros.",
+				"no-columns": "Ninguna columna",
+				"no-columns-manage": "Gestionar columnas",
 				"select-row": "Seleccionar {{ROW}}",
 				"select-row-fallback": "Seleccionar fila",
 				"select-row-only-one": "Solo se puede seleccionar una fila"
@@ -186,6 +188,7 @@
 				"sort-asc": "Orden {{ORDER}}: ascendente",
 				"sort-desc": "Orden {{ORDER}}: descendente",
 				"filtered": "Filtrada",
+				"show-hide-all": "Mostrar/ocultar todas",
 				"close": "Cerrar"
 			},
 			"custom-filters": {

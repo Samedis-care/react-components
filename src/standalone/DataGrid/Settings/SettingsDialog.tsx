@@ -1,4 +1,4 @@
-import React, { ChangeEvent, useId, useMemo } from "react";
+import React, { ChangeEvent, useCallback, useId, useMemo } from "react";
 import {
 	Box,
 	Button,
@@ -28,6 +28,7 @@ import SettingsColumnQuery, {
 	DataGridSettingsColumnQuery,
 } from "./SettingsColumnQuery";
 import visuallyHidden from "../../../utils/internal/visuallyHidden";
+import SettingsShowHideAll from "./SettingsShowHideAll";
 
 export interface IDataGridSettingsDialogProps extends IDataGridColumnProps {
 	/**
@@ -44,6 +45,12 @@ export interface IDataGridSettingsDialogProps extends IDataGridColumnProps {
 	 * @param evt The change event
 	 */
 	toggleColumnVisibility: (evt: ChangeEvent<HTMLInputElement>) => void;
+	/**
+	 * Shows or hides the given columns ("Show/Hide all")
+	 * @param fields The fields of the columns
+	 * @param visible true shows them, false hides them
+	 */
+	setColumnsVisible: (fields: string[], visible: boolean) => void;
 	/**
 	 * Is the column pinned? (field -> pinned)
 	 */
@@ -102,6 +109,13 @@ const CloseButton = styled(Button)(({ theme }) => ({
 	"&.Mui-focusVisible": focusRing(theme, 2),
 }));
 
+// "Show/Hide all", at the start of the row of "Close": its box lines up
+// with the column names above it
+const SHOW_HIDE_ALL_SX: SxProps<Theme> = {
+	display: "flex",
+	alignItems: "center",
+	pl: 0.5,
+};
 // the row of "Close", at the panel's end
 const CLOSE_ROW_SX: SxProps<Theme> = { justifyContent: "flex-end" };
 // the space around "Close"
@@ -116,15 +130,27 @@ const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 	const pinHiddenReasonId = `${id}-pin-hidden`;
 	const pinForcedReasonId = `${id}-pin-forced`;
 
-	const columns = useMemo(
-		() =>
-			[...props.columns].sort((a, b) =>
-				a.headerName.localeCompare(b.headerName),
-			),
-		[props.columns],
-	);
+	// in the columns' order, as in MUI X's columns panel: pinning a column
+	// leaves it in its place
+	const { columns, columnHidden, setColumnsVisible } = props;
 	// the column search matches no column
 	const noMatch = columns.length === 0;
+	// how many of the listed columns are shown
+	const shownCount = useMemo(
+		() => columns.filter((column) => !columnHidden[column.field]).length,
+		[columns, columnHidden],
+	);
+	const allShown = !noMatch && shownCount === columns.length;
+	// "Show/Hide all" acts on the listed columns: those the column search
+	// matches, every column without a search
+	const toggleAll = useCallback(
+		() =>
+			setColumnsVisible(
+				columns.map((column) => column.field),
+				!allShown,
+			),
+		[columns, allShown, setColumnsVisible],
+	);
 
 	return (
 		<DataGridContentOverlayPaper
@@ -160,7 +186,7 @@ const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 						const rowHeaderId = `${id}-row-${index}`;
 						const query = props.columnQuery[column.field];
 						const queryId = `${id}-query-${index}`;
-						const hidden = !!props.columnHidden[column.field];
+						const hidden = !!columnHidden[column.field];
 						// why the column's pin cannot be changed
 						const pinReasonId = column.forcePin
 							? pinForcedReasonId
@@ -238,6 +264,14 @@ const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 			<DataGridContentOverlayClosed className={classes?.contentOverlayClosed}>
 				<Divider />
 				<Grid container sx={CLOSE_ROW_SX}>
+					<Grid size={"grow"} sx={SHOW_HIDE_ALL_SX}>
+						<SettingsShowHideAll
+							checked={allShown}
+							indeterminate={shownCount > 0 && !allShown}
+							disabled={noMatch}
+							onToggle={toggleAll}
+						/>
+					</Grid>
 					<Grid>
 						<Box sx={CLOSE_BOX_SX}>
 							<CloseButton

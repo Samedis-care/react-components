@@ -1,6 +1,13 @@
 import React, { useEffect } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { createTheme, ThemeProvider } from "@mui/material";
 import ccI18n from "../../src/i18n";
 import DataGrid, {
@@ -117,5 +124,73 @@ describe("DataGrid empty and error messages", () => {
 		expect(alert).toHaveTextContent("Request failed: 500");
 		expect(headings(container)).toHaveLength(0);
 		expect(screen.queryByRole("status")).toBeNull();
+	});
+});
+
+describe("DataGrid without a visible column", () => {
+	const HIDDEN: IDataGridColumnDef[] = [
+		{ field: "name", headerName: "Name", type: "string", hidden: true },
+		{ field: "role", headerName: "Role", type: "string", hidden: true },
+	];
+	const people = (): DataGridData => ({
+		rowsTotal: 2,
+		rows: [
+			{ id: "1", name: "Alice", role: "admin" },
+			{ id: "2", name: "Bob", role: "user" },
+		],
+	});
+
+	it("[ISSUE-3495-ITEM-28] says No columns as a status message in place of the rows, with Manage columns outside it", async () => {
+		const { container } = render(<Grid columns={HIDDEN} loadData={people} />);
+		const status = await findStatus("No columns");
+		const manage = screen.getByRole("button", { name: "Manage columns" });
+		expect(status).not.toContainElement(manage);
+		expect(headings(container)).toHaveLength(0);
+		// no row is left, not even its checkbox
+		expect(screen.queryAllByRole("checkbox", { name: /^Select / })).toEqual([]);
+		// the footer still counts the rows
+		expect(screen.getByText("Total: 2")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3495-ITEM-28] Manage columns opens the column settings with focus in the column search, and a shown column brings the rows back", async () => {
+		render(<Grid columns={HIDDEN} loadData={people} />);
+		await findStatus("No columns");
+		fireEvent.click(screen.getByRole("button", { name: "Manage columns" }));
+		const table = await screen.findByRole("table", { name: "Columns" });
+		await waitFor(() =>
+			expect(
+				screen.getByRole("textbox", { name: "Search columns" }),
+			).toHaveFocus(),
+		);
+		fireEvent.click(
+			within(table).getByRole("checkbox", { name: "Visible Name" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		expect(await screen.findByText("Alice")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Manage columns" })).toBeNull();
+	});
+
+	it("[ISSUE-3495-ITEM-28] says No columns without Manage columns when the grid has no column settings or no columns at all", async () => {
+		const { rerender } = render(
+			<Grid columns={HIDDEN} loadData={people} hideSettings />,
+		);
+		await findStatus("No columns");
+		expect(screen.queryByRole("button", { name: "Manage columns" })).toBeNull();
+		rerender(<Grid key={"none"} columns={[]} loadData={people} />);
+		await findStatus("No columns");
+		expect(screen.queryByRole("button", { name: "Manage columns" })).toBeNull();
+	});
+
+	it("[ISSUE-3495-ITEM-28] No columns and Manage columns are translated", async () => {
+		await ccI18n.changeLanguage("de");
+		try {
+			render(<Grid columns={HIDDEN} loadData={people} />);
+			await findStatus("Keine Spalten");
+			expect(
+				screen.getByRole("button", { name: "Spalten verwalten" }),
+			).toBeInTheDocument();
+		} finally {
+			await ccI18n.changeLanguage("en");
+		}
 	});
 });

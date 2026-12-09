@@ -713,7 +713,7 @@ describe("column settings", () => {
 		const panel = within(settingsPanel());
 		expect(
 			panel.getAllByRole("rowheader").map((cell) => cell.textContent),
-		).toEqual(["ID", "Name", "Role"]);
+		).toEqual(["Name", "Role", "ID"]);
 		expect(
 			panel.getByRole("checkbox", { name: /Visible.*Name|Name.*Visible/ }),
 		).toBeChecked();
@@ -1006,6 +1006,115 @@ describe("column settings", () => {
 		const marks = settingsPanel().querySelectorAll(".my-marks");
 		expect(marks).toHaveLength(1);
 		expect(marks[0]).toHaveTextContent("Sort 1: ascending");
+	});
+
+	/** the "Visible" checkboxes of the listed columns, ticked or not */
+	const visibleStates = () =>
+		within(settingsPanel())
+			.getAllByRole("checkbox", { name: /^Visible / })
+			.map((box) => (box as HTMLInputElement).checked);
+	const showHideAll = () =>
+		within(settingsPanel()).getByRole("checkbox", { name: "Show/Hide all" });
+	it("[ISSUE-3495-ITEM-28] lists the columns in their order, not by name, and pinning a column or searching keeps that order", async () => {
+		const columns: IDataGridColumnDef[] = [
+			{ field: "zahl", headerName: "Zahl", type: "string" },
+			{ field: "name", headerName: "Name", type: "string" },
+			{ field: "aerzte", headerName: "Ärzte", type: "string" },
+			{ field: "id", headerName: "ID", type: "string", forcePin: true },
+		];
+		render(<Grid columns={columns} />);
+		await idle();
+		openSettings();
+		expect(settingsRows()).toEqual(["Zahl", "Name", "Ärzte", "ID"]);
+		fireEvent.click(
+			within(settingsPanel()).getByRole("checkbox", { name: "Pin Ärzte" }),
+		);
+		expect(probe!.state.columnPinned.aerzte).toBe(true);
+		expect(settingsRows()).toEqual(["Zahl", "Name", "Ärzte", "ID"]);
+		typeSearch("e");
+		expect(settingsRows()).toEqual(["Name", "Ärzte"]);
+	});
+	it("[ISSUE-3495-ITEM-28] Show/Hide all hides every column while all are shown, shows every column while one is hidden, and is mixed while some are", async () => {
+		const columns: IDataGridColumnDef[] = [
+			...COLUMNS,
+			{ field: "id", headerName: "ID", type: "string", forcePin: true },
+		];
+		render(<Grid columns={columns} />);
+		await idle();
+		openSettings();
+		expect(showHideAll()).toBeChecked();
+		expect(showHideAll()).not.toBePartiallyChecked();
+
+		fireEvent.click(showHideAll());
+		expect(probe!.state.columnHidden).toEqual({
+			name: true,
+			role: true,
+			id: true,
+		});
+		expect(visibleStates()).toEqual([false, false, false]);
+		expect(showHideAll()).not.toBeChecked();
+		expect(showHideAll()).not.toBePartiallyChecked();
+
+		fireEvent.click(
+			within(settingsPanel()).getByRole("checkbox", { name: "Visible Role" }),
+		);
+		expect(visibleStates()).toEqual([false, true, false]);
+		expect(showHideAll()).toBePartiallyChecked();
+
+		fireEvent.click(showHideAll());
+		expect(visibleStates()).toEqual([true, true, true]);
+		expect(showHideAll()).toBeChecked();
+		expect(showHideAll()).not.toBePartiallyChecked();
+	});
+	it("[ISSUE-3495-ITEM-28] Show/Hide all keeps every column's pin, sort and filter, and the grid does not reload", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const loadData = loadSpy();
+		render(
+			<Grid
+				loadData={loadData}
+				columns={[{ ...COLUMNS[0], pinned: true }, COLUMNS[1]]}
+				defaultSort={[{ field: "name", direction: 1 }]}
+				defaultFilter={[{ field: "role", filter: ROLE_FILTER }]}
+			/>,
+		);
+		await idle();
+		const before = query();
+		loadData.mockClear();
+		openSettings();
+		fireEvent.click(showHideAll());
+		fireEvent.click(showHideAll());
+		passDebounce();
+		await idle();
+		expect(visibleStates()).toEqual([true, true]);
+		expect(probe!.state.columnPinned).toEqual({ name: true, role: false });
+		expect(loadData).not.toHaveBeenCalled();
+		expect(query()).toEqual(before);
+	});
+	it("[ISSUE-3495-ITEM-28] while the column search filters the list, Show/Hide all acts on the listed columns only, and is disabled while none matches", async () => {
+		render(<Grid />);
+		await idle();
+		openSettings();
+		typeSearch("na");
+		expect(settingsRows()).toEqual(["Name"]);
+		fireEvent.click(showHideAll());
+		expect(probe!.state.columnHidden).toEqual({ name: true, role: false });
+		expect(showHideAll()).not.toBeChecked();
+		expect(showHideAll()).not.toBePartiallyChecked();
+		typeSearch("");
+		expect(showHideAll()).toBePartiallyChecked();
+		typeSearch("zzz");
+		expect(showHideAll()).toBeDisabled();
+	});
+	it("[ISSUE-3495-ITEM-28] Show/Hide all is translated", async () => {
+		await ccI18n.changeLanguage("de");
+		render(<Grid />);
+		await idle();
+		fireEvent.click(screen.getByRole("button", { name: "Spalten" }));
+		expect(
+			within(settingsPanel()).getByRole("checkbox", {
+				name: "Alle anzeigen/ausblenden",
+			}),
+		).toBeChecked();
 	});
 });
 

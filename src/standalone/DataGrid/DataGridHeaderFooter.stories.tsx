@@ -1610,3 +1610,85 @@ export const Issue3495Item26PhoneSelectedCountFits: Story = {
 		await expectFooterLayout(canvasElement, 11.5, 3);
 	},
 };
+
+/**
+ * ISSUE-3495-ITEM-28: the column settings list the columns in their order, not by
+ * name, and end with "Show/Hide all", which the keyboard reaches (with a focus
+ * ring around its box) and ticks: it hides every column while all are shown,
+ * and is mixed while some are
+ */
+export const Issue3495Item28SettingsShowHideAll: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadPeople,
+		classes: { contentOverlayPaper: "story-settings" },
+	},
+	parameters: {
+		a11y: { test: "error", context: { include: [".story-settings"] } },
+	},
+	play: async ({ canvas }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Columns" }));
+		const table = await canvas.findByRole("table", { name: "Columns" });
+		await expect(
+			within(table)
+				.getAllByRole("rowheader")
+				.map((cell) => cell.textContent),
+		).toEqual(["Name", "Role", "ID"]);
+
+		const all = canvas.getByRole("checkbox", { name: "Show/Hide all" });
+		await expect(all).toBeChecked();
+		all.focus();
+		const root = all.closest(".MuiCheckbox-root");
+		if (!root) throw new Error("the checkbox has no MUI root");
+		await waitFor(() => expect(root).toHaveClass("Mui-focusVisible"));
+		const box = root.querySelector(":scope > svg");
+		if (!box) throw new Error("the checkbox has no box icon");
+		await expectFocusRing(box, 2);
+		await userEvent.keyboard(" ");
+		await expect(all).not.toBeChecked();
+		const visible = within(table).getAllByRole("checkbox", {
+			name: /^Visible /,
+		});
+		for (const checkbox of visible) await expect(checkbox).not.toBeChecked();
+		await userEvent.click(visible[1]);
+		await expect(all).toBePartiallyChecked();
+	},
+};
+
+/**
+ * ISSUE-3495-ITEM-28: with every column hidden, the grid says "No columns" in place
+ * of the rows; "Manage columns" opens the column settings with focus in their
+ * search, and closing them leads back to "No columns" (which axe checks)
+ */
+export const Issue3495Item28NoColumns: Story = {
+	args: {
+		columns: COLUMNS.map((column) => ({ ...column, hidden: true })),
+		loadData: loadPeople,
+		classes: { content: "story-content" },
+	},
+	parameters: {
+		a11y: { test: "error", context: { include: [".story-content"] } },
+	},
+	play: async ({ canvas }) => {
+		const manage = await canvas.findByRole("button", {
+			name: "Manage columns",
+		});
+		await expect(manage).toBeVisible();
+		await expect(canvas.getByText("No columns")).toBeVisible();
+		await expect(canvas.queryByText("Alice Müller")).not.toBeInTheDocument();
+
+		manage.focus();
+		await userEvent.keyboard("{Enter}");
+		const search = canvas.getByRole("textbox", { name: "Search columns" });
+		await waitFor(() => expect(search).toHaveFocus());
+		const table = await canvas.findByRole("table", { name: "Columns" });
+		await expect(table).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Close" }));
+		// the settings have collapsed
+		await waitFor(() => expect(table).not.toBeVisible());
+		await expect(
+			canvas.getByRole("button", { name: "Manage columns" }),
+		).toBeVisible();
+	},
+};
