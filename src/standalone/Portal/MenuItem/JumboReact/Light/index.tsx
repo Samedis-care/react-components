@@ -44,6 +44,14 @@ const MyListItem = styled(ListItemButton, {
 	},
 }));
 
+// the icon has the entry's color: on the active pill and under the pointer too
+const StyledListItemIcon = styled(ListItemIcon, {
+	name: "CcMenuItemJumboReactLight",
+	slot: "icon",
+})({
+	color: "inherit",
+});
+
 const Dot = styled("div", { name: "CcMenuItemJumboReactLight", slot: "dot" })(
 	({ theme }) => ({
 		width: 6,
@@ -58,7 +66,7 @@ const Dot = styled("div", { name: "CcMenuItemJumboReactLight", slot: "dot" })(
 	}),
 );
 
-export type MenuItemJumboReactLightClassKey = "root" | "dot";
+export type MenuItemJumboReactLightClassKey = "root" | "icon" | "dot";
 
 const typographyProps: Pick<TypographyProps, "variant"> = { variant: "body2" };
 
@@ -87,7 +95,7 @@ const MenuItemJumboReactLight = (
 				props.expandable && "Cc-expandable",
 			])}
 		>
-			<ListItemIcon>{Icon && <Icon />}</ListItemIcon>
+			<StyledListItemIcon>{Icon && <Icon />}</StyledListItemIcon>
 			<ListItemText
 				primary={props.title}
 				slotProps={{ primary: props.typographyProps ?? typographyProps }}

@@ -20,7 +20,7 @@ const MyListItem = styled(ListItemButton, {
 	borderTopRightRadius: "30px",
 	width: "calc(100% - 20px)",
 	...focusRing((theme.vars || theme).palette.primary.main),
-	color: "#a1a1a1",
+	color: (theme.vars || theme).palette.text.secondary,
 	"&.Mui-active": {
 		backgroundColor: (theme.vars || theme).palette.primary.main,
 		color: (theme.vars || theme).palette.primary.contrastText,
@@ -30,8 +30,8 @@ const MyListItem = styled(ListItemButton, {
 	// touch screen the entry would keep the hover look
 	"@media (hover: hover)": {
 		"&:hover": {
-			color: "#fff",
-			backgroundColor: "#1d1d1d",
+			color: (theme.vars || theme).palette.text.primary,
+			backgroundColor: (theme.vars || theme).palette.action.hover,
 			"&.Cc-expandable": {
 				backgroundColor: "transparent",
 			},
@@ -104,4 +104,15 @@ const MenuItemJumboReactDark = (
 	);
 };
 
+/**
+ * Menu entry renderer (exported as `JumboReactDarkMenuItem`) for MenuBase and
+ * RoutedMenu, made for a dark menu: the pills of `JumboReactLightMenuItem`, with
+ * inactive entries in `palette.text.secondary` that turn `palette.text.primary`
+ * on `palette.action.hover` under the pointer. The colors come from the theme's
+ * palette, so the entries are light on a dark palette and dark on a light one:
+ * for a dark menu in an app with a light palette, give the menu content a dark
+ * palette (a `ThemeProvider` with `palette.mode: "dark"`) and the menu a dark
+ * background (`components.CcPortalLayoutMenu.styleOverrides`: `menuPaper`, and
+ * `menuDrawer` with `& .MuiDrawer-paper`).
+ */
 export default React.memo(MenuItemJumboReactDark);

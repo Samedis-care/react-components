@@ -614,7 +614,7 @@ export const Issue3479Item15FocusRingContrast: Story = {
 					onAuxClick={noop}
 					depth={0}
 				/>
-				<Paper sx={darkSurface}>
+				<DarkMenu>
 					<JumboReactDarkMenuItem
 						title="Jumbo dark"
 						expandable={false}
@@ -631,7 +631,7 @@ export const Issue3479Item15FocusRingContrast: Story = {
 						onAuxClick={noop}
 						depth={0}
 					/>
-				</Paper>
+				</DarkMenu>
 			</NavWrapper>
 		</Paper>
 	),
@@ -974,7 +974,7 @@ export const Issue3479Item17JumboDotInForcedColors: Story = {
 					onAuxClick={noop}
 					depth={0}
 				/>
-				<Paper sx={darkSurface}>
+				<DarkMenu>
 					<JumboReactDarkMenuItem
 						title="Jumbo dark active"
 						expandable={false}
@@ -991,7 +991,7 @@ export const Issue3479Item17JumboDotInForcedColors: Story = {
 						onAuxClick={noop}
 						depth={0}
 					/>
-				</Paper>
+				</DarkMenu>
 			</NavWrapper>
 		</Paper>
 	),
@@ -1019,7 +1019,7 @@ export const Issue3479Item10JumboHoverStylesApply: Story = {
 		docs: {
 			description: {
 				story:
-					"ISSUE-3479-ITEM-10: hovering an entry shows the renderer's own hover look (Light: primary text; Dark: white text on `#1d1d1d`), not MUI's default tint. The hover rules used to target `.MuiListItemButton-button`, a class MUI no longer renders.",
+					"ISSUE-3479-ITEM-10: hovering an entry shows the renderer's own hover look (Light: primary text; Dark: `text.primary`, white on the dark menu's dark palette), not MUI's default tint. The hover rules used to target `.MuiListItemButton-button`, a class MUI no longer renders.",
 			},
 		},
 	},
@@ -1034,7 +1034,7 @@ export const Issue3479Item10JumboHoverStylesApply: Story = {
 					onAuxClick={noop}
 					depth={0}
 				/>
-				<Paper sx={darkSurface}>
+				<DarkMenu>
 					<JumboReactDarkMenuItem
 						title="Dark entry"
 						expandable={false}
@@ -1043,7 +1043,7 @@ export const Issue3479Item10JumboHoverStylesApply: Story = {
 						onAuxClick={noop}
 						depth={0}
 					/>
-				</Paper>
+				</DarkMenu>
 			</NavWrapper>
 		</Paper>
 	),
@@ -1103,6 +1103,10 @@ const hoveredStyle = (el: Element, touch = false) => {
 const lightPrimaryTheme = createTheme({
 	palette: { primary: { main: "#ffc107" } },
 });
+// the same primary in a dark palette, for the dark menu
+const lightPrimaryDarkTheme = createTheme({
+	palette: { mode: "dark", primary: { main: "#ffc107" } },
+});
 
 export const Issue3479Item10JumboHoverKeepsActiveAndGroupLooks: Story = {
 	parameters: {
@@ -1110,7 +1114,7 @@ export const Issue3479Item10JumboHoverKeepsActiveAndGroupLooks: Story = {
 		docs: {
 			description: {
 				story:
-					"ISSUE-3479-ITEM-10: what a hovered Jumbo entry looks like, with a light primary color. An inactive entry turns primary (Light) or white on `#1d1d1d` (Dark); the active entry keeps its contrast text on the primary pill; a Light group keeps its look, a Dark group only turns white. As with MUI's own hover, a tap on a touch screen leaves no hover look behind.",
+					"ISSUE-3479-ITEM-10: what a hovered Jumbo entry looks like, with a light primary color. An inactive entry turns primary (Light) or `text.primary` on `action.hover` (Dark, on the dark menu's dark palette: white on an 8% white tint); the active entry keeps its contrast text on the primary pill; a Light group keeps its look, a Dark group only turns white. As with MUI's own hover, a tap on a touch screen leaves no hover look behind.",
 			},
 		},
 	},
@@ -1142,7 +1146,7 @@ export const Issue3479Item10JumboHoverKeepsActiveAndGroupLooks: Story = {
 						onAuxClick={noop}
 						depth={0}
 					/>
-					<Paper sx={darkSurface}>
+					<DarkMenu theme={lightPrimaryDarkTheme}>
 						<JumboReactDarkMenuItem
 							title="Dark active"
 							expandable={false}
@@ -1167,7 +1171,7 @@ export const Issue3479Item10JumboHoverKeepsActiveAndGroupLooks: Story = {
 							onAuxClick={noop}
 							depth={0}
 						/>
-					</Paper>
+					</DarkMenu>
 				</NavWrapper>
 			</Paper>
 		</ThemeProvider>
@@ -1184,7 +1188,7 @@ export const Issue3479Item10JumboHoverKeepsActiveAndGroupLooks: Story = {
 		});
 		await expect(hovered("Dark entry")).toEqual({
 			color: "rgb(255, 255, 255)",
-			backgroundColor: "rgb(29, 29, 29)",
+			backgroundColor: "rgba(255, 255, 255, 0.08)",
 		});
 		for (const name of ["Light active", "Dark active"])
 			await expect(hovered(name)).toEqual({
@@ -2259,3 +2263,149 @@ export const Issue3479Item38JumboPillUsesThemeContrastText: Story = {
 		}
 	},
 };
+
+type RendererArgs = {
+	onClick: React.MouseEventHandler;
+	onAuxClick: React.MouseEventHandler;
+};
+
+const rendererEntries = (Renderer: MenuItemComponent, args: RendererArgs) => (
+	<>
+		<Renderer
+			title="Dashboard"
+			icon={DashboardIcon}
+			expandable={false}
+			active={true}
+			onClick={args.onClick}
+			onAuxClick={args.onAuxClick}
+			depth={0}
+		/>
+		<Renderer
+			title="Settings"
+			icon={SettingsIcon}
+			expandable={false}
+			active={false}
+			onClick={args.onClick}
+			onAuxClick={args.onAuxClick}
+			depth={0}
+		/>
+		<Renderer
+			title="Reports"
+			icon={BarChartIcon}
+			expandable={true}
+			expanded={false}
+			onClick={args.onClick}
+			onAuxClick={args.onAuxClick}
+			depth={0}
+		/>
+	</>
+);
+
+export const Issue3479Item20JumboDarkOnDefaultPaper: StoryObj<RendererArgs> = {
+	args: { onClick: fn(), onAuxClick: fn() },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-20: `JumboReactDarkMenuItem` takes its colors from the theme's palette, so on the default (white) Paper of a light palette its inactive entries are `text.secondary` (5.7:1; a fixed `#a1a1a1` before, 2.58:1), and its icons, hovered entries and hovered groups stay readable too.",
+			},
+		},
+	},
+	render: (args) => (
+		<Paper sx={lightSurface}>
+			<NavWrapper>{rendererEntries(JumboReactDarkMenuItem, args)}</NavWrapper>
+		</Paper>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		await expect(
+			canvas.getByRole("button", { name: "Settings" }),
+		).toBeVisible();
+		await expectJumboIconsAndHoverReadable(canvasElement);
+	},
+};
+
+// a dark menu: JumboReactDarkMenuItem takes its colors from the palette, so the
+// entries on the dark paper get a dark one
+const DarkMenu = ({
+	theme = darkPaletteTheme,
+	children,
+}: {
+	theme?: Theme;
+	children: React.ReactNode;
+}) => (
+	<ThemeProvider theme={theme}>
+		<Paper sx={darkSurface}>{children}</Paper>
+	</ThemeProvider>
+);
+
+const iconOf = (entry: HTMLElement) => {
+	const icon = entry.querySelector<HTMLElement>(".MuiListItemIcon-root");
+	if (!icon) throw new Error("entry without icon column");
+	return icon;
+};
+
+// a translucent color laid over an opaque one, as one opaque color
+const layered = (top: string, under: string) => {
+	const t = parseColor(top);
+	const u = parseColor(under);
+	const mix = (a: number, b: number) => a * t.a + b * (1 - t.a);
+	return `rgb(${mix(t.r, u.r)}, ${mix(t.g, u.g)}, ${mix(t.b, u.b)})`;
+};
+
+// the icons of rendererEntries stand out from what they are drawn on (3:1), and
+// the inactive entries stay readable under the pointer (4.5:1)
+const expectJumboIconsAndHoverReadable = async (canvasElement: HTMLElement) => {
+	const canvas = within(canvasElement);
+	for (const name of ["Dashboard", "Settings", "Reports"]) {
+		const entry = canvas.getByRole("button", { name });
+		await expect(
+			contrast(getComputedStyle(iconOf(entry)).color, backgroundBehind(entry)),
+		).toBeGreaterThanOrEqual(3);
+	}
+	for (const name of ["Settings", "Reports"]) {
+		const entry = canvas.getByRole("button", { name });
+		const hovered = hoveredStyle(entry);
+		const under = backgroundBehind(entry.parentElement!);
+		await expect(
+			contrast(hovered.color, layered(hovered.backgroundColor, under)),
+		).toBeGreaterThanOrEqual(4.5);
+	}
+};
+
+export const Issue3479Item20JumboLightIconFollowsText: StoryObj<RendererArgs> =
+	{
+		args: { onClick: fn(), onAuxClick: fn() },
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"ISSUE-3479-ITEM-20: the icon of a `JumboReactLightMenuItem` entry has the color of its title, as in `JumboReactDarkMenuItem`: the contrast text on the active entry's primary pill, primary under the pointer.",
+				},
+			},
+		},
+		render: (args) => (
+			<Paper sx={lightSurface}>
+				<NavWrapper>
+					{rendererEntries(JumboReactLightMenuItem, args)}
+				</NavWrapper>
+			</Paper>
+		),
+		play: async ({ canvas, canvasElement }) => {
+			const names = ["Dashboard", "Settings", "Reports"];
+			for (const name of names) {
+				const entry = canvas.getByRole("button", { name });
+				await expect(getComputedStyle(iconOf(entry)).color).toBe(
+					getComputedStyle(entry).color,
+				);
+			}
+			await expectJumboIconsAndHoverReadable(canvasElement);
+			for (const name of names) {
+				const entry = canvas.getByRole("button", { name });
+				await expect(hoveredStyle(iconOf(entry)).color).toBe(
+					hoveredStyle(entry).color,
+				);
+			}
+		},
+	};
