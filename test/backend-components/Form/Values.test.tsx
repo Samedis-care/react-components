@@ -8,9 +8,16 @@ import FormField from "../../../src/backend-components/Form/Field";
 import DefaultErrorComponent from "../../../src/backend-components/Form/DefaultErrorComponent";
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import { Framework } from "../../../src/framework";
-import { Model, ModelUnknown } from "../../../src/backend-integration";
+import {
+	Model,
+	ModelDataTypeAny,
+	ModelUnknown,
+	ModelVisibilityDisabled,
+	ModelVisibilityDisabledReadOnly,
+} from "../../../src/backend-integration";
 import {
 	capture,
+	editRequired,
 	loaded,
 	makeModel,
 	mountForm,
@@ -55,6 +62,99 @@ describe("Form values: loading and initialRecord", () => {
 });
 
 describe("Form values: refetch and record changes", () => {
+	it("[ISSUE-3501-ITEM-10] a refetch replaces an unmodified object value, so a key removed on the server is gone", async () => {
+		const connector = new MockConnector(recordData());
+		const sink: Sink = {};
+		mountForm(makeModel(undefined, connector), capture(sink));
+		await loaded(sink);
+		connector.update({ id: "1", note: "N1 server", loc: { de: "a" } });
+		await act(async () => {
+			await sink.ctx!.refetchForm();
+		});
+		// the refetch has arrived...
+		await waitFor(() => expect(sink.ctx!.values.note).toBe("N1 server"));
+		// ...and the translation deleted on the server is gone from the form too
+		expect(sink.ctx!.values.loc).toEqual({ de: "a" });
+		expect(sink.ctx!.dirty).toBe(false);
+	});
+
+	it("[ISSUE-3501-ITEM-10] a refetch replaces an unmodified nested object value, so no key the server dropped stays next to the new ones", async () => {
+		const before = { new: { ready: 1 }, existing: { ready: 1, expected: 1 } };
+		const after = { new: { committed: 1 }, existing: { committed: 2 } };
+		const records = recordData();
+		records[0].counts = before;
+		const connector = new MockConnector(records);
+		const sink: Sink = {};
+		mountForm(
+			makeModel(undefined, connector, {
+				// a read-only value the page shows, e.g. counts the server keeps
+				counts: {
+					type: new ModelDataTypeAny(),
+					getLabel: () => "Counts",
+					visibility: {
+						overview: ModelVisibilityDisabledReadOnly,
+						edit: ModelVisibilityDisabledReadOnly,
+						create: ModelVisibilityDisabled,
+					},
+					customData: null,
+				},
+			}),
+			capture(sink),
+		);
+		await loaded(sink);
+		expect(sink.ctx!.values.counts).toEqual(before);
+		connector.update({ id: "1", note: "N1 server", counts: after });
+		await act(async () => {
+			await sink.ctx!.refetchForm();
+		});
+		await waitFor(() => expect(sink.ctx!.values.note).toBe("N1 server"));
+		expect(sink.ctx!.values.counts).toEqual(after);
+		expect(sink.ctx!.dirty).toBe(false);
+	});
+
+	it("[ISSUE-3501-ITEM-10] a refetch replaces an unmodified object value inside a dotted path and keeps the user's edit of the field next to it, also in what is saved", async () => {
+		const records = recordData();
+		records[0].address = { city: "C1", geo: { lat: 1, lng: 2 } };
+		const connector = new MockConnector(records);
+		const sink: Sink = {};
+		mountForm(
+			makeModel(undefined, connector, {
+				"address.geo": {
+					type: new ModelDataTypeAny(),
+					getLabel: () => "Location",
+					visibility: editRequired,
+					customData: null,
+				},
+			}),
+			capture(sink),
+		);
+		await loaded(sink);
+		act(() => sink.ctx!.setFieldValue("address.city", "edited"));
+		await settle();
+		connector.update({
+			id: "1",
+			note: "N1 server",
+			address: { city: "C1", geo: { lat: 1 } },
+		});
+		await act(async () => {
+			await sink.ctx!.refetchForm();
+		});
+		await waitFor(() => expect(sink.ctx!.values.note).toBe("N1 server"));
+		expect(sink.ctx!.values.address).toEqual({
+			city: "edited",
+			geo: { lat: 1 },
+		});
+		expect(sink.ctx!.dirtyFields["address.geo"]).toBe(false);
+		expect(sink.ctx!.dirtyFields["address.city"]).toBe(true);
+		const update = vi.spyOn(connector, "update");
+		expect(await trySubmit(sink)).toBeNull();
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(update.mock.calls[0][0].address).toEqual({
+			city: "edited",
+			geo: { lat: 1 },
+		});
+	});
+
 	it("[ISSUE-3501-ITEM-2] switching to a record that is already cached shows that record, not the previous one's edits", async () => {
 		const model = makeModel();
 		await model.getCached("2");
