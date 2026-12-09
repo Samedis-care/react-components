@@ -92,7 +92,19 @@ export type MultiSelectWithoutGroupProps<DataT extends MultiSelectorData> =
 		sortCompareFn?: (value1: DataT, value2: DataT) => number;
 	};
 
-const Outlined = styled("div", {
+// the list of the chips: they keep their look, without markers or indentation. role="list"
+// keeps the list role, which WebKit drops from a list styled list-style: none
+const ChipList = styled("ul", {
+	name: "CcMultiSelectWithoutGroup",
+	slot: "list",
+})({
+	margin: 0,
+	padding: 0,
+	listStyle: "none",
+});
+
+// a chip, an item of the list
+const Outlined = styled("li", {
 	name: "CcMultiSelectWithoutGroup",
 	slot: "outlined",
 })({
@@ -140,14 +152,17 @@ const StyledInlineSwitch = styled(InlineSwitch, {
 
 /**
  * Slots of MultiSelectWithoutGroup (theme `CcMultiSelectWithoutGroup`, `classes`):
- * - `outlined`: a chip of a selected or removed entry; a removed entry's chip also has the
- *   class `CcMultiSelectWithoutGroup-removed`, an added entry's `CcMultiSelectWithoutGroup-added`
+ * - `list`: the list (`<ul>`) of the chips, named by the search field's `label`; only
+ *   rendered while there are chips
+ * - `outlined`: a chip (`<li>`) of a selected or removed entry; a removed entry's chip also
+ *   has the class `CcMultiSelectWithoutGroup-removed`, an added entry's
+ *   `CcMultiSelectWithoutGroup-added`
  * - `changeState`: the text of a change that is not saved yet ("Added", "Removed") in a chip
  * - `switch`: the InlineSwitch around the chips; its switch (`displaySwitch`) has a row of
  *   its own above them, at the right end, with its label before it
  */
 export type MultiSelectWithoutGroupClassKey =
-	"outlined" | "changeState" | "switch";
+	"list" | "outlined" | "changeState" | "switch";
 
 const NO_ENTRIES: never[] = [];
 
@@ -391,53 +406,61 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 				disabled={disabled}
 				className={classes?.switch}
 			>
-				{listed.map(({ data, changeState }, index: number) => {
-					// a removed entry is restored where it would be removed
-					const restorable = changeState === "removed";
-					return (
-						<Outlined
-							// by entry: a removal unmounts the removed chip's button, and the focus
-							// moves on to another chip's (useMultiSelectFocus)
-							key={getId(data) || index.toString(16)}
-							className={combineClassNames([
-								classes?.outlined,
-								changeState && `CcMultiSelectWithoutGroup-${changeState}`,
-							])}
-						>
-							{enableIcons && (
-								<SmallListItemIcon>{data.icon}</SmallListItemIcon>
-							)}
-							<span>{data.label}</span>
-							{changeState && (
-								<ChangeState
-									size={"small"}
-									variant={"outlined"}
-									color={changeState === "added" ? "success" : "default"}
-									label={t(
-										`standalone.selector.multi-select.change.${changeState}`,
-									)}
-									className={classes?.changeState}
-								/>
-							)}
-							{!disabled && (
-								<SmallIconButton
-									edge={"end"}
-									name={data.value}
-									disabled={disabled}
-									onClick={restorable ? handleRestore : handleDelete}
-									aria-label={t(
-										restorable
-											? "standalone.selector.multi-select.restore-item"
-											: "standalone.selector.multi-select.remove-item",
-										{ ITEM: data.label },
-									)}
+				{listed.length > 0 && (
+					<ChipList
+						role={"list"}
+						aria-labelledby={otherProps.label ? `${fieldId}-label` : undefined}
+						className={classes?.list}
+					>
+						{listed.map(({ data, changeState }, index: number) => {
+							// a removed entry is restored where it would be removed
+							const restorable = changeState === "removed";
+							return (
+								<Outlined
+									// by entry: a removal unmounts the removed chip's button, and the focus
+									// moves on to another chip's (useMultiSelectFocus)
+									key={getId(data) || index.toString(16)}
+									className={combineClassNames([
+										classes?.outlined,
+										changeState && `CcMultiSelectWithoutGroup-${changeState}`,
+									])}
 								>
-									{restorable ? <RestoreIcon /> : <RemoveIcon />}
-								</SmallIconButton>
-							)}
-						</Outlined>
-					);
-				})}
+									{enableIcons && (
+										<SmallListItemIcon>{data.icon}</SmallListItemIcon>
+									)}
+									<span>{data.label}</span>
+									{changeState && (
+										<ChangeState
+											size={"small"}
+											variant={"outlined"}
+											color={changeState === "added" ? "success" : "default"}
+											label={t(
+												`standalone.selector.multi-select.change.${changeState}`,
+											)}
+											className={classes?.changeState}
+										/>
+									)}
+									{!disabled && (
+										<SmallIconButton
+											edge={"end"}
+											name={data.value}
+											disabled={disabled}
+											onClick={restorable ? handleRestore : handleDelete}
+											aria-label={t(
+												restorable
+													? "standalone.selector.multi-select.restore-item"
+													: "standalone.selector.multi-select.remove-item",
+												{ ITEM: data.label },
+											)}
+										>
+											{restorable ? <RestoreIcon /> : <RemoveIcon />}
+										</SmallIconButton>
+									)}
+								</Outlined>
+							);
+						})}
+					</ChipList>
+				)}
 			</StyledInlineSwitch>
 		</Typography>
 	);

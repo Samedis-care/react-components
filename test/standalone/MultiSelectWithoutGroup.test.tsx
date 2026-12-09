@@ -6,6 +6,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	within,
 } from "@testing-library/react";
 import { createTheme, ThemeProvider } from "@mui/material";
 import {
@@ -458,6 +459,47 @@ describe("MultiSelectWithoutGroup bugs", () => {
 		expect(
 			container.querySelector(".MuiInput-root [data-testid='SearchIcon']"),
 		).not.toBeNull();
+	});
+
+	it("[ISSUE-3488-ITEM-24] exposes the chips as a list named after the field", async () => {
+		renderUi(<Host initial={[APPLE, BANANA, CHERRY]} />);
+		await flush();
+		const list = screen.getByRole("list", { name: /Search fruits/ });
+		expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+	});
+
+	it("[ISSUE-3488-ITEM-24] keeps each chip's text, mark and button in its list item", async () => {
+		renderUi(
+			<Host initial={[APPLE, ZETA]} added={["zeta"]} removed={[CHERRY]} />,
+		);
+		await flush();
+		const items = within(
+			screen.getByRole("list", { name: "Search fruits" }),
+		).getAllByRole("listitem");
+		expect(items.map((item) => item.textContent)).toEqual([
+			"Apple",
+			"ZetaAdded",
+			"CherryRemoved",
+		]);
+		expect(items[0]).toContainElement(removeButton("Apple"));
+		expect(items[1]).toContainElement(removeButton("Zeta"));
+		expect(items[2]).toContainElement(
+			screen.getByRole("button", { name: "Restore Cherry" }),
+		);
+	});
+
+	it("[ISSUE-3488-ITEM-24] shows no list without chips, and the list once an entry is picked", async () => {
+		renderUi(<Host />);
+		await flush();
+		expect(screen.queryByRole("list")).toBeNull();
+
+		await open();
+		fireEvent.click(screen.getByRole("option", { name: "Banana" }));
+		await flush();
+		const list = screen.getByRole("list", { name: "Search fruits" });
+		expect(within(list).getByRole("listitem")).toContainElement(
+			removeButton("Banana"),
+		);
 	});
 });
 

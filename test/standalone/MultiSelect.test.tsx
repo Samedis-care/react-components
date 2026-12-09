@@ -540,6 +540,23 @@ describe("MultiSelect bugs", () => {
 			[24, 24],
 		]);
 	});
+
+	it("[ISSUE-3488-ITEM-24] names the list of selected entries after the field", async () => {
+		renderUi(<Host initial={[APPLE, BANANA]} />);
+		await flush();
+		const list = screen.getByRole("list", { name: "Fruits" });
+		expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+	});
+
+	it("[ISSUE-3488-ITEM-24] names the list after the field's label also with an autocompleteId", async () => {
+		renderUi(<Host initial={[APPLE]} autocompleteId="fruit-field" />);
+		await flush();
+		expect(screen.getByRole("combobox", { name: "Fruits" })).toHaveAttribute(
+			"id",
+			"fruit-field",
+		);
+		expect(screen.getByRole("list", { name: "Fruits" })).toBeInTheDocument();
+	});
 });
 
 describe("MultiSelect: read-only", () => {

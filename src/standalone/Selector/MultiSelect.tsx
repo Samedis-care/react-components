@@ -100,8 +100,8 @@ export type MultiSelectProps<DataT extends MultiSelectorData> =
 		readOnly?: boolean;
 		/**
 		 * Specify a custom component for displaying multi select items. The entries
-		 * are the items of one list (`<ul>`), so its root must be an `<li>`, e.g.
-		 * MUI's ListItem, as MultiSelectEntry renders. Its `handleDelete` and
+		 * are the items of one list (`<ul>`, named by `label`), so its root must be an
+		 * `<li>`, e.g. MUI's ListItem, as MultiSelectEntry renders. Its `handleDelete` and
 		 * `handleRestore` are bound to its entry: call them from any element's click
 		 * or key event, e.g. a Chip's `onDelete`.
 		 * @remarks With `added` or `removed` it has to show `changeState` and render
@@ -240,10 +240,12 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 		autocompleteId,
 	} = props;
 	const { t } = useCCTranslations();
-	const labelId = useId();
 	// the search field's id, to give it the focus back (useMultiSelectFocus)
 	const generatedFieldId = useId();
 	const fieldId = autocompleteId || generatedFieldId;
+	// the label's id: BaseSelector gives its label `<id>-label`, and so does the read-only
+	// MultiSelect. The label names the list of entries too.
+	const labelId = `${fieldId}-label`;
 
 	const getIdDefault = useCallback((data: DataT) => data.value, []);
 	const getId = getIdOfData ?? getIdDefault;
@@ -444,7 +446,7 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 		<List
 			ref={listRef}
 			disablePadding
-			aria-labelledby={readOnly && label ? labelId : undefined}
+			aria-labelledby={label ? labelId : undefined}
 			// the combobox is marked by BaseSelector, which gets busy with the other props
 			aria-busy={busy || undefined}
 		>

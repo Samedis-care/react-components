@@ -1349,6 +1349,35 @@ export const Issue3488Item23PendingChipRemovalKeepsFocus: StoryObj = {
 	},
 };
 
+export const Issue3488Item24ChipsAreANamedList: StoryObj = {
+	parameters: {
+		a11y: {
+			test: "error",
+			options: {
+				runOnly: { type: "rule", values: ["list", "listitem"] },
+			},
+		},
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-24: the chips of MultiSelectWithoutGroup are the items of one list, named by the search field's label. They look as before: side by side from the left edge of the field, without list markers.",
+			},
+		},
+	},
+	render: () => <ChipsHost initial={[APPLE, BANANA]} />,
+	play: async ({ canvas }) => {
+		const list = canvas.getByRole("list", { name: "Search fruits" });
+		const [apple, banana] = within(list).getAllByRole("listitem");
+		const field = canvas.getByRole("combobox").closest(".MuiInputBase-root");
+		if (!field) throw new Error("no search field");
+		const appleBox = apple.getBoundingClientRect();
+		// each chip has a 5px margin
+		await expect(appleBox.left - field.getBoundingClientRect().left).toBe(5);
+		await expect(banana.getBoundingClientRect().top).toBe(appleBox.top);
+		await expect(getComputedStyle(apple).listStyleType).toBe("none");
+	},
+};
+
 export const Issue3487Item17ComboboxIsNamedByItsLabel: StoryObj = {
 	parameters: {
 		a11y: {
