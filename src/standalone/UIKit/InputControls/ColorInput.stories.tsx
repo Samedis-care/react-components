@@ -130,10 +130,6 @@ export const Issue3485Item11PickerOpensFromTheKeyboard: Story = {
 					"ISSUE-3485-ITEM-11: only a click opens the picker. Expected: a control in the field that says it opens a popup (aria-haspopup, aria-expanded), opens it from the keyboard, and a popup that is a dialog named after the field.",
 			},
 		},
-		a11y: {
-			// the open picker's labels fail text contrast (ISSUE-3485-ITEM-16); every other rule runs
-			config: { rules: [{ id: "color-contrast", enabled: false }] },
-		},
 	},
 	play: async ({ canvasElement, userEvent }) => {
 		const opener = canvasElement.querySelector<HTMLElement>("[aria-haspopup]");
@@ -281,10 +277,6 @@ export const Issue3485Item10AlphaSliderKeepsAlpha: Story = {
 					"ISSUE-3485-ITEM-10: the picker offers an alpha slider and field, but reported the color without the alpha, and the slider jumped back to opaque. Expected: the picker reports lowercase #rrggbbaa for a color with an alpha below 1, and stays on that alpha.",
 			},
 		},
-		a11y: {
-			// the open picker's labels fail text contrast (ISSUE-3485-ITEM-16); every other rule runs
-			config: { rules: [{ id: "color-contrast", enabled: false }] },
-		},
 	},
 	play: async ({ args, canvas, userEvent }) => {
 		const input = canvas.getByRole("textbox", { name: "Color" });
@@ -344,10 +336,6 @@ export const Issue3485Item14PickerByKeyboard: Story = {
 					"ISSUE-3485-ITEM-14: inside the picker, the saturation area, the hue track and the alpha track worked by pointer only, and the switch between the hex, rgb and hsl fields was an unnamed image the keyboard could not reach. Expected: the three are sliders that Tab reaches and the arrow keys (Shift for 10), Page Up/Down, Home and End move, named in the library's language and with their values; the switch is a named button. Here: Tab to the area, Right; Tab to the hue, End; Tab to the opacity, Shift+Left; Tab past the fields to the button, Enter.",
 			},
 		},
-		a11y: {
-			// the open picker's labels fail text contrast (ISSUE-3485-ITEM-16); every other rule runs
-			config: { rules: [{ id: "color-contrast", enabled: false }] },
-		},
 	},
 	play: async ({ args, canvas, userEvent }) => {
 		const opener = canvas.getByRole("button", { name: "Choose color" });
@@ -404,5 +392,20 @@ export const Issue3485Item14PickerByKeyboard: Story = {
 
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(opener).toHaveFocus());
+	},
+};
+
+export const Issue3485Item16PickerTextContrast: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3485-ITEM-16: the captions below the picker's fields were #969696 on white (2.95:1, axe color-contrast), and the fields' only boundary #dadada (1.40:1). Expected: captions at 4.5:1 or more, borders at 3:1 or more. axe checks the open picker.",
+			},
+		},
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("textbox", { name: "Color" }));
+		await screen.findByRole("textbox", { name: /hex/i });
 	},
 };

@@ -9,7 +9,12 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { InputAdornment, ThemeProvider, createTheme } from "@mui/material";
+import {
+	InputAdornment,
+	ThemeProvider,
+	createTheme,
+	getContrastRatio,
+} from "@mui/material";
 import { computeAccessibleName } from "dom-accessibility-api";
 import ColorInput from "../../src/standalone/UIKit/InputControls/ColorInput";
 import ccI18n, { langs } from "../../src/i18n";
@@ -972,5 +977,24 @@ describe("ColorInput's picker fields", () => {
 		// other keys are left to the input
 		fireEvent.keyDown(red, { key: "ArrowLeft", keyCode: 37 });
 		expect(onChange).toHaveBeenCalledTimes(3);
+	});
+
+	it("[ISSUE-3485-ITEM-16] draws the picker's input borders at 3:1 or more against the paper", () => {
+		wrap(<Host />);
+		clickField();
+		const border = getComputedStyle(pickerFields()[0]).boxShadow;
+		const color = /#[0-9a-f]{3,6}|rgba?\([^)]*\)/i.exec(border)?.[0];
+		expect(color, `border color in "${border}"`).toBeTruthy();
+		expect(getContrastRatio(color as string, "#fff")).toBeGreaterThanOrEqual(3);
+	});
+
+	it("[ISSUE-3485-ITEM-16] draws the picker's field captions at 4.5:1 or more against the paper", () => {
+		wrap(<Host />);
+		clickField();
+		const caption = picker()?.querySelector("label") as HTMLElement;
+		expect(caption).toHaveTextContent("hex");
+		expect(
+			getContrastRatio(getComputedStyle(caption).color, "#fff"),
+		).toBeGreaterThanOrEqual(4.5);
 	});
 });

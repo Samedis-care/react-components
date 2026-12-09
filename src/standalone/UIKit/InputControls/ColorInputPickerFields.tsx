@@ -42,8 +42,20 @@ type FieldsView = "hex" | "rgb" | "hsl";
 const ALPHA_CLASS = "CcColorInputPickerFields-alpha";
 /** On the root while `disableAlpha` hides the alpha field */
 const DISABLE_ALPHA_CLASS = "CcColorInputPickerFields-disableAlpha";
+/**
+ * The color of the fields' captions: MUI's secondary text of a light theme,
+ * `rgba(0, 0, 0, 0.6)`, on the picker's white; 5.74:1 (text needs 4.5:1)
+ */
+const CAPTION_COLOR = "#666666";
+/**
+ * The color of the fields' borders: the underline of MUI's standard input in
+ * a light theme, `rgba(0, 0, 0, 0.42)`, on the picker's white; 3.03:1 (the
+ * boundary of a field needs 3:1)
+ */
+const BORDER_COLOR = "#949494";
 
-// the look of react-color's ChromeFields
+// the look of react-color's ChromeFields, with captions and borders that
+// stand out from the picker's white
 const Root = styled("div")(({ theme }) => ({
 	paddingTop: 16,
 	display: "flex",
@@ -65,7 +77,7 @@ const Root = styled("div")(({ theme }) => ({
 		width: "100%",
 		borderRadius: 2,
 		border: "none",
-		boxShadow: "inset 0 0 0 1px #dadada",
+		boxShadow: `inset 0 0 0 1px ${BORDER_COLOR}`,
 		height: 21,
 		textAlign: "center",
 	},
@@ -73,7 +85,7 @@ const Root = styled("div")(({ theme }) => ({
 		textTransform: "uppercase",
 		fontSize: 11,
 		lineHeight: "11px",
-		color: "#969696",
+		color: CAPTION_COLOR,
 		textAlign: "center",
 		display: "block",
 		marginTop: 12,
