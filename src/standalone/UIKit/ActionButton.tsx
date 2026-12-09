@@ -242,6 +242,7 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
  * elevation, full width by default. With `variant="outlined"` or `"text"` it
  * is MUI's outlined or text `Button` instead, in `palette.primary` or
  * `color`; the fills and the disabled look below are the contained button's.
+ * A `ref` gets the `<button>`, as on MUI's `Button`, also with `small`.
  *
  * Without `color` it is painted in `palette.primary`. Recolor it with `color`,
  * or for every ActionButton with `components.CcActionButton.defaultProps.color`
@@ -260,7 +261,10 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
  * `styleOverrides.button`. While `loading`, which disables it too, MUI's
  * spinner hides the label and the icon, as on MUI's `Button`.
  */
-const ActionButton = (inProps: ActionButtonProps) => {
+const ActionButton = (
+	inProps: ActionButtonProps,
+	ref: React.ForwardedRef<HTMLButtonElement>,
+) => {
 	const props = useThemeProps({ props: inProps, name: "CcActionButton" });
 	const {
 		icon,
@@ -273,6 +277,7 @@ const ActionButton = (inProps: ActionButtonProps) => {
 
 	const renderButton = (): React.ReactElement => (
 		<StyledButton
+			ref={ref}
 			variant={variant}
 			disableElevation={true}
 			fullWidth={fullWidth ?? !small}
@@ -297,4 +302,4 @@ const ActionButton = (inProps: ActionButtonProps) => {
 	return <Tooltip title={<span>{children}</span>}>{renderButton()}</Tooltip>;
 };
 
-export default React.memo(ActionButton) as typeof ActionButton;
+export default React.memo(React.forwardRef(ActionButton));

@@ -16,6 +16,7 @@ import {
 	IconButton,
 	Theme,
 	ThemeProvider,
+	Tooltip,
 } from "@mui/material";
 import { Home as HomeIcon, Save as SaveIcon } from "@mui/icons-material";
 import ActionButton from "../../src/standalone/UIKit/ActionButton";
@@ -1401,5 +1402,86 @@ describe("UIKit", () => {
 			expect(end).toHaveTextContent("D");
 			expect(applied(end, "outline-offset")).not.toContain("4px");
 		});
+	});
+
+	describe("package surface", () => {
+		it("[ISSUE-3482-ITEM-31] forwards refs on React 18 too: the controls are memo(forwardRef(...))", () => {
+			// React 18 (which the peer range allows) passes no ref to a plain
+			// function component, so a ref stays null and a Tooltip around the
+			// control never opens; the tests run React 19, where ref is a prop
+			type MemoShape = { type: { $$typeof?: symbol } };
+			const controls = { ActionButton, SubActionButton, Checkbox };
+			const dropRefOnReact18 = Object.entries(controls)
+				.filter(
+					([, component]) =>
+						(component as unknown as MemoShape).type.$$typeof !==
+						Symbol.for("react.forward_ref"),
+				)
+				.map(([name]) => name);
+			expect(dropRefOnReact18).toEqual([]);
+		});
+
+		it("[ISSUE-3482-ITEM-31] a ref gets MUI's element: the <button> of ActionButton and SubActionButton, small too, and the Checkbox root", () => {
+			const error = vi.spyOn(console, "error");
+			const action = React.createRef<HTMLButtonElement>();
+			const smallAction = React.createRef<HTMLButtonElement>();
+			const subAction = React.createRef<HTMLButtonElement>();
+			const smallSubAction = React.createRef<HTMLButtonElement>();
+			const checkbox = React.createRef<HTMLButtonElement>();
+			wrap(
+				<>
+					<ActionButton ref={action}>Save</ActionButton>
+					<ActionButton ref={smallAction} small icon={<SaveIcon />}>
+						Save as
+					</ActionButton>
+					<SubActionButton ref={subAction}>Copy</SubActionButton>
+					<SubActionButton ref={smallSubAction} small icon={<HomeIcon />}>
+						Home
+					</SubActionButton>
+					<Checkbox
+						ref={checkbox}
+						slotProps={{ input: { "aria-label": "Stay signed in" } }}
+					/>
+				</>,
+			);
+			const button = (name: string) => screen.getByRole("button", { name });
+			expect(action.current).toBe(button("Save"));
+			// a small button sits in its own Tooltip, which passes the ref on
+			expect(smallAction.current).toBe(button("Save as"));
+			expect(subAction.current).toBe(button("Copy"));
+			expect(smallSubAction.current).toBe(button("Home"));
+			// as on MUI's Checkbox: the root around the native checkbox
+			expect(checkbox.current).toHaveClass("MuiCheckbox-root");
+			expect(checkbox.current).toContainElement(
+				screen.getByRole("checkbox", { name: "Stay signed in" }),
+			);
+			expect(error).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			{ what: "ActionButton", ui: () => <ActionButton>Save</ActionButton> },
+			{
+				what: "SubActionButton",
+				ui: () => <SubActionButton>Copy</SubActionButton>,
+			},
+			{
+				what: "Checkbox",
+				ui: () => (
+					<Checkbox slotProps={{ input: { "aria-label": "Stay signed in" } }} />
+				),
+			},
+		])(
+			"[ISSUE-3482-ITEM-31] a Tooltip around $what opens on hover",
+			async ({ ui }) => {
+				// the Tooltip anchors its popup on the ref it passes to its child
+				const { container } = wrap(
+					<Tooltip title={"More about it"}>{ui()}</Tooltip>,
+				);
+				fireEvent.mouseOver(container.querySelector(".MuiButtonBase-root")!);
+				expect(await screen.findByRole("tooltip")).toHaveTextContent(
+					"More about it",
+				);
+			},
+		);
 	});
 });

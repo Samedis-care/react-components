@@ -79,10 +79,19 @@ const _checkedIcon = (
 	</SvgIcon>
 );
 
-const Checkbox = (inProps: CheckboxProps) => {
+/**
+ * MUI's Checkbox with its own icons: a bordered box, and a tick in it when
+ * checked. Takes every MUI `CheckboxProps`. A `ref` gets the root, the
+ * `<span>` around the native checkbox, as on MUI's Checkbox.
+ */
+const Checkbox = (
+	inProps: CheckboxProps,
+	ref: React.ForwardedRef<HTMLButtonElement>,
+) => {
 	const props = useThemeProps({ props: inProps, name: "CcCheckbox" });
 	return (
 		<StyledCheckbox
+			ref={ref}
 			color="primary"
 			icon={_uncheckedIcon}
 			checkedIcon={_checkedIcon}
@@ -91,4 +100,4 @@ const Checkbox = (inProps: CheckboxProps) => {
 	);
 };
 
-export default React.memo(Checkbox);
+export default React.memo(React.forwardRef(Checkbox));

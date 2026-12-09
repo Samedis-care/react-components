@@ -89,7 +89,7 @@ const BackActionButtonRoot = styled(ActionButton, {
 		boxShadow: "none",
 		border: "none",
 	},
-})) as typeof ActionButton;
+}));
 
 const BackActionButtonInner = ({
 	color,

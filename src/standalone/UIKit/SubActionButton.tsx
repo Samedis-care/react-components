@@ -242,18 +242,23 @@ export interface SubActionButtonProps extends Omit<ButtonProps, "children"> {
  * border is the top one, so that stacked rows are separated by a line. The
  * label is `text.primary` and turns `primary.main` on hover, the icon is
  * `primary.main`; with `color`, label and icon are that palette color's
- * `main`. With `small`, an icon-only square cell for a horizontal row.
+ * `main`. With `small`, an icon-only square cell for a horizontal row. A
+ * `ref` gets the `<button>`, as on MUI's `Button`, also with `small`.
  *
  * Theme: `components.CcSubActionButton` (`defaultProps`,
  * `styleOverrides.button`, `variants`).
  */
-const SubActionButton = (inProps: SubActionButtonProps) => {
+const SubActionButton = (
+	inProps: SubActionButtonProps,
+	ref: React.ForwardedRef<HTMLButtonElement>,
+) => {
 	const props = useThemeProps({ props: inProps, name: "CcSubActionButton" });
 	const { icon, small, children, disableDivider, className, ...otherProps } =
 		props;
 
 	const renderButton = (): React.ReactElement => (
 		<StyledButton
+			ref={ref}
 			variant={"outlined"}
 			fullWidth={!small}
 			// named by its label: keeps the Tooltip from naming the button while
@@ -281,4 +286,4 @@ const SubActionButton = (inProps: SubActionButtonProps) => {
 	return <Tooltip title={children}>{renderButton()}</Tooltip>;
 };
 
-export default React.memo(SubActionButton);
+export default React.memo(React.forwardRef(SubActionButton));
