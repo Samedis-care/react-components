@@ -27,6 +27,7 @@ import useListFocusKeeper, {
 import visuallyHidden from "../../utils/internal/visuallyHidden";
 import rowLocaleOf from "./rowLocaleOf";
 import searchKey from "../../utils/internal/searchKey";
+import useListTypeAhead from "./useListTypeAhead";
 
 export interface LocaleSelectorDialogContentProps extends LocaleSelectorDialogCommonProps {
 	/**
@@ -36,8 +37,8 @@ export interface LocaleSelectorDialogContentProps extends LocaleSelectorDialogCo
 	handleSwitch: (locale: string) => void;
 	/**
 	 * Whether a picked language loads: the rows are disabled, the arrow, page,
-	 * Home and End keys move nowhere, and a loader covers the list. The row
-	 * picked last keeps keyboard focus and stays the list's tab stop
+	 * Home and End keys and typing move nowhere, and a loader covers the list.
+	 * The row picked last keeps keyboard focus and stays the list's tab stop
 	 * (`aria-disabled`)
 	 */
 	switching: boolean;
@@ -63,6 +64,11 @@ interface LocaleSelectorEntryFilterData extends LocaleSelectorEntryData {
 	 * The locale and the four names as the search compares them (`searchKey`)
 	 */
 	search_keys: string[];
+	/**
+	 * The country's names, in the UI language and in the row's own language, as
+	 * the type-ahead compares them (`searchKey`)
+	 */
+	country_keys: string[];
 }
 
 // the search box and its status region, above the list
@@ -161,6 +167,12 @@ const isFocusVisible = (element: HTMLElement) => {
 	}
 };
 
+/**
+ * The names of a row that the type-ahead compares the typed text with
+ */
+const countryKeysOf = (entry: LocaleSelectorEntryFilterData) =>
+	entry.country_keys;
+
 const SearchInputProps = {
 	startAdornment: (
 		<InputAdornment position={"start"}>
@@ -240,6 +252,7 @@ const LocaleSelectorDialogContent = (
 						entry.native_country,
 						entry.native_language,
 					].map(searchKey),
+					country_keys: [entry.country, entry.native_country].map(searchKey),
 				}))
 				.sort((a, b) => sortByLocaleRelevance(a.locale, b.locale)),
 		[countryLanguageMapping, supported, supportedLangs, tLocale],
@@ -440,10 +453,22 @@ const LocaleSelectorDialogContent = (
 		[keepFocus, rowKeyOf, moveTo, activeIndex],
 	);
 
-	// the listbox keys of the WAI-ARIA Authoring Practices; Enter and Space pick
-	// the focused row (the row's own button behaviour)
+	// a typed text moves focus to the next row whose country starts with it, in
+	// the UI language or in the row's own language
+	const { onKeyDown: typeAheadKeyDown, onKeyUpCapture: typeAheadKeyUpCapture } =
+		useListTypeAhead(filteredData, countryKeysOf);
+
+	// the listbox keys of the WAI-ARIA Authoring Practices, type-ahead included;
+	// Enter and Space pick the focused row (the row's own button behaviour)
 	const handleListKeyDown = useCallback(
 		(evt: React.KeyboardEvent<HTMLElement>) => {
+			// while a picked language loads, the picked row keeps focus
+			const typedTo = switching ? null : typeAheadKeyDown(evt, activeIndex);
+			if (typedTo !== null) {
+				// a row further away comes into view in the list's middle
+				moveTo(typedTo, "smart");
+				return;
+			}
 			if (evt.altKey || evt.ctrlKey || evt.metaKey || evt.shiftKey) return;
 			const last = filteredData.length - 1;
 			// the rows in view, less one, so a row of the last page stays in view
@@ -480,7 +505,7 @@ const LocaleSelectorDialogContent = (
 			if (switching || last < 0) return;
 			moveTo(Math.min(Math.max(index, 0), last), "auto");
 		},
-		[filteredData, activeIndex, switching, moveTo],
+		[filteredData, activeIndex, switching, moveTo, typeAheadKeyDown],
 	);
 
 	// what replaces the rows when there are none: a list without rows before any
@@ -535,6 +560,7 @@ const LocaleSelectorDialogContent = (
 							onFocus={handleListFocus}
 							onBlur={handleListBlur}
 							onKeyDown={handleListKeyDown}
+							onKeyUpCapture={typeAheadKeyUpCapture}
 							onResize={handleListResize}
 							onRowsRendered={handleRowsRendered}
 							overscanCount={2}

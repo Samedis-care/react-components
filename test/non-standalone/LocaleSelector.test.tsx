@@ -1043,7 +1043,7 @@ describe("LocaleSelectorDialog", () => {
 				{ key: "ArrowDown", shiftKey: true },
 				{ key: "End", ctrlKey: true },
 				{ key: "ArrowDown", altKey: true },
-				{ key: "a" },
+				{ key: "F2" },
 			])
 				expect(fireEvent.keyDown(document.activeElement!, init)).toBe(true);
 			await flush();
@@ -1092,6 +1092,222 @@ describe("LocaleSelectorDialog", () => {
 			await flush();
 			expect(austria).toHaveFocus();
 			expect(tabStops()).toEqual([austria.getAttribute("aria-posinset")]);
+		});
+
+		describe("type-ahead", () => {
+			/** the country of the focused row, in the UI language (its first name) */
+			const focusedCountry = () =>
+				document.activeElement?.querySelector("[title]")?.getAttribute("title");
+			/**
+			 * Types the text on the focused element, a keydown and a keyup for each
+			 * character (the keyup on the element that has focus then, as in a
+			 * browser), all at the given time in ms (the events' timeStamp): the
+			 * characters typed without a pause. Returns for each keydown whether it
+			 * was left alone (not prevented)
+			 */
+			const type = (text: string, time: number, init: KeyboardEventInit = {}) =>
+				Array.from(text).map((key) => {
+					const fire = (eventType: string) => {
+						const event = new KeyboardEvent(eventType, {
+							key,
+							bubbles: true,
+							cancelable: true,
+							...init,
+						});
+						Object.defineProperty(event, "timeStamp", { value: time });
+						return fireEvent(document.activeElement!, event);
+					};
+					const leftAlone = fire("keydown");
+					fire("keyup");
+					return leftAlone;
+				});
+			const UNITED = ["en-US", "en-GB", "en-AE"];
+
+			it('[ISSUE-3499-ITEM-23] typing on a row moves focus to the next row whose country starts with the typed text: "de" finds Denmark, which becomes the tab stop', async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				expect(focusedCountry()).toBe("Germany");
+				// the list handles both keys
+				expect(type("de", 1000)).toEqual([false, false]);
+				await flush();
+				expect(focusedCountry()).toBe("Denmark");
+				expect(tabStops()).toEqual([focusedPosition()]);
+			});
+
+			it("[ISSUE-3499-ITEM-23] the characters typed without a pause form one text, and the focused row keeps focus while its country starts with it", async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={UNITED} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				expect(focusedCountry()).toBe("United States");
+				const seen: unknown[] = [];
+				for (const [text, time] of [
+					["u", 1000],
+					// United Kingdom starts with "un" too: it stays
+					["n", 1100],
+					["ited a", 1200],
+				] as const) {
+					type(text, time);
+					await flush();
+					seen.push(focusedCountry());
+				}
+				expect(seen).toEqual([
+					"United Kingdom",
+					"United Kingdom",
+					"United Arab Emirates",
+				]);
+			});
+
+			it("[ISSUE-3499-ITEM-23] the same character typed again moves on to the next row whose country starts with it, round the end of the list", async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				const seen: unknown[] = [];
+				for (let i = 0; i < 3; i++) {
+					type("l", 1000 + i * 100);
+					await flush();
+					seen.push(focusedCountry());
+				}
+				expect(seen).toEqual(["Luxembourg", "Liechtenstein", "Luxembourg"]);
+			});
+
+			it("[ISSUE-3499-ITEM-23] after a pause of more than half a second, the next character starts a new text", async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				const seen: unknown[] = [];
+				for (const [text, time] of [
+					["l", 1000],
+					// half a second later: "li"
+					["i", 1500],
+					// more than half a second later: "i"
+					["i", 2001],
+				] as const) {
+					type(text, time);
+					await flush();
+					seen.push(focusedCountry());
+				}
+				expect(seen).toEqual(["Luxembourg", "Liechtenstein", "Iceland"]);
+			});
+
+			it('[ISSUE-3499-ITEM-23] a text that no country starts with leaves focus where it is: "x"', async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				expect(type("x", 1000)).toEqual([true]);
+				await flush();
+				expect(focusedCountry()).toBe("Germany");
+				expect(tabStops()).toEqual(["1"]);
+			});
+
+			it('[ISSUE-3499-ITEM-23] case and accents don\'t matter, as in the search: "O" finds Österreich, "da" Dänemark', async () => {
+				await act(async () => {
+					await ccI18n.changeLanguage("de-DE");
+				});
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				expect(focusedCountry()).toBe("Deutschland");
+				type("O", 1000, { shiftKey: true });
+				await flush();
+				expect(focusedCountry()).toBe("Österreich");
+				type("da", 2000);
+				await flush();
+				expect(focusedCountry()).toBe("Dänemark");
+			});
+
+			it("[ISSUE-3499-ITEM-23] the country's name in the row's own language counts too, the language's names don't: \"deu\" finds Germany (Deutschland), \"germ\" goes past the rows whose language is German to Germany", async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				const austria = await rowBtn("Austria");
+				act(() => austria.focus());
+				type("deu", 1000);
+				await flush();
+				expect(focusedCountry()).toBe("Germany");
+				act(() => austria.focus());
+				type("germ", 2000);
+				await flush();
+				expect(focusedCountry()).toBe("Germany");
+			});
+
+			it("[ISSUE-3499-ITEM-23] a space in a typed text is part of it and picks no row; after a pause, Space picks the focused row", async () => {
+				const { spy } = holdSwitch();
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={UNITED} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				expect(type("united k", 1000)).toEqual(Array(8).fill(false));
+				await flush();
+				expect(focusedCountry()).toBe("United Kingdom");
+				// also when the text matches no row
+				type("ux ", 2000);
+				await flush();
+				expect(focusedCountry()).toBe("United Arab Emirates");
+				expect(spy).not.toHaveBeenCalled();
+				type(" ", 3000);
+				await flush();
+				expect(spy).toHaveBeenCalledExactlyOnceWith("en-AE");
+			});
+
+			it("[ISSUE-3499-ITEM-23] typed on the list itself, the tab stop while the active row is scrolled away, it moves focus to the matching row", async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				await waitRows();
+				const list = screen.getByRole("listbox");
+				act(() => list.focus());
+				expect(list).toHaveFocus();
+				type("lu", 1000);
+				await flush();
+				expect(focusedCountry()).toBe("Luxembourg");
+				expect(tabStops()).toEqual([focusedPosition()]);
+			});
+
+			it("[ISSUE-3499-ITEM-23] a character typed with Ctrl, Alt or Meta (a shortcut) or in an IME composition is left alone; one typed with Shift or AltGr counts", async () => {
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				await waitRows();
+				act(() => rows()[0].focus());
+				for (const init of [
+					{ ctrlKey: true },
+					{ altKey: true },
+					{ metaKey: true },
+					{ isComposing: true },
+				])
+					expect(type("a", 1000, init), JSON.stringify(init)).toEqual([true]);
+				await flush();
+				expect(focusedCountry()).toBe("Germany");
+				type("A", 1000, { shiftKey: true });
+				await flush();
+				expect(focusedCountry()).toBe("Austria");
+				// AltGr, as Windows reports it: Ctrl and Alt
+				type("l", 2000, {
+					ctrlKey: true,
+					altKey: true,
+					modifierAltGraph: true,
+				});
+				await flush();
+				expect(focusedCountry()).toBe("Luxembourg");
+			});
+
+			it("[ISSUE-3499-ITEM-23] while the picked language loads, typing keeps focus on the picked row", async () => {
+				holdSwitch();
+				mount();
+				open(<LocaleSelectorDialog supportedLocales={DE} />);
+				const austria = await rowBtn("Austria");
+				act(() => austria.focus());
+				fireEvent.keyDown(austria, { key: "Enter" });
+				await flush();
+				type("ge", 1000);
+				await flush();
+				expect(austria).toHaveFocus();
+				expect(tabStops()).toEqual([austria.getAttribute("aria-posinset")]);
+			});
 		});
 	});
 

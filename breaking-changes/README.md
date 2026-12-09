@@ -29,6 +29,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [WeeklySchedule's days are named groups, each starting with a heading](2026-12-09-weekly-schedule-day-headings-and-groups.md) | behavior, theme |
 | 2026-12-09 | [TreeView's checkbox renderer draws its connector lines in the theme's secondary text color](2026-12-09-tree-checkbox-renderer-connector-lines-color.md) | behavior |
 | 2026-12-09 | [A CRUD select's onChange reports the selection only when it changed](2026-12-09-crud-select-on-change-reports-changes.md) | behavior |
+| 2026-12-09 | [Typing on the locale selector's list moves focus to the row of the typed country](2026-12-09-locale-selector-type-ahead.md) | behavior |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |
 | 2026-12-07 | [An InfoBox without a message shows only its header, which is static](2026-12-07-info-box-without-message-shows-only-its-header.md) | behavior, type |

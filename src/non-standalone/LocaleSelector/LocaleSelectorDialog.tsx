@@ -211,8 +211,14 @@ const hasTexts = (locale: string) => {
  * row focused last; when the dialog opens, the current locale's row (else the first);
  * after a search, the first match. ArrowDown and ArrowUp move focus to the next and
  * previous row, PageDown and PageUp by the rows in view, End and Home to the last and
- * first row (no wrapping); the list scrolls the focused row into view. Enter or Space
- * picks the focused row. The next Tab leaves the list. Escape closes the dialog, except
+ * first row (no wrapping); the list scrolls the focused row into view. Typing on the
+ * list moves focus to the next row whose country starts with the typed text, in the
+ * UI language or in the row's own language, as in MUI's menus (type-ahead): the
+ * characters typed without a pause of more than half a second form one text, the
+ * same character typed again moves on to the next row that starts with it, and
+ * neither case nor accents matter. Enter or Space picks the focused row; a space
+ * typed after other characters is part of their text and picks no row, as in a
+ * native select. The next Tab leaves the list. Escape closes the dialog, except
  * in a search box that holds a query: there the first Escape clears the query (focus
  * stays in the box, and the list shows every row from the top), as MUI's Autocomplete
  * does with `clearOnEscape`, and the next one closes the dialog.
@@ -227,7 +233,8 @@ const hasTexts = (locale: string) => {
  * Picking a row calls `ComponentsCareI18n.changeLanguage("<lang>-<COUNTRY>")`
  * (regional: the country also decides date and number formats). While the language
  * loads, the rows are disabled (the picked row keeps keyboard focus and its tab
- * stop, marked `aria-disabled`, and the arrow, page, Home and End keys stay on it),
+ * stop, marked `aria-disabled`, and the arrow, page, Home and End keys and typing
+ * leave it there),
  * and the close button, Escape and a backdrop click are ignored. Once it is applied, the dialog calls `onChange` with the locale and
  * closes. A language whose texts fail to load is not applied: an error dialog shows,
  * the previous language stays, and the dialog stays open. The i18next language

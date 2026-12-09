@@ -1465,3 +1465,71 @@ export const Issue3499Item22LoaderCoversListOnlyOnPhone: Story = {
 		await checkWashCoversListOnly(canvasElement);
 	},
 };
+
+export const Issue3499Item23TypeAheadMovesToRow: Story = {
+	args: { supportedLocales: SCF },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3499-ITEM-23: typing on a row moves focus to the next row whose country starts with the typed text, as in MUI's menus: \"vatican\" goes from the first row past Vanuatu to Vatican City, far down the 220 rows. The list scrolls it into view, and it is the list's tab stop. Characters typed without a pause of more than half a second form one text; neither case nor accents matter, and the country's name in the row's own language counts too.",
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await reset();
+		const dialog = await openDialog(canvasElement);
+		const list = within(dialog).getByRole("listbox");
+		await userEvent.tab(); // close button
+		await userEvent.tab(); // search box
+		await userEvent.tab(); // first row
+		await expect(rowButton(dialog, 1)).toHaveFocus();
+		await userEvent.keyboard("vatican");
+		await waitFor(() =>
+			expect(document.activeElement).toHaveTextContent(/^Vatican City/),
+		);
+		const row = document.activeElement as HTMLElement;
+		await expect(row).toHaveAttribute("role", "option");
+		await expect(Number(row.getAttribute("aria-posinset"))).toBeGreaterThan(
+			200,
+		);
+		await expect(row).toHaveClass("Mui-focusVisible");
+		await waitFor(() => expectInView(list, row));
+		await expect(tabStops(list)).toEqual([row.getAttribute("aria-posinset")]);
+	},
+};
+
+export const Issue3499Item23SpaceInTypedTextPicksNothing: Story = {
+	args: { supportedLocales: SCF },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3499-ITEM-23: a space typed after other characters is part of their text, as in a native select: "united k" moves focus to United Kingdom, and its space picks no row, so the dialog stays open. A space after a pause picks the focused row, as before.',
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await reset();
+		const dialog = await openDialog(canvasElement);
+		await userEvent.tab(); // close button
+		await userEvent.tab(); // search box
+		await userEvent.tab(); // first row
+		const load = spyOn(ccI18n, "changeLanguage");
+		try {
+			await userEvent.keyboard("united k");
+			await waitFor(() =>
+				expect(document.activeElement).toHaveTextContent(/^United Kingdom/),
+			);
+			await frames(2);
+			await expect(load).not.toHaveBeenCalled();
+			await expect(dialog).toBeInTheDocument();
+		} finally {
+			load.mockRestore();
+		}
+	},
+};
