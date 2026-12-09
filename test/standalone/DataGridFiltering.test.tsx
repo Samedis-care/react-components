@@ -472,6 +472,19 @@ const invertBox = () =>
 		.closest("li")!
 		.querySelector<HTMLInputElement>("input")!;
 
+describe("FilterEntry: clear button", () => {
+	it('[ISSUE-3494-ITEM-18] the clear button itself is named "Clear filter"', () => {
+		renderEntry({
+			valueType: "string",
+			initial: { type: "contains", value1: "x", value2: "" },
+		});
+		const button = document.querySelector(".MuiIconButton-root")!;
+		expect(button).toHaveAccessibleName("Clear filter");
+		// the name is not put on a wrapper that cannot carry one
+		expect(document.querySelector("span[aria-label]")).toBeNull();
+	});
+});
+
 describe("FilterEntry: boolean", () => {
 	it("[ISSUE-3494-ITEM-17] the boolean radio group is named", () => {
 		renderEntry({ valueType: "boolean" });

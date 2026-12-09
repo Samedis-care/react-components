@@ -300,6 +300,45 @@ export const Issue3494Item17ConditionAndValueAreNamed: Story = {
 };
 
 /**
+ * ISSUE-3494-ITEM-18: the "Clear filter" button is unnamed; its tooltip labels the span
+ * around it instead (axe: button-name, aria-prohibited-attr)
+ */
+export const Issue3494Item18ClearFilterButtonIsNamed: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		classes: STORY_CLASSES,
+		defaultFilter: [
+			{
+				field: "name",
+				filter: { type: "contains", value1: "o", value2: "" },
+			},
+		],
+	},
+	parameters: {
+		a11y: {
+			test: "error",
+			context: { include: [".story-filter-popup"] },
+			options: {
+				runOnly: {
+					type: "rule",
+					values: ["button-name", "aria-prohibited-attr"],
+				},
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Bob Smith")).toBeVisible();
+		await userEvent.click(filterButtonOf(canvasElement, "name"));
+		const paper = await openPopup();
+		// the popup grows in: wait until it is shown
+		await waitFor(() =>
+			expect(paper.querySelector(".story-clear-filter")).toBeVisible(),
+		);
+	},
+};
+
+/**
  * ISSUE-3494-ITEM-19: between two conditions of a text column's filter, AND and OR
  * are two toggle buttons named "Combine conditions". A click on the word already
  * picked keeps it, a click on the other word picks that one, and axe finds

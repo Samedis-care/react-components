@@ -537,15 +537,16 @@ const FilterEntry = (props: DataGridContentFilterEntryProps) => {
 									t("standalone.data-grid.content.reset-column-filter") ?? ""
 								}
 							>
-								<span>
-									<DataGridFilterClearButton
-										className={classes?.filterClearBtn}
-										onClick={resetFilter}
-										size="large"
-									>
-										<ClearIcon />
-									</DataGridFilterClearButton>
-								</span>
+								<DataGridFilterClearButton
+									className={classes?.filterClearBtn}
+									onClick={resetFilter}
+									size="large"
+									aria-label={t(
+										"standalone.data-grid.content.reset-column-filter",
+									)}
+								>
+									<ClearIcon />
+								</DataGridFilterClearButton>
 							</Tooltip>
 						</Grid>
 					</Grid>
