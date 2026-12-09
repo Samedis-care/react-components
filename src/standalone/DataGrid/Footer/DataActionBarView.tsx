@@ -1,15 +1,16 @@
-import React, { useCallback, useId, useState } from "react";
+import React, { useCallback, useId, useMemo, useState } from "react";
 import {
 	CircularProgress,
 	MenuProps,
 	styled,
+	SxProps,
+	Theme,
 	Tooltip,
 	useMediaQuery,
 	useTheme,
 } from "@mui/material";
 import { SmallestIconButton } from "../../Small";
 import VerticalDivider from "../../VerticalDivider";
-import ComponentWithLabel from "../../UIKit/ComponentWithLabel";
 import {
 	Delete as DeleteIcon,
 	Edit as EditIcon,
@@ -17,6 +18,7 @@ import {
 } from "@mui/icons-material";
 import SelectAll from "./SelectAll";
 import {
+	DataGridCustomDataActionButton,
 	DataGridProps,
 	DataGridSelectAllWrapper,
 	useDataGridProps,
@@ -26,7 +28,8 @@ import DataActionBarMenu from "./DataActionBarMenu";
 import FocusableWhenDisabledIconButton from "./FocusableWhenDisabledIconButton";
 import { dataGridIsCustomDataActionDisabled } from "../CallbackUtil";
 import useMenuButton from "../../../utils/internal/useMenuButton";
-import dataActionMargins from "./dataActionMargins";
+import DataActionBarAction from "./DataActionBarAction";
+import DataActionBarCustomButton from "./DataActionBarCustomButton";
 
 export interface DataActionBarViewProps {
 	/**
@@ -73,10 +76,11 @@ export interface DataActionBarViewProps {
 	 */
 	customButtons: DataGridProps["customDataActionButtons"];
 	/**
-	 * Forward click to external handler
-	 * @param label The label of the custom button
+	 * Runs a custom action the user clicked, in the bar or in the phone's
+	 * "More" menu
+	 * @param button The custom action, an entry of customButtons
 	 */
-	handleCustomButtonClick: (label: string) => void;
+	handleCustomButtonClick: (button: DataGridCustomDataActionButton) => void;
 	/**
 	 * Hides the select all checkbox. It keeps its place, so the actions stay
 	 * where they are, except on phones (only xs), where the bar needs the
@@ -106,13 +110,12 @@ const DataActionBarRoot = styled("div")({
 	alignItems: "center",
 });
 
-/**
- * Edit, Delete, More or a custom action. The select all checkbox
- * (DataGridSelectAllWrapper) has the same margins.
- */
-const DataActionBarAction = styled(ComponentWithLabel)(({ theme }) =>
-	dataActionMargins(theme),
-);
+// the select all checkbox while it is hidden (disableSelection): it keeps its
+// place, so the actions stay where they are
+const HIDDEN_SELECT_ALL_SX: SxProps<Theme> = {
+	opacity: 0,
+	pointerEvents: "none",
+};
 
 /**
  * The element that shows the tooltip of an unavailable Delete: lays Delete
@@ -194,12 +197,17 @@ const DataActionBarView = (props: DataActionBarViewProps) => {
 	const dividerBeforeDelete = dividerBeforeEdit || hasEdit;
 	const dividerBeforeCustom = dividerBeforeDelete || hasDelete;
 
-	const allCustomButtonsDisabled = !!props.customButtons?.every((entry) =>
-		dataGridIsCustomDataActionDisabled(
-			entry,
-			props.numSelected,
-			props.selectAll,
-		),
+	// "More" is disabled while every entry of its menu is; asked only while the
+	// menu holds the custom actions, and only when the selection or the
+	// actions change
+	const { customButtons, numSelected, selectAll } = props;
+	const allCustomButtonsDisabled = useMemo(
+		() =>
+			customButtonsInMenu &&
+			!!customButtons?.every((entry) =>
+				dataGridIsCustomDataActionDisabled(entry, numSelected, selectAll),
+			),
+		[customButtonsInMenu, customButtons, numSelected, selectAll],
 	);
 
 	return (
@@ -213,11 +221,7 @@ const DataActionBarView = (props: DataActionBarViewProps) => {
 					// context, so the label can't take it from its control
 					disabled={props.selectAllDisabled}
 					className={classes?.selectAllWrapper}
-					style={
-						props.disableSelection
-							? { opacity: 0, pointerEvents: "none" }
-							: undefined
-					}
+					sx={props.disableSelection ? HIDDEN_SELECT_ALL_SX : undefined}
 				/>
 			)}
 			{hasEdit && (
@@ -282,37 +286,17 @@ const DataActionBarView = (props: DataActionBarViewProps) => {
 					/>
 				</React.Fragment>
 			) : (
-				props.customButtons?.map((entry, index) => {
-					const disabled = dataGridIsCustomDataActionDisabled(
-						entry,
-						props.numSelected,
-						props.selectAll,
-					);
-					return (
-						<React.Fragment key={entry.label}>
-							{(index > 0 || dividerBeforeCustom) && (
-								<VerticalDivider flexItem />
-							)}
-							<DataActionBarAction
-								control={
-									<SmallestIconButton
-										color={"primary"}
-										disabled={disabled}
-										onClick={() => {
-											props.handleCustomButtonClick(entry.label);
-										}}
-										aria-label={entry.label}
-									>
-										{entry.icon}
-									</SmallestIconButton>
-								}
-								labelText={entry.label}
-								labelPlacement={"bottom"}
-								disabled={disabled}
-							/>
-						</React.Fragment>
-					);
-				})
+				props.customButtons?.map((entry, index) => (
+					<React.Fragment key={entry.label}>
+						{(index > 0 || dividerBeforeCustom) && <VerticalDivider flexItem />}
+						<DataActionBarCustomButton
+							button={entry}
+							numSelected={props.numSelected}
+							selectAll={props.selectAll}
+							onClick={props.handleCustomButtonClick}
+						/>
+					</React.Fragment>
+				))
 			)}
 		</DataActionBarRoot>
 	);

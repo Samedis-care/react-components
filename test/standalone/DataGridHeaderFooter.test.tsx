@@ -18,7 +18,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { createTheme, ThemeProvider } from "@mui/material";
+import { createTheme, gridClasses, ThemeProvider } from "@mui/material";
 import { Refresh, Tune } from "@mui/icons-material";
 import type { SvgIconComponent } from "@mui/icons-material";
 import { computeAccessibleName } from "dom-accessibility-api";
@@ -370,6 +370,64 @@ describe("footer actions", () => {
 			"Alice (admin)",
 			"Bob (user)",
 		]);
+	});
+
+	it("[ISSUE-3495-ITEM-32] a custom action re-renders only when the count it is asked about changes, and a click hands it the latest selection", async () => {
+		// the action is asked on every render of its button
+		const isDisabled = vi.fn((numSelected: 0 | 1 | 2) => numSelected === 0);
+		const onClick = vi.fn();
+		const actions: DataGridCustomDataActionButton[] = [
+			{ icon: <Tune />, label: "Archive", isDisabled, onClick },
+		];
+		const { rerender } = render(<Grid customDataActionButtons={actions} />);
+		await idle();
+		select(["1", "2"]);
+		expect(isDisabled).toHaveBeenLastCalledWith(2);
+		isDisabled.mockClear();
+
+		// still several rows, and a change of the bar that is not the action's:
+		// nothing for the action to show anew
+		select(["1", "2", "3"]);
+		rerender(<Grid customDataActionButtons={actions} deleting />);
+		expect(isDisabled).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+		expect(onClick).toHaveBeenCalledExactlyOnceWith(
+			false,
+			["1", "2", "3"],
+			expect.objectContaining({ count: 3, rows: ROWS }),
+		);
+	});
+
+	it("[ISSUE-3495-ITEM-32] a custom action that did not re-render for a new selection or a hidden column gets the details of the latest selection, with its rows' labels", async () => {
+		const isDisabled = vi.fn(() => false);
+		const onClick = vi.fn<DataGridCustomDataActionButton["onClick"]>();
+		render(
+			<Grid
+				customDataActionButtons={[
+					{ icon: <Tune />, label: "Archive", isDisabled, onClick },
+				]}
+			/>,
+		);
+		await idle();
+		// two rows, of them only Alice loaded
+		select(["1", "3"]);
+		isDisabled.mockClear();
+
+		// still two rows, now Bob loaded, and the user hides the Name column:
+		// nothing for the action to show anew
+		select(["2", "3"]);
+		act(() => probe!.setState((p) => ({ ...p, columnHidden: { name: true } })));
+		expect(isDisabled).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+		expect(onClick).toHaveBeenCalledExactlyOnceWith(false, ["2", "3"], {
+			filter: { quickFilter: "", fieldFilter: {}, additionalFilters: {} },
+			count: 2,
+			rows: [ROWS[1]],
+			// the text of the first column shown, Role
+			rowLabels: ["user"],
+		});
 	});
 
 	it("[ISSUE-3506-ITEM-11] while deleting, Delete keeps focus but is unavailable and shows its progress, and the footer's actions are busy", async () => {
@@ -1680,6 +1738,16 @@ describe("export", () => {
 });
 
 describe("header action bar", () => {
+	it("[ISSUE-3495-ITEM-32] on a phone with a filter bar, More options sits in a Grid item of the bar, as the bar's other buttons do", async () => {
+		stubViewport(320);
+		render(<Grid />);
+		await idle();
+		const item = screen.getByRole("button", {
+			name: "More options",
+		}).parentElement;
+		expect(item).toHaveClass(gridClasses.root);
+		expect(item).not.toHaveClass(gridClasses.container);
+	});
 	it("[ISSUE-3495-ITEM-1] on a phone with a filter bar, More options → Export opens the export menu", async () => {
 		stubViewport(320);
 		render(<Grid exporters={[makeExporter()]} />);
@@ -2171,6 +2239,63 @@ describe("phone layout", () => {
 			expect(bar.getByRole("button", { name: "Archive" })).toBeInTheDocument(),
 		);
 		expect(bar.queryByRole("button", { name: "More" })).toBeNull();
+	});
+
+	it("[ISSUE-3495-ITEM-32] on a phone, opening the footer's More does not re-render its entries, and an entry hands its action the latest selection", async () => {
+		stubViewport(320);
+		// each action is asked on every render of its entry
+		const isDisabled = vi.fn((numSelected: 0 | 1 | 2) => numSelected === 0);
+		const onClick = vi.fn();
+		const actions: DataGridCustomDataActionButton[] = [
+			{ icon: <Tune />, label: "Archive", isDisabled, onClick },
+			{ icon: <Refresh />, label: "Copy", isDisabled, onClick: vi.fn() },
+		];
+		render(<Grid customDataActionButtons={actions} />);
+		await idle();
+		select(["1", "2"]);
+		isDisabled.mockClear();
+
+		fireEvent.click(screen.getByRole("button", { name: "More" }));
+		const archive = await screen.findByRole("menuitem", { name: "Archive" });
+		select(["1", "2", "3"]);
+		expect(isDisabled).not.toHaveBeenCalled();
+
+		fireEvent.click(archive);
+		expect(onClick).toHaveBeenCalledExactlyOnceWith(
+			false,
+			["1", "2", "3"],
+			expect.objectContaining({ count: 3, rows: ROWS }),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+		);
+	});
+
+	it("[ISSUE-3495-ITEM-32] on a phone, opening More options does not re-render its add button entries", async () => {
+		stubViewport(320);
+		let reads = 0;
+		// each entry shows its button's label
+		const invite = {
+			icon: <Tune />,
+			onClick: vi.fn(),
+			get label() {
+				reads++;
+				return "Invite";
+			},
+		};
+		render(
+			<Grid
+				filterBar={undefined}
+				onAddNew={[{ label: "New", onClick: vi.fn() }, invite]}
+			/>,
+		);
+		await screen.findByRole("button", { name: "Search" });
+		reads = 0;
+		await openMenu("More options");
+		const entry = await screen.findByRole("menuitem", { name: "Invite" });
+		expect(reads).toBe(0);
+		fireEvent.click(entry);
+		expect(invite.onClick).toHaveBeenCalledOnce();
 	});
 
 	it("[ISSUE-3495-ITEM-22] the hidden select all takes no place on a phone, and keeps it on wider screens", async () => {

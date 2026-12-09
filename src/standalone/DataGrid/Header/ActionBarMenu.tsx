@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 import {
 	Divider,
 	ListItemIcon,
-	ListItemText,
 	MenuItem,
 	MenuItemProps,
 	MenuProps,
@@ -11,7 +10,6 @@ import {
 } from "@mui/material";
 import { ExportIcon } from "../../Icons";
 import {
-	Add as AddIcon,
 	Publish as ImportIcon,
 	Refresh as RefreshIcon,
 	Tune as TuneIcon,
@@ -19,6 +17,7 @@ import {
 import PopupMenu from "../../PopupMenu";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import type { IDataGridAddButton } from "../DataGrid";
+import ActionBarMenuAddItem from "./ActionBarMenuAddItem";
 
 /**
  * The props of the "More options" menu's slots: MUI Menu's `slotProps`, and
@@ -173,23 +172,11 @@ const ActionBarMenu = (props: ActionBarMenuProps) => {
 			)}
 			{hasOtherEntries && addButtons && addButtons.length > 0 && <Divider />}
 			{addButtons?.map((entry, index) => (
-				<MenuItem
+				<ActionBarMenuAddItem
 					key={index.toString()}
-					disabled={!entry.onClick}
-					onClick={() => {
-						if (entry.onClick) entry.onClick();
-						onClose();
-					}}
-				>
-					<ListItemIcon>
-						{entry.icon ?? <AddIcon fontSize={"small"} />}
-					</ListItemIcon>
-					{!entry.onClick && entry.disableHint ? (
-						<ListItemText primary={entry.label} secondary={entry.disableHint} />
-					) : (
-						entry.label
-					)}
-				</MenuItem>
+					button={entry}
+					onClose={onClose}
+				/>
 			))}
 		</PopupMenu>
 	);

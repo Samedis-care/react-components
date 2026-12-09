@@ -1,21 +1,41 @@
 import React from "react";
-import {
-	ListItemIcon,
-	MenuItem,
-	MenuProps,
-	PopoverOrigin,
-} from "@mui/material";
+import { MenuProps, PopoverOrigin } from "@mui/material";
 import PopupMenu from "../../PopupMenu";
-import { DataGridProps } from "../DataGrid";
-import { dataGridIsCustomDataActionDisabled } from "../CallbackUtil";
+import type {
+	DataGridCustomDataActionButton,
+	DataGridProps,
+} from "../DataGrid";
+import DataActionBarMenuItem from "./DataActionBarMenuItem";
 
 export interface DataActionBarMenuProps {
+	/**
+	 * The element the menu is anchored to, the "More" button; the menu is
+	 * open while it is set
+	 */
 	anchorEl: MenuProps["anchorEl"];
+	/**
+	 * The custom actions: an entry each
+	 * @see DataGridProps.customDataActionButtons
+	 */
 	customButtons: NonNullable<DataGridProps["customDataActionButtons"]>;
+	/**
+	 * Closes the menu: on Escape, a click outside, and after a click on an
+	 * entry
+	 */
 	onClose: () => void;
+	/**
+	 * The amount of selected rows: 0 (none), 1 (one) or 2 (multiple)
+	 */
 	numSelected: 0 | 1 | 2;
+	/**
+	 * Is everything selected (the selection inverted)?
+	 */
 	selectAll: boolean;
-	handleCustomButtonClick: (label: string) => void;
+	/**
+	 * Called with the custom action whose entry the user clicked, before the
+	 * menu closes
+	 */
+	handleCustomButtonClick: (button: DataGridCustomDataActionButton) => void;
 	/**
 	 * The props of the menu's slots, MUI Menu's `slotProps`; `list` gives the
 	 * menu an id and names it by the element that opened it (see useMenuButton)
@@ -54,21 +74,14 @@ const DataActionBarMenu = (props: DataActionBarMenuProps) => {
 			slotProps={slotProps}
 		>
 			{customButtons.map((entry) => (
-				<MenuItem
+				<DataActionBarMenuItem
 					key={entry.label}
-					disabled={dataGridIsCustomDataActionDisabled(
-						entry,
-						numSelected,
-						selectAll,
-					)}
-					onClick={() => {
-						handleCustomButtonClick(entry.label);
-						onClose();
-					}}
-				>
-					<ListItemIcon>{entry.icon}</ListItemIcon>
-					{entry.label}
-				</MenuItem>
+					button={entry}
+					numSelected={numSelected}
+					selectAll={selectAll}
+					onClick={handleCustomButtonClick}
+					onClose={onClose}
+				/>
 			))}
 		</PopupMenu>
 	);

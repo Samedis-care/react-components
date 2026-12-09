@@ -10,6 +10,8 @@ import {
 	TableHead,
 	TableRow,
 	styled,
+	SxProps,
+	Theme,
 } from "@mui/material";
 import {
 	DataGridContentOverlayClosed,
@@ -99,6 +101,11 @@ const StyledStatus = styled("span", {
 const CloseButton = styled(Button)(({ theme }) => ({
 	"&.Mui-focusVisible": focusRing(theme, 2),
 }));
+
+// the row of "Close", at the panel's end
+const CLOSE_ROW_SX: SxProps<Theme> = { justifyContent: "flex-end" };
+// the space around "Close"
+const CLOSE_BOX_SX: SxProps<Theme> = { m: 2 };
 
 const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 	const { classes } = useDataGridProps();
@@ -230,9 +237,9 @@ const SettingsDialog = (props: IDataGridSettingsDialogProps) => {
 			</span>
 			<DataGridContentOverlayClosed className={classes?.contentOverlayClosed}>
 				<Divider />
-				<Grid container sx={{ justifyContent: "flex-end" }}>
+				<Grid container sx={CLOSE_ROW_SX}>
 					<Grid>
-						<Box sx={{ m: 2 }}>
+						<Box sx={CLOSE_BOX_SX}>
 							<CloseButton
 								onClick={props.closeGridSettings}
 								variant={"contained"}

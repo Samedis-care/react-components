@@ -1,5 +1,6 @@
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useLayoutEffect, useRef } from "react";
 import {
+	DataGridCustomDataActionButton,
 	DataGridSelectionDetails,
 	getActiveDataGridColumns,
 	useDataGridColumnState,
@@ -15,12 +16,6 @@ import useDataGridSelectionCount from "./useDataGridSelectionCount";
 
 const DataActionBar = () => {
 	const [state, setState] = useDataGridState();
-	const { search, customData, rows, columnHidden, columnPinned } = state;
-	// the loaded rows and the shown columns their labels come from, read by the
-	// click handlers when clicked, so a page load or a column change doesn't
-	// re-create them and re-render the action bar
-	const shownRef = useRef({ rows, columnHidden, columnPinned });
-	shownRef.current = { rows, columnHidden, columnPinned };
 	const [columnState] = useDataGridColumnState();
 	const {
 		getAdditionalFilters,
@@ -57,41 +52,67 @@ const DataActionBar = () => {
 		if (onEdit) onEdit(editId);
 	}, [onEdit, editId]);
 
+	// what a click on Delete or a custom action reads, as of the latest render:
+	// the selection, the query, the loaded rows and the shown columns their
+	// labels come from. getSelectionDetails and the custom actions' click
+	// handler stay the same while these change, so a page load or a column
+	// change doesn't re-create them, and the custom actions re-render only when
+	// the count they are asked about (none, one, several) or select all changes
+	const latest = useRef({
+		state,
+		columnState,
+		getAdditionalFilters,
+		numSelected,
+		columns,
+		getRowLabel,
+	});
+	useLayoutEffect(() => {
+		latest.current = {
+			state,
+			columnState,
+			getAdditionalFilters,
+			numSelected,
+			columns,
+			getRowLabel,
+		};
+	});
+
 	// what the selection applies to, for Delete and the custom buttons, when clicked
 	const getSelectionDetails = useCallback((): DataGridSelectionDetails => {
-		const shown = shownRef.current;
-		const selected = Object.values(shown.rows).filter((row) =>
+		const current = latest.current;
+		const {
+			selectAll,
+			selectedRows,
+			search,
+			customData,
+			rows,
+			columnHidden,
+			columnPinned,
+		} = current.state;
+		const selected = Object.values(rows).filter((row) =>
 			isSelected(selectAll, selectedRows, row),
 		);
 		// the label each row's checkbox is named after (SelectRow)
 		const shownColumns = getActiveDataGridColumns(
-			columns,
-			shown.columnHidden,
-			shown.columnPinned,
+			current.columns,
+			columnHidden,
+			columnPinned,
 		);
 		return {
 			filter: dataGridGetFilterParameters(
 				{ search, customData },
-				columnState,
-				getAdditionalFilters,
+				current.columnState,
+				current.getAdditionalFilters,
 			),
-			count: numSelected,
+			count: current.numSelected,
 			rows: selected,
 			rowLabels: selected.map((row) =>
-				getRowLabel ? getRowLabel(row) : getRowLabelDefault(row, shownColumns),
+				current.getRowLabel
+					? current.getRowLabel(row)
+					: getRowLabelDefault(row, shownColumns),
 			),
 		};
-	}, [
-		selectAll,
-		selectedRows,
-		columns,
-		search,
-		customData,
-		columnState,
-		getAdditionalFilters,
-		numSelected,
-		getRowLabel,
-	]);
+	}, []);
 
 	const handleDelete = useCallback(async () => {
 		if (numSelected === 0) return;
@@ -129,16 +150,12 @@ const DataActionBar = () => {
 		getSelectionDetails,
 	]);
 
-	const handleCustomButtonCLick = useCallback(
-		(label: string) => {
-			if (!customDataActionButtons) return;
-			const clickedButton = customDataActionButtons.find(
-				(entry) => entry.label === label,
-			);
-			if (!clickedButton) return;
-			clickedButton.onClick(selectAll, selectedRows, getSelectionDetails());
+	const handleCustomButtonClick = useCallback(
+		(button: DataGridCustomDataActionButton) => {
+			const { selectAll, selectedRows } = latest.current.state;
+			button.onClick(selectAll, selectedRows, getSelectionDetails());
 		},
-		[customDataActionButtons, selectAll, selectedRows, getSelectionDetails],
+		[getSelectionDetails],
 	);
 
 	return (
@@ -152,7 +169,7 @@ const DataActionBar = () => {
 			enableDeleteAll={!!enableDeleteAll}
 			disableDeleteHint={disableDeleteHint}
 			customButtons={customDataActionButtons}
-			handleCustomButtonClick={handleCustomButtonCLick}
+			handleCustomButtonClick={handleCustomButtonClick}
 			disableSelection={disableSelection || !enableSelectAll}
 			selectAllLabel={selectAllLabel}
 			selectAllDisabled={selectAllDisabled}

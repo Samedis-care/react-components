@@ -2,6 +2,8 @@ import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
 	Grid,
 	MenuProps,
+	SxProps,
+	Theme,
 	Tooltip,
 	useMediaQuery,
 	useTheme,
@@ -29,6 +31,16 @@ import HeaderIconButton from "./HeaderIconButton";
 
 /** No add buttons in More options (wider screens) */
 const NO_ADD_BUTTONS: IDataGridAddButton[] = [];
+
+// the bar: its buttons and dividers side by side, as tall as the tallest
+const ACTION_BAR_SX: SxProps<Theme> = { alignItems: "stretch" };
+// the add buttons, at the bar's end, centred in its height
+const ADD_BUTTONS_SX: SxProps<Theme> = {
+	justifyContent: "flex-end",
+	alignItems: "center",
+};
+// the icon of an add button that sets none
+const DEFAULT_ADD_ICON = <AddIcon />;
 
 export interface IDataGridActionBarViewProps extends ResetCallbacks {
 	/**
@@ -191,7 +203,7 @@ const ActionBarView = (props: IDataGridActionBarViewProps) => {
 			(addButtons.length > 0 && numButtons > 2));
 
 	return (
-		<Grid container sx={{ alignItems: "stretch" }} wrap={"nowrap"}>
+		<Grid container sx={ACTION_BAR_SX} wrap={"nowrap"}>
 			{showMoreOptions ? (
 				<>
 					{hasCustomFilterBar && (
@@ -199,16 +211,18 @@ const ActionBarView = (props: IDataGridActionBarViewProps) => {
 							<VerticalDivider />
 						</Grid>
 					)}
-					<HeaderIconButton
-						ref={moreOptionsRef}
-						{...moreOptionsMenu.buttonProps}
-						color={"primary"}
-						onClick={openSettingsMenu}
-						size="large"
-						aria-label={t("standalone.data-grid.header.more-options")}
-					>
-						<MenuIcon />
-					</HeaderIconButton>
+					<Grid key={"more-options"}>
+						<HeaderIconButton
+							ref={moreOptionsRef}
+							{...moreOptionsMenu.buttonProps}
+							color={"primary"}
+							onClick={openSettingsMenu}
+							size="large"
+							aria-label={t("standalone.data-grid.header.more-options")}
+						>
+							<MenuIcon />
+						</HeaderIconButton>
+					</Grid>
 					<ActionBarMenu
 						anchorEl={settingsAnchorEl}
 						toggleSettings={toggleSettings}
@@ -380,7 +394,7 @@ const ActionBarView = (props: IDataGridActionBarViewProps) => {
 					<Grid
 						container
 						key={"new"}
-						sx={{ justifyContent: "flex-end", alignItems: "center" }}
+						sx={ADD_BUTTONS_SX}
 						spacing={2}
 						wrap={"nowrap"}
 					>
@@ -388,7 +402,7 @@ const ActionBarView = (props: IDataGridActionBarViewProps) => {
 							const btn = (
 								<ActionButton
 									small={!bpSmUp}
-									icon={entry.icon ?? <AddIcon />}
+									icon={entry.icon ?? DEFAULT_ADD_ICON}
 									onClick={entry.onClick}
 									disabled={!entry.onClick}
 								>

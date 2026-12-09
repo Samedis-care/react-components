@@ -159,219 +159,212 @@ const EntryText = styled(ListItemText)({
  * the entry, the other one outside the menu, in statusContainer, so one of
  * them is always exposed.
  */
-// eslint-disable-next-line react/display-name
-const ExportMenuEntry = React.forwardRef(
-	(
-		props: IDataGridExportMenuEntryProps,
-		ref: React.ForwardedRef<HTMLLIElement>,
-	) => {
-		const { exporter, closeMenu, statusContainer } = props;
-		const {
-			getAdditionalFilters,
-			columns,
-			onError,
-			keepExportMenuOpenAfterDownload,
-		} = useDataGridProps();
-		const [columnsState] = useDataGridColumnState();
-		const [state] = useDataGridState();
-		const [pushDialog] = useContext(DialogContext) ?? [];
+const ExportMenuEntry = (props: IDataGridExportMenuEntryProps) => {
+	const { exporter, closeMenu, statusContainer } = props;
+	const {
+		getAdditionalFilters,
+		columns,
+		onError,
+		keepExportMenuOpenAfterDownload,
+	} = useDataGridProps();
+	const [columnsState] = useDataGridColumnState();
+	const [state] = useDataGridState();
+	const [pushDialog] = useContext(DialogContext) ?? [];
 
-		const IdleIcon = props.exporter.icon || ExportIcon;
-		const { onRequest, onDownload, autoDownload } = props.exporter;
-		const { search, customData, columnPinned, columnHidden } = state;
+	const IdleIcon = props.exporter.icon || ExportIcon;
+	const { onRequest, onDownload, autoDownload } = props.exporter;
+	const { search, customData, columnPinned, columnHidden } = state;
 
-		// the query the grid shows
-		const query = useMemo<ExportQuery>(
-			() => ({
-				key: JSON.stringify([
-					search,
-					dataGridPrepareFiltersAndSorts(columnsState),
-					getActiveDataGridColumns(columns, columnHidden, columnPinned).map(
-						(column) => [column.field, column.isLocked],
-					),
-				]),
-				customData,
-			}),
-			[search, columnsState, columns, columnHidden, columnPinned, customData],
-		);
-
-		// null while idle
-		const [run, setRun] = useState<ExportRun | null>(null);
-		const sameQuery =
-			run !== null &&
-			run.query.key === query.key &&
-			run.query.customData === query.customData;
-		// the query changed: what the entry holds is for the old one. It is
-		// dropped for good, while rendering, so no render offers it for the new
-		// query, and changing the query back doesn't bring it back
-		if (run && !sameQuery) setRun(null);
-		const current = sameQuery ? run : null;
-		// the run the entry shows: the click sets it at once, every commit after
-		// that. A request whose run it no longer is was dropped. It stays set at
-		// unmount, so an export that finishes after the grid unmounted still
-		// downloads (autoDownload) and reports its failure
-		const currentRun = useRef<ExportRun | null>(null);
-		useLayoutEffect(() => {
-			currentRun.current = current;
-		}, [current]);
-
-		// gets the data passed: right after the request, the state still holds
-		// the previous run
-		const download = useCallback(
-			(data: unknown) => {
-				onDownload(data, pushDialog);
-				currentRun.current = null;
-				setRun(null);
-				if (!keepExportMenuOpenAfterDownload) closeMenu({}, "backdropClick");
-			},
-			[onDownload, pushDialog, closeMenu, keepExportMenuOpenAfterDownload],
-		);
-		const readyData = current?.data;
-		const finishExport = useCallback(
-			() => download(readyData),
-			[download, readyData],
-		);
-
-		// a click on the idle or the failed entry
-		const startExport = useCallback(async () => {
-			const working: ExportRun = {
-				status: DataGridExportStatus.Working,
-				query,
-			};
-			currentRun.current = working;
-			setRun(working);
-			try {
-				const [sorts] = dataGridPrepareFiltersAndSorts(columnsState);
-				const { quickFilter, additionalFilters, fieldFilter } =
-					dataGridGetFilterParameters(
-						{ search, customData },
-						columnsState,
-						getAdditionalFilters,
-					);
-				const data = await onRequest(
-					quickFilter,
-					additionalFilters,
-					fieldFilter,
-					sorts,
-					getActiveDataGridColumns(columns, columnHidden, columnPinned),
-				);
-				// dropped meanwhile: the query changed
-				if (currentRun.current !== working) return;
-				if (autoDownload) {
-					download(data);
-					return;
-				}
-				const ready = { ...working, status: DataGridExportStatus.Ready, data };
-				currentRun.current = ready;
-				setRun(ready);
-			} catch (e) {
-				// eslint-disable-next-line no-console
-				console.error("[Components-Care] DataGrid Export failed", e);
-				if (onError) onError(e as Error);
-				// dropped meanwhile: reported above, but not shown
-				if (currentRun.current !== working) return;
-				const failed = {
-					...working,
-					status: DataGridExportStatus.Error,
-					reason: getExportFailureReason(e),
-				};
-				currentRun.current = failed;
-				setRun(failed);
-			}
-		}, [
-			query,
-			columnsState,
-			onRequest,
-			search,
-			getAdditionalFilters,
+	// the query the grid shows
+	const query = useMemo<ExportQuery>(
+		() => ({
+			key: JSON.stringify([
+				search,
+				dataGridPrepareFiltersAndSorts(columnsState),
+				getActiveDataGridColumns(columns, columnHidden, columnPinned).map(
+					(column) => [column.field, column.isLocked],
+				),
+			]),
 			customData,
-			columns,
-			columnHidden,
-			columnPinned,
-			onError,
-			autoDownload,
-			download,
-		]);
+		}),
+		[search, columnsState, columns, columnHidden, columnPinned, customData],
+	);
 
-		// the label alone names the entry, without the status in it; the reason
-		// of a failure describes it
-		const labelId = useId();
-		const reasonId = useId();
-		const labelSlotProps = useMemo(
-			() => ({ primary: { id: labelId }, secondary: { id: reasonId } }),
-			[labelId, reasonId],
-		);
+	// null while idle
+	const [run, setRun] = useState<ExportRun | null>(null);
+	const sameQuery =
+		run !== null &&
+		run.query.key === query.key &&
+		run.query.customData === query.customData;
+	// the query changed: what the entry holds is for the old one. It is
+	// dropped for good, while rendering, so no render offers it for the new
+	// query, and changing the query back doesn't bring it back
+	if (run && !sameQuery) setRun(null);
+	const current = sameQuery ? run : null;
+	// the run the entry shows: the click sets it at once, every commit after
+	// that. A request whose run it no longer is was dropped. It stays set at
+	// unmount, so an export that finishes after the grid unmounted still
+	// downloads (autoDownload) and reports its failure
+	const currentRun = useRef<ExportRun | null>(null);
+	useLayoutEffect(() => {
+		currentRun.current = current;
+	}, [current]);
 
-		// one item for every status, so the item keeps keyboard focus while its
-		// icon, label and click handler change
-		let icon: React.ReactNode;
-		let label: string;
-		// startExport returns a promise; it catches a failed request itself
-		let onClick: (() => Promise<void> | void) | undefined;
-		// what the status regions say: the outcome of the export
-		let statusText = "";
-		// why the export failed
-		let reason = "";
-		const status = current?.status ?? DataGridExportStatus.Idle;
-		switch (status) {
-			case DataGridExportStatus.Idle:
-				icon = <IdleIcon />;
-				label = exporter.getLabel();
-				onClick = startExport;
-				break;
-			case DataGridExportStatus.Working:
-				// hidden from assistive technology: the label says that it runs
-				icon = <CircularProgress size={24} aria-hidden />;
-				label = exporter.getWorkingLabel();
-				onClick = undefined;
-				break;
-			case DataGridExportStatus.Ready:
-				icon = <DoneIcon />;
-				label = exporter.getReadyLabel();
-				onClick = finishExport;
-				statusText = label;
-				break;
-			case DataGridExportStatus.Error:
-				icon = <ErrorIcon />;
-				label = exporter.getErrorLabel();
-				onClick = startExport;
-				statusText = label;
-				reason = current?.reason ?? "";
-				break;
+	// gets the data passed: right after the request, the state still holds
+	// the previous run
+	const download = useCallback(
+		(data: unknown) => {
+			onDownload(data, pushDialog);
+			currentRun.current = null;
+			setRun(null);
+			if (!keepExportMenuOpenAfterDownload) closeMenu({}, "backdropClick");
+		},
+		[onDownload, pushDialog, closeMenu, keepExportMenuOpenAfterDownload],
+	);
+	const readyData = current?.data;
+	const finishExport = useCallback(
+		() => download(readyData),
+		[download, readyData],
+	);
+
+	// a click on the idle or the failed entry
+	const startExport = useCallback(async () => {
+		const working: ExportRun = {
+			status: DataGridExportStatus.Working,
+			query,
+		};
+		currentRun.current = working;
+		setRun(working);
+		try {
+			const [sorts] = dataGridPrepareFiltersAndSorts(columnsState);
+			const { quickFilter, additionalFilters, fieldFilter } =
+				dataGridGetFilterParameters(
+					{ search, customData },
+					columnsState,
+					getAdditionalFilters,
+				);
+			const data = await onRequest(
+				quickFilter,
+				additionalFilters,
+				fieldFilter,
+				sorts,
+				getActiveDataGridColumns(columns, columnHidden, columnPinned),
+			);
+			// dropped meanwhile: the query changed
+			if (currentRun.current !== working) return;
+			if (autoDownload) {
+				download(data);
+				return;
+			}
+			const ready = { ...working, status: DataGridExportStatus.Ready, data };
+			currentRun.current = ready;
+			setRun(ready);
+		} catch (e) {
+			// eslint-disable-next-line no-console
+			console.error("[Components-Care] DataGrid Export failed", e);
+			if (onError) onError(e as Error);
+			// dropped meanwhile: reported above, but not shown
+			if (currentRun.current !== working) return;
+			const failed = {
+				...working,
+				status: DataGridExportStatus.Error,
+				reason: getExportFailureReason(e),
+			};
+			currentRun.current = failed;
+			setRun(failed);
 		}
-		const statusContent = (
-			<>
-				{statusText}
-				{reason && <StatusReason> {reason}</StatusReason>}
-			</>
-		);
+	}, [
+		query,
+		columnsState,
+		onRequest,
+		search,
+		getAdditionalFilters,
+		customData,
+		columns,
+		columnHidden,
+		columnPinned,
+		onError,
+		autoDownload,
+		download,
+	]);
 
-		return (
-			<>
-				<EntryItem
-					onClick={onClick}
-					className={combineClassNames([reason && WITH_REASON_CLASS])}
-					ref={ref}
-					aria-disabled={status === DataGridExportStatus.Working || undefined}
-					aria-labelledby={labelId}
-					aria-describedby={reason ? reasonId : undefined}
-				>
-					<ListItemIcon>{icon}</ListItemIcon>
-					<EntryText
-						primary={label}
-						secondary={reason || undefined}
-						slotProps={labelSlotProps}
-					/>
-					<EntryStatus role={"status"}>{statusContent}</EntryStatus>
-				</EntryItem>
-				{statusContainer &&
-					createPortal(
-						<span role={"status"}>{statusContent}</span>,
-						statusContainer,
-					)}
-			</>
-		);
-	},
-);
+	// the label alone names the entry, without the status in it; the reason
+	// of a failure describes it
+	const labelId = useId();
+	const reasonId = useId();
+	const labelSlotProps = useMemo(
+		() => ({ primary: { id: labelId }, secondary: { id: reasonId } }),
+		[labelId, reasonId],
+	);
+
+	// one item for every status, so the item keeps keyboard focus while its
+	// icon, label and click handler change
+	let icon: React.ReactNode;
+	let label: string;
+	// startExport returns a promise; it catches a failed request itself
+	let onClick: (() => Promise<void> | void) | undefined;
+	// what the status regions say: the outcome of the export
+	let statusText = "";
+	// why the export failed
+	let reason = "";
+	const status = current?.status ?? DataGridExportStatus.Idle;
+	switch (status) {
+		case DataGridExportStatus.Idle:
+			icon = <IdleIcon />;
+			label = exporter.getLabel();
+			onClick = startExport;
+			break;
+		case DataGridExportStatus.Working:
+			// hidden from assistive technology: the label says that it runs
+			icon = <CircularProgress size={24} aria-hidden />;
+			label = exporter.getWorkingLabel();
+			onClick = undefined;
+			break;
+		case DataGridExportStatus.Ready:
+			icon = <DoneIcon />;
+			label = exporter.getReadyLabel();
+			onClick = finishExport;
+			statusText = label;
+			break;
+		case DataGridExportStatus.Error:
+			icon = <ErrorIcon />;
+			label = exporter.getErrorLabel();
+			onClick = startExport;
+			statusText = label;
+			reason = current?.reason ?? "";
+			break;
+	}
+	const statusContent = (
+		<>
+			{statusText}
+			{reason && <StatusReason> {reason}</StatusReason>}
+		</>
+	);
+
+	return (
+		<>
+			<EntryItem
+				onClick={onClick}
+				className={combineClassNames([reason && WITH_REASON_CLASS])}
+				aria-disabled={status === DataGridExportStatus.Working || undefined}
+				aria-labelledby={labelId}
+				aria-describedby={reason ? reasonId : undefined}
+			>
+				<ListItemIcon>{icon}</ListItemIcon>
+				<EntryText
+					primary={label}
+					secondary={reason || undefined}
+					slotProps={labelSlotProps}
+				/>
+				<EntryStatus role={"status"}>{statusContent}</EntryStatus>
+			</EntryItem>
+			{statusContainer &&
+				createPortal(
+					<span role={"status"}>{statusContent}</span>,
+					statusContainer,
+				)}
+		</>
+	);
+};
 
 export default React.memo(ExportMenuEntry);

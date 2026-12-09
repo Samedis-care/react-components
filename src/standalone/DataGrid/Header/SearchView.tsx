@@ -11,6 +11,9 @@ import {
 	Popover,
 	PopoverOrigin,
 	PopoverProps,
+	SxProps,
+	TextFieldProps,
+	Theme,
 	useMediaQuery,
 } from "@mui/material";
 import { DataGridQuickFilterIcon, useDataGridProps } from "../DataGrid";
@@ -72,6 +75,8 @@ const transformOrigin: PopoverOrigin = {
 	vertical: "top",
 	horizontal: "center",
 };
+// the space around the field in the popover
+const POPOVER_CONTENT_SX: SxProps<Theme> = { p: 1 };
 
 /**
  * The search box: a text field with a search icon, placeholder
@@ -107,32 +112,38 @@ const SearchView = (props: IDataGridSearchViewProps) => {
 		[buttonId, popoverId],
 	);
 
-	const renderTextField = (autoFocus: boolean) => (
-		<TextFieldWithHelp
-			autoFocus={autoFocus}
-			value={props.search}
-			onChange={props.handleSearchChange}
-			placeholder={props.placeholder ?? searchPlaceholder}
-			slotProps={{
-				htmlInput: { "aria-label": props.label },
-				input: {
-					startAdornment: (
-						<InputAdornment position="start">
-							<DataGridQuickFilterIcon
-								className={combineClassNames([
-									classes?.quickFilterIcon,
-									props.search && "CcDataGrid-quickFilterActiveIcon",
-								])}
-							/>
-						</InputAdornment>
-					),
-				},
-			}}
-			margin={"dense"}
-		/>
+	// the search icon, marked while there is a search
+	const iconClassName = combineClassNames([
+		classes?.quickFilterIcon,
+		!!props.search && "CcDataGrid-quickFilterActiveIcon",
+	]);
+	const fieldSlotProps = useMemo(
+		(): TextFieldProps["slotProps"] => ({
+			htmlInput: { "aria-label": props.label },
+			input: {
+				startAdornment: (
+					<InputAdornment position="start">
+						<DataGridQuickFilterIcon className={iconClassName} />
+					</InputAdornment>
+				),
+			},
+		}),
+		[props.label, iconClassName],
 	);
 
 	const smDown = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+	// below sm the field is in the popover: it takes focus when the popover
+	// opens, so typing goes straight in
+	const textField = (
+		<TextFieldWithHelp
+			autoFocus={smDown}
+			value={props.search}
+			onChange={props.handleSearchChange}
+			placeholder={props.placeholder ?? searchPlaceholder}
+			slotProps={fieldSlotProps}
+			margin={"dense"}
+		/>
+	);
 
 	return (
 		<div
@@ -143,7 +154,7 @@ const SearchView = (props: IDataGridSearchViewProps) => {
 			])}
 		>
 			{!smDown ? (
-				renderTextField(false)
+				textField
 			) : (
 				<>
 					<HeaderIconButton
@@ -155,12 +166,7 @@ const SearchView = (props: IDataGridSearchViewProps) => {
 						aria-expanded={open}
 						aria-controls={open ? popoverId : undefined}
 					>
-						<DataGridQuickFilterIcon
-							className={combineClassNames([
-								classes?.quickFilterIcon,
-								props.search && "CcDataGrid-quickFilterActiveIcon",
-							])}
-						/>
+						<DataGridQuickFilterIcon className={iconClassName} />
 					</HeaderIconButton>
 					<Popover
 						open={open}
@@ -170,8 +176,7 @@ const SearchView = (props: IDataGridSearchViewProps) => {
 						transformOrigin={transformOrigin}
 						slotProps={popoverSlotProps}
 					>
-						{/* the field takes focus when the popover opens, so typing goes straight in */}
-						<Box sx={{ p: 1 }}>{renderTextField(true)}</Box>
+						<Box sx={POPOVER_CONTENT_SX}>{textField}</Box>
 					</Popover>
 				</>
 			)}
