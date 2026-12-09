@@ -235,6 +235,7 @@
 			},
 			"upload-modern": "Bestand via drag & drop of klik hier",
 			"no-files": "Geen bijlagen beschikbaar",
+			"no-image": "Geen afbeelding aanwezig",
 			"formats": "Bestandsindelingen",
 			"formats-modern": "Toegestane bestandsformaten:",
 			"error": {
