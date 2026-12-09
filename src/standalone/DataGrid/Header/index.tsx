@@ -26,6 +26,8 @@ export interface IDataGridHeaderProps {
 	 * hidden (the column settings or the panel are open, or the grid is
 	 * display: none, e.g. in an inactive tab), the header keeps the bar or the
 	 * button, so the filterBar stays mounted and an open panel stays open.
+	 * Keyboard focus in the bar moves to the button that replaces it, and
+	 * focus on the button moves to the bar's first filter.
 	 * @default 600 (the helpers take a third of the bar each, so each one is
 	 * about 190px wide)
 	 */

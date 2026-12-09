@@ -16,6 +16,7 @@ import {
 } from "../DataGrid";
 import CustomFiltersButton from "./CustomFiltersButton";
 import combineClassNames from "../../../utils/combineClassNames";
+import useKeepFocusInside from "../../../utils/internal/useKeepFocusInside";
 
 export interface IDataGridFilterBarProps {
 	/**
@@ -53,6 +54,30 @@ const DEFAULT_FILTER_DIALOG_WIDTH = 600;
 const hasNoLayoutBox = (container: HTMLElement): boolean =>
 	container.clientWidth === 0 && container.getClientRects().length === 0;
 
+/**
+ * The elements Tab stops at: focusable ones, except the disabled ones, an
+ * `input` of type `hidden` and those with a negative `tabindex`
+ */
+const TAB_STOPS = [
+	"a[href]",
+	"button:not([disabled])",
+	"input:not([disabled]):not([type='hidden'])",
+	"select:not([disabled])",
+	"textarea:not([disabled])",
+	"[tabindex]",
+]
+	.map((selector) => `${selector}:not([tabindex^='-'])`)
+	.join(", ");
+
+/**
+ * The first tab stop in the bar's container: the "Filter" button in dialog
+ * mode, else the bar's first filter
+ * @param container The bar's container
+ * @returns The element, or null if there is none
+ */
+const firstTabStop = (container: HTMLElement): HTMLElement | null =>
+	container.querySelector<HTMLElement>(TAB_STOPS);
+
 const FilterBar = () => {
 	const props = useDataGridProps();
 	const { filterBar } = props;
@@ -62,6 +87,11 @@ const FilterBar = () => {
 	const { classes } = props;
 	const [state, setState] = useDataGridState();
 	const filterBarContainer = useRef<HTMLDivElement>(null);
+	// The bar and the "Filter" button replace each other when the width
+	// crosses enableFilterDialogWidth (a zoom, a smaller window): focus on the
+	// one that is removed moves to the one that comes, instead of falling to
+	// the page. So does focus on a control the app's bar removes itself.
+	useKeepFocusInside(filterBarContainer, firstTabStop);
 	const enableDialogWidthRef = useRef(false);
 	const [enableDialogWidth, setEnableDialogWidth] = useState<boolean>(
 		enableDialogWidthRef.current,

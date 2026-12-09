@@ -20,7 +20,7 @@ import type {
 } from "./DataGrid";
 
 // ─── Sample data ────────────────────────────────────────────────────────────
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { IDataGridFilterBarProps } from "./Header/FilterBar";
 import type { BaseSelectorData, MultiSelectorData } from "../Selector";
 import { Framework } from "../../framework";
@@ -1270,5 +1270,123 @@ export const Issue3474Item12DateFilterTakesTheDateWhenDone: Story = {
 			"2026-08-05T12:00:00.000Z",
 			"2026-08-12T12:00:00.000Z",
 		]);
+	},
+};
+
+// ─── Focus across the bar's modes ────────────────────────────────────────────
+
+let setHostWidth: (width: number) => void = () => {};
+/** A grid whose width the play function changes */
+const ResizableGridHost = (props: Partial<DataGridProps>) => {
+	const [width, setWidth] = useState(1100);
+	setHostWidth = setWidth;
+	return (
+		<Box sx={{ width }}>
+			<DataGrid columns={COLUMNS} loadData={loadTasks} {...props} />
+		</Box>
+	);
+};
+
+/**
+ * axe in error mode on the bar or its "Filter" button: the stories set no
+ * searchPlaceholder, so the search field next to the bar has no name
+ */
+const BAR_A11Y = {
+	a11y: {
+		test: "error",
+		context: { include: [".components-care-data-grid-filter-bar"] },
+	},
+};
+
+/**
+ * ISSUE-3494-ITEM-24: focus is in the bar's "Status" filter when the grid gets narrower
+ * than enableFilterDialogWidth (a zoom, a smaller window): the bar turns into
+ * the "Filter" button and focus falls to the page
+ */
+export const Issue3494Item24FocusMovesToTheFilterButton: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: StatusKindsBar,
+		enableFilterDialogWidth: 400,
+	},
+	render: (args) => <ResizableGridHost {...args} />,
+	parameters: BAR_A11Y,
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const status = (await canvas.findAllByRole("combobox"))[0];
+		status.focus();
+		await expect(status).toHaveFocus();
+		setHostWidth(600);
+		const button = await waitFor(() => {
+			const element = panelButtonOf(canvasElement);
+			if (!element) throw new Error("the bar did not switch to the button");
+			return element;
+		});
+		await waitFor(() => expect(button).toHaveFocus());
+	},
+};
+
+/**
+ * ISSUE-3494-ITEM-24: focus is on the "Filter" button when the grid gets wider than
+ * enableFilterDialogWidth (a zoom out, a larger window): the bar's filters
+ * replace the button, and focus moves to the first of them, "Status"
+ */
+export const Issue3494Item24FocusMovesToTheBarFilters: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: StatusKindsBar,
+		enableFilterDialogWidth: 400,
+	},
+	render: (args) => <ResizableGridHost {...args} />,
+	parameters: BAR_A11Y,
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")).toHaveLength(2),
+		);
+		setHostWidth(600);
+		const button = await waitFor(() => panelButtonOf(canvasElement));
+		button.focus();
+		await expect(button).toHaveFocus();
+		setHostWidth(1100);
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")).toHaveLength(2),
+		);
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")[0]).toHaveFocus(),
+		);
+		await expect(canvas.getAllByRole("combobox")[0]).toHaveAccessibleName(
+			"Status",
+		);
+	},
+};
+
+/**
+ * ISSUE-3494-ITEM-24: focus outside the bar, in the search field, stays there when the
+ * bar turns into the "Filter" button
+ */
+export const Issue3494Item24FocusElsewhereStaysThere: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: StatusKindsBar,
+		enableFilterDialogWidth: 400,
+	},
+	render: (args) => <ResizableGridHost {...args} />,
+	parameters: BAR_A11Y,
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		await waitFor(() =>
+			expect(canvas.getAllByRole("combobox")).toHaveLength(2),
+		);
+		const search = canvas.getAllByRole("textbox")[0];
+		search.focus();
+		await expect(search).toHaveFocus();
+		setHostWidth(600);
+		await waitFor(() => panelButtonOf(canvasElement));
+		await nextFrames();
+		await expect(search).toHaveFocus();
 	},
 };
