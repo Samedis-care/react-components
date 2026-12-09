@@ -101,12 +101,14 @@ export interface MatrixGridProps<TCell> {
 	 */
 	rowHeight?: number;
 	/**
-	 * Width of the sticky row header column in px
+	 * Width of the sticky row header column in px. A cell that gets the
+	 * keyboard focus under it is scrolled clear of it.
 	 * @default 116
 	 */
 	rowHeaderWidth?: number;
 	/**
-	 * Height of the column header row in px
+	 * Height of the sticky column header row in px. A cell that gets the
+	 * keyboard focus under it is scrolled clear of it.
 	 * @default 42
 	 */
 	headerHeight?: number;

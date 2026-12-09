@@ -30,6 +30,7 @@ import MatrixColumnHeader from "./MatrixColumnHeader";
 import MatrixContents from "./MatrixContents";
 import MatrixDataRow from "./MatrixDataRow";
 import MatrixExtraRowGroup from "./MatrixExtraRowGroup";
+import scrollClearOfHeaders from "./scrollClearOfHeaders";
 
 export const MatrixGridScroller = styled("div", {
 	name: "CcMatrixGrid",
@@ -234,6 +235,20 @@ const MatrixGrid = <TCell,>(inProps: MatrixGridProps<TCell>) => {
 		[store],
 	);
 
+	// A cell that gets the keyboard focus under a sticky header is scrolled
+	// clear of it: the browser scrolls only what is outside the scroller.
+	const handleFocus = useCallback(
+		(event: React.FocusEvent<HTMLDivElement>) => {
+			scrollClearOfHeaders(
+				event.currentTarget,
+				event.target,
+				rowHeaderWidth,
+				headerHeight,
+			);
+		},
+		[rowHeaderWidth, headerHeight],
+	);
+
 	// Scroll the marked column just past the sticky row header column.
 	// The fallback also catches a scrollToColumn that is no longer in the set —
 	// a consumer holding a key in state while the window rolls past it would
@@ -318,6 +333,7 @@ const MatrixGrid = <TCell,>(inProps: MatrixGridProps<TCell>) => {
 					aria-label={label}
 					onMouseLeave={selectable ? handleMouseLeave : undefined}
 					onMouseEnter={selectable ? handleMouseEnter : undefined}
+					onFocus={handleFocus}
 				>
 					<MatrixGridRoot
 						className={classes?.grid}

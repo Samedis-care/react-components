@@ -8,6 +8,8 @@ import {
 	Button,
 	createTheme,
 	hexToRgb,
+	Menu,
+	MenuItem,
 	ThemeProvider,
 	Typography,
 } from "@mui/material";
@@ -543,6 +545,10 @@ interface PlainRosterProps {
 	extraRow?: MatrixExtraRow;
 	/** Replaces the 90-day window */
 	columns?: MatrixColumn[];
+	/** Where the aggregate row goes */
+	extraRowsPosition?: "top" | "bottom";
+	/** Replaces the row header */
+	renderRowHeader?: MatrixGridProps<PlainCell>["renderRowHeader"];
 }
 
 const PlainRoster = (props: PlainRosterProps) => {
@@ -556,11 +562,12 @@ const PlainRoster = (props: PlainRosterProps) => {
 			columns={props.columns ?? PLAIN_COLUMNS}
 			rows={PLAIN_ROWS}
 			extraRows={extraRows}
+			extraRowsPosition={props.extraRowsPosition}
 			label={PLAIN_LABEL}
 			corner={"Ward B"}
 			maxHeight={420}
 			classes={PLAIN_CLASSES}
-			renderRowHeader={renderPlainRowHeader}
+			renderRowHeader={props.renderRowHeader ?? renderPlainRowHeader}
 			renderCell={renderPlainCell}
 		/>
 	);
@@ -794,6 +801,210 @@ export const Issue3480Item11AggregateCellsHaveNames: Story = {
 	),
 	play: async ({ canvasElement }) => {
 		await expect(plainScroller(canvasElement)).toBeVisible();
+	},
+};
+
+/**
+ * ISSUE-3480-ITEM-14: an arrow key in the aggregate row can move the focus onto a cell
+ * that the sticky row header covers completely.
+ */
+export const Issue3480Item14FocusNotHiddenUnderStickyHeader: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: (args) => <PlainRoster onExtraCellClick={args.onExtraCellClick} />,
+	play: async ({ canvas, canvasElement }) => {
+		const scroller = plainScroller(canvasElement);
+		// the aggregate row in view, and column 50 starting exactly at the
+		// right edge of the 116px row header column
+		scroller.scrollTop = scroller.scrollHeight;
+		scroller.scrollLeft = 50 * 56;
+		const start = canvas.getByRole("button", {
+			name: `Open demand on ${PLAIN_COLUMNS[50].key}`,
+		});
+		start.focus({ preventScroll: true });
+		await userEvent.keyboard("{ArrowLeft}");
+		const focused = canvas.getByRole("button", {
+			name: `Open demand on ${PLAIN_COLUMNS[49].key}`,
+		});
+		await expect(focused).toHaveFocus();
+		const [header] = plainSlot(canvasElement, "extraRowHeader");
+		// the focused cell is not hidden under the sticky row header
+		await expect(focused.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+			header.getBoundingClientRect().right - 1,
+		);
+	},
+};
+
+/** ISSUE-3480-ITEM-14: Shift+Tab moves the focus onto an entry under the sticky row header. */
+export const Issue3480Item14EntryNotHiddenUnderRowHeader: Story = {
+	parameters: { a11y: { test: "error" } },
+	// no add chips: the last stop in a cell is its last entry
+	render: (args) => <TileRoster onItemClick={args.onItemClick} readOnly />,
+	play: async ({ canvasElement }) => {
+		const scroller = tileScroller(canvasElement);
+		// the third column completely under the 116px row header column, the
+		// fourth starting at its edge
+		scroller.scrollLeft = 3 * 56;
+		const covered = tileCell(canvasElement, 0, 2);
+		const next = tileCell(canvasElement, 0, 3);
+		within(next).getAllByRole("button")[0].focus({ preventScroll: true });
+		await userEvent.tab({ shift: true });
+		const focused = document.activeElement as HTMLElement;
+		await expect(covered).toContainElement(focused);
+		const [header] = canvasElement.querySelectorAll(
+			`.${TILE_CLASSES.rowHeader}`,
+		);
+		// the entry and the focus ring around it
+		const { outlineWidth, outlineOffset } = getComputedStyle(focused);
+		const ring = Math.max(
+			0,
+			parseFloat(outlineWidth) + parseFloat(outlineOffset),
+		);
+		await expect(ring, "width of the ring outside the entry").toBeGreaterThan(
+			0,
+		);
+		await expect(
+			focused.getBoundingClientRect().left - ring,
+		).toBeGreaterThanOrEqual(header.getBoundingClientRect().right - 1);
+	},
+};
+
+/**
+ * ISSUE-3480-ITEM-14: with the aggregate row on top, Tab moves the focus onto a cell
+ * under the sticky column header.
+ */
+export const Issue3480Item14FocusNotHiddenUnderColumnHeader: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<PlainRoster
+			onExtraCellClick={args.onExtraCellClick}
+			extraRowsPosition={"top"}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const scroller = plainScroller(canvasElement);
+		scroller.focus();
+		// the aggregate row, right below the 42px column header row, scrolled
+		// up under it but for its last 8px
+		scroller.scrollTop = 40;
+		await userEvent.tab();
+		const focused = document.activeElement as HTMLElement;
+		await expect(focused).toHaveAccessibleName(/^Open demand on /);
+		const [header] = plainSlot(canvasElement, "columnHeader");
+		await expect(focused.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			header.getBoundingClientRect().bottom - 1,
+		);
+	},
+};
+
+/** a row header with an action of its own, as an app renders one */
+const renderEditableRowHeader = (row: MatrixRow<PlainCell>) => (
+	<Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
+		<Typography noWrap sx={{ p: 1, fontSize: "0.8rem", flex: 1 }}>
+			{row.label}
+		</Typography>
+		<Button
+			size={"small"}
+			aria-label={`Edit ${row.label}`}
+			sx={{ minWidth: 0 }}
+		>
+			{"Edit"}
+		</Button>
+	</Box>
+);
+
+/**
+ * ISSUE-3480-ITEM-14: a button in a row header under the sticky column header is
+ * scrolled clear of it, and the grid does not scroll sideways for it: the row
+ * header sticks to the left edge, so that would move the grid and not the button.
+ */
+export const Issue3480Item14RowHeaderFocusScrollsOnlyDown: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<PlainRoster
+			onExtraCellClick={args.onExtraCellClick}
+			renderRowHeader={renderEditableRowHeader}
+		/>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const scroller = plainScroller(canvasElement);
+		canvas.getByRole("button", { name: "Edit Person 7" }).focus();
+		// row 8 at the top edge, so the 42px column header row covers its button
+		scroller.scrollLeft = 1000;
+		scroller.scrollTop = 42 + 7 * 58;
+		await userEvent.tab();
+		const focused = canvas.getByRole("button", { name: "Edit Person 8" });
+		await expect(focused).toHaveFocus();
+		const [header] = plainSlot(canvasElement, "columnHeader");
+		await expect(focused.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			header.getBoundingClientRect().bottom - 1,
+		);
+		await expect(scroller.scrollLeft).toBe(1000);
+	},
+};
+
+/** a row header whose action opens a menu, as an app renders one */
+const MenuRowHeader = (props: { row: MatrixRow<PlainCell> }) => {
+	const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+	const open = useCallback((event: React.MouseEvent<HTMLElement>) => {
+		setAnchor(event.currentTarget);
+	}, []);
+	const close = useCallback(() => {
+		setAnchor(null);
+	}, []);
+	return (
+		<Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
+			<Typography noWrap sx={{ p: 1, fontSize: "0.8rem", flex: 1 }}>
+				{props.row.label}
+			</Typography>
+			<Button
+				size={"small"}
+				aria-label={`Actions for ${props.row.label}`}
+				aria-haspopup={"menu"}
+				aria-expanded={!!anchor}
+				onClick={open}
+				sx={{ minWidth: 0 }}
+			>
+				{"Actions"}
+			</Button>
+			<Menu anchorEl={anchor} open={!!anchor} onClose={close}>
+				<MenuItem onClick={close}>{"Edit"}</MenuItem>
+			</Menu>
+		</Box>
+	);
+};
+
+const renderMenuRowHeader = (row: MatrixRow<PlainCell>) => (
+	<MenuRowHeader row={row} />
+);
+
+/**
+ * ISSUE-3480-ITEM-14: the focus in a menu opened from a row header is outside the
+ * grid, though its focus events reach the grid through React: the grid stays where it is.
+ */
+export const Issue3480Item14MenuFromRowHeaderKeepsTheGridStill: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<PlainRoster
+			onExtraCellClick={args.onExtraCellClick}
+			renderRowHeader={renderMenuRowHeader}
+		/>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const scroller = plainScroller(canvasElement);
+		const button = canvas.getByRole("button", {
+			name: "Actions for Person 1",
+		});
+		button.focus();
+		scroller.scrollLeft = 1000;
+		await userEvent.keyboard("{Enter}");
+		const item = await within(document.body).findByRole("menuitem", {
+			name: "Edit",
+		});
+		await waitFor(() => expect(item).toHaveFocus());
+		await expect(scroller.scrollLeft).toBe(1000);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(button).toHaveFocus());
+		await expect(scroller.scrollLeft).toBe(1000);
 	},
 };
 
