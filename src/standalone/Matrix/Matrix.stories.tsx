@@ -1,7 +1,7 @@
 import React, { useCallback } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 import {
 	Avatar,
 	Box,
@@ -685,6 +685,8 @@ interface TileRosterProps {
 	readOnly?: boolean;
 	/** Replaces the roster's rows */
 	rows?: MatrixRow<TileCell>[];
+	/** Makes each row header one button on a touch device */
+	onRowHeaderActions?: (rowKey: string) => void;
 }
 
 const TileRoster = (props: TileRosterProps) => {
@@ -713,6 +715,7 @@ const TileRoster = (props: TileRosterProps) => {
 			occupiedAddAffordance={props.occupiedAddAffordance}
 			isCellSelectable={acceptEveryCell}
 			onSelectRange={props.onSelectRange}
+			onRowHeaderActions={props.onRowHeaderActions}
 			renderRowHeader={renderTileRowHeader}
 			renderCell={renderCell}
 		/>
@@ -1258,6 +1261,100 @@ export const Issue3480Item9GridHasRowsAndHeaderCells: Story = {
 		await expect(demand).toHaveLength(headers.length - 1);
 		for (const button of demand)
 			await expect(button.closest("[role=gridcell]")).not.toBeNull();
+	},
+};
+
+/**
+ * [ISSUE-3480-ITEM-39] a phone or a tablet: a coarse pointer that cannot hover
+ * (see useIsTouchOnly), as a story's beforeEach
+ */
+const stubTouchOnly = () => {
+	const matchMedia = window.matchMedia.bind(window);
+	const stub = spyOn(window, "matchMedia").mockImplementation((query) =>
+		query.includes("pointer: coarse")
+			? ({
+					matches: true,
+					media: query,
+					onchange: null,
+					addEventListener: () => undefined,
+					removeEventListener: () => undefined,
+					addListener: () => undefined,
+					removeListener: () => undefined,
+					dispatchEvent: () => false,
+				} as MediaQueryList)
+			: matchMedia(query),
+	);
+	return () => {
+		stub.mockRestore();
+	};
+};
+
+/**
+ * ISSUE-3480-ITEM-39: on a touch device every row header is one button and the
+ * add chips show at rest, and axe checks both. The button is named by the
+ * row's label, says what it does in its description, and shows a focus ring
+ * on keyboard focus.
+ */
+export const Issue3480Item39TouchRowHeaderIsNamedAndShowsItsFocus: Story = {
+	parameters: { a11y: { test: "error" } },
+	beforeEach: stubTouchOnly,
+	render: (args) => (
+		<TileRoster
+			onSelectRange={args.onSelectRange}
+			onItemClick={args.onItemClick}
+			onRowHeaderActions={args.onRowHeaderActions}
+		/>
+	),
+	play: async ({ canvasElement, args }) => {
+		const scroller = tileScroller(canvasElement);
+		const grid = within(scroller).getByRole("grid");
+		// touch mode is on: every occupied cell shows its add chip at rest
+		const chips = Array.from(
+			grid.querySelectorAll<HTMLElement>(`.${TILE_CLASSES.addChip}`),
+		);
+		await expect(chips).toHaveLength(
+			TILE_ROWS.flatMap((row) => Object.keys(row.cells)).length,
+		);
+		for (const chip of chips)
+			await expect(getComputedStyle(chip).opacity).toBe("1");
+		const headers = within(grid).getAllByRole("rowheader");
+		await expect(headers).toHaveLength(TILE_ROWS.length);
+		// the first tab stop after the scroller
+		scroller.focus();
+		await userEvent.tab();
+		await expect(document.activeElement).toBe(
+			within(headers[0]).getByRole("button"),
+		);
+		for (const [index, row] of TILE_ROWS.entries()) {
+			const what = row.label;
+			const button = within(headers[index]).getByRole("button");
+			// the name is the header cell's name too: the row's label alone
+			await expect(button, what).toHaveAccessibleName(row.label);
+			await expect(button, what).toHaveAccessibleDescription(
+				/^Opens the actions for this row\. /,
+			);
+			button.focus();
+			await expect(button.matches(":focus-visible"), what).toBe(true);
+			const style = getComputedStyle(button);
+			await expect(style.outlineStyle, what).toBe("solid");
+			await expect(parseFloat(style.outlineWidth), what).toBeGreaterThanOrEqual(
+				2,
+			);
+			// drawn inside the header: outside it, the scroller's edge would
+			// clip the ring and the next row's header would cover it. On the
+			// header's background, WCAG 1.4.11 asks for 3:1
+			await expect(parseFloat(style.outlineOffset), what).toBeLessThanOrEqual(
+				-parseFloat(style.outlineWidth),
+			);
+			await expect(
+				contrast(parseColor(style.outlineColor), backgroundOf(button)),
+				what,
+			).toBeGreaterThanOrEqual(3);
+			await userEvent.keyboard("{Enter}");
+			await expect(args.onRowHeaderActions, what).toHaveBeenLastCalledWith(
+				row.key,
+			);
+		}
 	},
 };
 
