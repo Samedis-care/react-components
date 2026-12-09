@@ -70,6 +70,9 @@ const ColorInputWithHelp = function ColorInputWithHelp(props: Props) {
  * A read-only field (`readOnly` in `slotProps.htmlInput` or `slotProps.input`)
  * opens no picker, and its palette button is disabled.
  *
+ * In forced-colors mode (Windows high contrast) the picker keeps its colors,
+ * and its markers get a ring in the palette's colors.
+ *
  * Apps render TextFieldWithHelp with `variant="standard"` (theme default in SCF
  * and IMF); the stories pass it.
  */
@@ -407,5 +410,140 @@ export const Issue3485Item16PickerTextContrast: Story = {
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("textbox", { name: "Color" }));
 		await screen.findByRole("textbox", { name: /hex/i });
+	},
+};
+
+export const Issue3485Item18PickerKeepsItsColorsInForcedColors: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3485-ITEM-18: in forced-colors mode (Windows high contrast) the browser drops the picker's background colors and gradients, so it shows no color. Expected: forced-color-adjust: none on the color surfaces.",
+			},
+		},
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("textbox", { name: "Color" }));
+		await screen.findByRole("textbox", { name: /hex/i });
+		for (const selector of [".saturation-white", ".hue-horizontal"]) {
+			const surface = document.querySelector(selector)!;
+			await expect(getComputedStyle(surface).forcedColorAdjust, selector).toBe(
+				"none",
+			);
+		}
+	},
+};
+
+/**
+ * The declarations of the `@media (forced-colors: active)` rules that style
+ * `el`, or its `::after` with `after`
+ */
+const forcedColorsDeclarations = (el: Element, after = false) => {
+	const found: CSSStyleDeclaration[] = [];
+	const matches = (selector: string) => {
+		if (selector.endsWith("::after") !== after) return false;
+		try {
+			return el.matches(
+				after ? selector.slice(0, -"::after".length) : selector,
+			);
+		} catch {
+			// another pseudo-element
+			return false;
+		}
+	};
+	const walk = (rules: CSSRuleList, forced: boolean) => {
+		for (const rule of Array.from(rules)) {
+			if (rule instanceof CSSMediaRule) {
+				walk(
+					rule.cssRules,
+					forced || rule.conditionText.includes("forced-colors"),
+				);
+			} else if (rule instanceof CSSStyleRule) {
+				if (
+					forced &&
+					rule.selectorText.split(",").some((s) => matches(s.trim()))
+				)
+					found.push(rule.style);
+				walk(rule.cssRules, forced);
+			}
+		}
+	};
+	for (const sheet of Array.from(document.styleSheets)) {
+		try {
+			walk(sheet.cssRules, false);
+		} catch {
+			// a cross-origin sheet
+		}
+	}
+	return found;
+};
+
+export const Issue3485Item18MarkersAndFocusInForcedColors: Story = {
+	args: { value: "#c62828b3" },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3485-ITEM-18: in forced-colors mode (Windows high contrast) every color the picker paints stays: the saturation area, the hue and opacity tracks, the markers and the swatch. The markers get a ring in the palette's text color with a band of its background color around it, which stands out on any color; the area's focus ring, drawn over its colors, takes the palette's focus color (Highlight) with a band of its background inside. The sliders themselves follow the palette, so the browser draws their focus rings in its focus color. A committed story cannot emulate forced colors: the test reads the computed `forced-color-adjust` and the `@media (forced-colors: active)` rules.",
+			},
+		},
+	},
+	play: async ({ canvas, userEvent }) => {
+		const opener = canvas.getByRole("button", { name: "Choose color" });
+		opener.focus();
+		await userEvent.keyboard("{Enter}");
+		const dialog = await screen.findByRole("dialog", { name: "Color" });
+		await waitFor(() => expect(dialog).toHaveFocus());
+		const picker = within(dialog);
+		const names = ["Saturation and brightness", "Hue", "Opacity"];
+		const sliders = names.map((name) => picker.getByRole("slider", { name }));
+		const swatch = dialog.querySelector(".CcColorInputPicker-swatch")!;
+
+		// every element that paints in a slider or the swatch keeps its colors
+		for (const surface of [...sliders, swatch]) {
+			const painted = Array.from(surface.querySelectorAll("*")).filter((el) => {
+				const style = getComputedStyle(el);
+				return (
+					style.backgroundImage !== "none" ||
+					style.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+					style.boxShadow !== "none"
+				);
+			});
+			await expect(painted.length, surface.className).toBeGreaterThan(0);
+			for (const el of painted)
+				await expect(
+					getComputedStyle(el).forcedColorAdjust,
+					`${surface.className} ${el.className}`,
+				).toBe("none");
+		}
+
+		for (const [index, slider] of sliders.entries()) {
+			const name = names[index];
+			// the slider follows the palette, which draws its focus ring
+			await expect(getComputedStyle(slider).forcedColorAdjust, name).toBe(
+				"auto",
+			);
+			// its marker gets a ring in system colors
+			const marker = slider.querySelector(".CcColorInputPicker-pointer")!;
+			await expect(
+				forcedColorsDeclarations(marker).map((style) => style.boxShadow),
+				name,
+			).toContain("canvastext 0px 0px 0px 2px, canvas 0px 0px 0px 4px");
+		}
+
+		// the area's ring, over its colors, in the focus color with a band inside
+		const [area] = sliders;
+		await userEvent.tab();
+		await expect(area).toHaveFocus();
+		const ring = forcedColorsDeclarations(area, true);
+		await expect(ring.map((style) => style.forcedColorAdjust)).toContain(
+			"none",
+		);
+		await expect(ring.map((style) => style.outlineColor)).toContain(
+			"highlight",
+		);
+		await expect(ring.map((style) => style.boxShadow)).toContain(
+			"canvas 0px 0px 0px 4px inset",
+		);
 	},
 };

@@ -435,6 +435,11 @@ const ColorInput = (props: ColorInputProps) => {
  * "Blue", "Alpha"; "Hue", "Saturation", "Lightness"), with their
  * abbreviations (HEX, R, G, B, A, H, S, L) as captions below them.
  *
+ * In forced-colors mode (Windows high contrast) the picker keeps its colors:
+ * the area, the tracks, their markers and the swatch. The markers get a ring in
+ * the palette's text and background colors, and the area's focus ring is drawn
+ * in the palette's focus color, so both stand out on any color.
+ *
  * A read-only field (`readOnly` in `slotProps.input` or `slotProps.htmlInput`)
  * opens no picker either, and its palette button is disabled, as in MUI's date
  * pickers; the same goes for an input disabled through those slots. An open

@@ -11,8 +11,6 @@ import {
 	Hue,
 	Saturation,
 } from "react-color/lib/components/common";
-import ChromePointer from "react-color/lib/components/chrome/ChromePointer";
-import ChromePointerCircle from "react-color/lib/components/chrome/ChromePointerCircle";
 import { CSSObject, styled, Theme } from "@mui/material";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import focusRing from "../../../utils/internal/focusRing";
@@ -20,6 +18,7 @@ import combineClassNames from "../../../utils/combineClassNames";
 import ColorInputPickerFields, {
 	ColorFieldsChange,
 } from "./ColorInputPickerFields";
+import ColorInputPickerPointer from "./ColorInputPickerPointer";
 
 /** A color as HSV: hue in degrees, saturation, value and alpha from 0 to 1 */
 interface HSVColor {
@@ -125,6 +124,13 @@ const Root = styled("div")(({ theme }) => ({
 			inset: 0,
 			pointerEvents: "none",
 			...areaFocusRing(theme),
+			// forced colors, which keep the area's colors (below): in the
+			// palette's focus color, with a band of its background inside
+			"@media (forced-colors: active)": {
+				forcedColorAdjust: "none",
+				outlineColor: "Highlight",
+				boxShadow: "inset 0 0 0 4px Canvas",
+			},
 		},
 	},
 	"& .CcColorInputPicker-body": {
@@ -162,6 +168,43 @@ const Root = styled("div")(({ theme }) => ({
 	},
 	"& .CcColorInputPicker-hue": {
 		marginBottom: 8,
+	},
+	// forced colors (Windows high contrast) drop backgrounds, gradients and
+	// shadows: react-color's surfaces in the sliders, and the swatch, keep
+	// theirs; the sliders themselves don't, so their focus rings still take the
+	// palette's colors
+	[[
+		"& .CcColorInputPicker-saturation > div",
+		"& .CcColorInputPicker-hue > div",
+		"& .CcColorInputPicker-alpha > div",
+		"& .CcColorInputPicker-swatch",
+	].join(", ")]: {
+		forcedColorAdjust: "none",
+	},
+	// a slider's marker: a knob on the tracks, as react-color's ChromePointer
+	"& .CcColorInputPicker-pointer": {
+		width: 12,
+		height: 12,
+		borderRadius: 6,
+		transform: "translate(-6px, -1px)",
+		backgroundColor: "rgb(248, 248, 248)",
+		boxShadow: "0 1px 4px 0 rgba(0, 0, 0, 0.37)",
+	},
+	// and a ring around the picked color on the area, as ChromePointerCircle
+	"& .CcColorInputPicker-saturation .CcColorInputPicker-pointer": {
+		transform: "translate(-6px, -6px)",
+		backgroundColor: "transparent",
+		boxShadow: "inset 0 0 0 1px #fff",
+	},
+	"@media (forced-colors: active)": {
+		// the markers get a ring in the palette's text color, with a band in its
+		// background color around it: one of the two stands out on any color
+		[[
+			"& .CcColorInputPicker-pointer",
+			"& .CcColorInputPicker-saturation .CcColorInputPicker-pointer",
+		].join(", ")]: {
+			boxShadow: "0 0 0 2px CanvasText, 0 0 0 4px Canvas",
+		},
 	},
 	[`&.${DISABLE_ALPHA_CLASS}`]: {
 		"& .CcColorInputPicker-color": { width: 22 },
@@ -238,6 +281,10 @@ const MAX_HUE = 359;
  * button (ColorInputPickerFields). The pointer
  * works as in ChromePicker. Keeps ChromePicker's class `chrome-picker` on its
  * root.
+ *
+ * In forced colors the sliders' surfaces, their markers
+ * (ColorInputPickerPointer) and the swatch keep their colors; the markers and
+ * the area's focus ring get rings in system colors.
  */
 const ColorInputPickerView = (
 	props: ColorInputPickerProps & InjectedColorProps,
@@ -322,7 +369,7 @@ const ColorInputPickerView = (
 				<SaturationArea
 					hsl={hsl}
 					hsv={hsv}
-					pointer={ChromePointerCircle}
+					pointer={ColorInputPickerPointer}
 					onChange={onChange}
 				/>
 			</div>
@@ -350,7 +397,11 @@ const ColorInputPickerView = (
 							aria-valuenow={Math.round(hsl.h)}
 							onKeyDown={handleHueKeyDown}
 						>
-							<HueTrack hsl={hsl} pointer={ChromePointer} onChange={onChange} />
+							<HueTrack
+								hsl={hsl}
+								pointer={ColorInputPickerPointer}
+								onChange={onChange}
+							/>
 						</div>
 						<div
 							className="CcColorInputPicker-alpha"
@@ -367,7 +418,7 @@ const ColorInputPickerView = (
 							<AlphaTrack
 								rgb={rgb}
 								hsl={hsl}
-								pointer={ChromePointer}
+								pointer={ColorInputPickerPointer}
 								onChange={onChange}
 							/>
 						</div>
