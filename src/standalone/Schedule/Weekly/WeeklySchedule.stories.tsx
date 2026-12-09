@@ -1017,3 +1017,58 @@ export const Issue3477Item24EntriesWithoutHandlerAreNotButtons: Story = {
 		}
 	},
 };
+
+export const Issue3477Item21ProgressbarHasName: Story = {
+	args: { loadData: fn(() => new Promise<IDayData[][]>(() => {})) },
+	parameters: {
+		a11y: {
+			test: "error",
+			options: { runOnly: { type: "rule", values: ["aria-progressbar-name"] } },
+		},
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-21: while a week loads, the spinner is a `progressbar` without a name (axe `aria-progressbar-name`).",
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("progressbar")).toBeVisible();
+	},
+};
+
+export const Issue3477Item21WeekIsBusyWhileLoading: Story = {
+	args: {
+		// the current week loads, every other week keeps loading
+		loadData: fn(
+			(weekOffset: number, filter: Record<string, string | boolean>) =>
+				weekOffset === 0
+					? loadSampleWeek(weekOffset, filter)
+					: new Promise<IDayData[][]>(() => {}),
+		),
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3477-ITEM-21: while a week loads, the spinner in place of the columns is a progressbar named "Loading…" in the library\'s language, and the area of the columns is `aria-busy`. The header is outside of that area, so "Next week", which keeps the focus, is not busy.',
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		const entry = await canvas.findByText("Team standup 09:00");
+		await expect(entry.closest("[aria-busy='true']")).toBeNull();
+
+		const next = canvas.getByRole("button", { name: "Next week" });
+		await userEvent.click(next);
+		const progressbar = await canvas.findByRole("progressbar", {
+			name: "Loading…",
+		});
+		await expect(progressbar).toBeVisible();
+		await expect(progressbar.closest("[aria-busy='true']")).not.toBeNull();
+		await expect(next).toHaveFocus();
+		await expect(next.closest("[aria-busy]")).toBeNull();
+		// axe runs after play, on the loading week
+	},
+};

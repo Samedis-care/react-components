@@ -47,7 +47,10 @@ export interface WeekViewProps {
 	 * `ComponentsCareI18n` change, so entries in the app's or the backend's
 	 * words follow the language. A spinner replaces the week until the result
 	 * or error arrives; only the one of the latest call is shown, one of an
-	 * earlier call that arrives later is ignored.
+	 * earlier call that arrives later is ignored. The spinner is a progressbar
+	 * named "Loading…" in the library's language, and meanwhile the area below
+	 * the header, which holds the spinner and then the week or the error, is
+	 * `aria-busy`; the header is not.
 	 * @param weekOffset The offset to the current week
 	 * @param filter The selected filter(s)
 	 * @returns The week's entries, directly or as a promise: 7 arrays indexed
@@ -337,6 +340,7 @@ const WeekView = (inProps: WeekViewProps) => {
 		};
 	}, [filterValues, language, loadData, weekOffset]);
 
+	const loading = !data && !loadError;
 	const datePickerOpen = datePickerAnchorEl != null;
 	const shownWeek = nowNormalized().add(weekOffset, "week");
 	const weekLabel = `${t("standalone.schedule.week")} ${shownWeek.week()} ${shownWeek.weekYear()}`;
@@ -548,52 +552,59 @@ const WeekView = (inProps: WeekViewProps) => {
 					)}
 				</Grid>
 			</Grid>
-			{loadError && (
-				<Grid size={12}>
-					<Typography align={"center"}>{loadError.message}</Typography>
-				</Grid>
-			)}
-			{!data && !loadError && (
-				<LoadWrapper size={12}>
-					<Grid container sx={{ justifyContent: "space-around" }}>
-						<CircularProgress />
+			{/* the week's area, aria-busy while the week loads; the header with
+			    its controls, which may have the focus, stays outside of it */}
+			<Grid container size={12} aria-busy={loading || undefined}>
+				{loadError && (
+					<Grid size={12}>
+						<Typography align={"center"}>{loadError.message}</Typography>
 					</Grid>
-				</LoadWrapper>
-			)}
-			{data && (
-				<Grid
-					container
-					sx={{ alignItems: "stretch", alignContent: "space-between" }}
-					wrap={"nowrap"}
-					size={12}
-				>
-					{weekdays.map((day, dayIdx) => {
-						const date = now.clone().add(weekOffset, "weeks").add(day, "days");
-						const diffDay = !prevDate || prevDate.day() !== date.day();
-						const diffMonth = !prevDate || prevDate.month() !== date.month();
-						const diffYear = prevDate && prevDate.year() !== date.year();
-						prevDate = date;
+				)}
+				{loading && (
+					<LoadWrapper size={12}>
+						<Grid container sx={{ justifyContent: "space-around" }}>
+							<CircularProgress aria-label={t("standalone.loader.label")} />
+						</Grid>
+					</LoadWrapper>
+				)}
+				{data && (
+					<Grid
+						container
+						sx={{ alignItems: "stretch", alignContent: "space-between" }}
+						wrap={"nowrap"}
+						size={12}
+					>
+						{weekdays.map((day, dayIdx) => {
+							const date = now
+								.clone()
+								.add(weekOffset, "weeks")
+								.add(day, "days");
+							const diffDay = !prevDate || prevDate.day() !== date.day();
+							const diffMonth = !prevDate || prevDate.month() !== date.month();
+							const diffYear = prevDate && prevDate.year() !== date.year();
+							prevDate = date;
 
-						let formattedDate = "";
-						if (diffYear) formattedDate += `${date.year()} `;
-						if (diffMonth) formattedDate += `${date.format("MMMM")} `;
-						if (diffDay) formattedDate += date.format("DD");
+							let formattedDate = "";
+							if (diffYear) formattedDate += `${date.year()} `;
+							if (diffMonth) formattedDate += `${date.format("MMMM")} `;
+							if (diffDay) formattedDate += date.format("DD");
 
-						const dayData =
-							data[(date.weekday() + date.localeData().firstDayOfWeek()) % 7];
+							const dayData =
+								data[(date.weekday() + date.localeData().firstDayOfWeek()) % 7];
 
-						return (
-							<WeekViewDay
-								key={day}
-								dayIdx={dayIdx}
-								day={date}
-								date={formattedDate}
-								data={dayData}
-							/>
-						);
-					})}
-				</Grid>
-			)}
+							return (
+								<WeekViewDay
+									key={day}
+									dayIdx={dayIdx}
+									day={date}
+									date={formattedDate}
+									data={dayData}
+								/>
+							);
+						})}
+					</Grid>
+				)}
+			</Grid>
 		</Root>
 	);
 };

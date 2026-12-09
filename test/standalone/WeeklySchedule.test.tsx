@@ -992,3 +992,62 @@ describe("entries without a handler", () => {
 		expect(screen.getByText("w-idx0")).toBeInTheDocument();
 	});
 });
+
+describe("loading", () => {
+	it("[ISSUE-3477-ITEM-21] the loading indicator has an accessible name", async () => {
+		render(<WeekView loadData={() => new Promise(() => {})} />);
+		await flush();
+		expect(screen.getByRole("progressbar")).toHaveAccessibleName(/\S/);
+	});
+
+	it('[ISSUE-3477-ITEM-21] the loading indicator is named "Loading…" in the current language', async () => {
+		render(<WeekView loadData={() => new Promise(() => {})} />);
+		await flush();
+		expect(screen.getByRole("progressbar")).toHaveAccessibleName("Loading…");
+		await act(async () => {
+			await ccI18n.changeLanguage("de");
+		});
+		await flush();
+		expect(screen.getByRole("progressbar")).toHaveAccessibleName("Lädt…");
+	});
+
+	it("[ISSUE-3477-ITEM-21] the week is busy while it loads, the header is not", async () => {
+		const loads = [deferred<IDayData[][]>(), deferred<IDayData[][]>()];
+		render(<WeekView loadData={(offset) => loads[offset].promise} />);
+		await flush();
+		const region = screen.getByRole("progressbar").closest("[aria-busy]");
+		expect(region, "no aria-busy element around the spinner").not.toBeNull();
+		expect(region).toHaveAttribute("aria-busy", "true");
+		const next = screen.getByRole("button", { name: "Next week" });
+		expect(next.closest("[aria-busy='true']")).toBeNull();
+
+		// the same region holds the week once it has loaded, and is not busy
+		await act(async () => {
+			loads[0].resolve(week("w"));
+			await loads[0].promise;
+		});
+		expect(region).toContainElement(screen.getByText("w-idx0"));
+		expect(region).not.toHaveAttribute("aria-busy", "true");
+
+		// busy again while the next week loads
+		click("Next week");
+		await flush();
+		expect(region).toContainElement(screen.getByRole("progressbar"));
+		expect(region).toHaveAttribute("aria-busy", "true");
+		expect(next.closest("[aria-busy='true']")).toBeNull();
+	});
+
+	it("[ISSUE-3477-ITEM-21] the week is not busy once its load has failed", async () => {
+		const load = deferred<IDayData[][]>();
+		render(<WeekView loadData={() => load.promise} />);
+		await flush();
+		const region = screen.getByRole("progressbar").closest("[aria-busy]");
+		expect(region).toHaveAttribute("aria-busy", "true");
+		await act(async () => {
+			load.reject(new Error("Network failure"));
+			await load.promise.catch(() => undefined);
+		});
+		expect(region).toContainElement(screen.getByText("Network failure"));
+		expect(region).not.toHaveAttribute("aria-busy", "true");
+	});
+});
