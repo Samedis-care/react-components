@@ -42,7 +42,7 @@ SVG logo), or switch an image logo in mobile view; `topLeft` is rendered inside 
 layout, so it can read the view from the layout context:
 
 ```tsx
-import { usePortalLayoutContext } from "components-care/dist/standalone/Portal/Layout";
+import { usePortalLayoutContext } from "components-care";
 
 const AppLogo = () => {
 	const { mobile } = usePortalLayoutContext();
