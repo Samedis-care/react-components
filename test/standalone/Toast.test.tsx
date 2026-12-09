@@ -391,6 +391,65 @@ describe("Toast: bugs", () => {
 		expect(kept.onClose).not.toHaveBeenCalled();
 	});
 
+	it.each([Infinity, 2 ** 31])(
+		"[ISSUE-3470-ITEM-5] does not close at once with autoHideDuration %s",
+		(autoHideDuration) => {
+			vi.useFakeTimers();
+			const { onClose } = renderToast({ autoHideDuration });
+			tick(60_000);
+			expect(onClose).not.toHaveBeenCalled();
+		},
+	);
+
+	it("[ISSUE-3470-ITEM-5] does not close at once with autoHideDuration NaN", () => {
+		vi.useFakeTimers();
+		const { onClose } = renderToast({ autoHideDuration: NaN });
+		tick(60_000);
+		expect(onClose).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3470-ITEM-5] does not close at once with a theme's autoHideDurations or autoHideDuration of Infinity", () => {
+		vi.useFakeTimers();
+		const t = createTheme({
+			components: {
+				CcToast: {
+					defaultProps: {
+						autoHideDuration: Infinity,
+						autoHideDurations: { error: Infinity },
+					},
+				},
+			},
+		});
+		// error's from the map, info's from the theme-wide value
+		const error = renderToast({ severity: "error" }, t);
+		tick(60_000);
+		expect(error.onClose, "the error toast's onClose").not.toHaveBeenCalled();
+		cleanup();
+
+		const info = renderToast({ severity: "info" }, t);
+		tick(60_000);
+		expect(info.onClose, "the info toast's onClose").not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3470-ITEM-5] closes after 2147483647 ms, the longest duration the timer counts", () => {
+		vi.useFakeTimers();
+		const { onClose } = renderToast({ autoHideDuration: 2147483647 });
+		tick(2147483646);
+		expect(onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([0, -1])(
+		"[ISSUE-3470-ITEM-5] closes at once with autoHideDuration %s",
+		(autoHideDuration) => {
+			vi.useFakeTimers();
+			const { onClose } = renderToast({ autoHideDuration });
+			tick(1);
+			expect(onClose).toHaveBeenCalledTimes(1);
+		},
+	);
+
 	it("[ISSUE-3470-ITEM-3] a toast's message can use the DialogContext like the rest of the app", async () => {
 		// jsdom has no matchMedia, which the Framework's ThemeProvider needs
 		if (!window.matchMedia) {

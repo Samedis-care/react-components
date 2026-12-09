@@ -68,6 +68,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [ActionButton, SubActionButton and Checkbox forward refs on React 18](2026-12-09-action-buttons-and-checkbox-forward-refs.md) | type, behavior |
 | 2026-12-09 | [The import review refuses a result that is not of its field's type, an Invalid Date and `NaN`](2026-12-09-import-review-refuses-values-of-another-type.md) | behavior, i18n |
 | 2026-12-09 | [MultiSelect and MultiSelectWithoutGroup keep the focus after a pick or a removal](2026-12-09-multi-select-keeps-focus-after-pick-and-removal.md) | behavior |
+| 2026-12-09 | [An autoHideDuration of Infinity, NaN or above 2147483647 keeps a toast until it is closed](2026-12-09-toast-infinite-auto-hide-duration-stays.md) | behavior |
 | 2026-12-09 | [A theme's autoHideDurations for a severity win over the theme's autoHideDuration](2026-12-09-toast-theme-auto-hide-durations-beat-auto-hide-duration.md) | behavior |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |

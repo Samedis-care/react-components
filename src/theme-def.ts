@@ -1137,7 +1137,9 @@ declare module "@mui/material/styles" {
 			styleOverrides?: StyleOverridesWithoutOwnerState<ToastClassKey>;
 			// the root gets open, anchorOrigin and autoHideDuration (the default
 			// of each when it is not set; below sm, anchorOrigin with
-			// phoneVertical as its vertical), and none of the other props
+			// phoneVertical as its vertical; null for an autoHideDuration that
+			// keeps the toast like null, e.g. Infinity), and none of the other
+			// props
 			variants?: VariantsWithoutOwnerState<
 				Pick<ToastProps, "open" | "anchorOrigin" | "autoHideDuration">
 			>;

@@ -58,8 +58,10 @@ export interface ToastProps {
 	 */
 	message: React.ReactNode;
 	/**
-	 * Milliseconds until the toast closes by itself (calls onClose), null keeps
-	 * it open until it is closed (see Toast). Unset, it is the theme's
+	 * Milliseconds until the toast closes by itself (calls onClose); 0 or less
+	 * closes it at once. null keeps it open until it is closed (see Toast), and
+	 * so do Infinity, NaN and anything above 2147483647 (about 24.8 days, the
+	 * longest a browser's timer counts). Unset, it is the theme's
 	 * autoHideDurations[severity], else the theme's autoHideDuration
 	 * (`components.CcToast.defaultProps.autoHideDuration`, for the severities
 	 * its autoHideDurations leave out), else the severity's default. As with
@@ -168,6 +170,12 @@ const DEFAULT_AUTO_HIDE_DURATIONS: Record<AlertColor, number | null> = {
 	warning: null,
 	error: null,
 };
+
+/**
+ * The longest delay a browser's timer counts, 2^31 - 1 ms (about 24.8 days). It
+ * runs a longer one at once, as it does Infinity and NaN
+ */
+const MAX_TIMER_DELAY = 2147483647;
 
 const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = {
 	vertical: "bottom",
@@ -317,6 +325,14 @@ const ToastRaw = (inProps: ToastProps) => {
 					? autoHideDuration
 					: DEFAULT_AUTO_HIDE_DURATIONS[severity];
 
+	// the timer would close the toast at once for NaN and for a duration longer
+	// than it counts, Infinity included: they keep the toast until it is
+	// closed, like null
+	const timerDuration =
+		duration !== null && (Number.isNaN(duration) || duration > MAX_TIMER_DELAY)
+			? null
+			: duration;
+
 	// a closing toast has been closed already: its close button, Escape and
 	// timer do nothing until it opens again. Through the ToastContext, a second
 	// close would drop the toast waiting to replace this one. The Snackbar
@@ -423,7 +439,7 @@ const ToastRaw = (inProps: ToastProps) => {
 		<Portal>
 			<Root
 				open={open}
-				autoHideDuration={duration}
+				autoHideDuration={timerDuration}
 				anchorOrigin={placement}
 				onClose={handleSnackbarClose}
 				slotProps={slotProps}
