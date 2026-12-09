@@ -11,6 +11,7 @@ import { IDialogButtonConfig, IDialogConfigForm } from "./Types";
 import useRefState from "../../utils/useRefState";
 import combineClassNames from "../../utils/combineClassNames";
 import { dialogButtonClose } from "./dialogButtonClose";
+import { isPromiseLike } from "./isPromiseLike";
 import ReflowDialog from "../../utils/internal/ReflowDialog";
 import ScrollRegionDialogContent from "../../utils/internal/ScrollRegionDialogContent";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
@@ -84,7 +85,10 @@ const FormDialogRaw = (inProps: IDialogConfigForm) => {
 				if (btn.onClick) {
 					setBusyButton(index);
 					try {
-						await btn.onClick(close);
+						const result = btn.onClick(close);
+						// a handler that returns no promise has ended: the dialog closes now, before
+						// the code that awaits a promise the handler resolved continues
+						if (isPromiseLike(result)) await result;
 					} finally {
 						setBusyButton(null);
 					}
@@ -151,9 +155,10 @@ const FormDialogRaw = (inProps: IDialogConfigForm) => {
  * dialog, which is `FullFormDialog`. Show it with `pushDialog(<FormDialog … />)`.
  *
  * A button runs its `onClick` while the dialog is open, then, unless `dontClose`, closes the
- * dialog and calls `onClose`, as ErrorDialog does. `onClick` gets a `close` that closes the
- * dialog at once; `onClose` is then called once the handler has ended, also with
- * `dontClose`. Escape and a backdrop click close it and call `onClose`.
+ * dialog and calls `onClose`, as ErrorDialog does: at once when `onClick` returns no promise,
+ * so code that awaits a promise the handler resolved continues without the dialog. `onClick`
+ * gets a `close` that closes the dialog at once; `onClose` is then called once the handler
+ * has ended, also with `dontClose`. Escape and a backdrop click close it and call `onClose`.
  *
  * While a returned promise is awaited, the dialog ignores clicks on its buttons, Escape and
  * the backdrop, so a handler runs once per activation. If the dialog is still shown then

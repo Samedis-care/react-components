@@ -71,6 +71,13 @@ export interface IDialogButtonConfig {
 	 * the dialog ignores clicks on its buttons, Escape and the backdrop, so the handler runs
 	 * once per activation, and an open dialog shows the button as busy.
 	 *
+	 * A handler that returns no promise has ended when it returns: the dialog closes at once,
+	 * before code continues that awaits a promise the handler resolved, so a `popDialog` there
+	 * closes the dialog below this one. A handler that returns a promise ends when that
+	 * settles, which is after such code has continued: call `close` before you resolve the
+	 * awaited promise (see the examples), or show the dialog with a `show…Dialog` helper, whose
+	 * promise settles after its dialog has closed.
+	 *
 	 * If it throws or its promise rejects, the dialog stays open with its buttons enabled
 	 * again, so the user can try again or cancel, and `onClose` is not called (unless the
 	 * handler closed the dialog with `close`). The error is reported through captureError
@@ -92,6 +99,10 @@ export interface IDialogButtonConfig {
 	 * @example
 	 * // closes the dialog, prints, and the code awaiting showInfoDialog continues after printing
 	 * { text: "Print", onClick: async (close) => { close(); await print(); } }
+	 * @example
+	 * // in a dialog pushed with pushDialog, whose answer the code that pushed it awaits:
+	 * // saves, closes the dialog, then answers, so the code continues without the dialog
+	 * { text: "Save", onClick: async (close) => { await save(); close(); resolve(true); } }
 	 * @see dontClose
 	 */
 	onClick?: (close: () => void) => void | Promise<void>;
@@ -191,6 +202,12 @@ export interface IDialogConfigConfirm {
 	 * The callback for the yes button (the dialog closes automatically). If it throws or
 	 * returns a promise that rejects, the dialog stays open and shows the error, as a
 	 * button's `onClick` (IDialogButtonConfig) does.
+	 *
+	 * If it returns no promise, the dialog closes as soon as it returns, before code continues
+	 * that awaits a promise it resolved, e.g. `handlerButtonYes={() => resolve(true)}`. If it
+	 * returns a promise, the dialog closes when that settles, which is after such code has
+	 * continued: to await the user's answer, use showConfirmDialogBool or showConfirmDialog,
+	 * whose promise settles after the dialog has closed.
 	 */
 	handlerButtonYes: () => void;
 	/**
@@ -200,7 +217,8 @@ export interface IDialogConfigConfirm {
 	/**
 	 * The callback for the no button (the dialog closes automatically). If it throws or
 	 * returns a promise that rejects, the dialog stays open and shows the error, as a
-	 * button's `onClick` (IDialogButtonConfig) does.
+	 * button's `onClick` (IDialogButtonConfig) does. The dialog closes at once if it returns
+	 * no promise, else when the promise settles, as for `handlerButtonYes`.
 	 */
 	handlerButtonNo: () => void;
 	/**

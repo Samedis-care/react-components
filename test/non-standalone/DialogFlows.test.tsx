@@ -1955,3 +1955,215 @@ describe("accessibility props", () => {
 		expect(btn("Cancel")).toHaveClass("slot-button", "app-no");
 	});
 });
+
+describe("[ISSUE-3497-ITEM-38] a button handler that returns no promise closes its dialog before the code awaiting what it resolved continues", () => {
+	/** the dialog the code under test came from, below the dialog it pushes */
+	const pushBelow = () =>
+		push(<InfoDialog title="Below" message="b" buttons={[]} />);
+
+	/**
+	 * pushes the dialog `make` returns, as an app pushes a dialog itself and awaits a promise
+	 * its buttons resolve, then calls popDialog to close the dialog it came from
+	 * @returns the answers the code got, in order
+	 */
+	const pushAwaitPop = (
+		make: (resolve: (answer: string) => void) => React.ReactNode,
+	) => {
+		const answers: string[] = [];
+		act(() => {
+			void new Promise<string>((resolve) => {
+				ctx[0](make(resolve));
+			}).then((answer) => {
+				answers.push(answer);
+				ctx[1]();
+			});
+		});
+		return answers;
+	};
+
+	it.each<
+		[string, (resolve: (answer: string) => void) => React.ReactNode, string]
+	>([
+		[
+			"ConfirmDialog's Yes",
+			(resolve) => (
+				<ConfirmDialog
+					{...confirmProps}
+					handlerButtonYes={() => resolve("Yes")}
+					handlerButtonNo={() => resolve("No")}
+				/>
+			),
+			"Yes",
+		],
+		[
+			"ConfirmDialog's No",
+			(resolve) => (
+				<ConfirmDialog
+					{...confirmProps}
+					handlerButtonYes={() => resolve("Yes")}
+					handlerButtonNo={() => resolve("No")}
+				/>
+			),
+			"No",
+		],
+		[
+			"an InfoDialog button",
+			(resolve) => (
+				<InfoDialog
+					title="Saved"
+					message="m"
+					buttons={[{ text: "OK", onClick: () => resolve("OK") }]}
+				/>
+			),
+			"OK",
+		],
+		[
+			"an ErrorDialog button",
+			(resolve) => (
+				<ErrorDialog
+					title="Upload failed"
+					message="m"
+					buttons={[
+						{ text: "Retry", onClick: () => resolve("Retry") },
+						{ text: "Cancel", onClick: () => resolve("Cancel") },
+					]}
+				/>
+			),
+			"Retry",
+		],
+		[
+			"a FormDialog button",
+			(resolve) => (
+				<FormDialog
+					title="Rename"
+					message="m"
+					inputs={<input aria-label="Name" />}
+					buttons={[{ text: "Save", onClick: () => resolve("Save") }]}
+				/>
+			),
+			"Save",
+		],
+	])(
+		"[ISSUE-3497-ITEM-38] %s: popDialog after the await closes the dialog below, not this one",
+		async (_name, make, button) => {
+			mount();
+			pushBelow();
+			const answers = pushAwaitPop(make);
+			fireEvent.click(btn(button));
+			await flush();
+			expect({ answers, open: openTitles() }).toEqual({
+				answers: [button],
+				open: [],
+			});
+		},
+	);
+
+	it("[ISSUE-3497-ITEM-38] a dialog pushes a ConfirmDialog, awaits Yes, then calls popDialog: that dialog and the confirm are gone, the one below stays", async () => {
+		mount();
+		pushBelow();
+		push(
+			<FormDialog
+				title="Device"
+				message="m"
+				inputs={null}
+				buttons={[
+					{
+						text: "Delete",
+						// only popDialog closes it, not the end of this handler
+						dontClose: true,
+						onClick: async () => {
+							const confirmed = await new Promise<boolean>((resolve) => {
+								ctx[0](
+									<ConfirmDialog
+										{...confirmProps}
+										handlerButtonYes={() => resolve(true)}
+										handlerButtonNo={() => resolve(false)}
+									/>,
+								);
+							});
+							if (confirmed) ctx[1]();
+						},
+					},
+				]}
+			/>,
+		);
+		fireEvent.click(btn("Delete"));
+		await flush();
+		expect(openTitles()).toEqual(["Below", "Device", confirmProps.title]);
+		fireEvent.click(btn("Yes"));
+		await flush();
+		expect(openTitles()).toEqual(["Below"]);
+	});
+
+	it("[ISSUE-3497-ITEM-38] a dialog rendered without pushDialog has called onClose when the code after the await asks the next question", async () => {
+		interface Question {
+			title: string;
+			answer: (yes: boolean) => void;
+		}
+		const Questions = () => {
+			const [question, setQuestion] = useState<Question | null>(null);
+			const ask = (title: string) =>
+				new Promise<boolean>((answer) => setQuestion({ title, answer }));
+			return (
+				<>
+					<button
+						onClick={async () => {
+							await ask("First?");
+							await ask("Second?");
+						}}
+					>
+						Start
+					</button>
+					{question && (
+						<ConfirmDialog
+							{...confirmProps}
+							title={question.title}
+							onClose={() => setQuestion(null)}
+							handlerButtonYes={() => question.answer(true)}
+							handlerButtonNo={() => question.answer(false)}
+						/>
+					)}
+				</>
+			);
+		};
+		render(
+			<DialogContextProvider>
+				<Questions />
+			</DialogContextProvider>,
+		);
+		fireEvent.click(btn("Start"));
+		await flush();
+		expect(openTitles()).toEqual(["First?"]);
+		fireEvent.click(btn("Yes"));
+		await flush();
+		expect(openTitles()).toEqual(["Second?"]);
+	});
+
+	it("[ISSUE-3497-ITEM-38] a handler that returns a promise and calls close before it resolves: popDialog after the await closes the dialog below", async () => {
+		mount();
+		pushBelow();
+		const answers = pushAwaitPop((resolve) => (
+			<FormDialog
+				title="Rename"
+				message="m"
+				inputs={null}
+				buttons={[
+					{
+						text: "Save",
+						onClick: async (close) => {
+							await Promise.resolve();
+							close();
+							resolve("Save");
+						},
+					},
+				]}
+			/>
+		));
+		fireEvent.click(btn("Save"));
+		await flush();
+		expect({ answers, open: openTitles() }).toEqual({
+			answers: ["Save"],
+			open: [],
+		});
+	});
+});
