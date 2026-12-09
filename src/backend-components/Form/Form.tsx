@@ -2128,24 +2128,27 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			prevServerDataRef.current = serverRecord;
 			return;
 		}
+		// a field the user has not changed takes the server's value as it is: an object value
+		// is replaced, not merged into the old one, which would keep the keys the server
+		// removed. dotSet copies the objects on a dotted field's path, so the fields next to
+		// it keep their values
 		const updateUnmodified = (
 			data: Record<string, unknown>,
 			modifiedValues: Record<string, boolean>,
-		): Record<string, unknown> => {
-			const newValues = deepClone(data);
-			const untouchedFields = Object.entries(modifiedValues)
-				.filter(([, modified]) => !modified)
-				.map(([field]) => field);
-			untouchedFields
-				.filter((field) => dotInObject(field, serverRecord))
-				.forEach((field) => {
-					deepAssign(
-						newValues,
-						dotToObject(field, getValueByDot(field, serverRecord)),
-					);
-				});
-			return newValues;
-		};
+		): Record<string, unknown> =>
+			Object.entries(modifiedValues)
+				.filter(
+					([field, modified]) => !modified && dotInObject(field, serverRecord),
+				)
+				.reduce(
+					(newValues, [field]) =>
+						dotSet(
+							field,
+							newValues,
+							deepClone(getValueByDot(field, serverRecord)),
+						),
+					data,
+				);
 
 		const combineModified = (
 			...modified: Record<string, boolean>[]
