@@ -223,7 +223,9 @@ const rowGeometry = (container: HTMLElement): [string, number][] =>
 	Array.from(container.querySelectorAll("[data-react-window-index]")).map(
 		(row) => [
 			(row.firstElementChild as HTMLElement).style.marginLeft,
-			row.querySelectorAll("div[style*='width: 24px']").length,
+			Array.from(row.querySelectorAll("div")).filter(
+				(div) => getComputedStyle(div).width === "24px",
+			).length,
 		],
 	);
 

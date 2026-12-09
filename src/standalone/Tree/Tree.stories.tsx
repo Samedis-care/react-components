@@ -10,7 +10,14 @@ import {
 	within,
 } from "storybook/test";
 /* eslint-enable import/no-unresolved */
-import { Box, Button } from "@mui/material";
+import {
+	Box,
+	Button,
+	CssBaseline,
+	ThemeProvider,
+	createTheme,
+} from "@mui/material";
+import type { Theme } from "@mui/material";
 import { Folder, FolderOpen, InsertDriveFile } from "@mui/icons-material";
 import TreeView from "./TreeView";
 import type {
@@ -192,6 +199,27 @@ const checkboxOf = (
 	const input = rowWithText(canvasElement, text).querySelector("input");
 	if (!input) throw new Error(`no checkbox for ${text}`);
 	return input;
+};
+
+/**
+ * WCAG contrast ratio of a computed rgb() or rgba() color on an opaque
+ * computed rgb() background: a translucent color is mixed with the background
+ * first, as it shows on screen.
+ */
+const contrast = (color: string, background: string) => {
+	const channels = (rgb: string) => (rgb.match(/[\d.]+/g) ?? []).map(Number);
+	const below = channels(background).slice(0, 3);
+	const [r, g, b, alpha = 1] = channels(color);
+	const mixed = [r, g, b].map((v, i) => v * alpha + below[i] * (1 - alpha));
+	const lum = (rgb: number[]) => {
+		const [lr, lg, lb] = rgb.map((v) => {
+			const c = v / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+	};
+	const [x, y] = [lum(mixed), lum(below)];
+	return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
 /** root (expanded) > src (collapsed) > [main.ts], public (collapsed) > [index.html], package.json */
@@ -1719,4 +1747,85 @@ export const Issue3476Item21FullLabelInTooltip: Story = {
 		await expect(rowById(canvasElement, "short")).toHaveFocus();
 		await noTooltip();
 	},
+};
+
+const darkTheme = createTheme({ palette: { mode: "dark" } });
+const lightTheme = createTheme({ palette: { mode: "light" } });
+
+interface ConnectorLinesStoryProps {
+	theme: Theme;
+}
+
+/** The checkbox renderer's connector lines on the theme's background */
+const ConnectorLinesStory = ({ theme }: ConnectorLinesStoryProps) => (
+	<ThemeProvider theme={theme}>
+		<CssBaseline />
+		<Box
+			data-testid={"theme-surface"}
+			sx={{ p: 1, backgroundColor: theme.palette.background.default }}
+		>
+			<Harness
+				tree={SMALL_TREE}
+				initial={["root", "src"]}
+				renderer={TreeViewCheckboxSelectionRenderer}
+			/>
+		</Box>
+	</ThemeProvider>
+);
+
+/** Every connector line has at least 3:1 against the background */
+const playConnectorLines: Story["play"] = async ({ canvas, canvasElement }) => {
+	await canvas.findByText("package.json", {}, { timeout: 5000 });
+	const background = getComputedStyle(
+		canvas.getByTestId("theme-surface"),
+	).backgroundColor;
+	const sides = Array.from(
+		canvasElement.querySelectorAll<HTMLElement>(
+			"[data-react-window-index] div",
+		),
+	).flatMap((div) => {
+		const style = getComputedStyle(div);
+		return [
+			[style.borderLeftStyle, style.borderLeftColor],
+			[style.borderBottomStyle, style.borderBottomColor],
+		]
+			.filter(([lineStyle]) => lineStyle === "solid")
+			.map(([, color]) => color);
+	});
+	// precondition: the connector lines are drawn (spines, elbows and their bottoms)
+	await expect(sides.length).toBeGreaterThan(6);
+	for (const color of sides) {
+		await expect(
+			contrast(color, background),
+			`connector line ${color} vs background ${background}`,
+		).toBeGreaterThanOrEqual(3);
+	}
+};
+
+export const Issue3476Item22ConnectorLinesVisibleInDarkMode: Story = {
+	render: () => <ConnectorLinesStory theme={darkTheme} />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-22: the checkbox renderer draws its connector lines in the theme's secondary text color, the outline color of an unchecked checkbox, with at least 3:1 against the dark theme's background (WCAG 1.4.11).",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: playConnectorLines,
+};
+
+export const Issue3476Item22ConnectorLinesVisibleInLightMode: Story = {
+	render: () => <ConnectorLinesStory theme={lightTheme} />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3476-ITEM-22: the connector lines keep at least 3:1 against the light theme's background too (WCAG 1.4.11).",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: playConnectorLines,
 };

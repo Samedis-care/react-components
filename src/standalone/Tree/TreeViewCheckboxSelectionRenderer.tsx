@@ -1,5 +1,6 @@
 import React, { useCallback, useId, useMemo } from "react";
-import { Checkbox, Grid } from "@mui/material";
+import { Checkbox, Grid, styled } from "@mui/material";
+import type { Theme } from "@mui/material";
 import {
 	KeyboardArrowUp as ClosedIcon,
 	KeyboardArrowDown as ExpandedIcon,
@@ -8,6 +9,45 @@ import type { TreeViewRenderer, TreeViewRendererProps } from "./TreeView";
 import TreeViewLoadingIndicator from "./TreeViewLoadingIndicator";
 import TreeViewRendererRow from "./TreeViewRendererRow";
 import TreeViewRendererLabel from "./TreeViewRendererLabel";
+
+/**
+ * A connector line, in the theme's secondary text color: the outline color of
+ * an unchecked MUI checkbox, with at least 3:1 against the background in the
+ * light and the dark palette.
+ */
+const connectorLine = (theme: Theme) =>
+	`1px solid ${(theme.vars || theme).palette.text.secondary}`;
+
+/** Marks a connector cell that a spine passes through */
+const SPINE_CLASS = "CcTreeViewCheckboxSelectionRenderer-spine";
+
+/**
+ * The lane of an ancestor, 24px wide. With {@link SPINE_CLASS} it shows the
+ * spine that passes this row on its way to the ancestor's next sibling.
+ */
+const ConnectorLane = styled("div")(({ theme }) => ({
+	height: 24,
+	width: 24,
+	[`&.${SPINE_CLASS}`]: { borderLeft: connectorLine(theme) },
+}));
+
+/** The elbow in the row's top half that joins the entry to its siblings' spine */
+const ConnectorElbow = styled("div")(({ theme }) => ({
+	height: 12,
+	width: 12,
+	borderLeft: connectorLine(theme),
+	borderBottom: connectorLine(theme),
+}));
+
+/**
+ * The row's bottom half below the elbow. With {@link SPINE_CLASS} it shows the
+ * spine on to the entry's next sibling.
+ */
+const ConnectorTail = styled("div")(({ theme }) => ({
+	height: 12,
+	width: 12,
+	[`&.${SPINE_CLASS}`]: { borderLeft: connectorLine(theme) },
+}));
 
 const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 	const {
@@ -56,31 +96,14 @@ const TreeViewCheckboxSelectionRenderer = (props: TreeViewRendererProps) => {
 				<>
 					{ancestorLanes.map((laneHasSpine, idx) => (
 						<Grid key={idx}>
-							<div
-								style={{
-									height: 24,
-									width: 24,
-									borderLeft: laneHasSpine ? "1px solid black" : undefined,
-								}}
+							<ConnectorLane
+								className={laneHasSpine ? SPINE_CLASS : undefined}
 							/>
 						</Grid>
 					))}
 					<Grid>
-						<div
-							style={{
-								height: 12,
-								width: 12,
-								borderLeft: "1px solid black",
-								borderBottom: "1px solid black",
-							}}
-						/>
-						<div
-							style={{
-								height: 12,
-								width: 12,
-								borderLeft: hasNext ? "1px solid black" : undefined,
-							}}
-						/>
+						<ConnectorElbow />
+						<ConnectorTail className={hasNext ? SPINE_CLASS : undefined} />
 					</Grid>
 				</>
 			)}
