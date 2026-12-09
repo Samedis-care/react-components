@@ -49,3 +49,19 @@ describe("DataGrid header, footer and settings texts", () => {
 		expect(left).toEqual([]);
 	});
 });
+
+// The Dutch Pin column names what its checkboxes do, as its pin-hidden and
+// pin-forced hints say "vastgezet"; the French filter button's name keeps its
+// colon on the line of "Filtre" with a no-break space, as the count texts do.
+describe("DataGrid Pin column and filter button texts", () => {
+	it.each([
+		["nl", "settings.pin", "Vastzetten"],
+		[
+			"fr",
+			"header.custom-filter-button-label",
+			"Filtre : sélection de filtres",
+		],
+	])("[ISSUE-3495-ITEM-43] %s: %s says %s", (lng, key, expected) => {
+		expect(ccI18n.getFixedT(lng)(KEY_PREFIX + key)).toBe(expected);
+	});
+});
