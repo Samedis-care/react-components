@@ -635,7 +635,7 @@ describe("Notifications: rows", () => {
 			.getByText("5 minutes ago")
 			.closest(".MuiTypography-root");
 		expect(originLine).toHaveClass("MuiTypography-body2");
-		expect(originLine).toHaveTextContent(/^Sender 5 minutes ago$/);
+		expect(originLine).toHaveTextContent(/^Sender 5 minutes ago\b/);
 	});
 
 	it("[ISSUE-3468-ITEM-5] refreshes the ages and drops expired notifications while mounted, without new props", () => {
@@ -910,6 +910,55 @@ describe("Notifications: accessibility", () => {
 		expect(item).toHaveClass("app-list-item");
 		expect(item).toHaveStyle({ position: "relative", marginBottom: "3px" });
 	});
+
+	it("[ISSUE-3468-ITEM-15] exposes the creation time as a <time> element, not as an aria-label on a span", () => {
+		const created = new Date(Date.now() - 5 * MINUTE);
+		const { bell } = renderN(
+			base({ notifications: [mk({ id: "1", created })] }),
+		);
+		fireEvent.click(bell);
+		const paper = paperEl() as HTMLElement;
+		expect(paper.querySelector("time"), "<time> element").not.toBeNull();
+		expect(paper.querySelector("time")).toHaveAttribute(
+			"datetime",
+			created.toISOString(),
+		);
+		expect(
+			Array.from(paper.querySelectorAll("span[aria-label]:not([role])")).map(
+				(el) => el.outerHTML,
+			),
+		).toEqual([]);
+	});
+
+	it("[ISSUE-3468-ITEM-15] gives the date and time in text after the age, and shows them in a tooltip on hover", async () => {
+		const created = new Date(Date.now() - 5 * MINUTE);
+		const date = created.toLocaleString("en");
+		const { bell } = renderN(
+			base({ notifications: [mk({ id: "1", origin: "Sender", created })] }),
+		);
+		fireEvent.click(bell);
+		const item = within(paperEl() as HTMLElement).getByRole("listitem");
+		const time = item.querySelector("time") as HTMLElement;
+		expect(time).toHaveTextContent(/^5 minutes ago$/);
+		expect(item).toHaveTextContent(`Sender 5 minutes ago (${date})`);
+		expect(time, "the date is not read twice").toHaveAccessibleDescription("");
+		fireEvent.mouseOver(time);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(date);
+	});
+
+	it("[ISSUE-3468-ITEM-15] shows a row with an invalid creation date without an age or a date", () => {
+		const { bell } = renderN(
+			base({
+				notifications: [
+					mk({ id: "1", origin: "Sender", created: new Date(NaN) }),
+				],
+			}),
+		);
+		fireEvent.click(bell);
+		const item = within(paperEl() as HTMLElement).getByRole("listitem");
+		expect(item.querySelector("time")).toBeNull();
+		expect(item).toHaveTextContent(/^Unread Message 1\s*Sender$/);
+	});
 });
 
 describe("Notifications: announcing new notifications", () => {
@@ -1182,6 +1231,20 @@ describe("Notifications: translations", () => {
 		const items = within(paperEl() as HTMLElement).getAllByRole("listitem");
 		expect(items[0]).toHaveTextContent(/^Ungelesen Message 1/);
 		expect(items[1]).not.toHaveTextContent(/Ungelesen/);
+	});
+
+	it("[ISSUE-3468-ITEM-15] gives the date and time after the age in the current language's format", async () => {
+		await act(async () => {
+			await ccI18n.changeLanguage("de");
+		});
+		const created = new Date(Date.now() - 5 * MINUTE);
+		const { bell } = renderN(
+			base({ notifications: [mk({ id: "1", created })] }),
+		);
+		fireEvent.click(bell);
+		expect(
+			within(paperEl() as HTMLElement).getByRole("listitem"),
+		).toHaveTextContent(`vor 5 Minuten (${created.toLocaleString("de")})`);
 	});
 
 	it("[ISSUE-3468-ITEM-13] has the unread row's label in every locale", () => {

@@ -66,7 +66,12 @@ export interface NotificationData {
 	origin?: React.ReactNode;
 	/**
 	 * When the notification was created. The default row shows its age, e.g.
-	 * "5 minutes ago", which advances while the row is shown.
+	 * "5 minutes ago", which advances while the row is shown, in a `<time>`
+	 * element whose `dateTime` is the creation time in ISO 8601 (UTC). The
+	 * date and time, in the current locale and the browser's time zone, follow
+	 * the age as visually hidden text, so screen readers read them without
+	 * hovering, and show in a tooltip while the pointer rests on the age. An
+	 * invalid date shows neither the age nor the date.
 	 */
 	created: Date;
 	/**
@@ -208,6 +213,14 @@ export interface NotificationsProps {
 	 * (e.g. with `timestampToAge`), calls `useAgeTick(created)` as the default
 	 * row does, so the age advances while the row is shown: Notifications
 	 * itself does not keep the ages current.
+	 *
+	 * A renderer that shows the date and time in a tooltip on the age gives
+	 * them as text too, as the default row does (visually hidden after the
+	 * age): the age takes no focus, so screen readers never get the tooltip.
+	 * Pass MUI's `Tooltip` `describeChild` and the date as an element
+	 * (`title={<>{date}</>}`): with a string title, Tooltip puts the date into
+	 * the age's `aria-label` (without `describeChild`) or `title` (with it),
+	 * and screen readers read the date instead of the age, or twice.
 	 * @param notification The notification to render
 	 */
 	notificationRenderer?: React.ComponentType<NotificationData>;
@@ -359,6 +372,13 @@ const unreadMessageSx: SxProps<Theme> = { fontWeight: "fontWeightBold" };
  */
 const UnreadLabel = styled("span")(visuallyHidden);
 
+/**
+ * The default row's date and time after the age, which only screen readers
+ * read: the age's tooltip, which shows them, needs a pointer to rest on the
+ * age, which takes no focus. It sits in the top left corner of the list item.
+ */
+const CreatedLabel = styled("span")(visuallyHidden);
+
 const DefaultRenderer = (
 	notification: NotificationData,
 ): React.ReactElement => {
@@ -367,6 +387,10 @@ const DefaultRenderer = (
 	// renders the row again whenever its age can have changed, so the age
 	// advances while the row is shown
 	useAgeTick(notification.created);
+	const { created } = notification;
+	// an invalid date has no age, and toISOString would throw for it
+	const createdValid = Number.isFinite(created.getTime());
+	const createdText = createdValid ? created.toLocaleString(locale) : "";
 	return (
 		<Box
 			sx={{ p: 2 }}
@@ -403,9 +427,21 @@ const DefaultRenderer = (
 									<React.Fragment>
 										{notification.origin && <>{notification.origin} </>}
 									</React.Fragment>
-									<Tooltip title={notification.created.toLocaleString(locale)}>
-										<span>{timestampToAge(notification.created)}</span>
-									</Tooltip>
+									{createdValid && (
+										<>
+											{/* the title is an element, not a string: a string
+											would become the age's aria-label, or with
+											describeChild its title attribute, and screen
+											readers would read the date instead of the age, or
+											twice with the text after it */}
+											<Tooltip describeChild title={<>{createdText}</>}>
+												<time dateTime={created.toISOString()}>
+													{timestampToAge(created)}
+												</time>
+											</Tooltip>
+											<CreatedLabel>{` (${createdText})`}</CreatedLabel>
+										</>
+									)}
 								</Typography>
 							</Grid>
 						</Grid>

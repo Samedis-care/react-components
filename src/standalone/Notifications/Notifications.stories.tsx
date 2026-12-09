@@ -11,6 +11,8 @@ import {
 // eslint-disable-next-line import/no-unresolved
 import { fn, expect, userEvent, waitFor, within } from "storybook/test";
 import Notifications, { NotificationData, NotificationsProps } from "./index";
+import ccI18n from "../../i18n";
+import getCurrentLocale from "../../utils/getCurrentLocale";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -641,5 +643,58 @@ export const Issue3468Item14UnreadRowsStandOutWithoutColor: Story = {
 			weights[0] !== weights[1] || ratio >= 3,
 			`font weights ${weights.join(" / ")}, lightness contrast ${ratio.toFixed(2)}:1`,
 		).toBe(true);
+	},
+};
+
+export const Issue3468Item15DateWithoutHover: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3468-ITEM-15: the default row shows the age in a `<time>` element with the creation time as its `dateTime`, followed by the date and time as visually hidden text, so screen readers read them without hovering. The tooltip on the age still shows them on hover, and adds nothing to what screen readers read.",
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await userEvent.click(canvas.getByRole("button"));
+		const paper = await openPaper();
+		const locale = getCurrentLocale(ccI18n);
+		const items = within(paper).getAllByRole("listitem");
+		await expect(items).toHaveLength(sampleNotifications.length);
+		for (const [i, item] of items.entries()) {
+			const { created } = sampleNotifications[i];
+			const date = created.toLocaleString(locale);
+			const time = item.querySelector("time");
+			await expect(time, `row ${i + 1}`).toHaveAttribute(
+				"datetime",
+				created.toISOString(),
+			);
+			await expect(time, `row ${i + 1}`).not.toHaveAttribute("aria-label");
+			await expect(item, `row ${i + 1}`).toHaveTextContent(
+				`${time?.textContent} (${date})`,
+			);
+			const label = within(item).getByText(`(${date})`);
+			const box = label.getBoundingClientRect();
+			const row = item.getBoundingClientRect();
+			await expect(
+				[box.width, box.height],
+				`the date of row ${i + 1} is visually hidden`,
+			).toEqual([1, 1]);
+			await expect(
+				box.top >= row.top &&
+					box.bottom <= row.bottom &&
+					box.left >= row.left &&
+					box.right <= row.right,
+				`the date of row ${i + 1} lies inside its row`,
+			).toBe(true);
+		}
+		const firstAge = items[0].querySelector("time") as HTMLElement;
+		await userEvent.hover(firstAge);
+		const tooltip = await body().findByRole("tooltip");
+		await expect(tooltip).toHaveTextContent(
+			sampleNotifications[0].created.toLocaleString(locale),
+		);
+		await expect(firstAge).toHaveAttribute("aria-describedby", tooltip.id);
 	},
 };
