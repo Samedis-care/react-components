@@ -148,6 +148,15 @@ export interface BasicFormPageProps<
 	formPageLayoutComponent?: React.ComponentType<FormPageLayoutProps>;
 }
 
+/**
+ * Tells a form page (BasicFormPage, DefaultFormPage, EditOnlyFormPage) about the form pages in
+ * its body: a form page sets it for its body, and a form page in that body calls it with true
+ * when it mounts and with false when it unmounts. The outer page hides its footer and its busy
+ * overlay while at least one is mounted. null outside a form page. Provide it yourself, with a
+ * function that counts these calls, to give another layout the same behavior. A FullFormDialog
+ * provides null to its content: a form page in a dialog, pushed or rendered in a page's body, is
+ * not nested in that page and leaves its footer as it is.
+ */
 export const BasicFormPageNestingContext = createContext<
 	((active: boolean) => void) | null
 >(null);

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import React, { useEffect, useState } from "react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	act,
 	fireEvent,
@@ -36,8 +36,8 @@ import {
 	backButton,
 	findLeavePrompt,
 	holdUpdates,
-	LOAD,
 	leavePrompts,
+	LOAD,
 	makeDirty,
 	makePage,
 	makePeopleModel,
@@ -50,6 +50,7 @@ import {
 	unloadIsBlocked,
 	wait,
 } from "./pageFixture";
+import DialogContextProvider from "../../../src/framework/DialogContextProvider";
 
 setupPageTests();
 
@@ -1031,5 +1032,93 @@ describe("Form page leave guard: a form in a pushed dialog", () => {
 		await waitFor(() => expect(allDialogs()).toEqual([]));
 		// the record page stays
 		expect(screen.getByDisplayValue("Alice")).toBeInTheDocument();
+	});
+});
+
+describe("Nested form pages", () => {
+	it("[ISSUE-3503-ITEM-14] a form page in a FullFormDialog does not hide the footer of the page it was opened from", async () => {
+		const InnerPage = makePage();
+		const innerModel = makePeopleModel();
+		const DialogForm = () => {
+			const [, popDialog] = useDialogContext();
+			return (
+				<FormDialog dialogTitle={"Inner record"}>
+					<Form
+						model={innerModel}
+						id={"2"}
+						errorComponent={DefaultErrorComponent}
+						customProps={{ goBack: popDialog }}
+						disableRouting
+					>
+						{InnerPage}
+					</Form>
+				</FormDialog>
+			);
+		};
+		const PushButton = () => {
+			const [pushDialog] = useDialogContext();
+			return (
+				<button type={"button"} onClick={() => pushDialog(<DialogForm />)}>
+					Open inner record
+				</button>
+			);
+		};
+		// a dialog provider inside the record page, as an app's page layout may have one around
+		// its header actions
+		const OuterPage = makePage(
+			{},
+			<DialogContextProvider>
+				<PushButton />
+			</DialogContextProvider>,
+		);
+		mountPage(OuterPage);
+		await screen.findByDisplayValue("Alice", undefined, LOAD);
+		fireEvent.click(screen.getByRole("button", { name: "Open inner record" }));
+		await screen.findByDisplayValue("Bob", undefined, LOAD);
+		await wait(20);
+		expect(
+			screen.getAllByRole("button", { name: "Save", hidden: true }),
+			"the record page's Save is gone while the dialog is open",
+		).toHaveLength(2);
+	});
+
+	it("[ISSUE-3503-ITEM-14] a form page in a FullFormDialog rendered in a page's body without pushDialog does not hide that page's footer", async () => {
+		const InnerPage = makePage();
+		const innerModel = makePeopleModel();
+		const InlineDialog = () => {
+			const [shown, setShown] = useState(false);
+			return (
+				<>
+					<button type={"button"} onClick={() => setShown(true)}>
+						Open inner record
+					</button>
+					{shown && (
+						<FormDialog
+							dialogTitle={"Inner record"}
+							onClose={() => setShown(false)}
+						>
+							<Form
+								model={innerModel}
+								id={"2"}
+								errorComponent={DefaultErrorComponent}
+								customProps={{ goBack: () => setShown(false) }}
+								disableRouting
+							>
+								{InnerPage}
+							</Form>
+						</FormDialog>
+					)}
+				</>
+			);
+		};
+		mountPage(makePage({}, <InlineDialog />));
+		await screen.findByDisplayValue("Alice", undefined, LOAD);
+		fireEvent.click(screen.getByRole("button", { name: "Open inner record" }));
+		await screen.findByDisplayValue("Bob", undefined, LOAD);
+		await wait(20);
+		expect(
+			screen.getAllByRole("button", { name: "Save", hidden: true }),
+			"the record page's Save is gone while the dialog is open",
+		).toHaveLength(2);
 	});
 });

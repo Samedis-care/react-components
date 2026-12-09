@@ -31,6 +31,7 @@ import useCCTranslations from "../../utils/useCCTranslations";
 import Loader from "../../standalone/Loader";
 import combineClassNames from "../../utils/combineClassNames";
 import focusRing from "../../utils/internal/focusRing";
+import { BasicFormPageNestingContext } from "./BasicFormPage";
 
 export type FormDialogRendererProps = Omit<FormDialogProps, "renderer">;
 
@@ -396,7 +397,9 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
  * The content can set the title (`useSetFormDialogTitle`, `PageTitle`) and controls beside it
  * (`useSetFormDialogTitleAction`), guard closing while it has unsaved changes, and close the
  * dialog the way the X does (`FormDialogDispatch.close`) or without asking
- * (`useCloseThisDialog`).
+ * (`useCloseThisDialog`). A form page in the content is not nested in the form page the dialog
+ * was opened from or is rendered in: that page keeps its footer and busy overlay
+ * (`BasicFormPageNestingContext`).
  *
  * The title names the dialog for screen readers, else `aria-label` does. MUI's Dialog puts the
  * keyboard focus on the dialog when it opens, and screen readers announce it with its name. A
@@ -507,17 +510,21 @@ const FormDialog = (inProps: FormDialogProps) => {
 		[closeThisDialog],
 	);
 
+	// a form page in the content is not nested in the page the dialog was opened from or is
+	// rendered in: that page keeps its footer and busy overlay (BasicFormPageNestingContext)
 	return (
 		<IsInFormDialogContext.Provider value={!disableFormDialogContext}>
 			<FormDialogDispatchContext.Provider value={dispatch}>
 				<PushedDialogCloseContext.Provider value={contentClose}>
-					<Renderer
-						{...props}
-						onClose={handleClose}
-						dialogTitle={dialogTitle}
-						openInNewLink={openInNewLink ?? openInNewLinkOverride}
-						titleAction={titleAction ?? titleActionOverride}
-					/>
+					<BasicFormPageNestingContext.Provider value={null}>
+						<Renderer
+							{...props}
+							onClose={handleClose}
+							dialogTitle={dialogTitle}
+							openInNewLink={openInNewLink ?? openInNewLinkOverride}
+							titleAction={titleAction ?? titleActionOverride}
+						/>
+					</BasicFormPageNestingContext.Provider>
 				</PushedDialogCloseContext.Provider>
 			</FormDialogDispatchContext.Provider>
 		</IsInFormDialogContext.Provider>

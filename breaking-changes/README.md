@@ -80,6 +80,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [SignDialog's buttons and SignPad's info button draw a keyboard focus ring; SignDialog keeps its edge in forced colors](2026-12-09-sign-pad-focus-ring.md) | behavior |
 | 2026-12-09 | [A selector says that its options could not be loaded, and a failed "Create" shows an error](2026-12-09-selector-failed-load-and-add-new.md) | behavior |
 | 2026-12-09 | [A freeSolo selector calls onSelect once per pick](2026-12-09-free-solo-selector-pick-calls-on-select-once.md) | behavior |
+| 2026-12-09 | [A form page in a FullFormDialog no longer hides the footer of the page the dialog was opened from](2026-12-09-full-form-dialog-keeps-page-footer.md) | behavior |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |
 | 2026-12-07 | [An InfoBox without a message shows only its header, which is static](2026-12-07-info-box-without-message-shows-only-its-header.md) | behavior, type |
