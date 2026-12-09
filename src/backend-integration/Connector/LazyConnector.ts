@@ -13,7 +13,7 @@ interface QueuedFunction {
 	type: "create" | "update" | "delete";
 	/**
 	 * The record's id as mapId gives it: the real id once the backend has one, the fake id
-	 * of a record whose create is still queued; null for an advanced delete
+	 * of a record whose create is still queued or being sent; null for an advanced delete
 	 * @remarks Every lookup maps the id it is given before comparing, and index and read
 	 *          map the ids of the records they hand out: a caller keeps the fake id of a
 	 *          record created through this connector after the queue was worked.
@@ -49,6 +49,13 @@ interface QueuedFunction {
 	 *          an empty list — an entry with nothing left to delete is dropped instead.
 	 */
 	rebuildDelete?: (ids: string[]) => () => unknown;
+	/**
+	 * For a create: removes the record it creates, as delete does
+	 * @remarks Closes over the model, as rebuildDelete does, for cancelQueuedOperation: a
+	 *          create that workQueue is sending cannot be called back, so undoing it deletes
+	 *          the record instead.
+	 */
+	deleteCreated?: () => void;
 }
 
 /**
@@ -121,6 +128,17 @@ class LazyConnector extends Connector {
 	private onQueueChange?: QueueChangeHandler;
 	private queueListeners = new Set<QueueChangeHandler>();
 	private queueErrorFactory: QueueErrorFactory | null = null;
+	/**
+	 * The creates workQueue is sending, by the fake id of their record, each with the
+	 * entries workQueue went through before it
+	 * @remarks The backend may have such a record already, so removing it queues its delete
+	 *          instead of dropping its create (see mayBeOnBackend), and undoing that puts the
+	 *          create back in its place in the queue (see cancelQueuedOperation).
+	 */
+	private sending = new Map<
+		string,
+		{ entry: QueuedFunction; before: QueuedFunction[] }
+	>();
 	// backend emulation
 	private readonly FAKE_ID_PREFIX = "fake-id-";
 	private fakeIdCounter = 0;
@@ -160,6 +178,7 @@ class LazyConnector extends Connector {
 			id: fakeId,
 			func: this.realConnector.create.bind(this.realConnector, data, model),
 			result: returnData,
+			deleteCreated: () => this.delete(fakeId, model),
 		});
 
 		this.onAfterOperation();
@@ -167,12 +186,22 @@ class LazyConnector extends Connector {
 		return returnData;
 	}
 
+	/**
+	 * Queues the delete of a record
+	 * @param id The record's id as index hands it out: a fake one for a record created
+	 *           through this connector
+	 * @param model The model performing the request
+	 * @remarks Replaces the create or update queued for the record. A record whose create
+	 *          is still queued is not on the backend, so dropping its create is all it takes.
+	 *          One whose create workQueue is sending at that moment may be, so its delete is
+	 *          queued and sent by the next workQueue under its real id, see workQueue.
+	 */
 	delete(id: string, model: ModelUnknown | undefined): void {
 		id = this.mapId(id);
 
 		this.queue = this.queue.filter((entry) => !entry.id || entry.id !== id);
 
-		if (id.startsWith(this.FAKE_ID_PREFIX)) {
+		if (!this.mayBeOnBackend(id)) {
 			this.onAfterOperation();
 			return;
 		}
@@ -180,7 +209,9 @@ class LazyConnector extends Connector {
 		this.queue.push({
 			type: "delete",
 			id: id,
-			func: this.realConnector.delete.bind(this.realConnector, id, model),
+			// a record whose create is being sent has no real id until the create went
+			// through, so the id is mapped when the request is sent, as update does
+			func: () => this.realConnector.delete(this.mapId(id), model),
 			result: null,
 			deleteIds: [id],
 			// no rebuildDelete: cancelling the only id it covers drops the whole entry
@@ -423,24 +454,26 @@ class LazyConnector extends Connector {
 		return result;
 	}
 
+	/**
+	 * Queues the delete of several records, as one request
+	 * @param ids The records' ids as index hands them out, see delete
+	 * @param model The model performing the request
+	 * @remarks Treats each record as delete does.
+	 */
 	deleteMultiple(ids: string[], model?: ModelUnknown): void {
 		ids = ids.map((id) => this.mapId(id));
 		this.queue = this.queue.filter(
 			(entry) => !entry.id || !ids.includes(entry.id),
 		);
-		ids = ids.filter(
-			(id) =>
-				!id.startsWith(this.FAKE_ID_PREFIX) ||
-				this.queue.find((entry) => entry.id === id),
-		);
+		ids = ids.filter((id) => this.mayBeOnBackend(id));
 		if (ids.length === 0) {
 			this.onAfterOperation();
 			return;
 		}
-		const rebuildDelete = (remaining: string[]) =>
-			this.realConnector.deleteMultiple.bind(
-				this.realConnector,
-				remaining,
+		// the ids are mapped when the request is sent, see delete
+		const rebuildDelete = (remaining: string[]) => () =>
+			this.realConnector.deleteMultiple(
+				remaining.map((id) => this.mapId(id)),
 				model,
 			);
 		this.queue.push({
@@ -487,7 +520,7 @@ class LazyConnector extends Connector {
 			});
 			req[1] = req[1].filter(
 				(id) =>
-					!id.startsWith(this.FAKE_ID_PREFIX) ||
+					this.mayBeOnBackend(id) ||
 					this.queue.find((entry) => entry.id === id),
 			);
 			if (!invert && req[1].length === 0) {
@@ -548,12 +581,43 @@ class LazyConnector extends Connector {
 	/**
 	 * Drops the queued write operation for a record, undoing it
 	 * @param id The record id — potentially a fake one, see getQueuedOperation
-	 * @returns Was anything dropped?
+	 * @returns Was anything dropped, or the record of a create being sent deleted?
 	 * @remarks A delete covering several records keeps the request for the ones that
 	 *          were not cancelled. Has no effect once workQueue has run.
+	 *          A create that workQueue is sending cannot be called back: undoing it deletes
+	 *          the record, as delete does, which the next workQueue sends once the create
+	 *          went through. Undoing that delete while the create is still being sent puts
+	 *          the create back in its place in the queue.
 	 */
 	public cancelQueuedOperation(id: string): boolean {
 		const mapped = this.mapId(id);
+		const sending = this.sending.get(mapped);
+		if (sending && this.queue.includes(sending.entry)) {
+			sending.entry.deleteCreated?.();
+			return true;
+		}
+		if (!this.dropQueued(mapped)) return false;
+		if (sending) {
+			// the record is wanted again. Its create goes back after the writes sent before
+			// it, so that a refused create goes again before the deletes queued after it.
+			const at = this.queue.findIndex(
+				(entry) => !sending.before.includes(entry),
+			);
+			this.queue.splice(at === -1 ? this.queue.length : at, 0, sending.entry);
+		}
+		this.onAfterOperation();
+		return true;
+	}
+
+	/**
+	 * Drops what the queue holds for a record: its create or update, and its id from the
+	 * deletes that cover it
+	 * @param mapped The record's id as mapId gives it
+	 * @returns Was anything dropped?
+	 * @remarks Tells no one: the caller notifies the queue listeners, or workQueue does
+	 *          when it is done.
+	 */
+	private dropQueued(mapped: string): boolean {
 		let cancelled = false;
 		this.queue = this.queue.flatMap((entry) => {
 			const matchesEntry = entry.id === mapped;
@@ -586,7 +650,6 @@ class LazyConnector extends Connector {
 			}
 			return [];
 		});
-		if (cancelled) this.onAfterOperation();
 		return cancelled;
 	}
 
@@ -657,17 +720,29 @@ class LazyConnector extends Connector {
 	 *   while this runs stays queued, and so does an update merged into a create or update
 	 *   while this sends it: the next workQueue writes it, as an update of the record under
 	 *   its real id once the create went through.
+	 * - A write removed or undone while this runs is not sent, unless it was sent already.
+	 *   A record removed while this sends its create may be on the backend by then, so its
+	 *   delete stays queued, as for any record the backend has, and the next workQueue
+	 *   sends it under the record's real id. If the backend refused the create, there is
+	 *   no record to delete and nothing to report: the delete leaves the queue.
 	 * - The queue listeners hear of the queue once, when this is done, also when it rejects.
 	 */
 	public workQueue = async (): Promise<void> => {
 		const sent = new Set<QueuedFunction>();
 		const refused: QueuedWriteFailure[] = [];
+		const toSend = [...this.queue];
 		try {
-			for (const entry of [...this.queue]) {
+			for (const [index, entry] of toSend.entries()) {
+				// removed or undone while the writes before it were sent
+				if (!this.queue.includes(entry)) continue;
 				// a delete waits for the writes queued before it, see above
 				if (entry.type === "delete" && refused.length > 0) continue;
 				// update replaces it when it merges into the entry while this is sent
 				const func = entry.func;
+				// the record of a create being sent may be on the backend, see sending
+				const fakeId = entry.type === "create" ? (entry.id as string) : null;
+				if (fakeId !== null)
+					this.sending.set(fakeId, { entry, before: toSend.slice(0, index) });
 				try {
 					const res: unknown = await func();
 					if (entry.type === "create") {
@@ -676,6 +751,7 @@ class LazyConnector extends Connector {
 						)[0].id;
 						this.fakeIdMapping[entry.id as string] = realId;
 						this.fakeIdMappingRev[realId] = entry.id as string;
+						this.renameQueuedDeletes(entry.id as string, realId);
 						// what the update merged in is still to be written, to the record the
 						// create made
 						if (entry.func !== func) {
@@ -685,6 +761,12 @@ class LazyConnector extends Connector {
 					}
 				} catch (e) {
 					if (entry.type !== "delete") {
+						// the record was removed while its create was sent, and the backend
+						// does not have it, which is what the removal asked for
+						if (fakeId !== null && !this.queue.includes(entry)) {
+							this.dropQueued(fakeId);
+							continue;
+						}
 						refused.push({
 							id: this.unmapId(entry.id as string),
 							operation: entry.type,
@@ -693,6 +775,8 @@ class LazyConnector extends Connector {
 						continue;
 					}
 					// a refused delete is dropped: the record may be gone already
+				} finally {
+					if (fakeId !== null) this.sending.delete(fakeId);
 				}
 				// an update made while this was sent is not written yet, so its entry stays
 				if (entry.func !== func) continue;
@@ -738,6 +822,36 @@ class LazyConnector extends Connector {
 	 */
 	public unmapId(id: string): string {
 		return this.fakeIdMappingRev[id] ?? id;
+	}
+
+	/**
+	 * May the backend have the record?
+	 * @param id The record's id as mapId gives it
+	 * @returns false for a fake id that maps to no real id: the record's create is queued,
+	 *          or was dropped before it was sent. True for one whose create workQueue is
+	 *          sending, which may have gone through already.
+	 */
+	private mayBeOnBackend(id: string): boolean {
+		return !id.startsWith(this.FAKE_ID_PREFIX) || this.sending.has(id);
+	}
+
+	/**
+	 * Names a record by its real id in the deletes queued for it while workQueue sent its
+	 * create
+	 * @param fakeId The id the create handed out
+	 * @param realId The id the backend gave the record
+	 * @remarks The queue stores ids as mapId gives them, see QueuedFunction.id. The
+	 *          requests themselves map their ids when they are sent.
+	 */
+	private renameQueuedDeletes(fakeId: string, realId: string): void {
+		this.queue.forEach((entry) => {
+			if (!entry.deleteIds?.includes(fakeId)) return;
+			entry.deleteIds = entry.deleteIds.map((id) =>
+				id === fakeId ? realId : id,
+			);
+			// an advanced delete keeps naming no single record, see QueuedFunction.id
+			if (entry.id !== null) entry.id = entry.deleteIds.join(",");
+		});
 	}
 
 	/**

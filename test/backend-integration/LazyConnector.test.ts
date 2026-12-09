@@ -1424,6 +1424,10 @@ describe("LazyConnector writes made while workQueue sends", () => {
 				? Promise.resolve([{ ...row }, {}])
 				: Promise.reject(new Error(`${id} not found`));
 		});
+		real.deleteAdvanced = vi.fn(([invert, ids]: AdvancedDeleteRequest) => {
+			calls.push(`deleteAdvanced:${String(invert)}:${ids.join("+")}`);
+			return Promise.resolve();
+		});
 		return {
 			lazy: new LazyConnector(connector, false),
 			calls,
@@ -1506,5 +1510,189 @@ describe("LazyConnector writes made while workQueue sends", () => {
 		expect(calls).toStrictEqual(["create:a:first", "create:a:second"]);
 		expect(lazy.mapId(fakeId)).toBe("real-a");
 		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	/**
+	 * The ways a record "a" is removed while workQueue sends its create, with what the next
+	 * save sends once the create went through, and once the backend refused it
+	 */
+	const removeWhileSent: [
+		string,
+		(lazy: LazyConnector, id: string) => void,
+		string[],
+		string[],
+	][] = [
+		[
+			"deleted",
+			(lazy, id) => lazy.delete(id, undefined),
+			["delete:real-a"],
+			[],
+		],
+		[
+			"deleted with another record",
+			(lazy, id) => lazy.deleteMultiple([id, "b"], undefined),
+			["deleteMultiple:real-a+b"],
+			["deleteMultiple:b"],
+		],
+		[
+			"deleted by an advanced delete naming it and another record",
+			(lazy, id) => void lazy.deleteAdvanced!([false, [id, "b"]], undefined),
+			["deleteAdvanced:false:real-a+b"],
+			["deleteAdvanced:false:b"],
+		],
+		[
+			"whose create is undone",
+			(lazy, id) => void lazy.cancelQueuedOperation(id),
+			["delete:real-a"],
+			[],
+		],
+	];
+
+	it.each(removeWhileSent)(
+		"[ISSUE-3505-ITEM-39] a record %s while workQueue sends its create stays removed, and the next save deletes it under its real id",
+		async (_how, remove, sentOnceCreated) => {
+			const { lazy, calls, hold, release } = makeHoldingBackend();
+			const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+			const fakeId = (created as Record<"id", string>).id;
+			const onQueueChange = vi.fn();
+			lazy.addQueueChangeListener(onQueueChange);
+
+			hold();
+			const saving = lazy.workQueue();
+			remove(lazy, fakeId);
+			// removed at once, as a record the backend has
+			expect(lazy.getQueuedOperation(fakeId)).toBe("delete");
+			release();
+			await saving;
+
+			// the save sent the create as it went out, and what hears of the queue (a form's
+			// dirty flag) hears that the delete is still to be sent
+			expect(calls).toStrictEqual(["create:a:first"]);
+			expect(lazy.mapId(fakeId)).toBe("real-a");
+			expect(lazy.getQueuedOperation(fakeId)).toBe("delete");
+			expect(onQueueChange.mock.lastCall?.[0]).toHaveLength(1);
+			// index no longer lists the record the backend now has, and read rejects for it,
+			// by the id the caller holds
+			const [rows] = await lazy.index(undefined, undefined);
+			expect(rows).toStrictEqual([{ id: "j1", name: "j", note: "before" }]);
+			expect(lazy.getQueuedDeleteRecords()).toStrictEqual([
+				{ id: fakeId, name: "a", note: "first" },
+			]);
+			await expect(
+				Promise.resolve(lazy.read(fakeId, undefined)),
+			).rejects.toThrow("data has been deleted");
+			await lazy.workQueue();
+			expect(calls).toStrictEqual(["create:a:first", ...sentOnceCreated]);
+			expect(lazy.isQueueEmpty()).toBe(true);
+		},
+	);
+
+	it.each(removeWhileSent)(
+		"[ISSUE-3505-ITEM-39] a record %s while workQueue sends a create the backend refuses leaves nothing of it queued, and the save does not reject for it",
+		async (_how, remove, _sentOnceCreated, sentOnceRefused) => {
+			const { lazy, calls, hold, release } = makeHoldingBackend(["first"]);
+			const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+			const fakeId = (created as Record<"id", string>).id;
+
+			hold();
+			const saving = lazy.workQueue();
+			remove(lazy, fakeId);
+			release();
+			// the backend does not have the record, which is what removing it asked for
+			await expect(saving).resolves.toBeUndefined();
+
+			expect(lazy.getQueuedOperation(fakeId)).toBeNull();
+			await lazy.workQueue();
+			// no request for the fake id; another record removed with it still goes
+			expect(calls).toStrictEqual(["create:a:first", ...sentOnceRefused]);
+			expect(lazy.isQueueEmpty()).toBe(true);
+		},
+	);
+
+	it("[ISSUE-3505-ITEM-39] undoing the removal of a record while workQueue sends its create keeps the create in its place, so a refused one goes again before the deletes queued after it", async () => {
+		const { lazy, calls, hold, release } = makeHoldingBackend(["first"]);
+		const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+		const fakeId = (created as Record<"id", string>).id;
+		// e.g. the second half of a replacement, which must not go before the create
+		lazy.delete("j1", undefined);
+
+		hold();
+		const saving = lazy.workQueue();
+		lazy.delete(fakeId, undefined);
+		expect(lazy.cancelQueuedOperation(fakeId)).toBe(true);
+		// the record is back, as its create left it
+		expect(lazy.getQueuedOperation(fakeId)).toBe("create");
+		const [rows] = await lazy.index(undefined, undefined);
+		expect(rows).toContainEqual({ id: fakeId, name: "a", note: "first" });
+		release();
+		await expect(saving).rejects.toThrow("first refused");
+
+		void lazy.update({ id: fakeId, note: "second" }, undefined);
+		await lazy.workQueue();
+		expect(calls).toStrictEqual([
+			"create:a:first",
+			"create:a:second",
+			"delete:j1",
+		]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	it.each(removeWhileSent)(
+		"[ISSUE-3505-ITEM-39] a record %s once the save is done, whose create the backend refused, only leaves the queue, as before the save",
+		async (_how, remove, _sentOnceCreated, sentOnceRefused) => {
+			const { lazy, calls } = makeHoldingBackend(["first"]);
+			const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+			const fakeId = (created as Record<"id", string>).id;
+			await expect(lazy.workQueue()).rejects.toThrow("first refused");
+
+			remove(lazy, fakeId);
+			expect(lazy.getQueuedOperation(fakeId)).toBeNull();
+			await lazy.workQueue();
+			expect(calls).toStrictEqual(["create:a:first", ...sentOnceRefused]);
+			expect(lazy.isQueueEmpty()).toBe(true);
+		},
+	);
+
+	it("[ISSUE-3505-ITEM-39] a record updated and then removed while workQueue sends its create is deleted by the next save, without the update", async () => {
+		const { lazy, calls, hold, release } = makeHoldingBackend();
+		const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+		const fakeId = (created as Record<"id", string>).id;
+
+		hold();
+		const saving = lazy.workQueue();
+		void lazy.update({ id: fakeId, note: "second" }, undefined);
+		lazy.delete(fakeId, undefined);
+		release();
+		await saving;
+
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["create:a:first", "delete:real-a"]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	it("[ISSUE-3505-ITEM-39] a write removed or undone while workQueue sends one queued before it is not sent", async () => {
+		const { lazy, calls, hold, release } = makeHoldingBackend();
+		const [first] = lazy.create({ name: "a", note: "first" }, undefined);
+		const [second] = lazy.create({ name: "b", note: "first" }, undefined);
+		const secondId = (second as Record<"id", string>).id;
+		lazy.delete("j1", undefined);
+
+		hold();
+		const saving = lazy.workQueue();
+		lazy.delete(secondId, undefined);
+		expect(lazy.cancelQueuedOperation("j1")).toBe(true);
+		release();
+		await saving;
+
+		// neither the removed create nor the undone delete went: b is not on the backend,
+		// and j1 still is
+		expect(calls).toStrictEqual(["create:a:first"]);
+		expect(lazy.mapId(secondId)).toBe(secondId);
+		expect(lazy.isQueueEmpty()).toBe(true);
+		const [rows] = await lazy.index(undefined, undefined);
+		expect(rows.map((row) => row.id)).toStrictEqual([
+			"j1",
+			(first as Record<"id", string>).id,
+		]);
 	});
 });
