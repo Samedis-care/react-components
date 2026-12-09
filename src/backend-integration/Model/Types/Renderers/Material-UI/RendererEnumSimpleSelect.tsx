@@ -15,7 +15,9 @@ import {
 } from "../../../../../standalone";
 
 /**
- * Renders TypeEnum as drop-down selector (without search)
+ * Renders TypeEnum as drop-down selector (without search). A disabled value is
+ * a menu item that cannot be picked. An invisible value is left out of the
+ * menu unless it is the field's value, which then shows disabled.
  */
 class RendererEnumSelect<T extends string = string> extends TypeEnum<T> {
 	render(params: ModelRenderParams<T>): React.ReactElement {
@@ -86,15 +88,17 @@ class RendererEnumSelect<T extends string = string> extends TypeEnum<T> {
 						SelectDisplayProps={{ id }}
 						aria-describedby={describedBy}
 					>
-						{this.values.map((entry) => (
-							<MenuItem
-								key={entry.value}
-								value={entry.value}
-								disabled={entry.disabled}
-							>
-								{entry.getLabel()}
-							</MenuItem>
-						))}
+						{this.values
+							.filter((entry) => !entry.invisible || value === entry.value)
+							.map((entry) => (
+								<MenuItem
+									key={entry.value}
+									value={entry.value}
+									disabled={entry.invisible || entry.disabled}
+								>
+									{entry.getLabel()}
+								</MenuItem>
+							))}
 					</Select>
 					<FormHelperText id={messageId}>
 						{errorMsg || warningMsg}

@@ -1,6 +1,13 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import RendererEnumSimpleSelect from "../../src/backend-integration/Model/Types/Renderers/Material-UI/RendererEnumSimpleSelect";
 import type ModelRenderParams from "../../src/backend-integration/Model/RenderParams";
 
@@ -105,6 +112,66 @@ describe("ModelDataTypeEnumSelectRendererMUI", () => {
 			(element) => element.id,
 		);
 		expect(ids).toEqual([...new Set(ids)]);
+	});
+
+	describe("an invisible value", () => {
+		const withInvisible = new RendererEnumSimpleSelect<string>(
+			[
+				{ value: "low", getLabel: () => "Low" },
+				{ value: "retired", getLabel: () => "Retired", invisible: true },
+				{ value: "high", getLabel: () => "High" },
+			],
+			"low",
+		);
+
+		const openOptions = async () => {
+			fireEvent.mouseDown(screen.getByRole("combobox", { name: "Priority" }));
+			return within(await screen.findByRole("listbox")).getAllByRole("option");
+		};
+
+		it("[ISSUE-3501-ITEM-57] is not offered while the field holds another value", async () => {
+			render(withInvisible.render(renderParams({ id: "priority-field" })));
+			const options = await openOptions();
+			expect(options.map((option) => option.textContent)).toEqual([
+				"Low",
+				"High",
+			]);
+		});
+
+		it("[ISSUE-3501-ITEM-57] is offered, disabled, while it is the field's value", async () => {
+			render(
+				withInvisible.render(
+					renderParams({ id: "priority-field", value: "retired" }),
+				),
+			);
+			expect(screen.getByRole("combobox")).toHaveTextContent("Retired");
+			const options = await openOptions();
+			expect(options.map((option) => option.textContent)).toEqual([
+				"Low",
+				"Retired",
+				"High",
+			]);
+			expect(options[1]).toHaveAttribute("aria-disabled", "true");
+			expect(options[1]).toHaveAttribute("aria-selected", "true");
+			expect(options[0]).not.toHaveAttribute("aria-disabled");
+			// the menu cannot focus the disabled value: it focuses the first one to pick
+			await waitFor(() => expect(options[0]).toHaveFocus());
+		});
+
+		it("[ISSUE-3501-ITEM-57] is no longer offered once the field holds another value", async () => {
+			const { rerender } = render(
+				withInvisible.render(
+					renderParams({ id: "priority-field", value: "retired" }),
+				),
+			);
+			rerender(withInvisible.render(renderParams({ id: "priority-field" })));
+			expect(screen.getByRole("combobox")).toHaveTextContent("Low");
+			const options = await openOptions();
+			expect(options.map((option) => option.textContent)).toEqual([
+				"Low",
+				"High",
+			]);
+		});
 	});
 
 	it("[ISSUE-3501-ITEM-44] with a field id, the combobox has that id and the select the field's name", () => {
