@@ -80,16 +80,30 @@ const ListAvatar = styled(ListItemAvatar, {
 	name: "CcSignalPortletItem",
 	slot: "listAvatar",
 })({});
+/**
+ * Size of the three avatars: MUI's 40px, or twice the count's font size when
+ * that is more, as with a larger font size in the browser's settings, so that
+ * three digits and "999+" still fit the circle. The text keeps MUI's 16px
+ * distance (its ListItemAvatar is 56px wide for the 40px Avatar) when the
+ * avatar grows.
+ */
+const AVATAR_SIZE = {
+	width: "max(40px, 2em)",
+	height: "max(40px, 2em)",
+	marginInlineEnd: 16,
+};
 const AvatarLoading = styled(Avatar, {
 	name: "CcSignalPortletItem",
 	slot: "itemColorLoading",
 })({
+	...AVATAR_SIZE,
 	backgroundColor: "transparent",
 });
 const AvatarActive = styled(Avatar, {
 	name: "CcSignalPortletItem",
 	slot: "itemColorActive",
 })(({ theme }) => ({
+	...AVATAR_SIZE,
 	color: theme.palette.primary.contrastText,
 	backgroundColor: theme.palette.primary.main,
 }));
@@ -97,6 +111,7 @@ const AvatarInactive = styled(Avatar, {
 	name: "CcSignalPortletItem",
 	slot: "itemColorInactive",
 })(({ theme }) => ({
+	...AVATAR_SIZE,
 	// the grey of MUI's Avatar without an image, with the text color for it:
 	// the count is content, not a disabled control, and needs 4.5:1. The dark
 	// palette's colors apply in the dark scheme of a theme of CSS variables
@@ -119,7 +134,7 @@ const CountCapped = styled("span", {
 	name: "CcSignalPortletItem",
 	slot: "countCapped",
 })({
-	// "999+" in the avatar's font size is wider than the 40px avatar
+	// "999+" in the avatar's font size is wider than the avatar
 	fontSize: "0.7em",
 });
 const CountFull = styled("span", {
@@ -154,9 +169,11 @@ const ListRootButton = styled(ListItemButton, {
  *   or the ring of the theme's `focusVisible` option when the theme sets
  *   one.
  * - `listAvatar`: the ListItemAvatar around the count
- * - `itemColorLoading`, `itemColorActive`, `itemColorInactive`: the 40px
+ * - `itemColorLoading`, `itemColorActive`, `itemColorInactive`: the
  *   Avatar while the count is `null` or `undefined`, when it is non-zero, and
- *   when it is 0. The active one is `palette.primary.main` with its
+ *   when it is 0. It is 40px wide and high, or twice its font size when that
+ *   is more (with a larger font size in the browser's settings), and 16px
+ *   away from the text. The active one is `palette.primary.main` with its
  *   `contrastText`. The inactive one is `palette.grey[400]`, `grey[600]` in a
  *   dark palette or the dark scheme of a theme of CSS variables, with
  *   `palette.getContrastText` of that grey as its text color; a `color` and

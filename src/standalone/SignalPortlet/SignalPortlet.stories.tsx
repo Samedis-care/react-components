@@ -162,6 +162,123 @@ export const Issue3469Item1CappedCountFitsItsAvatar: Story = {
 	},
 };
 
+export const Issue3469Item21CountFitsWithLargerText: Story = {
+	render: () => (
+		<WithRouter>
+			<SignalPortlet
+				title="Large text"
+				items={[
+					{ count: 999, text: "Records" },
+					{ count: 42, text: "Processed" },
+				]}
+			/>
+		</WithRouter>
+	),
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3469-ITEM-21: with a larger default font size (Chrome\'s "Very large", 24px) the count grows but its 40px avatar does not, so "999" is cut off. Expected: the count fits its avatar.',
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const root = document.documentElement;
+		const before = root.style.fontSize;
+		root.style.fontSize = "24px";
+		try {
+			const clipped = Array.from(
+				canvasElement.querySelectorAll<HTMLElement>(".MuiAvatar-root"),
+			)
+				.filter((av) => av.scrollWidth > av.clientWidth)
+				.map(
+					(av) => `${av.textContent} (${av.scrollWidth}/${av.clientWidth}px)`,
+				);
+			await expect(clipped, "counts wider than their avatar").toEqual([]);
+		} finally {
+			root.style.fontSize = before;
+		}
+	},
+};
+
+/**
+ * Per avatar: its rounded width and height, and the distance from it to its
+ * row's text
+ */
+const measureAvatars = (canvasElement: HTMLElement) =>
+	Array.from(
+		canvasElement.querySelectorAll<HTMLElement>(".MuiAvatar-root"),
+	).map((av) => {
+		const avatar = av.getBoundingClientRect();
+		const text = av
+			.closest("li")
+			?.querySelector(".MuiListItemText-root")
+			?.getBoundingClientRect();
+		if (!text) throw new Error("no text next to the avatar");
+		return [avatar.width, avatar.height, text.left - avatar.right]
+			.map(Math.round)
+			.join(" ");
+	});
+
+// a theme with a smaller base font size, which makes the count's font smaller
+const smallTypographyTheme = createTheme({ typography: { fontSize: 13 } });
+const LARGE_TEXT_ITEMS = [
+	{ count: 1500, text: "Total Records" },
+	{ count: 0, text: "Warnings" },
+];
+
+/**
+ * The avatar keeps MUI's 40px at the browser's default font size (16px), also
+ * in a theme with a smaller base font size (second card). With a larger
+ * default font size (24px) it grows with its count, by the same factor, so
+ * that "999+" fits its circle too, and the text keeps its 16px distance from
+ * it
+ */
+export const Issue3469Item21AvatarGrowsWithItsText: Story = {
+	render: () => (
+		<WithRouter>
+			<SignalPortlet title="Large text" items={LARGE_TEXT_ITEMS} />
+			<ThemeProvider theme={smallTypographyTheme}>
+				<SignalPortlet title="Small theme font" items={LARGE_TEXT_ITEMS} />
+			</ThemeProvider>
+		</WithRouter>
+	),
+	parameters: { a11y: { test: "error" } },
+	play: async ({ canvasElement }) => {
+		await expect(
+			measureAvatars(canvasElement),
+			"avatar width, height and distance to the text (px)",
+		).toEqual(["40 40 16", "40 40 16", "40 40 16", "40 40 16"]);
+		const root = document.documentElement;
+		const before = root.style.fontSize;
+		root.style.fontSize = "24px";
+		try {
+			// twice the count's font size: 2 × 30px, and 2 × 27.9px with the
+			// smaller theme font (18.6px at a 16px default: 20px × 13 / 14)
+			await expect(
+				measureAvatars(canvasElement),
+				"avatar width, height and distance to the text at 24px (px)",
+			).toEqual(["60 60 16", "60 60 16", "56 56 16", "56 56 16"]);
+			// every glyph box of "999+" lies inside the circle
+			const av = canvasElement.querySelector<HTMLElement>(".MuiAvatar-root");
+			const text = av?.querySelector<HTMLElement>("[aria-hidden='true']");
+			if (!av || !text) throw new Error("no visible capped count");
+			const circle = av.getBoundingClientRect();
+			const radius = circle.width / 2;
+			const cx = circle.left + radius;
+			const cy = circle.top + radius;
+			const box = text.getBoundingClientRect();
+			const dy = Math.max(Math.abs(box.top - cy), Math.abs(box.bottom - cy));
+			const halfChord = Math.sqrt(radius * radius - dy * dy);
+			await expect(box.left).toBeGreaterThanOrEqual(cx - halfChord);
+			await expect(box.right).toBeLessThanOrEqual(cx + halfChord);
+		} finally {
+			root.style.fontSize = before;
+		}
+	},
+};
+
 /**
  * A linked row is a link to its path, named by its count and text: Tab
  * reaches it, and Enter opens the page in the app. Space, which activates
