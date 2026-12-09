@@ -36,11 +36,11 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [Portal menu entries follow a CSS-variables theme's color scheme, and the active Jumbo entry uses primary.contrastText](2026-12-09-portal-menu-items-follow-color-scheme.md) | behavior |
 | 2026-12-09 | [MultiSelectWithTags: a group pick leaves out the entries listed in filterIds](2026-12-09-multi-select-with-tags-group-pick-honors-filter-ids.md) | behavior |
 | 2026-12-09 | [ScrollableSchedule fills its parent's height, and `wrapperClass` is optional](2026-12-09-scrollable-schedule-fills-its-parent.md) | type, behavior |
-| 2026-12-09 | [A cell that gets the keyboard focus in MatrixGrid is scrolled clear of the sticky headers](2026-12-09-matrix-focus-scrolled-clear-of-sticky-headers.md) | behavior |
 | 2026-12-09 | [MultiImage's edit dialog is titled after the field, and the full-screen view is named after the image it shows](2026-12-09-multi-image-dialogs-named.md) | behavior, i18n, theme |
 | 2026-12-09 | [ImageSelector's modern picture opens its preview from a button](2026-12-09-image-selector-modern-picture-opens-preview-from-a-button.md) | behavior |
 | 2026-12-09 | [ImageSelector's read-only modern variant offers no upload](2026-12-09-image-selector-modern-read-only-offers-no-upload.md) | behavior |
 | 2026-12-09 | [ImageSelector calls postEditCallback only with images the browser can decode](2026-12-09-image-selector-post-edit-gets-decodable-images.md) | behavior |
+| 2026-12-09 | [MatrixGrid scrolls to every new target column, even at the offset it scrolled to last](2026-12-09-matrix-scrolls-to-every-new-target.md) | behavior |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |
 | 2026-12-07 | [An InfoBox without a message shows only its header, which is static](2026-12-07-info-box-without-message-shows-only-its-header.md) | behavior, type |

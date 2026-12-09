@@ -117,7 +117,7 @@ const MatrixGrid = <TCell,>(inProps: MatrixGridProps<TCell>) => {
 	const localScrollRef = useRef<HTMLDivElement>(null);
 	const scrollRef = props.scrollRef ?? localScrollRef;
 	const scrollTargetRef = useRef<HTMLDivElement>(null);
-	const appliedScrollRef = useRef<number | null>(null);
+	const appliedScrollRef = useRef<{ key: string; offset: number } | null>(null);
 	const store = useMemo(() => new MatrixInteractionStore(), []);
 
 	const config = useMemo<MatrixGridConfig<TCell>>(
@@ -262,16 +262,22 @@ const MatrixGrid = <TCell,>(inProps: MatrixGridProps<TCell>) => {
 	// Keyed on where the target sits, not on the identity of the columns array:
 	// a consumer that builds its columns inline would otherwise have the user's
 	// scroll position reset on every render, and a rolling window that keeps its
-	// length would never scroll at all. The guard on the last applied value
-	// leaves manual scrolling alone when something else re-runs this.
+	// length would never scroll at all. The guard on the last applied target
+	// leaves manual scrolling alone when something else re-runs this (a column
+	// appended behind the target); a new target, a changed key or one after
+	// none, is scrolled to even where the last one sat.
 	const targetIndex = columns.findIndex((column) => column.key === target);
 	useLayoutEffect(() => {
 		const scroller = scrollRef.current;
 		const cell = scrollTargetRef.current;
-		if (!scroller || !cell) return;
+		if (!scroller || !cell || target === undefined) {
+			appliedScrollRef.current = null;
+			return;
+		}
 		const next = Math.max(0, cell.offsetLeft - rowHeaderWidth - columnWidth);
-		if (appliedScrollRef.current === next) return;
-		appliedScrollRef.current = next;
+		const applied = appliedScrollRef.current;
+		if (applied?.key === target && applied.offset === next) return;
+		appliedScrollRef.current = { key: target, offset: next };
 		scroller.scrollLeft = next;
 	}, [
 		target,

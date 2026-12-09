@@ -1660,18 +1660,49 @@ describe("MatrixGrid", () => {
 
 		const current = (key: string) => (column: MatrixColumn) =>
 			column.key === key ? { ...column, variant: "current" as const } : column;
-		const grid = (columns: MatrixColumn[]) => (
+		const grid = (
+			columns: MatrixColumn[],
+			props: Partial<MatrixGridProps<TestCell>> = {},
+		) => (
 			<ThemeProvider theme={theme}>
 				<MatrixGrid<TestCell>
 					columns={columns}
 					rows={ROWS}
 					columnWidth={50}
 					rowHeaderWidth={100}
-					renderRowHeader={(row) => <span>{row.key}</span>}
-					renderCell={() => null}
+					renderRowHeader={renderRowHeaderByKey}
+					renderCell={renderCellWithTestId}
+					{...props}
 				/>
 			</ThemeProvider>
 		);
+
+		it("leaves the scroll alone when a column is appended behind the target", () => {
+			const { rerender } = render(grid(COLUMNS.map(current("c3"))));
+			// the effect runs again (the column count changed), the target did not move
+			rerender(
+				grid([...COLUMNS, { key: "c5", label: "5" }].map(current("c3"))),
+			);
+			expect(writes).toEqual([450]);
+		});
+
+		it("[ISSUE-3480-ITEM-3] scrolls to the current column again when its range comes back", () => {
+			const march = keysOf("c").map(current("c3"));
+			const april = keysOf("d"); // no current column, no target
+			const { rerender } = render(grid(march));
+			rerender(grid(april));
+			const beforeReturn = writes.length;
+			rerender(grid(march));
+			// the user may have scrolled April anywhere; March opens at today again
+			expect(writes.slice(beforeReturn)).toEqual([450]);
+		});
+
+		it("[ISSUE-3480-ITEM-3] scrolls to a new scrollToColumn that sits where the last target did", () => {
+			const { rerender } = render(grid(keysOf("a"), { scrollToColumn: "a3" }));
+			// the next page, asked to open at its third column
+			rerender(grid(keysOf("b"), { scrollToColumn: "b3" }));
+			expect(writes).toEqual([450, 450]);
+		});
 
 		it("scrolls the current column just past the row header", () => {
 			// corner is child 0, so c3 is child 3 -> 600 - 100 - 50

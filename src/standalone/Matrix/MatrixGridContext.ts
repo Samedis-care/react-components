@@ -128,7 +128,15 @@ export interface MatrixGridProps<TCell> {
 	 */
 	scrollRef?: React.RefObject<HTMLDivElement | null>;
 	/**
-	 * Scroll this column into view on mount and whenever the columns change
+	 * Key of the column to scroll to, with one column before it in view right
+	 * of the sticky row header. A key that is not among the columns falls back
+	 * to the default.
+	 *
+	 * The grid scrolls on mount, to every new target (a changed key, or a
+	 * target after a render without one), and when the target moves or the
+	 * sizes change. Columns rebuilt with the same keys or added behind the
+	 * target leave the user's scroll alone, and so does setting the key that
+	 * is already the target.
 	 * @default the first column with the "current" variant
 	 */
 	scrollToColumn?: string;

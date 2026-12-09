@@ -575,6 +575,7 @@ const PlainRoster = (props: PlainRosterProps) => {
 
 const plainScroller = (canvasElement: HTMLElement) =>
 	within(canvasElement).getByRole("region", { name: PLAIN_LABEL });
+
 const plainSlot = (
 	canvasElement: HTMLElement,
 	slot: keyof typeof PLAIN_CLASSES,
@@ -2101,7 +2102,9 @@ const RANGE_ROWS: MatrixRow<TileCell>[] = [
 
 /** the columns the range covers, in the middle row */
 const RANGE_FROM = 1;
+
 const RANGE_TO = 4;
+
 /** the column of the highlighted entry the range runs through */
 const RANGE_ENTRY = 2;
 
@@ -2488,14 +2491,17 @@ const HINT_COLUMNS: MatrixColumn[] = [
 	{ key: "h1", label: 1 },
 	{ key: "h2", label: 2 },
 ];
+
 const HINT_ROWS: MatrixRow<TileCell>[] = [
 	{ key: "a", label: "Alice Weber", cells: { h1: { items: [EARLY] } } },
 ];
+
 const HINT_CLASSES = {
 	...TILE_CLASSES,
 	addHintLabel: "tile-add-hint-label",
 	addHintIcon: "tile-add-hint-icon",
 };
+
 const renderHintCell = (cell: TileCell | undefined) => (
 	<MatrixCellTile items={cell?.items ?? []} />
 );
@@ -3112,5 +3118,79 @@ export const Issue3480Item22TodayIsMarkedByMoreThanColor: Story = {
 					[],
 				);
 		}
+	},
+};
+
+// ---- Paging -----------------------------------------------------------------
+
+/** a month view: today lies in February, March has no today */
+const ITEM_3_MONTHS = [
+	{
+		name: "February 2026",
+		columns: buildDateColumns({
+			from: "2026-02-01",
+			to: "2026-02-28",
+			locale: "en-GB",
+			today: "2026-02-10",
+		}),
+	},
+	{
+		name: "March 2026",
+		columns: buildDateColumns({
+			from: "2026-03-01",
+			to: "2026-03-31",
+			locale: "en-GB",
+			today: "2026-02-10",
+		}),
+	},
+];
+
+/** the roster with a month stepper above it, as a month view pages */
+const MonthRoster = () => {
+	const [month, setMonth] = React.useState(0);
+	const previous = useCallback(() => {
+		setMonth((prev) => Math.max(0, prev - 1));
+	}, []);
+	const next = useCallback(() => {
+		setMonth((prev) => Math.min(ITEM_3_MONTHS.length - 1, prev + 1));
+	}, []);
+	return (
+		<>
+			<Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+				<Button onClick={previous}>Previous month</Button>
+				<Typography>{ITEM_3_MONTHS[month].name}</Typography>
+				<Button onClick={next}>Next month</Button>
+			</Box>
+			<PlainRoster columns={ITEM_3_MONTHS[month].columns} />
+		</>
+	);
+};
+
+/**
+ * ISSUE-3480-ITEM-3: a month view opens at today, the user pages to a month
+ * without today, scrolls it and pages back: the month with today opens at
+ * today again, not where the other month was left.
+ */
+export const Issue3480Item3PagingBackOpensAtToday: Story = {
+	parameters: { a11y: { test: "error" } },
+	render: () => <MonthRoster />,
+	play: async ({ canvas, canvasElement }) => {
+		const scroller = plainScroller(canvasElement);
+		// February opens at today with the day before it in view: of the nine
+		// days before the 10th, eight are scrolled past
+		const atToday = scroller.scrollLeft;
+		await expect(atToday).toBe(8 * 56);
+		await userEvent.click(canvas.getByRole("button", { name: "Next month" }));
+		await expect(canvas.getByText("March 2026")).toBeInTheDocument();
+		// the user scrolls around in March: two columns back from where
+		// February's today was
+		const elsewhere = atToday - 2 * 56;
+		scroller.scrollLeft = elsewhere;
+		await expect(scroller.scrollLeft).toBe(elsewhere);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Previous month" }),
+		);
+		await expect(canvas.getByText("February 2026")).toBeInTheDocument();
+		await expect(scroller.scrollLeft).toBe(atToday);
 	},
 };
