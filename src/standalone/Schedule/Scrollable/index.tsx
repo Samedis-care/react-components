@@ -73,9 +73,17 @@ export type LoadWeekCallback = (
 
 export interface ScrollableScheduleProps {
 	/**
-	 * CSS Class which specifies the infinite scroll height
+	 * CSS class of the scroll container, the list below the header bar; the
+	 * same element as `classes.scroller`, both are applied. Optional: by
+	 * default the list takes the height the view has left below the header
+	 * bar (see `className`). Give the list a height here (e.g. `height: 50vh`)
+	 * where the view's parent has none: without a height from either, the
+	 * list grows with its weeks instead of scrolling, and `loadWeekCallback` is
+	 * called again and again. In a parent with a height, the list grows or
+	 * shrinks to end at the parent's bottom edge; add `flex: none` to keep the
+	 * list at its own height there. Default: no class.
 	 */
-	wrapperClass: string;
+	wrapperClass?: string;
 	/**
 	 * The callback to load data for a week. A new function reloads the weeks in
 	 * the list (see LoadWeekCallback).
@@ -100,11 +108,22 @@ export interface ScrollableScheduleProps {
 	actions?: ScheduleAction[];
 
 	/**
-	 * CSS class to apply to root
+	 * CSS class of the root, which holds the header bar and the list below
+	 * it. The root takes its parent's height (`height: 100%`), and the list
+	 * the height left below the header bar, so a parent with a height (px,
+	 * vh, or a percentage of a parent with a height) bounds the view, and the
+	 * list scrolls. In a flex column (e.g. a card below its title) the root
+	 * shrinks to the space left (`min-height: 0`). A parent without a height
+	 * of its own gives the root none either: then the list needs a height of
+	 * its own (see `wrapperClass`).
 	 */
 	className?: string;
 	/**
-	 * Custom CSS classes
+	 * Classes for the slots, by the names of `CcScrollableSchedule`'s
+	 * `styleOverrides`: `root` (also `className`), `today` (the header bar),
+	 * `todayBtn` (the date button), `scroller` (the list, also
+	 * `wrapperClass`), `filterWrapper` (the box around the header's filter,
+	 * action or gear button) and `filterSettingsBtn` (the gear icon).
 	 */
 	classes?: Partial<Record<ScrollableScheduleClassKey, string>>;
 }
@@ -180,10 +199,17 @@ const TodayButton = styled(Button, {
 	display: "block",
 });
 
+/**
+ * The list: it takes the height the root has left below the header bar, and
+ * can shrink below its content (and below a height from `wrapperClass`) to
+ * fit there, so it scrolls
+ */
 const StyledInfiniteScroll = styled(InfiniteScroll, {
 	name: "CcScrollableSchedule",
 	slot: "scroller",
 })(({ theme }) => ({
+	flex: "1 1 auto",
+	minHeight: 0,
 	overflow: "auto",
 	borderRadius: `0 0 ${theme.shape.borderRadius}px ${theme.shape.borderRadius}px`,
 	position: "relative",
@@ -205,8 +231,29 @@ const FilterWrapper = styled(Box, {
 	transform: "translateY(-50%)",
 });
 
+/**
+ * The root: a column of the header bar and the list. It is a Grid container,
+ * so that the header bar (a Grid item) spans its width; Grid's `direction`
+ * offers no column, so the styles set it. It takes its parent's height and
+ * can shrink below it in a flex column.
+ */
+const ScrollableScheduleRoot = styled(Grid, {
+	name: "CcScrollableSchedule",
+	slot: "root",
+})({
+	flexDirection: "column",
+	flexWrap: "nowrap",
+	height: "100%",
+	minHeight: 0,
+});
+
 export type ScrollableScheduleClassKey =
-	"today" | "todayBtn" | "scroller" | "filterSettingsBtn" | "filterWrapper";
+	| "root"
+	| "today"
+	| "todayBtn"
+	| "scroller"
+	| "filterSettingsBtn"
+	| "filterWrapper";
 
 const preventAction = (evt: React.MouseEvent) => {
 	evt.stopPropagation();
@@ -455,7 +502,10 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 	}
 
 	return (
-		<Grid container className={className}>
+		<ScrollableScheduleRoot
+			container
+			className={combineClassNames([className, classes?.root])}
+		>
 			<TodayButtonWrapper
 				size={12}
 				className={classes?.today}
@@ -585,22 +635,20 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 					</Grid>
 				</Grid>
 			</TodayButtonWrapper>
-			<Grid size={12}>
-				<StyledInfiniteScroll
-					key={state.listKey}
-					className={combineClassNames([wrapperClass, classes?.scroller])}
-					loadMoreTop={loadMoreTop}
-					loadMoreBottom={loadMoreBottom}
-					ref={scrollElem}
-				>
-					<Box sx={{ m: 2 }}>
-						<Grid container spacing={2}>
-							{weeks}
-						</Grid>
-					</Box>
-				</StyledInfiniteScroll>
-			</Grid>
-		</Grid>
+			<StyledInfiniteScroll
+				key={state.listKey}
+				className={combineClassNames([wrapperClass, classes?.scroller])}
+				loadMoreTop={loadMoreTop}
+				loadMoreBottom={loadMoreBottom}
+				ref={scrollElem}
+			>
+				<Box sx={{ m: 2 }}>
+					<Grid container spacing={2}>
+						{weeks}
+					</Grid>
+				</Box>
+			</StyledInfiniteScroll>
+		</ScrollableScheduleRoot>
 	);
 };
 

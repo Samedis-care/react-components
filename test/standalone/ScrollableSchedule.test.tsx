@@ -1428,3 +1428,22 @@ describe("scroll container", () => {
 		expect(scrollerOf(container).scrollTop).not.toBe(TODAY_TOP);
 	});
 });
+
+describe("layout", () => {
+	it("[ISSUE-3478-ITEM-24] without wrapperClass, the root has className and classes.root, and the header bar and the list (classes.scroller) are its children", () => {
+		const { container } = render(
+			<ScrollableSchedule
+				loadWeekCallback={() => week("A")}
+				className="view"
+				classes={{ root: "view-root", scroller: "list" }}
+			/>,
+		);
+		const root = container.firstElementChild;
+		expect(root).toHaveClass("view", "view-root");
+		const headerBar = container.querySelector(
+			"[class*=CcScrollableSchedule-today]",
+		);
+		expect(headerBar?.parentElement).toBe(root);
+		expect(container.querySelector(".list")?.parentElement).toBe(root);
+	});
+});

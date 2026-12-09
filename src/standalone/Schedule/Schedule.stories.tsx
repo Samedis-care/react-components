@@ -3,7 +3,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 /* eslint-disable import/no-unresolved */
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 /* eslint-enable import/no-unresolved */
-import { Box, createTheme, TextField, ThemeProvider } from "@mui/material";
+import {
+	Box,
+	createTheme,
+	TextField,
+	ThemeProvider,
+	Typography,
+} from "@mui/material";
 import { ScrollableSchedule, WeeklySchedule } from "./index";
 import type { IDayData, ScheduleFilterDefinition } from "./Common/DayContents";
 import type { LoadWeekCallback, ScrollableScheduleProps } from "./Scrollable";
@@ -191,7 +197,7 @@ const meta: Meta<ScrollableScheduleStoryProps> = {
 		docs: {
 			description: {
 				component:
-					"An endless list of weeks for narrow screens, below a header bar with today's date (click or Enter: scroll to today's row and move the focus to it, once today's week has loaded) and the filters and actions. Each week starts with a heading (level 3) with its dates and year, and each day is a group named by its full date. Weeks are requested one at a time through `loadWeekCallback` while the list fills and whenever the user scrolls to its top or bottom. The scroll container's height must come from `wrapperClass` (here a class with `height: 400px`). For wide screens use `WeeklySchedule`.",
+					"An endless list of weeks for narrow screens, below a header bar with today's date (click or Enter: scroll to today's row and move the focus to it, once today's week has loaded) and the filters and actions. Each week starts with a heading (level 3) with its dates and year, and each day is a group named by its full date. Weeks are requested one at a time through `loadWeekCallback` while the list fills and whenever the user scrolls to its top or bottom. The view takes its parent's height and the list the space below the header bar; in a parent without a height of its own, `wrapperClass` gives the list its height (here a class with `height: 400px`). For wide screens use `WeeklySchedule`.",
 			},
 		},
 	},
@@ -204,7 +210,7 @@ const meta: Meta<ScrollableScheduleStoryProps> = {
 		wrapperClass: {
 			control: false,
 			description:
-				"Class of the scroll container. It must give it a definite height (px, vh).",
+				"Class of the scroll container (the list), optional. The list takes the height the view has left below the header bar, the view its parent's height; where the parent has none, give the list a height here (px, vh).",
 		},
 		loadWeekCallback: {
 			control: false,
@@ -223,12 +229,13 @@ const meta: Meta<ScrollableScheduleStoryProps> = {
 		},
 		className: {
 			control: "text",
-			description: "Class of the root (header bar and scroll container).",
+			description:
+				"Class of the root (header bar and scroll container), which takes its parent's height.",
 		},
 		classes: {
 			control: false,
 			description:
-				"Classes for the slots `today` (the header bar), `todayBtn` (the date button), `scroller` (the scroll container), `filterWrapper` and `filterSettingsBtn` (the gear icon). Day rows and entries are styled through the theme (`CcScrollableScheduleDay`, `CcDayContents`).",
+				"Classes for the slots `root` (with `className`), `today` (the header bar), `todayBtn` (the date button), `scroller` (the scroll container), `filterWrapper` and `filterSettingsBtn` (the gear icon). Day rows and entries are styled through the theme (`CcScrollableScheduleDay`, `CcDayContents`).",
 		},
 		onEntryClick: {
 			control: false,
@@ -247,10 +254,7 @@ type ScrollableStory = StoryObj<typeof ScrollableSchedule>;
 const ScrollableWrapper = () => {
 	return (
 		<Box sx={{ height: 500 }}>
-			<ScrollableSchedule
-				wrapperClass="schedule-wrapper"
-				loadWeekCallback={loadWeekData}
-			/>
+			<ScrollableSchedule loadWeekCallback={loadWeekData} />
 		</Box>
 	);
 };
@@ -263,7 +267,6 @@ const ScrollableWithFilterWrapper = () => {
 	return (
 		<Box sx={{ height: 500 }}>
 			<ScrollableSchedule
-				wrapperClass="schedule-wrapper"
 				loadWeekCallback={loadWeekData}
 				filters={{
 					category: {
@@ -1232,5 +1235,137 @@ export const Issue3477Item44LongFilterLabelFillsItsPlaceOnAPhone: Story = {
 		await expect(Math.abs(drawn.right - place.right)).toBeLessThanOrEqual(2);
 		const page = document.scrollingElement!;
 		await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
+	},
+};
+
+// ─── ISSUE-3478-ITEM-24: the view's height ────────────────────────────────────
+
+/** class of the view's root in the stories below (its `className`) */
+const VIEW_CLASS = "schedule-view";
+/** test id of the 500px parent the view is rendered straight into */
+const PARENT_ID = "schedule-parent";
+
+/**
+ * The 500px parent, the view's root and the view's scroll container, found
+ * by its slot class, as it may have no `wrapperClass`
+ */
+const parts = (canvasElement: HTMLElement) => {
+	const parent = canvasElement.querySelector<HTMLElement>(
+		`[data-testid=${PARENT_ID}]`,
+	);
+	const view = canvasElement.querySelector<HTMLElement>(`.${VIEW_CLASS}`);
+	const list = view?.querySelector<HTMLElement>(
+		"[class*=CcScrollableSchedule-scroller]",
+	);
+	if (!parent || !view || !list) throw new Error("no parent, view or list");
+	return { parent, view, list };
+};
+
+/**
+ * Waits until the weeks overflow the scroll container, so the list stops
+ * loading (a container that grows with its weeks never overflows, and
+ * loadWeekCallback is called again and again), and checks that the view and
+ * its list end at the parent's bottom edge
+ */
+const expectViewFillsItsParent = async (canvasElement: HTMLElement) => {
+	const { parent, view, list } = parts(canvasElement);
+	await waitFor(
+		() => expect(isFull(list), "the weeks never overflow the list").toBe(true),
+		{ timeout: 3000 },
+	);
+	await expect(rectOf(view).bottom).toBeCloseTo(rectOf(parent).bottom, 0);
+	await expect(rectOf(list).bottom).toBeCloseTo(rectOf(parent).bottom, 0);
+};
+
+export const Issue3478Item24ParentHeightBoundsTheView: Story = {
+	args: { wrapperClass: "fill-parent" },
+	render: (args) => (
+		<Box
+			data-testid={PARENT_ID}
+			sx={{ height: 500, "& .fill-parent": { height: "100%" } }}
+		>
+			<ScrollableSchedule {...args} className={VIEW_CLASS} />
+		</Box>
+	),
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-24: a parent of 500px, and `height: 100%` on the scroll container through `wrapperClass`. The view fits its parent: the list ends at the parent's bottom edge and scrolls, so it stops loading weeks once it is full.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		await expectViewFillsItsParent(canvasElement);
+	},
+};
+
+export const Issue3478Item24ViewFillsItsParentWithoutWrapperClass: Story = {
+	args: { wrapperClass: undefined },
+	render: (args) => (
+		<Box data-testid={PARENT_ID} sx={{ height: 500 }}>
+			<ScrollableSchedule {...args} className={VIEW_CLASS} />
+		</Box>
+	),
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-24: a parent of 500px and no `wrapperClass`. The view takes its parent's height, and the list the space below the header bar.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		await expectViewFillsItsParent(canvasElement);
+	},
+};
+
+export const Issue3478Item24ViewFillsTheRestOfAFlexColumn: Story = {
+	args: { wrapperClass: undefined },
+	render: (args) => (
+		<Box
+			data-testid={PARENT_ID}
+			sx={{ height: 500, display: "flex", flexDirection: "column" }}
+		>
+			<Typography variant={"h6"} component={"h2"} sx={{ p: 2 }}>
+				Schedule
+			</Typography>
+			<ScrollableSchedule {...args} className={VIEW_CLASS} />
+		</Box>
+	),
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-24: a parent of 500px that is a flex column, with a title above the view. The view takes the space below the title.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await expectViewFillsItsParent(canvasElement);
+		const title = canvas.getByRole("heading", { level: 2, name: "Schedule" });
+		await expect(rectOf(parts(canvasElement).view).top).toBeCloseTo(
+			rectOf(title).bottom,
+			0,
+		);
+	},
+};
+
+export const Issue3478Item24ListHeightAppliesInAParentWithoutHeight: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-24: a parent without a height of its own, and `height: 400px` on the scroll container through `wrapperClass`. The list is 400px high.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const list = await waitForFill(canvasElement, args.loadWeekCallback);
+		await expect(rectOf(list).height).toBe(400);
 	},
 };
