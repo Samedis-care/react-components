@@ -275,6 +275,8 @@
 			},
 			"multi-image": {
 				"edit": "Editar",
+				"edit-dialog-title": "{{LABEL}}: editar imágenes",
+				"edit-dialog-title-unnamed": "Editar imágenes",
 				"is-primary": "Imagen principal",
 				"make-primary": "Establecer como imagen principal",
 				"remove": "Quitar imagen",
@@ -284,6 +286,7 @@
 				"next-image": "Imagen siguiente",
 				"open-full-screen": "Abrir {{NAME}} en pantalla completa",
 				"open-full-screen-unnamed": "Abrir imagen en pantalla completa",
+				"image-unnamed": "Imagen",
 				"image-position": "Imagen {{INDEX}} de {{TOTAL}}"
 			}
 		},

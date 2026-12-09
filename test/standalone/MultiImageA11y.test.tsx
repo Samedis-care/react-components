@@ -15,6 +15,7 @@ import MultiImage, {
 	MultiImageImage,
 	MultiImageProps,
 } from "../../src/standalone/FileUpload/MultiImage/MultiImage";
+import ImageBox from "../../src/standalone/FileUpload/MultiImage/ImageBox";
 import ccI18n, { langs } from "../../src/i18n";
 
 // jsdom has no canvas: the image pipeline is replaced
@@ -555,6 +556,152 @@ describe("MultiImage a11y — bugs", () => {
 		await act(tick);
 		expect(entries(dialog)).toHaveLength(1);
 		expect(close).toHaveFocus();
+	});
+
+	it("[ISSUE-3491-ITEM-9] the edit dialog is named after the field, and the full-screen image after its file", async () => {
+		const { container } = renderPlain({
+			label: "Device photos",
+			images: [mk("a")],
+			primary: "a",
+			onChange: vi.fn(),
+		});
+		const dialog = openEdit();
+		expect(dialog).toHaveAccessibleName(/Device photos/);
+		expect(screen.queryByRole("heading", { name: CLOSE() })).toBeNull();
+		fireEvent.click(within(dialog).getByRole("button", { name: CLOSE() }));
+		await waitFor(() => expect(allDialogs()).toHaveLength(0));
+		fireEvent.click(boxOf(pageImg(container)));
+		const view = screen.getByRole("dialog");
+		expect(view).toHaveAccessibleName(/a\.png/);
+		expect(
+			within(view).getByRole("img", { name: "a.png" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3491-ITEM-9] the edit dialog's title is a visible h2 that reads '<label>: edit images', without Close in it, and follows the label", () => {
+		const field = (label: React.ReactNode) => (
+			<ThemeProvider theme={theme}>
+				<MultiImage
+					label={label}
+					uploadImage={UPLOAD}
+					captureImage={UPLOAD}
+					images={[mk("a")]}
+					primary={"a"}
+					onChange={vi.fn()}
+				/>
+			</ThemeProvider>
+		);
+		const { rerender } = render(field("Device photos"));
+		const dialog = openEdit();
+		const title = within(dialog).getByRole("heading", { level: 2 });
+		expect(title).toHaveTextContent(/^Device photos: edit images$/);
+		expect(dialog).toHaveAccessibleName("Device photos: edit images");
+		expect(within(title).queryByRole("button", { name: CLOSE() })).toBeNull();
+		expect(
+			within(dialog).getByRole("button", { name: CLOSE() }),
+		).toBeInTheDocument();
+
+		// a label that is an element keeps its markup in the title
+		rerender(
+			field(
+				<span>
+					Site <b>photos</b>
+				</span>,
+			),
+		);
+		expect(dialog).toHaveAccessibleName("Site photos: edit images");
+		expect(title.querySelector("b")).toHaveTextContent("photos");
+
+		// an empty label leaves the dialog's own title
+		rerender(field(""));
+		expect(dialog).toHaveAccessibleName("Edit images");
+		rerender(field(null));
+		expect(title).toHaveTextContent(/^Edit images$/);
+	});
+
+	it("[ISSUE-3491-ITEM-9] the edit dialog's title is translated, with the label where the language puts it", async () => {
+		const before = ccI18n.language;
+		try {
+			await act(() => ccI18n.changeLanguage("de-DE"));
+			renderPlain({
+				label: "Gerätefotos",
+				images: [mk("a")],
+				primary: "a",
+				onChange: vi.fn(),
+			});
+			fireEvent.click(
+				screen.getByText(t("standalone.file-upload.multi-image.edit")),
+			);
+			expect(screen.getByRole("dialog")).toHaveAccessibleName(
+				"Gerätefotos: Bilder bearbeiten",
+			);
+		} finally {
+			await act(() => ccI18n.changeLanguage(before));
+		}
+	});
+
+	it("[ISSUE-3491-ITEM-9] every locale has the edit dialog's titles, with the label in the named one, and a name for an unnamed image", async () => {
+		await ccI18n.loadLanguages(langs);
+		const text = (lng: string, key: string) =>
+			ccI18n.getResource(
+				lng.split("-")[0],
+				"translation",
+				`standalone.file-upload.multi-image.${key}`,
+			) as string | undefined;
+		const missing = langs.filter((lng) => {
+			const named = text(lng, "edit-dialog-title");
+			return (
+				!named?.includes("{{LABEL}}") ||
+				!text(lng, "edit-dialog-title-unnamed") ||
+				!text(lng, "image-unnamed")
+			);
+		});
+		expect(missing, "locales without the texts").toEqual([]);
+	});
+
+	it("[ISSUE-3491-ITEM-9] the full-screen view and its image take the name of the image Previous or Next shows", () => {
+		const { container } = renderPlain({
+			images: [mk("a"), mk("b")],
+			primary: "a",
+			readOnly: true,
+		});
+		fireEvent.click(boxOf(pageImg(container)));
+		const view = screen.getByRole("dialog");
+		expect(view).toHaveAccessibleName("a.png");
+		fireEvent.click(within(view).getByRole("button", { name: NEXT() }));
+		expect(view).toHaveAccessibleName("b.png");
+		expect(within(view).getByRole("img", { name: "b.png" })).toHaveAttribute(
+			"src",
+			"b.png",
+		);
+		fireEvent.click(within(view).getByRole("button", { name: PREV() }));
+		expect(view).toHaveAccessibleName("a.png");
+	});
+
+	it("[ISSUE-3491-ITEM-9] the full-screen view of an image without a file name is named Image", () => {
+		const image = t("standalone.file-upload.multi-image.image-unnamed");
+		for (const fileName of [undefined, null, ""]) {
+			const { unmount } = render(
+				<ThemeProvider theme={theme}>
+					<ImageBox image={"walk.png"} fileName={fileName} />
+				</ThemeProvider>,
+			);
+			fireEvent.click(
+				screen.getByRole("button", {
+					name: t(
+						"standalone.file-upload.multi-image.open-full-screen-unnamed",
+					),
+				}),
+			);
+			const view = screen.getByRole("dialog");
+			expect(view).toHaveAccessibleName(image);
+			expect(within(view).getByRole("img", { name: image })).toHaveAttribute(
+				"src",
+				"walk.png",
+			);
+			unmount();
+		}
+		expect(image).toBe("Image");
 	});
 
 	it("[ISSUE-3491-ITEM-10] which image is primary is shown by more than colour, and exposed as a state", () => {

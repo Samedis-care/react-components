@@ -2,6 +2,7 @@ import React, {
 	CSSProperties,
 	useCallback,
 	useEffect,
+	useId,
 	useRef,
 	useState,
 } from "react";
@@ -42,6 +43,10 @@ export interface ImageBoxProps {
 	image: string | Blob;
 	/**
 	 * The image file name
+	 * @remarks Also the alt text of the image in the fullscreen preview, which names the
+	 *          preview: a screen reader announces it when the preview opens. After Previous
+	 *          or Next, the preview and its image carry the name passed for the image shown.
+	 *          Without a file name (unset, null or ""), the image there is named "Image".
 	 */
 	fileName?: string | null;
 	/**
@@ -495,11 +500,12 @@ const useScrollSwipe = (
 };
 
 /**
- * An image with an optional full-screen preview (see onClick) and Previous and Next buttons
- * (see onPrevImage and onNextImage). A Previous or Next button that goes away while it has
- * the keyboard focus, as Next does at the last image and Previous at the first, hands the
- * focus to the other one; with neither left, to the button that opens the full-screen
- * preview, or in the full-screen preview to Close.
+ * An image with an optional full-screen preview (see onClick), named after the image's file
+ * name (see fileName), and Previous and Next buttons (see onPrevImage and onNextImage). A
+ * Previous or Next button that goes away while it has the keyboard focus, as Next does at
+ * the last image and Previous at the first, hands the focus to the other one; with neither
+ * left, to the button that opens the full-screen preview, or in the full-screen preview to
+ * Close.
  */
 const ImageBox = (inProps: ImageBoxProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcImageBox" });
@@ -529,6 +535,9 @@ const ImageBox = (inProps: ImageBoxProps) => {
 	const getFullScreenNavButtonRef = useFileActionButtonFocus(closeButtonRef);
 	const { handleDragOver, handleDrop, dragging } = useDropZone(onFilesDropped);
 	const [dialogOpen, setDialogOpen] = useState(false);
+	// the fullscreen preview is named by its image's alt: without a DialogTitle, MUI's own
+	// aria-labelledby would point at an id no element carries
+	const fullScreenImageId = useId();
 
 	const openDialog = useCallback(() => {
 		setDialogOpen(true);
@@ -677,6 +686,7 @@ const ImageBox = (inProps: ImageBoxProps) => {
 					fullScreen
 					onClose={closeDialog}
 					onKeyDown={handleZoomKeyDown}
+					aria-labelledby={fullScreenImageId}
 				>
 					<DialogContent>
 						<FullScreenImageWrapper className={classes?.fullScreenImageWrapper}>
@@ -699,8 +709,12 @@ const ImageBox = (inProps: ImageBoxProps) => {
 								>
 									<StyledImage
 										ref={zoomImgRef}
+										id={fullScreenImageId}
 										src={src}
-										alt={""}
+										alt={
+											fileName ||
+											t("standalone.file-upload.multi-image.image-unnamed")
+										}
 										draggable={false}
 										ownerState={{
 											swipeLeft: !!onPrevImage,

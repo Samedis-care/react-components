@@ -257,6 +257,8 @@
 			},
 			"multi-image": {
 				"edit": "Редактировать",
+				"edit-dialog-title": "{{LABEL}}: редактирование изображений",
+				"edit-dialog-title-unnamed": "Редактирование изображений",
 				"is-primary": "Основное изображение",
 				"make-primary": "Сделать основным изображением",
 				"remove": "Удалить изображение",
@@ -266,6 +268,7 @@
 				"next-image": "Следующее изображение",
 				"open-full-screen": "Открыть {{NAME}} во весь экран",
 				"open-full-screen-unnamed": "Открыть изображение во весь экран",
+				"image-unnamed": "Изображение",
 				"image-position": "Изображение {{INDEX}} из {{TOTAL}}"
 			},
 			"upload-modern-btn": "Нажмите, чтобы открыть диалоговое окно загрузки",

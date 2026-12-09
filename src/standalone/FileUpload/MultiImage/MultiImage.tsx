@@ -12,6 +12,7 @@ import {
 	ButtonBase,
 	Dialog,
 	DialogContent,
+	dialogContentClasses,
 	DialogTitle,
 	Grid,
 	IconButton,
@@ -62,7 +63,9 @@ export type MultiImageProcessFile = (file: File) => Promise<File>;
 
 export interface MultiImageProps {
 	/**
-	 * The label of the control
+	 * The label of the control: the title of the frame around it, and part of the edit
+	 * dialog's title, which reads "<label>: edit images" (only "Edit images" for an empty
+	 * label: null, undefined, a boolean or "")
 	 */
 	label: React.ReactNode;
 	/**
@@ -260,6 +263,43 @@ const ImageItem = styled(Grid, { name: "CcMultiImage", slot: "imageItem" })({
 	height: "calc(100% - 1rem)",
 });
 
+/**
+ * The edit dialog's title row: the title, then Close. The title is a heading of its own,
+ * without Close in it, so the dialog is named by the title alone.
+ */
+const DialogTitleRow = styled("div", {
+	name: "CcMultiImage",
+	slot: "dialogTitleRow",
+})(({ theme }) => ({
+	display: "flex",
+	// Close at the top beside a title of several lines
+	alignItems: "flex-start",
+	gap: theme.spacing(1),
+	// the box of MUI's DialogTitle
+	padding: "16px 24px",
+	// MUI's DialogContent drops its top padding right after a DialogTitle; the title sits
+	// inside this row, so the row carries that rule
+	[`& + .${dialogContentClasses.root}:not(.${dialogContentClasses.dividers})`]:
+		{
+			paddingTop: 0,
+		},
+}));
+
+/**
+ * The edit dialog's title: MUI's DialogTitle, the h2 the dialog's aria-labelledby points
+ * at. A long title wraps, and a word wider than the dialog breaks.
+ */
+const EditDialogTitle = styled(DialogTitle, {
+	name: "CcMultiImage",
+	slot: "dialogTitle",
+})({
+	flex: "1 1 auto",
+	// a title of one line is centred beside Close
+	alignSelf: "center",
+	padding: 0,
+	overflowWrap: "anywhere",
+});
+
 const EditLabel = styled(Typography, {
 	name: "CcMultiImage",
 	slot: "editLabel",
@@ -295,7 +335,9 @@ const DialogImageList = styled("div")({
 /**
  * Slots of MultiImage (theme CcMultiImage): root (outer div), uploadInput (the hidden file
  * input), rootContainer (Grid container inside the frame), imageItem (Grid item of the page
- * preview), editLabel (the edit control), tileButton (the edit dialog's add and camera tiles)
+ * preview), editLabel (the edit control), dialogTitleRow (the edit dialog's row of title and
+ * Close), dialogTitle (the edit dialog's title, an h2), tileButton (the edit dialog's add and
+ * camera tiles)
  */
 export type MultiImageClassKey =
 	| "root"
@@ -303,7 +345,15 @@ export type MultiImageClassKey =
 	| "rootContainer"
 	| "imageItem"
 	| "editLabel"
+	| "dialogTitleRow"
+	| "dialogTitle"
 	| "tileButton";
+
+/**
+ * Stands for the label in the edit dialog's translated title, which is split at it: the
+ * label is a ReactNode, and a translation interpolates text only
+ */
+const TITLE_LABEL_SLOT = "\u0000";
 
 /**
  * Prefix of the id of an image the user added. The rest of the id is the time it was added
@@ -316,9 +366,10 @@ let addedImageCount = 0;
 /**
  * A field of several images: the page shows one at a time (the primary one first) with
  * Previous and Next, and Edit opens a dialog to add, remove and replace images and to choose
- * the primary one. When a removal in that dialog takes the focused Remove button away, the
- * focus moves to the next image's Remove button, after the last image to the previous one's,
- * and once no Remove button is left to the add tile, else to Close.
+ * the primary one. The dialog is titled and named after the field ("<label>: edit images"),
+ * with Close beside the title. When a removal in that dialog takes the focused Remove button
+ * away, the focus moves to the next image's Remove button, after the last image to the
+ * previous one's, and once no Remove button is left to the add tile, else to Close.
  */
 const MultiImage = (inProps: MultiImageProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcMultiImage" });
@@ -352,6 +403,25 @@ const MultiImage = (inProps: MultiImageProps) => {
 	} = props;
 	const previewSize = props.previewSize ?? 256;
 	const { t } = useCCTranslations();
+	// "<label>: edit images", with the label as it is passed in; an empty label, which
+	// renders nothing (as GroupBox draws no legend for it), leaves "Edit images"
+	const editDialogTitle = useMemo((): React.ReactNode => {
+		if (label == null || typeof label === "boolean" || label === "")
+			return t("standalone.file-upload.multi-image.edit-dialog-title-unnamed");
+		const [before, ...after] = t(
+			"standalone.file-upload.multi-image.edit-dialog-title",
+			{ LABEL: TITLE_LABEL_SLOT },
+		).split(TITLE_LABEL_SLOT);
+		// a translation without the placeholder is shown as it is
+		if (after.length === 0) return before;
+		return (
+			<>
+				{before}
+				{label}
+				{after.join("")}
+			</>
+		);
+	}, [label, t]);
 	const handleImageError = useImageError("MultiImage.processFiles", onError);
 	const frameClassName = useGroupBoxClassName(slotProps?.groupBox?.className);
 
@@ -648,20 +718,19 @@ const MultiImage = (inProps: MultiImageProps) => {
 						maxWidth={"lg"}
 						fullWidth={!previewSize}
 					>
-						<DialogTitle>
-							<Grid container sx={{ justifyContent: "flex-end" }}>
-								<Grid>
-									<IconButton
-										ref={closeButtonRef}
-										onClick={closeDialog}
-										size="large"
-										aria-label={t("standalone.file-upload.close")}
-									>
-										<CloseIcon />
-									</IconButton>
-								</Grid>
-							</Grid>
-						</DialogTitle>
+						<DialogTitleRow className={classes?.dialogTitleRow}>
+							<EditDialogTitle className={classes?.dialogTitle}>
+								{editDialogTitle}
+							</EditDialogTitle>
+							<IconButton
+								ref={closeButtonRef}
+								onClick={closeDialog}
+								size="large"
+								aria-label={t("standalone.file-upload.close")}
+							>
+								<CloseIcon />
+							</IconButton>
+						</DialogTitleRow>
 						<DialogContent>
 							{dialogMessage}
 							<Grid container spacing={2}>

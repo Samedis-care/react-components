@@ -253,6 +253,8 @@
 			},
 			"multi-image": {
 				"edit": "Bearbeiten",
+				"edit-dialog-title": "{{LABEL}}: Bilder bearbeiten",
+				"edit-dialog-title-unnamed": "Bilder bearbeiten",
 				"is-primary": "Hauptbild",
 				"make-primary": "Als Hauptbild festlegen",
 				"remove": "Bild entfernen",
@@ -262,6 +264,7 @@
 				"next-image": "Nächstes Bild",
 				"open-full-screen": "{{NAME}} im Vollbild öffnen",
 				"open-full-screen-unnamed": "Bild im Vollbild öffnen",
+				"image-unnamed": "Bild",
 				"image-position": "Bild {{INDEX}} von {{TOTAL}}"
 			},
 			"upload-modern-dnd": "Datei hierher ziehen und ablegen",

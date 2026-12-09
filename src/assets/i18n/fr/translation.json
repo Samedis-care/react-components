@@ -255,6 +255,8 @@
 			},
 			"multi-image": {
 				"edit": "Éditer",
+				"edit-dialog-title": "{{LABEL}} : modifier les images",
+				"edit-dialog-title-unnamed": "Modifier les images",
 				"is-primary": "Image principale",
 				"make-primary": "Définir comme image principale",
 				"remove": "Supprimer l'image",
@@ -264,6 +266,7 @@
 				"next-image": "Image suivante",
 				"open-full-screen": "Ouvrir {{NAME}} en plein écran",
 				"open-full-screen-unnamed": "Ouvrir l'image en plein écran",
+				"image-unnamed": "Image",
 				"image-position": "Image {{INDEX}} sur {{TOTAL}}"
 			},
 			"upload-modern-dnd": "Glissez et déposez le fichier ici",

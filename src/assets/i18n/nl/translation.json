@@ -253,6 +253,8 @@
 			},
 			"multi-image": {
 				"edit": "Bewerken",
+				"edit-dialog-title": "{{LABEL}}: afbeeldingen bewerken",
+				"edit-dialog-title-unnamed": "Afbeeldingen bewerken",
 				"is-primary": "Hoofdafbeelding",
 				"make-primary": "Instellen als hoofdafbeelding",
 				"remove": "Afbeelding verwijderen",
@@ -262,6 +264,7 @@
 				"next-image": "Volgende afbeelding",
 				"open-full-screen": "{{NAME}} op volledig scherm openen",
 				"open-full-screen-unnamed": "Afbeelding op volledig scherm openen",
+				"image-unnamed": "Afbeelding",
 				"image-position": "Afbeelding {{INDEX}} van {{TOTAL}}"
 			},
 			"upload-modern-dnd": "Sleep het bestand hierheen",

@@ -159,7 +159,11 @@ const meta: Meta<OwnerArgs> = {
 		onError: fn(),
 	},
 	argTypes: {
-		label: { control: "text", description: "Frame title and group name" },
+		label: {
+			control: "text",
+			description:
+				'Frame title and group name, and part of the edit dialog\'s title ("<label>: edit images")',
+		},
 		editLabel: {
 			control: "text",
 			description:
@@ -490,6 +494,68 @@ export const Issue3491Item7SwipesThroughAllImages: Story = {
 			// re-centred: the 30px swipe margin on the left is scrolled away again
 			await waitFor(() => expect(pane.scrollLeft).toBe(30));
 		}
+	},
+};
+
+export const Issue3491Item9FullScreenViewHasAName: Story = {
+	args: { readOnly: true },
+	parameters: {
+		a11y: {
+			test: "error",
+			options: { runOnly: { type: "rule", values: ["aria-dialog-name"] } },
+		},
+		docs: {
+			description: {
+				story:
+					'ISSUE-3491-ITEM-9: the full-screen view points aria-labelledby at an id no element carries, so it is an unnamed dialog (axe aria-dialog-name), and its image is alt="". Expected: the dialog and its image are named after the shown file.',
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		await openFullScreen(canvasElement);
+	},
+};
+
+const LONG_LABEL = "Type plate and Seriennummernschildbeschriftungen";
+
+export const Issue3491Item9EditDialogTitleFitsAPhone: Story = {
+	args: { label: LONG_LABEL },
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		...AXE_GATE,
+		docs: {
+			description: {
+				story:
+					'ISSUE-3491-ITEM-9: the edit dialog is titled after the field ("<label>: edit images"), in an h2 that names it, with Close beside the title, not in it. On a phone a long title wraps, a word too long for a line breaks, and Close stays in the dialog, at the top beside the title.',
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const dialog = await openEditDialog(canvasElement);
+		const title = within(dialog).getByRole("heading", { level: 2 });
+		const close = within(dialog).getByRole("button", { name: "Close" });
+		// the dialog fades in
+		await waitFor(() => expect(close).toBeVisible());
+		await expect(title).toBeVisible();
+		await expect(title).toHaveTextContent(`${LONG_LABEL}: edit images`);
+		await expect(dialog).toHaveAccessibleName(`${LONG_LABEL}: edit images`);
+		await expect(title.contains(close)).toBe(false);
+		// the title's text, which can run past its box
+		const text = document.createRange();
+		text.selectNodeContents(title);
+		const textBox = text.getBoundingClientRect();
+		const paper = dialog.getBoundingClientRect();
+		await expect(textBox.left).toBeGreaterThanOrEqual(paper.left);
+		await expect(edgesPast(close, dialog)).toEqual([]);
+		// beside the title, not over it
+		const closeBox = close.getBoundingClientRect();
+		await expect(closeBox.left).toBeGreaterThanOrEqual(
+			Math.max(title.getBoundingClientRect().right, textBox.right),
+		);
+		// precondition: the title wraps onto more lines than Close is high
+		await expect(textBox.height).toBeGreaterThan(closeBox.height);
+		await expect(closeBox.top).toBeLessThanOrEqual(textBox.top + 1);
+		await expect(pageScrollsSideways()).toBe(false);
 	},
 };
 
