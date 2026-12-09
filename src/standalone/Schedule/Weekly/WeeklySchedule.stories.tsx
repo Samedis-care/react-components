@@ -176,14 +176,9 @@ type Story = StoryObj<WeeklyScheduleStoryProps>;
 
 // ─── Helpers for the play functions ──────────────────────────────────────────
 
-/** the day column (Paper) whose weekday header is `weekday` */
-const columnOf = (root: HTMLElement, weekday: string) => {
-	const paper = Array.from(
-		root.querySelectorAll<HTMLElement>(".MuiPaper-root"),
-	).find((p) => p.querySelector("p")?.textContent === weekday);
-	if (!paper) throw new Error(`no column for ${weekday}`);
-	return paper;
-};
+/** the day column (Paper), a group named by its full date, of `weekday` */
+const columnOf = (root: HTMLElement, weekday: string) =>
+	within(root).getByRole("group", { name: new RegExp(`^${weekday}, `) });
 
 const rectOf = (el: Element) => el.getBoundingClientRect();
 
@@ -485,7 +480,7 @@ export const Issue3477Item28TodayColumnIsNotMarkedByColorOnly: Story = {
 				column.querySelector(".MuiDivider-root")?.parentElement
 					?.nextElementSibling?.firstElementChild;
 			if (!date) throw new Error("no date line");
-			return [column.querySelector("p")!, date];
+			return [column.querySelector(".CcWeekViewDay-weekday")!, date];
 		};
 		const weightOf = (el: Element) => Number(getComputedStyle(el).fontWeight);
 		const barOf = (column: HTMLElement) => {
@@ -747,5 +742,60 @@ export const Issue3477Item45SettingsPopupKeepsSelectLabels: Story = {
 		await expect(rectOf(label).bottom).toBeLessThanOrEqual(
 			rectOf(select).top + 1,
 		);
+	},
+};
+
+export const Issue3477Item23DaysHaveStructure: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3477-ITEM-23: each day column is a group named by its full date ("Wednesday, October 14, 2026") and starts with a heading of level 3, so a screen reader names the day when focus moves into its entries, and heading navigation goes from day to day. The heading shows the weekday as before, in the body text\'s size and weight, without margins; the full date is visually hidden inside it, and the shown weekday and date line are hidden from assistive technology.',
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("Team standup 09:00");
+		const groups = canvas.getAllByRole("group");
+		await expect(groups).toHaveLength(7);
+		const headings = canvas.getAllByRole("heading", { level: 3 });
+		await expect(headings).toHaveLength(7);
+		for (const [idx, group] of groups.entries()) {
+			const heading = headings[idx];
+			await expect(group).toContainElement(heading);
+			// both named by the full date, which starts with the shown weekday
+			const weekday = heading.querySelector("[aria-hidden]")!.textContent;
+			const fullDate = heading.querySelector(":scope > :not([aria-hidden])")!;
+			await expect(heading).toHaveAccessibleName(
+				new RegExp(`^${weekday}, [A-Z][a-z]+ \\d{1,2}, \\d{4}$`),
+			);
+			await expect(group).toHaveAccessibleName(fullDate.textContent);
+			// the heading looks as the weekday did: the date line's font, no
+			// margins, one line (the hidden full date takes no room)
+			const style = getComputedStyle(heading);
+			const dateLine = getComputedStyle(
+				heading.parentElement!.nextElementSibling!.nextElementSibling!
+					.firstElementChild!,
+			);
+			await expect(style.fontSize).toBe(dateLine.fontSize);
+			await expect(style.fontWeight).toBe(dateLine.fontWeight);
+			await expect(style.marginTop).toBe("0px");
+			await expect(style.marginBottom).toBe("0px");
+			await expect(rectOf(heading).height).toBeCloseTo(
+				Number.parseFloat(style.lineHeight),
+				0,
+			);
+			// the visually hidden full date lies inside the heading
+			const inner = rectOf(fullDate);
+			const outer = rectOf(heading);
+			await expect(
+				inner.top >= outer.top &&
+					inner.bottom <= outer.bottom &&
+					inner.left >= outer.left &&
+					inner.right <= outer.right,
+				"the full date is outside the heading",
+			).toBe(true);
+		}
 	},
 };

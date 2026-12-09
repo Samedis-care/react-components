@@ -1293,11 +1293,12 @@ describe("[ISSUE-3477-ITEM-6] day order", () => {
 				<ScrollableSchedule wrapperClass={SCROLLER} loadWeekCallback={load} />,
 			).container;
 			await advance(400);
-			// weekday name -> entries of week 0
+			// weekday name -> entries of week 0; in both views a day is a group
+			// named by its full date, which starts with the weekday
 			const inWeekly = Object.fromEntries(
 				Array.from(weekly.querySelectorAll<HTMLElement>(".MuiPaper-root")).map(
 					(column) => [
-						column.querySelector(".CcWeekViewDay-weekday")!.textContent,
+						computeAccessibleName(column).split(",")[0],
 						entriesOf(column),
 					],
 				),

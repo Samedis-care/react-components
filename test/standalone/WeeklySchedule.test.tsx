@@ -8,6 +8,8 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
+import { computeAccessibleName } from "dom-accessibility-api";
+import moment from "moment";
 import ccI18n from "../../src/i18n";
 import WeekView from "../../src/standalone/Schedule/Weekly";
 import type { IDayData } from "../../src/standalone/Schedule/Common/DayContents";
@@ -17,6 +19,10 @@ const week = (tag: string): IDayData[][] =>
 	Array.from({ length: 7 }, (_, i) => [
 		{ id: `${tag}-${i}`, title: `${tag}-idx${i}` },
 	]);
+
+/** like week(), but every entry has an onClick, so it is an interactive entry */
+const clickableWeek = (tag: string): IDayData[][] =>
+	week(tag).map((day) => day.map((entry) => ({ ...entry, onClick: vi.fn() })));
 
 /** lets the async load IIFE settle (real macrotask; only Date is faked) */
 const flush = async () => {
@@ -737,5 +743,137 @@ describe("accessibility", () => {
 		);
 		await flush();
 		expect(screen.getByRole("combobox", { name: "State" })).toBe(select);
+	});
+});
+
+describe("day structure", () => {
+	it("[ISSUE-3477-ITEM-23] each day's entries are in a group named by the day", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => clickableWeek("w")} />);
+		await flush();
+		const entry = screen.getByRole("button", { name: "w-idx3" });
+		const group = entry.closest(
+			"[role=group], [role=list], [role=region], section, ul, ol",
+		);
+		expect(group, "no grouping element around the entry").not.toBeNull();
+		expect(computeAccessibleName(group!)).toMatch(/Wednesday/);
+	});
+
+	/** the days of the week of WED (Sun 11 Oct - Sat 17 Oct 2026), named in en */
+	const WED_WEEK = [
+		"Sunday, October 11, 2026",
+		"Monday, October 12, 2026",
+		"Tuesday, October 13, 2026",
+		"Wednesday, October 14, 2026",
+		"Thursday, October 15, 2026",
+		"Friday, October 16, 2026",
+		"Saturday, October 17, 2026",
+	];
+	/** 7 days without entries */
+	const emptyWeek = () => Array.from({ length: 7 }, (): IDayData[] => []);
+
+	// a side-effect import of a moment locale has no type declarations (TS2882)
+	const MOMENT_DE = "moment/locale/de";
+	beforeAll(async () => {
+		await import(/* @vite-ignore */ MOMENT_DE);
+		moment.locale("en");
+	});
+	afterEach(() => {
+		moment.locale("en");
+	});
+
+	it("[ISSUE-3477-ITEM-23] every day, also one without entries, is a group named by its full date only", async () => {
+		setNow(WED);
+		const { container } = render(<WeekView loadData={emptyWeek} />);
+		await flush();
+		const groups = screen.getAllByRole("group");
+		// the day columns are the groups, so today's group is the current date
+		expect(groups).toEqual(columns(container));
+		// the weekday and the date line ("October 11", "12") are not read in
+		// addition to the full date
+		expect(groups.map((group) => computeAccessibleName(group))).toEqual(
+			WED_WEEK,
+		);
+		expect(groups[3]).toHaveAttribute("aria-current", "date");
+	});
+
+	it("[ISSUE-3477-ITEM-23] each day starts with a heading of level 3 that names its full date and names its group", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => clickableWeek("w")} />);
+		await flush();
+		const headings = screen.getAllByRole("heading");
+		expect(headings.map((heading) => computeAccessibleName(heading))).toEqual(
+			WED_WEEK,
+		);
+		const groups = screen.getAllByRole("group");
+		headings.forEach((heading, idx) => {
+			expect(heading.tagName).toBe("H3");
+			expect(heading.id).not.toBe("");
+			expect(groups[idx]).toHaveAttribute("aria-labelledby", heading.id);
+			expect(groups[idx].contains(heading)).toBe(true);
+		});
+		// the entries follow their day's heading
+		const entry = within(groups[3]).getByRole("button", { name: "w-idx3" });
+		expect(
+			headings[3].compareDocumentPosition(entry) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	it("[ISSUE-3477-ITEM-23] the visible weekday and date line are hidden from assistive technology, which reads the full date in their place", async () => {
+		setNow(WED);
+		render(<WeekView loadData={emptyWeek} />);
+		await flush();
+		// the visible labels of the first column and of today's
+		for (const text of ["Sunday", "October 11", "Wednesday", "14"]) {
+			const label = screen.getByText(text);
+			expect(label.closest("[aria-hidden='true']"), text).not.toBeNull();
+		}
+	});
+
+	it("[ISSUE-3477-ITEM-23] a week that runs into the next year names each day with its own year", async () => {
+		// Wed 2026-12-30: the week is Sun 27 Dec 2026 - Sat 2 Jan 2027
+		setNow(new Date(2026, 11, 30, 12));
+		render(<WeekView loadData={emptyWeek} />);
+		await flush();
+		expect(
+			screen.getAllByRole("group").map((group) => computeAccessibleName(group)),
+		).toEqual([
+			"Sunday, December 27, 2026",
+			"Monday, December 28, 2026",
+			"Tuesday, December 29, 2026",
+			"Wednesday, December 30, 2026",
+			"Thursday, December 31, 2026",
+			"Friday, January 1, 2027",
+			"Saturday, January 2, 2027",
+		]);
+	});
+
+	it("[ISSUE-3477-ITEM-23] de: the days are named in the locale, Monday-first", async () => {
+		moment.locale("de");
+		await act(async () => {
+			await ccI18n.changeLanguage("de");
+		});
+		setNow(WED);
+		render(<WeekView loadData={() => clickableWeek("w")} />);
+		await flush();
+		expect(
+			screen
+				.getAllByRole("heading")
+				.map((heading) => computeAccessibleName(heading)),
+		).toEqual([
+			"Montag, 12. Oktober 2026",
+			"Dienstag, 13. Oktober 2026",
+			"Mittwoch, 14. Oktober 2026",
+			"Donnerstag, 15. Oktober 2026",
+			"Freitag, 16. Oktober 2026",
+			"Samstag, 17. Oktober 2026",
+			"Sonntag, 18. Oktober 2026",
+		]);
+		// the result is indexed by JS weekday in every locale: [3] is Wednesday
+		const entry = screen.getByRole("button", { name: "w-idx3" });
+		expect(entry.closest("[role=group]")).toHaveAccessibleName(
+			"Mittwoch, 14. Oktober 2026",
+		);
 	});
 });

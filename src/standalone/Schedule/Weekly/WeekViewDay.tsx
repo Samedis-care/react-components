@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
@@ -8,6 +8,7 @@ import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import moment, { Moment } from "moment";
 import combineClassNames from "../../../utils/combineClassNames";
+import visuallyHidden from "../../../utils/internal/visuallyHidden";
 
 export interface WeekViewDayProps {
 	/**
@@ -15,11 +16,16 @@ export interface WeekViewDayProps {
 	 */
 	dayIdx: number; // 0 - 6
 	/**
-	 * The day this component represents
+	 * The day of the column, formatted in its own moment locale: the column
+	 * shows its weekday ("dddd") as a heading, and the heading and the column,
+	 * a group, are named by the full date, "dddd, LL" ("Wednesday, October 14,
+	 * 2026" in en)
 	 */
 	day: Moment;
 	/**
-	 * The date label
+	 * The date line shown under the weekday, as text ("October 14" or "14").
+	 * It is hidden from assistive technology, which reads the full date of the
+	 * heading in its place
 	 */
 	date: string;
 	/**
@@ -73,6 +79,15 @@ const StyledPaper = styled(Paper, { name: "CcWeekViewDay", slot: "paper" })(
 	}),
 );
 
+const Weekday = styled(Typography, { name: "CcWeekViewDay", slot: "weekday" })({
+	// keeps the visually hidden full date inside the heading's own box
+	position: "relative",
+}) as typeof Typography;
+
+const FullDate = styled("span", { name: "CcWeekViewDay", slot: "fullDate" })(
+	visuallyHidden,
+);
+
 const DayContentsWrapper = styled(Grid, {
 	name: "CcWeekViewDay",
 	slot: "dayContents",
@@ -81,9 +96,14 @@ const DayContentsWrapper = styled(Grid, {
 });
 
 /**
- * Slots of CcWeekViewDay: `paper` is the column's Paper and carries the state
- * classes `CcWeekViewDay-today`, `CcWeekViewDay-first` and
- * `CcWeekViewDay-last`; `dayContents` is the entry area (min-height 150px).
+ * Slots of CcWeekViewDay: `paper` is the column's Paper, a group named by its
+ * day's full date, and carries the state classes `CcWeekViewDay-today`,
+ * `CcWeekViewDay-first` and `CcWeekViewDay-last`; `weekday` is the column's
+ * heading (an `h3` with the class `CcWeekViewDay-weekday`, positioned, so the
+ * hidden full date lies inside it); `fullDate` is the full date inside the
+ * heading, visually hidden, which assistive technology reads in place of the
+ * shown weekday and date line; `dayContents` is the entry area (min-height
+ * 150px).
  *
  * Today's column (`CcWeekViewDay-today`, also `aria-current="date"`) has by
  * default a primary background, a bar in the primary color on its top edge
@@ -92,8 +112,17 @@ const DayContentsWrapper = styled(Grid, {
  * `paper: { "&.CcWeekViewDay-today": { … } }`; keep a mark that is not a
  * color only, as forced-colors mode replaces the background.
  */
-export type WeekViewDayClassKey = "paper" | "dayContents";
+export type WeekViewDayClassKey =
+	"paper" | "weekday" | "fullDate" | "dayContents";
 
+/**
+ * One day column of WeeklySchedule: the weekday, the date line and the day's
+ * entries. The column is a group named by its heading, which shows the weekday
+ * and holds the full date for assistive technology, so a screen reader names
+ * the day and its date when focus moves into the column, and heading
+ * navigation goes from day to day. The shown weekday and date line are hidden
+ * from assistive technology, which reads the full date in their place.
+ */
 const WeekViewDay = (inProps: WeekViewDayProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcWeekViewDay" });
 	const { dayIdx, day, date, data, className, classes } = props;
@@ -101,6 +130,7 @@ const WeekViewDay = (inProps: WeekViewDayProps) => {
 	const isLast = dayIdx === 6;
 	const isToday =
 		day.dayOfYear() === moment().dayOfYear() && day.year() === moment().year();
+	const headingId = useId();
 
 	return (
 		<Grid className={className} size="grow">
@@ -113,19 +143,34 @@ const WeekViewDay = (inProps: WeekViewDayProps) => {
 					isFirst && "CcWeekViewDay-first",
 					isLast && "CcWeekViewDay-last",
 				])}
+				role="group"
+				aria-labelledby={headingId}
 				aria-current={isToday ? "date" : undefined}
 			>
 				<Grid container>
 					<Grid size={12}>
-						<Typography align={"center"} className={"CcWeekViewDay-weekday"}>
-							{day.format("dddd")}
-						</Typography>
+						<Weekday
+							component="h3"
+							id={headingId}
+							align={"center"}
+							className={combineClassNames([
+								"CcWeekViewDay-weekday",
+								classes?.weekday,
+							])}
+						>
+							<span aria-hidden>{day.format("dddd")}</span>
+							<FullDate className={classes?.fullDate}>
+								{day.format("dddd, LL")}
+							</FullDate>
+						</Weekday>
 					</Grid>
 					<Grid size={12}>
 						<Divider />
 					</Grid>
 					<Grid size={12}>
-						<Box sx={{ m: 1 }}>{date}</Box>
+						<Box sx={{ m: 1 }} aria-hidden>
+							{date}
+						</Box>
 					</Grid>
 					<DayContentsWrapper size={12} className={classes?.dayContents}>
 						<Box sx={{ m: 1 }}>
