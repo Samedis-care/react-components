@@ -20,6 +20,7 @@ import {
 import ImagePreviewDialog from "./ImagePreviewDialog";
 import combineClassNames from "../../../utils/combineClassNames";
 import processImage, { IDownscaleProps } from "../../../utils/processImage";
+import { assertImageDecodes } from "../../../utils/imageCanvas";
 import GroupBox from "../../GroupBox";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import { ImageFileIcon } from "../FileIcons";
@@ -30,9 +31,14 @@ import useImageError, { ImageErrorHandler } from "../useImageError";
 
 /**
  * Edits an image the user picked, before it is processed
- * @param image The picked image
+ * @param image The file as it was picked or dropped: full size, not yet converted or
+ *              down-scaled. The browser has loaded it once, so it is an image the browser
+ *              can decode; a file it cannot decode (HEIC outside Safari, a dropped PDF, a
+ *              corrupt file) goes to onError, or the error dialog, and the callback is not
+ *              called.
  * @returns The edited image (resolve to continue the change, reject to cancel it). A Blob
- *          that is not a File gets the picked file's name.
+ *          that is not a File gets the picked file's name. convertImagesTo and downscale
+ *          are applied to the result.
  */
 export type PostImageEditCallback = (image: File) => Promise<Blob>;
 
@@ -172,12 +178,16 @@ export interface ImageSelectorProps {
 	 */
 	disableRotation?: boolean;
 	/**
-	 * Post upload image editing callback
+	 * Edits each picked or dropped image before it is processed, e.g. in a crop dialog.
+	 * Called only with an image the browser can decode; see PostImageEditCallback.
+	 * @default none: the picked image is processed as it is
 	 */
 	postEditCallback?: PostImageEditCallback;
 	/**
 	 * Called if the selected image couldn't be processed (e.g. an image format the browser can't
 	 * decode, like HEIC). If unset an error dialog is shown instead.
+	 * @remarks With a postEditCallback, an image the browser can't decode is reported before
+	 *          the callback would get it, and the callback is not called.
 	 */
 	onError?: ImageErrorHandler;
 }
@@ -423,6 +433,9 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 			try {
 				let image = file;
 				if (postEditCallback) {
+					// the callback (often a dialog that shows the image) gets only an image the
+					// browser can decode: anything else is reported below, as a failed processing
+					await assertImageDecodes(file);
 					let edited: Blob;
 					try {
 						edited = await postEditCallback(file);

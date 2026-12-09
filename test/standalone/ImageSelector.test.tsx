@@ -14,11 +14,19 @@ import ImageSelector, {
 	ImageSelectorProps,
 } from "../../src/standalone/FileUpload/Image/ImageSelector";
 import ccI18n from "../../src/i18n";
+import ImageLoadError from "../../src/utils/ImageLoadError";
 
 // jsdom has no canvas, so the image pipeline itself is replaced; what is tested here is
 // when the control processes, what it does with the result and how it reports failures
 const processImageMock = vi.hoisted(() => vi.fn());
 vi.mock("../../src/utils/processImage", () => ({ default: processImageMock }));
+// jsdom loads no images either, so the check that the browser can decode a pick is replaced
+// too: by default every pick decodes
+const assertImageDecodesMock = vi.hoisted(() => vi.fn());
+vi.mock("../../src/utils/imageCanvas", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	assertImageDecodes: assertImageDecodesMock,
+}));
 // getCanImageCapture caches its answer at module scope, and neither jsdom nor desktop
 // browsers support the capture attribute
 const canCapture = vi.hoisted(() => ({ value: false }));
@@ -51,6 +59,7 @@ afterEach(async () => {
 	cleanup();
 	vi.restoreAllMocks();
 	processImageMock.mockReset();
+	assertImageDecodesMock.mockReset();
 	captureErrorMock.mockReset();
 	canCapture.value = false;
 	if (ccI18n.language !== "en") await ccI18n.changeLanguage("en");
@@ -184,6 +193,79 @@ describe("ImageSelector — picking an image", () => {
 		expect(postEditCallback).toHaveBeenCalledTimes(4);
 		expect(ui.onChange.mock.calls[1][0]).toBe("photo");
 		expect(ui.onChange.mock.calls[1][1]).toBe(me);
+	});
+});
+
+describe("ImageSelector — postEditCallback", () => {
+	it("[ISSUE-3490-ITEM-3] a picked or dropped file the browser cannot decode goes to onError, and postEditCallback is not called", async () => {
+		const onError = vi.fn();
+		const postEditCallback = vi.fn((f: File) => Promise.resolve<Blob>(f));
+		const ui = renderSel({ value: "", onError, postEditCallback });
+		const heic = new File(["heic"], "IMG_0001.heic", { type: "image/heic" });
+		const pdf = new File(["%PDF"], "contract.pdf", {
+			type: "application/pdf",
+		});
+		const heicError = new ImageLoadError("image/heic");
+		const pdfError = new ImageLoadError("application/pdf");
+		assertImageDecodesMock
+			.mockRejectedValueOnce(heicError)
+			.mockRejectedValueOnce(pdfError);
+		await ui.pick(heic);
+		await ui.drop([pdf]);
+		// by identity: toEqual takes any two Files for equal
+		expect(assertImageDecodesMock).toHaveBeenCalledTimes(2);
+		expect(assertImageDecodesMock.mock.calls[0][0]).toBe(heic);
+		expect(assertImageDecodesMock.mock.calls[1][0]).toBe(pdf);
+		const message =
+			"The image could not be loaded. The format is not supported by your browser or the file is damaged";
+		expect(onError).toHaveBeenCalledTimes(2);
+		expect(onError.mock.calls[0][0]).toBe(heicError);
+		expect(onError.mock.calls[0][1]).toBe(message);
+		expect(onError.mock.calls[1][0]).toBe(pdfError);
+		expect(onError.mock.calls[1][1]).toBe(message);
+		expect(postEditCallback).not.toHaveBeenCalled();
+		expect(processImageMock).not.toHaveBeenCalled();
+		expect(ui.onChange).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3490-ITEM-3] a decodable image reaches postEditCallback as it was picked, and the edited image is processed", async () => {
+		const me = png("me.png");
+		const edited = new Blob(["edited"], { type: "image/png" });
+		const downscale = { width: 20, height: 20, keepRatio: true };
+		const postEditCallback = vi.fn<(f: File) => Promise<Blob>>(() =>
+			Promise.resolve(edited),
+		);
+		processImageMock.mockImplementation((f: File) => Promise.resolve(f));
+		const ui = renderSel({
+			value: "",
+			postEditCallback,
+			convertImagesTo: "image/jpeg",
+			downscale,
+		});
+		await ui.pick(me);
+		// checked before the callback gets the image; by identity: toEqual takes any two
+		// Files for equal
+		expect(assertImageDecodesMock).toHaveBeenCalledTimes(1);
+		expect(assertImageDecodesMock.mock.calls[0][0]).toBe(me);
+		expect(postEditCallback).toHaveBeenCalledTimes(1);
+		expect(postEditCallback.mock.calls[0][0]).toBe(me);
+		expect(assertImageDecodesMock.mock.invocationCallOrder[0]).toBeLessThan(
+			postEditCallback.mock.invocationCallOrder[0],
+		);
+		expect(processImageMock).toHaveBeenCalledTimes(1);
+		const [processed, type, scale] = processImageMock.mock.calls[0] as [
+			File,
+			string,
+			unknown,
+		];
+		expect(processed).toBeInstanceOf(File);
+		expect(processed.name).toBe("me.png");
+		expect(await processed.text()).toBe("edited");
+		expect(type).toBe("image/jpeg");
+		expect(scale).toBe(downscale);
+		expect(ui.onChange).toHaveBeenCalledTimes(1);
+		expect(ui.onChange.mock.calls[0][0]).toBe("photo");
+		expect(ui.onChange.mock.calls[0][1]).toBe(processed);
 	});
 });
 

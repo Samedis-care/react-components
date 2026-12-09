@@ -241,6 +241,100 @@ export const Issue3490Item1ModernPickKeepsFocusInTheField: Story = {
 	},
 };
 
+export const Issue3490Item3PostEditGetsOnlyDecodableImages: Story = {
+	args: {
+		postEditCallback: fn((image: File): Promise<Blob> =>
+			Promise.resolve(image),
+		),
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3490-ITEM-3: postEditCallback (an app's crop dialog) receives the picked file before anything checks that the browser can decode it. A HEIC photo in Chrome reaches the crop dialog, which then never finishes loading. Expected: the selector reports the undecodable image through onError and does not call postEditCallback.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		await userEvent.upload(
+			fileInput(canvasElement),
+			new File([new Uint8Array([0, 1, 2, 3])], "IMG_0001.heic", {
+				type: "image/heic",
+			}),
+		);
+		await waitFor(() => expect(args.onError).toHaveBeenCalledTimes(1));
+		await expect(
+			((args.onError as ReturnType<typeof fn>).mock.calls[0][0] as Error).name,
+		).toBe("CcImageLoadError");
+		await expect(args.postEditCallback).not.toHaveBeenCalled();
+		await expect(args.onChange).not.toHaveBeenCalled();
+	},
+};
+
+/**
+ * A PDF dropped on a field with a postEditCallback (the picker's accept does not apply to
+ * drops) is reported through onError and never reaches the callback.
+ */
+export const Issue3490Item3DroppedPdfNeverReachesPostEdit: Story = {
+	args: {
+		postEditCallback: fn((image: File): Promise<Blob> =>
+			Promise.resolve(image),
+		),
+	},
+	parameters: { a11y: { test: "error" } },
+	play: async ({ canvas, args }) => {
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(
+			new File(["%PDF-1.7\n"], "contract.pdf", { type: "application/pdf" }),
+		);
+		// dropped on the Upload button, from where the drop bubbles to the field's drop zone
+		canvas.getByRole("button", { name: "Upload" }).dispatchEvent(
+			new DragEvent("drop", {
+				dataTransfer,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		await waitFor(() => expect(args.onError).toHaveBeenCalledTimes(1));
+		await expect(
+			((args.onError as ReturnType<typeof fn>).mock.calls[0][0] as Error).name,
+		).toBe("CcImageLoadError");
+		await expect(args.postEditCallback).not.toHaveBeenCalled();
+		await expect(args.onChange).not.toHaveBeenCalled();
+	},
+};
+
+/**
+ * A picture the browser decodes reaches postEditCallback as it was picked, at full size, and
+ * downscale applies to what the callback returns.
+ */
+export const Issue3490Item3PostEditGetsThePickedImage: Story = {
+	args: {
+		postEditCallback: fn((image: File): Promise<Blob> =>
+			Promise.resolve(image),
+		),
+		downscale: { width: 20, height: 20, keepRatio: true },
+	},
+	parameters: { a11y: { test: "error" } },
+	play: async ({ canvasElement, args }) => {
+		const picked = await makePng(40, 30, "pic.png");
+		await userEvent.upload(fileInput(canvasElement), picked);
+		await waitFor(() => expect(args.onChange).toHaveBeenCalledTimes(1), {
+			timeout: 5000,
+		});
+		await expect(args.postEditCallback).toHaveBeenCalledTimes(1);
+		await expect(
+			(args.postEditCallback as ReturnType<typeof fn>).mock.calls[0][0],
+		).toBe(picked);
+		await expect(args.onError).not.toHaveBeenCalled();
+		const result = (args.onChange as ReturnType<typeof fn>).mock
+			.calls[0][1] as File;
+		const bitmap = await createImageBitmap(result);
+		await expect([bitmap.width, bitmap.height]).toEqual([20, 15]);
+		bitmap.close();
+	},
+};
+
 const PLACEHOLDER =
 	"data:image/svg+xml," +
 	encodeURIComponent(
