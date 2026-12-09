@@ -3,7 +3,7 @@
  * Step1LoadData): what the upload accepts, how a picked .xlsx becomes `state.data` (the rows
  * every conversion script reads), and the feedback on refused or unreadable files.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	act,
 	fireEvent,
@@ -57,6 +57,51 @@ const parse = async (sheets: Parameters<typeof xlsxFile>[0]) => {
 	return result.current.state.data;
 };
 
+/**
+ * Holds every FileReader read until the test ends it, by file name, so a test decides in
+ * which order the reads of two files finish
+ * @returns finish(name) ends the read of that file with its content, fail(name) with a read
+ *          error; each resolves once step 1 has handled the outcome
+ */
+const holdReads = () => {
+	class HeldFileReader extends EventTarget {
+		result: ArrayBuffer | null = null;
+		error: DOMException | null = null;
+		readAsArrayBuffer(file: File) {
+			held.set(file.name, { file, reader: this });
+		}
+	}
+	const held = new Map<string, { file: File; reader: HeldFileReader }>();
+	vi.stubGlobal("FileReader", HeldFileReader);
+	const end = (
+		name: string,
+		outcome: (read: { file: File; reader: HeldFileReader }) => Promise<void>,
+	) =>
+		act(async () => {
+			const read = held.get(name);
+			if (!read) throw new Error(`${name} is not being read`);
+			await outcome(read);
+			// step 1 handles the outcome in promise callbacks only: a timer runs after them
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+	return {
+		finish: (name: string) =>
+			end(name, async ({ file, reader }) => {
+				reader.result = await file.arrayBuffer();
+				reader.dispatchEvent(new Event("load"));
+			}),
+		fail: (name: string) =>
+			end(name, ({ reader }) => {
+				reader.error = new DOMException("Unreadable", "NotReadableError");
+				reader.dispatchEvent(new Event("error"));
+				return Promise.resolve();
+			}),
+	};
+};
+
+const fileNames = (files: FileData[] | undefined) =>
+	files?.map((file) => file.file.name);
+
 describe("Step 1: the rows a conversion reads", () => {
 	it("[ISSUE-3508-ITEM-10] reads the workbook's first worksheet also when a later one has a name like a year", async () => {
 		const data = await parse([
@@ -64,6 +109,82 @@ describe("Step 1: the rows a conversion reads", () => {
 			["2024", [["year"], [2024]]],
 		]);
 		expect(data).toEqual([{ first_name: "Alice" }]);
+	});
+
+	it("[ISSUE-3508-ITEM-11] a file removed while it is still being read does not come back", async () => {
+		const read = vi.spyOn(XLSX, "read");
+		const { result } = mountStep1();
+		act(() => {
+			result.current.result.onChange!(picked(xlsxFile([["Data", PEOPLE]])));
+			result.current.result.onChange!([]);
+		});
+		await waitFor(() => expect(read).toHaveReturned(), LOAD);
+		// let the read's state update land
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		});
+		expect(result.current.state.files).toEqual([]);
+		expect(result.current.state.data).toEqual([]);
+	});
+});
+
+describe("Step 1: a file replaced or removed while it is read", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const WRONG = xlsxFile([["Data", PEOPLE]], "wrong.xlsx");
+	const RIGHT = xlsxFile([["Data", [["n"], ["Carol"]]]], "right.xlsx");
+
+	/** Picks wrong.xlsx, then replaces it with right.xlsx before either is read */
+	const replaceWhileRead = () => {
+		const reads = holdReads();
+		const { result } = mountStep1();
+		act(() => result.current.result.onChange!(picked(WRONG)));
+		// the upload passes a new pick after the listed file
+		act(() =>
+			result.current.result.onChange!([
+				...result.current.result.files!,
+				...picked(RIGHT),
+			]),
+		);
+		return { reads, result };
+	};
+
+	it("[ISSUE-3508-ITEM-11] keeps the new file and its rows when the read of the replaced file finishes last", async () => {
+		const { reads, result } = replaceWhileRead();
+		await reads.finish("right.xlsx");
+		expect(fileNames(result.current.state.files)).toEqual(["right.xlsx"]);
+		expect(result.current.state.data).toEqual([{ n: "Carol" }]);
+
+		await reads.finish("wrong.xlsx");
+		expect(fileNames(result.current.state.files)).toEqual(["right.xlsx"]);
+		expect(result.current.state.data).toEqual([{ n: "Carol" }]);
+		expect(fileNames(result.current.result.files)).toEqual(["right.xlsx"]);
+	});
+
+	it("[ISSUE-3508-ITEM-11] lists the new file while it is read when the read of the replaced file finishes first", async () => {
+		const { reads, result } = replaceWhileRead();
+		await reads.finish("wrong.xlsx");
+		expect(fileNames(result.current.result.files)).toEqual(["right.xlsx"]);
+		// Next waits for the new file's rows
+		expect(result.current.state.files).toEqual([]);
+		expect(result.current.state.data).toEqual([]);
+
+		await reads.finish("right.xlsx");
+		expect(fileNames(result.current.state.files)).toEqual(["right.xlsx"]);
+		expect(result.current.state.data).toEqual([{ n: "Carol" }]);
+	});
+
+	it("[ISSUE-3508-ITEM-11] says nothing about a removed file that turns out unreadable", async () => {
+		const reads = holdReads();
+		const { result } = mountStep1();
+		act(() => result.current.result.onChange!(picked(WRONG)));
+		act(() => result.current.result.onChange!([]));
+		await reads.fail("wrong.xlsx");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(result.current.result.files).toEqual([]);
+		expect(result.current.state.files).toEqual([]);
 	});
 });
 

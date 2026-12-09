@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Grid } from "@mui/material";
 import XLSX from "xlsx";
 import GenericDataPreview from "./GenericDataPreview";
@@ -103,7 +103,9 @@ const getRefusalTitle = (err: FileSelectorError) =>
  * @remarks One file: a new pick or drop replaces the listed file (the listed file is
  *          passed with `excludeFromLimits`, so `maxFiles` 1 refuses only a selection of
  *          several files). The replaced file and its rows leave `state` at once, so Next
- *          waits for the new file's rows; the new file is listed meanwhile.
+ *          waits for the new file's rows; the new file is listed meanwhile. A read that
+ *          finishes after a newer pick or a removal is dropped: its file, its rows and the
+ *          dialog of an unreadable file.
  */
 export const useImportStep1FileUploadProps = (props: ImportStep1Props) => {
 	const { state, setState } = props;
@@ -111,6 +113,9 @@ export const useImportStep1FileUploadProps = (props: ImportStep1Props) => {
 	const { t } = useCCTranslations();
 	// the picked file while it is read: listed in the upload until its rows are in state
 	const [reading, setReading] = useState<FileData[] | null>(null);
+	// the number of the latest change (pick or removal): a read that finishes after a newer
+	// change is outdated, and what it read must not replace what the user picked since
+	const latestChange = useRef(0);
 
 	const handleChange = useCallback(
 		(changed: FileData[]) => {
@@ -119,6 +124,8 @@ export const useImportStep1FileUploadProps = (props: ImportStep1Props) => {
 			const files = changed
 				.slice(-1)
 				.map((file) => ({ ...file, excludeFromLimits: true }));
+			latestChange.current += 1;
+			const change = latestChange.current;
 			setReading(files);
 			// the replaced or removed file and its rows go now, not when the new one is read
 			setState((prev) =>
@@ -135,6 +142,7 @@ export const useImportStep1FileUploadProps = (props: ImportStep1Props) => {
 							: Promise.resolve([]),
 					),
 				);
+				if (change !== latestChange.current) return;
 				const unreadable = files.filter(
 					(_, index) => results[index].status === "rejected",
 				);
