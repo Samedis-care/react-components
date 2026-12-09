@@ -80,3 +80,32 @@ describe("DataGrid Pin column and filter button texts", () => {
 		expect(ccI18n.getFixedT(lng)(KEY_PREFIX + key)).toBe(expected);
 	});
 });
+
+describe("DataGrid footer selected count texts", () => {
+	it("[ISSUE-3495-ITEM-26] every language has the selected counts, with and without the filtered count", () => {
+		const texts = langs.map((lng) => {
+			const t = ccI18n.getFixedT(lng);
+			return [
+				lng,
+				t(KEY_PREFIX + "footer.counts-selected", { SELECTED: 7, TOTAL: 9 }),
+				t(KEY_PREFIX + "footer.counts-filtered-selected", {
+					SELECTED: 7,
+					FILTERED: 8,
+					TOTAL: 9,
+				}),
+			];
+		});
+		const missing = texts.filter(
+			([, selected, filtered]) =>
+				!/7.*9/.test(selected) || !/7.*8.*9/.test(filtered),
+		);
+		expect(missing).toEqual([]);
+		// a text of its own in each language, not the English fallback
+		const english = texts.find(([lng]) => lng === "en")!;
+		const fallback = texts.filter(
+			([lng, selected, filtered]) =>
+				lng !== "en" && (selected === english[1] || filtered === english[2]),
+		);
+		expect(fallback).toEqual([]);
+	});
+});

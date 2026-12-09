@@ -1,5 +1,6 @@
 import React from "react";
 import { styled, useMediaQuery, useTheme } from "@mui/material";
+import { Check as CheckIcon } from "@mui/icons-material";
 import { DataGridPaginationText, useDataGridProps } from "../DataGrid";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import getCurrentLocale from "../../../utils/getCurrentLocale";
@@ -14,6 +15,10 @@ export interface IDataGridPaginationViewProps {
 	 * The amount of rows shown
 	 */
 	rowsFiltered: number | null;
+	/**
+	 * The amount of rows selected; 0 shows no selected count
+	 */
+	rowsSelected: number;
 }
 
 /**
@@ -41,8 +46,20 @@ const PaginationRoot = styled("div")(({ theme }) => ({
 const PaginationWords = styled("span")(visuallyHidden);
 
 /**
+ * The selected count of the short form on phones: a check mark and the
+ * number, on one line
+ */
+const PaginationSelected = styled("span")({
+	whiteSpace: "nowrap",
+	"& > svg": {
+		verticalAlign: "-0.125em",
+	},
+});
+
+/**
  * The footer's row counts (theme slot `paginationText`): "Total: 10" or
- * "Filtered: 3 Total: 10"; on phones (only xs) "#10" or "#3/10", which
+ * "Filtered: 3 Total: 10", led by "Selected: 2" while rows are selected; on
+ * phones (only xs) "#10" or "#3/10", led by a check mark and "2", which
  * assistive technology skips for the same words, visually hidden.
  */
 const PaginationView = (props: IDataGridPaginationViewProps) => {
@@ -55,14 +72,18 @@ const PaginationView = (props: IDataGridPaginationViewProps) => {
 	// digits grouped as the language groups them: 12,345 (en), 12.345 (de)
 	const total = props.rowsTotal.toLocaleString(locale);
 	const filtered = (props.rowsFiltered ?? 0).toLocaleString(locale);
+	const selected = props.rowsSelected.toLocaleString(locale);
 	const showFiltered =
 		props.rowsFiltered !== null && props.rowsFiltered !== props.rowsTotal;
-	const words = showFiltered
-		? t("standalone.data-grid.footer.counts-filtered", {
-				FILTERED: filtered,
-				TOTAL: total,
-			})
-		: t("standalone.data-grid.footer.counts", { TOTAL: total });
+	const showSelected = props.rowsSelected > 0;
+	const counts = { SELECTED: selected, FILTERED: filtered, TOTAL: total };
+	const words = showSelected
+		? showFiltered
+			? t("standalone.data-grid.footer.counts-filtered-selected", counts)
+			: t("standalone.data-grid.footer.counts-selected", counts)
+		: showFiltered
+			? t("standalone.data-grid.footer.counts-filtered", counts)
+			: t("standalone.data-grid.footer.counts", counts);
 
 	return (
 		<PaginationRoot>
@@ -70,6 +91,14 @@ const PaginationView = (props: IDataGridPaginationViewProps) => {
 				{isMobile ? (
 					<>
 						<span aria-hidden={"true"}>
+							{showSelected && (
+								<>
+									<PaginationSelected>
+										<CheckIcon fontSize={"inherit"} />
+										{selected}
+									</PaginationSelected>{" "}
+								</>
+							)}
 							{showFiltered
 								? // may break after the slash where the footer is short of room
 									[`#${filtered}/`, <wbr key={"break"} />, total]

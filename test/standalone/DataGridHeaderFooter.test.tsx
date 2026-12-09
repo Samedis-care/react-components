@@ -2205,3 +2205,266 @@ describe("phone layout", () => {
 		expect(count.innerHTML).toBe("#567/<wbr>1,234");
 	});
 });
+
+describe("refresh and the selection count", () => {
+	const CLASSES = { paginationText: "my-count" };
+	const countText = () => footer().querySelector(".my-count")!.textContent;
+	const loadedIds = () => Object.values(probe!.state.rows).map((row) => row.id);
+	const PEOPLE: DataGridRowData[] = [
+		...ROWS,
+		{ id: "3", name: "Carol", role: "user" },
+	];
+	/** the people whose name contains the search, 3 in total */
+	const searchPeople = ({
+		quickFilter,
+	}: IDataGridLoadDataParameters): DataGridData => {
+		const rows = PEOPLE.filter((row) =>
+			(row.name as string).toLowerCase().includes(quickFilter.toLowerCase()),
+		);
+		return {
+			rowsTotal: PEOPLE.length,
+			rowsFiltered: quickFilter ? rows.length : undefined,
+			rows,
+		};
+	};
+
+	it("[ISSUE-3495-ITEM-26] Refresh clears the rows the user ticked, as every reload does, so Edit and Delete no longer act on a row that is gone", async () => {
+		let rows = ROWS;
+		const onSelectionChange = vi.fn();
+		const onEdit = vi.fn();
+		const onDelete = vi.fn();
+		render(
+			<Grid
+				loadData={() => ({ rowsTotal: rows.length, rows })}
+				onSelectionChange={onSelectionChange}
+				onEdit={onEdit}
+				onDelete={onDelete}
+			/>,
+		);
+		await idle();
+		select(["2"]);
+		const edit = screen.getByRole("button", { name: "Edit" });
+		const del = screen.getByRole("button", { name: "Delete" });
+		expect(edit).toBeEnabled();
+		onSelectionChange.mockClear();
+
+		// Bob is deleted elsewhere
+		rows = [ROWS[0]];
+		await openMenu("Reset", "Refresh");
+		await idle();
+		expect(loadedIds()).toEqual(["1"]);
+		expect(probe!.state).toMatchObject({ selectAll: false, selectedRows: [] });
+		expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith(false, []);
+		expect(edit).toBeDisabled();
+		expect(del).toHaveAttribute("aria-disabled", "true");
+		fireEvent.click(edit);
+		fireEvent.click(del);
+		expect(onEdit).not.toHaveBeenCalled();
+		expect(onDelete).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3495-ITEM-26] Refresh keeps select all on and drops the rows unticked from it, as every reload does", async () => {
+		const onSelectionChange = vi.fn();
+		render(<Grid enableSelectAll onSelectionChange={onSelectionChange} />);
+		await idle();
+		select(["1"], true);
+		onSelectionChange.mockClear();
+
+		await openMenu("Reset", "Refresh");
+		await idle();
+		expect(probe!.state).toMatchObject({ selectAll: true, selectedRows: [] });
+		expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith(true, []);
+	});
+
+	it("[ISSUE-3495-ITEM-26] Refresh without a selection reports no selection change", async () => {
+		const onSelectionChange = vi.fn();
+		render(<Grid onSelectionChange={onSelectionChange} />);
+		await idle();
+		onSelectionChange.mockClear();
+
+		await openMenu("Reset", "Refresh");
+		await idle();
+		expect(loadedIds()).toEqual(["1", "2"]);
+		expect(onSelectionChange).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3495-ITEM-26] Refresh keeps a selection the app controls, as every reload does, and the footer shows it", async () => {
+		let rows = ROWS;
+		const onSelectionChange = vi.fn();
+		render(
+			<Grid
+				loadData={() => ({ rowsTotal: rows.length, rows })}
+				selection={[false, ["2"]]}
+				onSelectionChange={onSelectionChange}
+				onEdit={vi.fn()}
+				classes={CLASSES}
+			/>,
+		);
+		await idle();
+		onSelectionChange.mockClear();
+
+		rows = [ROWS[0]];
+		await openMenu("Reset", "Refresh");
+		await idle();
+		expect(loadedIds()).toEqual(["1"]);
+		expect(probe!.state).toMatchObject({
+			selectAll: false,
+			selectedRows: ["2"],
+		});
+		expect(onSelectionChange).not.toHaveBeenCalled();
+		expect(countText()).toBe("Selected: 1 Total: 1");
+	});
+
+	it("[ISSUE-3495-ITEM-26] after Refresh the select all checkbox no longer counts a kept limited select all as the first rows: the rows may have changed", async () => {
+		render(
+			<Grid
+				// more rows than the limit: the checkbox reads "First 2"
+				loadData={() => ({ rowsTotal: 5, rows: ROWS })}
+				enableSelectAll
+				limitSelectAll={2}
+				selection={[false, ["1", "2"]]}
+				onSelectionChange={vi.fn()}
+			/>,
+		);
+		await idle();
+		act(() =>
+			probe!.setState((p) => ({
+				...p,
+				limitedSelectAll: { ids: ["1", "2"], limit: 2 },
+			})),
+		);
+		const all = within(footer()).getByRole("checkbox", { name: /First 2/ });
+		expect(all).toBeChecked();
+
+		await openMenu("Reset", "Refresh");
+		await idle();
+		expect(probe!.state.selectedRows).toEqual(["1", "2"]);
+		expect(all).not.toBeChecked();
+		expect(all).toHaveAttribute("data-indeterminate", "true");
+	});
+
+	it("[ISSUE-3495-ITEM-26] the footer says how many rows are selected while a selection exists", async () => {
+		render(<Grid classes={CLASSES} />);
+		await idle();
+		expect(countText()).toBe("Total: 2");
+		select(["2"]);
+		expect(countText()).toBe("Selected: 1 Total: 2");
+		select(["1", "2"]);
+		expect(countText()).toBe("Selected: 2 Total: 2");
+		select([]);
+		expect(countText()).toBe("Total: 2");
+	});
+
+	it("[ISSUE-3495-ITEM-26] with select all the footer counts the rows matching the filter minus those unticked, with the filtered count", async () => {
+		render(
+			<Grid
+				loadData={() => ({ rowsTotal: 1000, rowsFiltered: 500, rows: ROWS })}
+				enableSelectAll
+				classes={CLASSES}
+			/>,
+		);
+		await idle();
+		select([], true);
+		expect(countText()).toBe("Selected: 500 Filtered: 500 Total: 1,000");
+		select(["1"], true);
+		expect(countText()).toBe("Selected: 499 Filtered: 500 Total: 1,000");
+	});
+
+	it("[ISSUE-3495-ITEM-26] the selected count is translated, and each language orders and spaces it its own way", async () => {
+		render(
+			<Grid
+				loadData={() => ({ rowsTotal: 12345, rowsFiltered: 1234, rows: ROWS })}
+				classes={CLASSES}
+			/>,
+		);
+		await idle();
+		select(["1", "2"]);
+		await act(() => ccI18n.changeLanguage("de"));
+		expect(countText()).toBe("Ausgewählt: 2 Gefiltert: 1.234 Gesamt: 12.345");
+		await act(() => ccI18n.changeLanguage("fr"));
+		expect(countText()).toBe(
+			"Sélectionné\u00a0: 2 Filtré\u00a0: 1\u202f234 Total\u00a0: 12\u202f345",
+		);
+	});
+
+	it("[ISSUE-3495-ITEM-26] on a phone the selected count shows before the counts with a check mark, and assistive technology reads it in words", async () => {
+		stubViewport(320);
+		render(
+			<Grid
+				loadData={() => ({ rowsTotal: 10, rowsFiltered: 5, rows: ROWS })}
+				enableSelectAll
+				classes={CLASSES}
+			/>,
+		);
+		await idle();
+		const count = () => footer().querySelector<HTMLElement>(".my-count")!;
+		const shown = () => count().querySelector<HTMLElement>("[aria-hidden]")!;
+		expect(shown().textContent).toBe("#5/10");
+		expect(shown().querySelector("svg")).toBeNull();
+
+		select(["1"], true);
+		expect(shown().textContent).toBe("4 #5/10");
+		expect(isInaccessible(shown())).toBe(true);
+		// a check mark before the selected count
+		expect(shown().querySelector("[data-testid='CheckIcon']")).not.toBeNull();
+		const words = within(count()).getByText(
+			"Selected: 4 Filtered: 5 Total: 10",
+		);
+		expect(isInaccessible(words)).toBe(false);
+	});
+
+	it("[ISSUE-3495-ITEM-26] with a select all the app controls, a row unticked before the search no longer finds it does not lower the count: the one row found is selected, and Edit edits it", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const onEdit = vi.fn();
+		render(
+			<Grid
+				loadData={searchPeople}
+				enableSelectAll
+				selection={[true, ["1"]]}
+				onSelectionChange={vi.fn()}
+				onEdit={onEdit}
+				classes={CLASSES}
+			/>,
+		);
+		await idle();
+
+		// Alice, unticked, is not found
+		typeSearch("bob");
+		passDebounce();
+		await idle();
+		expect(loadedIds()).toEqual(["2"]);
+		expect(probe!.state.selectedRows).toEqual(["1"]);
+		const edit = screen.getByRole("button", { name: "Edit" });
+		expect(edit).toBeEnabled();
+		fireEvent.click(edit);
+		expect(onEdit).toHaveBeenCalledExactlyOnceWith("2");
+		expect(countText()).toBe("Selected: 1 Filtered: 1 Total: 3");
+	});
+
+	it("[ISSUE-3495-ITEM-26] with a select all the app controls and two rows found, both count, so Edit does not edit just one of them", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const onEdit = vi.fn();
+		render(
+			<Grid
+				loadData={searchPeople}
+				enableSelectAll
+				selection={[true, ["1"]]}
+				onSelectionChange={vi.fn()}
+				onEdit={onEdit}
+				classes={CLASSES}
+			/>,
+		);
+		await idle();
+
+		// Bob and Carol; Alice, unticked, is not found
+		typeSearch("o");
+		passDebounce();
+		await idle();
+		expect(loadedIds()).toEqual(["2", "3"]);
+		const edit = screen.getByRole("button", { name: "Edit" });
+		expect(edit).toBeDisabled();
+		fireEvent.click(edit);
+		expect(onEdit).not.toHaveBeenCalled();
+		expect(countText()).toBe("Selected: 2 Filtered: 2 Total: 3");
+	});
+});

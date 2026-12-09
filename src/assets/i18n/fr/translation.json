@@ -189,6 +189,8 @@
 			"footer": {
 				"counts": "Total : {{TOTAL}}",
 				"counts-filtered": "Filtré : {{FILTERED}} Total : {{TOTAL}}",
+				"counts-selected": "Sélectionné : {{SELECTED}} Total : {{TOTAL}}",
+				"counts-filtered-selected": "Sélectionné : {{SELECTED}} Filtré : {{FILTERED}} Total : {{TOTAL}}",
 				"edit": "Éditer",
 				"delete": "Supprimer",
 				"more": "Plus",

@@ -136,8 +136,11 @@ export interface DataGridCustomDataActionButton {
 	 * 									  1 => one
 	 * 									  2 => multiple
 	 *                    With select all it is the number of rows matching
-	 *                    the filter minus the ids, capped at 2, and 0 while
-	 *                    the grid has no row count (a load runs or failed).
+	 *                    the filter minus the unticked ones (the ids), capped
+	 *                    at 2, and 0 while the grid has no row count (a load
+	 *                    runs or failed). Until every matching row is loaded,
+	 *                    each id counts as matching. The footer shows the
+	 *                    uncapped number.
 	 */
 	isDisabled: (numSelected: 0 | 1 | 2) => boolean;
 	/**
@@ -169,9 +172,10 @@ export interface DataGridSelectionDetails {
 	 */
 	filter: DataGridFilterParameters;
 	/**
-	 * How many rows are selected. With select all: the rows matching the
-	 * filter minus the ids, 0 while the grid has no row count (a load runs or
-	 * failed).
+	 * How many rows are selected, as the footer shows it. With select all:
+	 * the rows matching the filter minus the unticked ones (the ids; until
+	 * every matching row is loaded, each id counts as matching), 0 while the
+	 * grid has no row count (a load runs or failed).
 	 */
 	count: number;
 	/**
@@ -309,18 +313,20 @@ export interface IDataGridCallbacks {
 	 * Use together with onSelectionChange for controlled selection.
 	 * @remarks While this prop is set, the selection is the parent's value: a
 	 *          reload (a search, filter, sort, custom data or forceRefreshToken
-	 *          change) and Reset → "Reset all" keep it, also the ids the new
-	 *          result does not contain. Only the user (reported through
-	 *          onSelectionChange) and this prop change it. Without it, a reload
-	 *          clears the selected ids (an active select all stays on), and
-	 *          "Reset all" clears the whole selection.
+	 *          change, or Reset → "Refresh") and Reset → "Reset all" keep it,
+	 *          also the ids the new result does not contain; the footer's
+	 *          count shows how many rows it holds. Only the user (reported
+	 *          through onSelectionChange) and this prop change it. Without it,
+	 *          a reload clears the selected ids (an active select all stays
+	 *          on), and "Reset all" clears the whole selection.
 	 */
 	selection?: [boolean, string[]];
 	/**
 	 * Event for selection change: a row click, a row checkbox, select all, a
 	 * successful delete clearing the selection, or (without the selection prop)
-	 * a reload clearing the selected ids and Reset → "Reset all" clearing the
-	 * selection. Not called for a change made through the selection prop.
+	 * a reload (Reset → "Refresh" included) clearing the selected ids and
+	 * Reset → "Reset all" clearing the selection. Not called for a change made
+	 * through the selection prop.
 	 * @param invert Are ids inverted? If true: Everything is selected except ids. If false: Only ids are selected
 	 * @param ids The ids that are selected/not selected based on invert
 	 */

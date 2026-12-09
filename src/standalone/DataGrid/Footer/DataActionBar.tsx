@@ -11,6 +11,7 @@ import DataActionBarView from "./DataActionBarView";
 import { dataGridGetFilterParameters } from "../CallbackUtil";
 import { isSelected } from "../Content/SelectRow";
 import { getRowLabelDefault } from "../Content/RowLabel";
+import useDataGridSelectionCount from "./useDataGridSelectionCount";
 
 const DataActionBar = () => {
 	const [state, setState] = useDataGridState();
@@ -37,11 +38,8 @@ const DataActionBar = () => {
 	const { label: selectAllLabel, disabled: selectAllDisabled } =
 		useDataGridSelectAll();
 
-	// with select all the rows matching the filter minus the ids: 0, not
-	// negative, while the grid has no row count (a load runs or failed)
-	const numSelected = selectAll
-		? Math.max((state.rowsFiltered ?? state.rowsTotal) - selectedRows.length, 0)
-		: selectedRows.length;
+	// as the footer's count shows it
+	const numSelected = useDataGridSelectionCount(state);
 
 	// the one selected row's id, for Edit. With select all it is the loaded
 	// row that is not an exception: while that row is not loaded, the grid

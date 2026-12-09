@@ -125,13 +125,23 @@ const ActionBar = () => {
 		setColumnWidth,
 		theme,
 	]);
+	// Refresh: the current query loaded again. As on every reload, the ids the
+	// user ticked go (their rows may be gone or no longer match), an active
+	// select all stays on, and a selection the app controls stays as it is.
+	// The first rows a limited select all picked may have changed.
 	const handleRefresh = useCallback(() => {
 		setState((prevState) => ({
 			...prevState,
 			rows: {},
 			refreshData: Math.min(prevState.refreshData + 1, 2),
+			// an empty selection stays the same array: nothing to report
+			selectedRows:
+				selectionControlled || prevState.selectedRows.length === 0
+					? prevState.selectedRows
+					: [],
+			limitedSelectAll: null,
 		}));
-	}, [setState]);
+	}, [selectionControlled, setState]);
 
 	return (
 		<ActionBarView

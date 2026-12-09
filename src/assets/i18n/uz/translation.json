@@ -187,6 +187,8 @@
 			"footer": {
 				"counts": "Jami: {{TOTAL}}",
 				"counts-filtered": "Filtrlangan: {{FILTERED}} Jami: {{TOTAL}}",
+				"counts-selected": "Tanlangan: {{SELECTED}} Jami: {{TOTAL}}",
+				"counts-filtered-selected": "Tanlangan: {{SELECTED}} Filtrlangan: {{FILTERED}} Jami: {{TOTAL}}",
 				"edit": "Tahrirlash",
 				"delete": "O'chirish",
 				"more": "Ko'proq",

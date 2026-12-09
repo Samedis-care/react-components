@@ -191,6 +191,8 @@
 			"footer": {
 				"counts": "Всего: {{TOTAL}}",
 				"counts-filtered": "Отфильтровано: {{FILTERED}} Всего: {{TOTAL}}",
+				"counts-selected": "Выбрано: {{SELECTED}} Всего: {{TOTAL}}",
+				"counts-filtered-selected": "Выбрано: {{SELECTED}} Отфильтровано: {{FILTERED}} Всего: {{TOTAL}}",
 				"edit": "Редактировать",
 				"delete": "Удалить",
 				"more": "Ещё",

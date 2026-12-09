@@ -1534,3 +1534,79 @@ export const Issue3495Item21PhoneCountInWords: Story = {
 		await expect(pageScrollsSideways()).toBe(false);
 	},
 };
+
+// ─── Selected count ───────────────────────────────────────────────────────────
+
+/**
+ * ISSUE-3495-ITEM-26: while rows are selected, the footer's count starts with how many: one
+ * row ticked, then select all with one row unticked. The count stays in the middle of the
+ * footer, clear of the actions
+ */
+export const Issue3495Item26FooterShowsSelectedCount: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadThree,
+		enableSelectAll: true,
+		onEdit: fn(),
+		onDelete: fn(),
+		classes: FOOTER_LAYOUT_CLASSES,
+	},
+	parameters: FOOTER_LAYOUT_PARAMETERS,
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const count = canvasElement.querySelector<HTMLElement>(".story-count")!;
+		await expect(count).toHaveTextContent(/^Total: 3$/);
+		// the rows are named by their pinned id
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select 2" })[0],
+		);
+		await expect(count).toHaveTextContent(/^Selected: 1 Total: 3$/);
+		const footer = within(
+			canvasElement.querySelector<HTMLElement>(".story-footer")!,
+		);
+		await userEvent.click(footer.getByRole("checkbox", { name: "All" }));
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select 1" })[0],
+		);
+		await expect(count).toHaveTextContent(/^Selected: 2 Total: 3$/);
+		await expectFooterLayout(canvasElement, 19.5, 2);
+	},
+};
+
+/**
+ * ISSUE-3495-ITEM-26: on a 320px phone with select all, Edit, Delete and a custom action, the
+ * selected count of a select all with one row unticked ("✓566") and "#567/1,234" fit into the
+ * footer, in its middle, and assistive technology reads them in words
+ */
+export const Issue3495Item26PhoneSelectedCountFits: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadPeople,
+		enableSelectAll: true,
+		onEdit: fn(),
+		onDelete: fn(),
+		customDataActionButtons: [LOG_BUTTON],
+		classes: FOOTER_LAYOUT_CLASSES,
+	},
+	globals: PHONE,
+	parameters: FOOTER_LAYOUT_PARAMETERS,
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const footer = within(
+			canvasElement.querySelector<HTMLElement>(".story-footer")!,
+		);
+		await userEvent.click(footer.getByRole("checkbox", { name: "All" }));
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select 1" })[0],
+		);
+		const count = canvasElement.querySelector<HTMLElement>(".story-count")!;
+		const shown = count.querySelector<HTMLElement>("[aria-hidden]")!;
+		await expect(shown).toHaveTextContent(/^566 #567\/1\D?234$/);
+		await expect(shown.querySelector("svg")).toBeVisible();
+		const words = within(count).getByText(
+			"Selected: 566 Filtered: 567 Total: 1,234",
+		);
+		await expect(isVisuallyHidden(words)).toBe(true);
+		await expectFooterLayout(canvasElement, 11.5, 3);
+	},
+};
