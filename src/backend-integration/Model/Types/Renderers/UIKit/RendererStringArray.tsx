@@ -37,7 +37,10 @@ export type ModelDataTypeStringArrayRendererCCParams = Omit<
  * `required`): an asterisk after the label, and "Required" before the message in
  * the group's description. An error or a warning draws the frame and its label in
  * the message's colour (GroupBox's `error` and `warning`), and the message is shown
- * below the frame, as below the frame of a files or image field.
+ * below the frame, as below the frame of a files or image field. A modified list
+ * is marked once, on its frame (GroupBox's `dirty`): the dirty marker's dot after
+ * the label, and "(modified)" in the group's name. Its entries have no label of
+ * their own and are not marked.
  */
 class RendererStringArray extends TypeStringArray {
 	props?: ModelDataTypeStringArrayRendererCCParams;
@@ -122,9 +125,10 @@ const RendererStringArrayComponent = (
 				handleChange(field, value.filter(Boolean));
 				handleBlur(evt);
 			}}
+			// the entries show the list's error and warning; its dirty marker is on
+			// the group box's legend only, as an entry has no label to mark
 			error={!!errorMsg}
 			warning={!!warningMsg}
-			dirty={dirty}
 			// the empty entry at the end, where a new value goes
 			autoFocus={autoFocus && idx === value.length}
 			// the group box's legend shows the label once for all entries
@@ -152,6 +156,7 @@ const RendererStringArrayComponent = (
 				required={visibility.required}
 				error={!!errorMsg}
 				warning={!!warningMsg}
+				dirty={dirty}
 			>
 				{value.map((_, idx) => textField(idx)).concat(textField(value.length))}
 			</GroupBox>

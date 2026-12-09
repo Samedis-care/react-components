@@ -12,6 +12,22 @@ import RendererStringArray, {
 } from "../../src/backend-integration/Model/Types/Renderers/UIKit/RendererStringArray";
 import type ModelRenderParams from "../../src/backend-integration/Model/RenderParams";
 import ccI18n from "../../src/i18n";
+import FormField from "../../src/backend-components/Form/Field";
+import MockConnector from "../../src/stories/test-utils/MockConnector";
+import {
+	ModelVisibilityDisabled,
+	ModelVisibilityEdit,
+} from "../../src/backend-integration";
+import {
+	capture,
+	loaded,
+	makeModel,
+	mountForm,
+	recordData,
+	settle,
+	setupFormTests,
+	Sink,
+} from "../backend-components/Form/formFixture";
 
 /**
  * The UIKit string list renderer (ModelDataTypeStringArrayRendererCC): one text field per
@@ -203,5 +219,80 @@ describe("ModelDataTypeStringArrayRendererCC", () => {
 		expectFrameRequired(true);
 		rerender(<StringList initial={["a"]} />);
 		expectFrameRequired(false);
+	});
+});
+
+describe("ModelDataTypeStringArrayRendererCC: dirty state", () => {
+	setupFormTests();
+
+	/**
+	 * The dirty marker's dot in the legend of the list's frame, or null
+	 */
+	const dotOf = (group: HTMLElement) =>
+		group.querySelector(':scope > legend [class*="CcDirtyMarker-root"]');
+
+	/**
+	 * Mounts a Form with showDirtyState on a record whose string list "tags" (labelled
+	 * "Tags", editable, optional) holds "a" and "b"
+	 */
+	const mountTags = async () => {
+		const sink: Sink = {};
+		mountForm(
+			makeModel(
+				{},
+				new MockConnector(
+					recordData().map((record) => ({ ...record, tags: ["a", "b"] })),
+				),
+				{
+					tags: {
+						type: new RendererStringArray(),
+						getLabel: () => "Tags",
+						visibility: {
+							overview: ModelVisibilityDisabled,
+							edit: ModelVisibilityEdit,
+							create: ModelVisibilityEdit,
+						},
+						customData: null,
+					},
+				},
+			),
+			capture(sink, () => <FormField name={"tags"} />),
+			{ showDirtyState: true },
+		);
+		await loaded(sink);
+	};
+
+	/**
+	 * Types the value into the list's first entry
+	 */
+	const changeFirst = async (value: string) => {
+		fireEvent.change(screen.getByRole("textbox", { name: "Tags 1" }), {
+			target: { value },
+		});
+		await settle();
+	};
+
+	it("[ISSUE-3501-ITEM-51] in a Form with showDirtyState, a modified list shows the dirty marker after its frame's title, and its group's name says it is modified", async () => {
+		await mountTags();
+		expect(dotOf(screen.getByRole("group", { name: "Tags" }))).toBeNull();
+
+		await changeFirst("c");
+		const group = screen.getByRole("group", { name: "Tags (modified)" });
+		expect(dotOf(group)).not.toBeNull();
+
+		// the saved value again: no longer modified
+		await changeFirst("a");
+		expect(dotOf(screen.getByRole("group", { name: "Tags" }))).toBeNull();
+	});
+
+	it("[ISSUE-3501-ITEM-51] a modified list is marked once, at its frame: its entries keep their names and carry no dirty state of their own", async () => {
+		await mountTags();
+		await changeFirst("c");
+		const group = screen.getByRole("group", { name: "Tags (modified)" });
+		expectNames(["Tags 1", "Tags 2", "Tags: new entry"]);
+		expect(group.querySelector("[data-cc-dirty]")).toBeNull();
+		expect(
+			group.querySelectorAll('[class*="CcDirtyMarker-root"]'),
+		).toHaveLength(1);
 	});
 });

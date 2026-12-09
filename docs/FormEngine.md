@@ -602,7 +602,8 @@ Both belong to a label. A control without one shows neither the dot nor the text
 field without a label shows no required asterisk. Inputs that together make up one field,
 such as the entries of a list or the cells of a table row, are marked once, at the label of
 the field they belong to: give their `GroupBox` `dirty`, or render a heading of your own as
-`labelWithDirtyMarker(label, dirty)`.
+`labelWithDirtyMarker(label, dirty)`. A string list field marks its frame this way: the dot
+follows the frame's title, and its group is read as "Tags (modified)".
 
 #### Marking fields yourself
 

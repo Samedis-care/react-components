@@ -21,6 +21,12 @@ const noop = () => {
 const DEMO_ENTRIES = ["Red", "Blue"];
 
 /**
+ * Whether two lists hold the same entries in the same order
+ */
+const sameEntries = (a: string[], b: string[]) =>
+	a.length === b.length && a.every((entry, idx) => entry === b[idx]);
+
+/**
  * A string list field, editable, as a form renders it: by default holding two
  * entries and optional
  */
@@ -45,12 +51,19 @@ const StringListDemo = (props: {
 	 * @default null
 	 */
 	warningMsg?: string | null;
+	/**
+	 * Marks the list as modified while its entries differ from the ones it
+	 * started with, as a form with `showDirtyState` does
+	 * @default false
+	 */
+	showDirtyState?: boolean;
 }) => {
 	const {
 		initial = DEMO_ENTRIES,
 		required = false,
 		errorMsg = null,
 		warningMsg = null,
+		showDirtyState = false,
 	} = props;
 	const [value, setValue] = useState(initial);
 	const renderer = useMemo(() => new RendererStringArray(), []);
@@ -67,7 +80,7 @@ const StringListDemo = (props: {
 		initialValue: value,
 		label: "Colors",
 		touched: false,
-		dirty: false,
+		dirty: showDirtyState && !sameEntries(value, initial),
 		autoFocus: false,
 		visibility: {
 			disabled: false,
@@ -209,5 +222,51 @@ export const Issue3462Item13ErrorOnFrameMessageBelow: StoryObj = {
 		await expect(getComputedStyle(group.querySelector("legend")!).color).toBe(
 			getComputedStyle(message).color,
 		);
+	},
+};
+
+export const Issue3501Item51ModifiedListMarkedOnFrame: StoryObj = {
+	render: () => <StringListDemo showDirtyState />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3501-ITEM-51: in a form that shows dirty state, a modified string list shows the dirty marker's dot after its frame's title, and its group's name ends in \"(modified)\". The list is marked once, on its frame: its entries have no label of their own and show no marker. The starting entries again remove the marker.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("group", { name: "Colors" });
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Colors: new entry" }),
+			"Green",
+		);
+		const group = await canvas.findByRole("group", {
+			name: "Colors (modified)",
+		});
+		const legend = group.querySelector(":scope > legend")!;
+		// the dot, hidden from assistive technology, follows the title in the legend
+		const dot = legend.querySelector("[aria-hidden='true']")!;
+		const title = document.createRange();
+		title.selectNodeContents(legend.firstChild!);
+		const dotBox = dot.getBoundingClientRect();
+		const legendBox = legend.getBoundingClientRect();
+		await expect(dotBox.width).toBe(6);
+		await expect(dotBox.height).toBe(6);
+		await expect(dotBox.left).toBeGreaterThanOrEqual(
+			title.getBoundingClientRect().right,
+		);
+		await expect(dotBox.right).toBeLessThanOrEqual(legendBox.right);
+		await expect(dotBox.top).toBeGreaterThanOrEqual(legendBox.top);
+		await expect(dotBox.bottom).toBeLessThanOrEqual(legendBox.bottom);
+		await expect(group.querySelector("[data-cc-dirty]")).toBeNull();
+		// remove the added entry: the list holds its starting entries again
+		await userEvent.clear(canvas.getByRole("textbox", { name: "Colors 3" }));
+		await userEvent.tab();
+		const restored = await canvas.findByRole("group", { name: "Colors" });
+		await expect(
+			restored.querySelector(":scope > legend [aria-hidden='true']"),
+		).toBeNull();
 	},
 };
