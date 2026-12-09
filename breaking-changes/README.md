@@ -20,6 +20,7 @@ One file per change, so this never grows into a single unreadable log.
 
 | Date       | Change                                                                                                                         | Kind     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 2026-12-09 | [A file upload's restore holds to maxFiles and maxTotalFileSize, and undoes the pick that replaced the file](2026-12-09-file-upload-restore-holds-to-limits.md) | behavior |
 | 2026-12-07 | [The date-time pickers take times on the clock the date-time renderers show them on](2026-12-07-date-time-pickers-take-times-on-the-clock-shown.md) | behavior |
 | 2026-12-07 | [A disableRouting CRUD asks "Leave form page?" before a view switch drops unsaved changes](2026-12-07-crud-disable-routing-switch-asks-on-dirty.md) | behavior |
 | 2026-11-30 | [ScrollableSchedule reads a week's days Sunday-first, as WeeklySchedule](2026-11-30-scrollable-schedule-days-sunday-first.md) | behavior |

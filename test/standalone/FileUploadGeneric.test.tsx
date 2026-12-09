@@ -5,6 +5,7 @@ import userEventLib from "@testing-library/user-event";
 import { Framework } from "../../src/framework";
 import FileUpload, {
 	FileData,
+	FileMeta,
 	FileUploadDispatch,
 	FileUploadProps,
 	FileUploadRendererProps,
@@ -32,6 +33,9 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+const SERVER: FileData<FileMeta> = {
+	file: { name: "report.pdf", type: "application/pdf", downloadLink: "#r" },
+};
 const pick = (name: string, type = "text/plain") =>
 	new File(["content"], name, { type });
 
@@ -208,6 +212,154 @@ describe("FileUpload — maxFiles", () => {
 			"Maximum amount of allowed files reached",
 		);
 		expect(seen).toEqual([]);
+	});
+
+	it("[ISSUE-3489-ITEM-7] restoring a removed file does not exceed maxFiles", async () => {
+		const ui = renderUpload({ defaultFiles: [SERVER], maxFiles: 1 });
+		fireEvent.click(ui.icons("CancelOutlinedIcon")[0]);
+		await ui.addFile(pick("b.txt"));
+		const restore = ui.icons("RestoreFromTrashIcon")[0];
+		if (restore) fireEvent.click(restore);
+		expect(ui.kept()).toHaveLength(1);
+	});
+
+	it("[ISSUE-3489-ITEM-7] restoring a file a pick replaced does not list the name twice", async () => {
+		const ui = renderUpload({ defaultFiles: [SERVER] });
+		await ui.addFile(pick("report.pdf", "application/pdf"));
+		const restore = ui.icons("RestoreFromTrashIcon")[0];
+		if (restore) fireEvent.click(restore);
+		expect(ui.kept()).toEqual(["report.pdf"]);
+	});
+});
+
+describe("FileUpload — restore", () => {
+	const restore = (ui: ReturnType<typeof renderUpload>) =>
+		fireEvent.click(ui.icons("RestoreFromTrashIcon")[0]);
+
+	it("[ISSUE-3489-ITEM-7] a restore over maxFiles is refused as the Upload button is, and the file stays removed", async () => {
+		const ui = renderUpload({ defaultFiles: [SERVER], maxFiles: 1 });
+		fireEvent.click(ui.icons("CancelOutlinedIcon")[0]);
+		await ui.addFile(pick("b.txt"));
+		const changes = ui.onChange.mock.calls.length;
+
+		restore(ui);
+
+		expect(ui.handleError).toHaveBeenCalledWith(
+			"files.selector.limit-reached",
+			"Maximum amount of allowed files reached",
+		);
+		expect(ui.onChange).toHaveBeenCalledTimes(changes);
+		expect(ui.labels()).toEqual([
+			["report.pdf", "removed"],
+			["b.txt", "added"],
+		]);
+	});
+
+	it("[ISSUE-3489-ITEM-7] restoring a file a pick replaced takes the pick out of the list again", async () => {
+		const ui = renderUpload({ defaultFiles: [SERVER] });
+		await ui.addFile(pick("report.pdf", "application/pdf"));
+		expect(ui.labels()).toEqual([
+			["report.pdf", "removed"],
+			["report.pdf", "added"],
+		]);
+
+		restore(ui);
+
+		expect(ui.labels()).toEqual([["report.pdf", null]]);
+		expect(ui.value()).toEqual([
+			expect.objectContaining({ file: SERVER.file, delete: false }),
+		]);
+		expect(ui.handleError).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3489-ITEM-7] at maxFiles, restoring a file in place of the pick of its name is allowed", async () => {
+		const ui = renderUpload({ defaultFiles: [SERVER], maxFiles: 1 });
+		fireEvent.click(ui.icons("CancelOutlinedIcon")[0]);
+		await ui.addFile(pick("report.pdf", "application/pdf"));
+
+		restore(ui);
+
+		expect(ui.handleError).not.toHaveBeenCalled();
+		expect(ui.value()).toEqual([
+			expect.objectContaining({ file: SERVER.file, delete: false }),
+		]);
+	});
+
+	it("[ISSUE-3489-ITEM-7] a custom variant's restoreFile on a file that is not removed leaves it kept", () => {
+		const seen: FileUploadRendererProps[] = [];
+		const Variant = (props: FileUploadRendererProps) => {
+			seen.push(props);
+			return null;
+		};
+		const ui = renderUpload({ defaultFiles: [SERVER], variant: Variant });
+
+		act(() => seen.at(-1)!.restoreFile(seen.at(-1)!.files[0]));
+
+		expect(ui.kept()).toEqual(["report.pdf"]);
+	});
+
+	it("[ISSUE-3489-ITEM-7] with allowDuplicates, a restore keeps the file of the same name", async () => {
+		const ui = renderUpload({ defaultFiles: [SERVER], allowDuplicates: true });
+		fireEvent.click(ui.icons("CancelOutlinedIcon")[0]);
+		await ui.addFile(pick("report.pdf", "application/pdf"));
+
+		restore(ui);
+
+		expect(ui.kept()).toEqual(["report.pdf", "report.pdf"]);
+	});
+
+	it("[ISSUE-3489-ITEM-7] a restore over maxTotalFileSize is refused as a pick is", async () => {
+		const stored: FileData<FileMeta> = {
+			file: { ...SERVER.file, size: 10 },
+		};
+		const ui = renderUpload({ defaultFiles: [stored], maxTotalFileSize: 10 });
+		fireEvent.click(ui.icons("CancelOutlinedIcon")[0]);
+		// 7 bytes, which fit only while the stored file is removed
+		await ui.addFile(pick("b.txt"));
+
+		restore(ui);
+
+		expect(ui.handleError).toHaveBeenCalledWith(
+			"files.selector.too-large",
+			expect.stringContaining("10"),
+		);
+		expect(ui.kept()).toEqual(["b.txt"]);
+	});
+
+	it("[ISSUE-3489-ITEM-7] an onRestoreFile owner is told the pick left before it restores, and not at all when the restore is refused", async () => {
+		const onRestoreFile = vi.fn();
+		const ui = renderUpload({ defaultFiles: [SERVER], onRestoreFile });
+		await ui.addFile(pick("report.pdf", "application/pdf"));
+
+		restore(ui);
+
+		expect(onRestoreFile).toHaveBeenCalledTimes(1);
+		expect(onRestoreFile.mock.lastCall?.[0]).toMatchObject({
+			file: SERVER.file,
+			delete: true,
+		});
+		// the pick is gone, the stored file is left for the owner to restore
+		expect(ui.value()).toEqual([
+			expect.objectContaining({ file: SERVER.file, delete: true }),
+		]);
+		expect(ui.onChange.mock.invocationCallOrder.at(-1)).toBeLessThan(
+			onRestoreFile.mock.invocationCallOrder[0],
+		);
+		cleanup();
+
+		const limited = renderUpload({
+			defaultFiles: [SERVER],
+			maxFiles: 1,
+			onRestoreFile,
+		});
+		fireEvent.click(limited.icons("CancelOutlinedIcon")[0]);
+		await limited.addFile(pick("b.txt"));
+		restore(limited);
+		expect(onRestoreFile).toHaveBeenCalledTimes(1);
+		expect(limited.handleError).toHaveBeenCalledWith(
+			"files.selector.limit-reached",
+			expect.any(String),
+		);
 	});
 });
 
