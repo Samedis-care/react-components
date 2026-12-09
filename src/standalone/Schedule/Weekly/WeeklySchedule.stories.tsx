@@ -124,7 +124,7 @@ const meta: Meta<WeeklyScheduleStoryProps> = {
 		docs: {
 			description: {
 				component:
-					"One week as seven day columns under a header with Today, week navigation, a week picker (the week label is a button that opens it), up to two inline filters and one inline action. The week, the filter values and the loaded entries are internal state; `loadData` is called for every week and filter change. For narrow screens use `ScrollableSchedule`.",
+					"One week as seven day columns under a header with Today, week navigation, a week picker (the week label is a button that opens it and gets the focus back when it closes), up to two inline filters and one inline action. The week, the filter values and the loaded entries are internal state; `loadData` is called for every week and filter change. For narrow screens use `ScrollableSchedule`.",
 			},
 		},
 	},
@@ -181,6 +181,10 @@ const columnOf = (root: HTMLElement, weekday: string) =>
 	within(root).getByRole("group", { name: new RegExp(`^${weekday}, `) });
 
 const rectOf = (el: Element) => el.getBoundingClientRect();
+
+/** the week label, the trigger of the week picker */
+const weekLabelOf = (canvasElement: HTMLElement) =>
+	within(canvasElement).getByText(/^Week \d+ \d{4}$/);
 
 // ─── Bug stories (fail until the bug is fixed) ───────────────────────────────
 
@@ -439,6 +443,148 @@ export const Issue3477Item18TabGoesFromWeekButtonToNextWeek: Story = {
 		await expect(prev).toHaveFocus();
 		await expect(canvasElement.querySelector("input")).toBeNull();
 		await expect(canvasElement.textContent).not.toMatch(/II RRRR/);
+	},
+};
+
+export const Issue3477Item19FocusReturnsAfterPicker: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-19: when the week picker closes (Escape or a picked day), focus goes to the document body, so the next Tab starts at the top of the page. Expected: focus returns to the week trigger.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("Team standup 09:00");
+		await userEvent.click(weekLabelOf(canvasElement));
+		await within(document.body).findByRole("dialog");
+		await waitFor(() =>
+			expect(document.activeElement).toHaveAttribute("aria-selected", "true"),
+		);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(within(document.body).queryByRole("dialog")).toBeNull(),
+		);
+		await expect(document.activeElement).not.toBe(document.body);
+		await expect(canvasElement.contains(document.activeElement)).toBe(true);
+	},
+};
+
+/** the week button, named by the shown week */
+const weekButtonOf = (canvasElement: HTMLElement) =>
+	within(canvasElement).getByRole("button", {
+		name: /^Week \d+ \d{4}, choose week$/,
+	});
+
+/** the open week picker, once the focus is on its selected day */
+const openWeekPicker = async () => {
+	const dialog = await within(document.body).findByRole("dialog");
+	await waitFor(() =>
+		expect(document.activeElement).toHaveAttribute("aria-selected", "true"),
+	);
+	return dialog;
+};
+
+/**
+ * Opens the week picker as a click does in Safari and Firefox on macOS,
+ * which don't focus a button on a click: the focus stays on the page.
+ */
+const openWeekPickerWithoutFocus = async (weekBtn: HTMLElement) => {
+	if (document.activeElement instanceof HTMLElement) {
+		document.activeElement.blur();
+	}
+	await expect(document.activeElement).toBe(document.body);
+	weekBtn.click(); // a click event without mousedown, so without focus
+	return openWeekPicker();
+};
+
+const weekPickerClosed = () =>
+	waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+
+export const Issue3477Item19FocusReturnsAfterKeyboardPick: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-19: a day picked in the week picker with the arrow keys and Enter closes the picker and shows that day's week, with the focus back on the week button.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("Team standup 09:00");
+		const weekBtn = weekButtonOf(canvasElement);
+		const shownWeek = weekBtn.textContent;
+		weekBtn.focus();
+		await userEvent.keyboard("{Enter}");
+		await openWeekPicker();
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await weekPickerClosed();
+		await expect(weekBtn).not.toHaveTextContent(shownWeek ?? "");
+		await expect(weekBtn).toHaveFocus();
+	},
+};
+
+export const Issue3477Item19FocusReturnsWhenClickDoesNotFocus: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-19: in browsers where a click does not focus a button (Safari, Firefox on macOS), the week picker opened by a click also returns the focus to the week button when it closes, on Escape and on a clicked day.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("Team standup 09:00");
+		const weekBtn = weekButtonOf(canvasElement);
+
+		await openWeekPickerWithoutFocus(weekBtn);
+		await userEvent.keyboard("{Escape}");
+		await weekPickerClosed();
+		await expect(weekBtn).toHaveFocus();
+
+		const dialog = await openWeekPickerWithoutFocus(weekBtn);
+		const otherDay = within(dialog)
+			.getAllByRole("gridcell")
+			.find(
+				(cell) =>
+					cell.tagName === "BUTTON" &&
+					cell.getAttribute("aria-selected") !== "true",
+			);
+		if (!otherDay) throw new Error("no other day in the picker");
+		await userEvent.click(otherDay);
+		await weekPickerClosed();
+		await expect(weekBtn).toHaveFocus();
+	},
+};
+
+export const Issue3477Item19FocusReturnsAfterYearPick: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3477-ITEM-19: a year picked in the week picker closes the picker and shows a week of that year, with the focus back on the week button, also where the click that opened the picker did not focus the button.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("Team standup 09:00");
+		const weekBtn = weekButtonOf(canvasElement);
+		const shownWeek = weekBtn.textContent;
+		const dialog = await openWeekPickerWithoutFocus(weekBtn);
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: /switch to year view/ }),
+		);
+		const nextYear = String(new Date().getFullYear() + 1);
+		await userEvent.click(
+			await within(dialog).findByRole("radio", { name: nextYear }),
+		);
+		await weekPickerClosed();
+		await expect(weekBtn).not.toHaveTextContent(shownWeek ?? "");
+		await expect(weekBtn).toHaveFocus();
 	},
 };
 

@@ -281,6 +281,10 @@ const WeekView = (inProps: WeekViewProps) => {
 	}, []);
 
 	const openDatePicker = useCallback((evt: React.MouseEvent<HTMLElement>) => {
+		// the picker gives the focus back to the element that had it when it
+		// opened, so that is the week button, also in browsers whose click
+		// doesn't focus a button (Safari, Firefox on macOS, touch)
+		evt.currentTarget.focus();
 		setDatePickerAnchorEl(evt.currentTarget);
 	}, []);
 

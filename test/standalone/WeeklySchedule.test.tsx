@@ -642,6 +642,85 @@ describe("accessibility", () => {
 		expect(screen.queryByRole("grid")).toBeNull();
 	});
 
+	it("[ISSUE-3477-ITEM-19] Escape returns the focus to the week button, also when the click that opened the picker did not focus it", async () => {
+		setNow(WED);
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		const trigger = screen.getByRole("button", {
+			name: "Week 42 2026, choose week",
+		});
+		// fireEvent.click does not focus the button, like a click in Safari or
+		// Firefox on macOS
+		fireEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog");
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		await waitForGone(() => screen.queryByRole("dialog"));
+		expect(trigger).toHaveFocus();
+	});
+
+	it("[ISSUE-3477-ITEM-19] a picked day returns the focus to the week button, also when the click that opened the picker did not focus it", async () => {
+		setNow(WED);
+		const loadData = vi.fn((offset: number) => week("o" + offset));
+		render(<WeekView loadData={loadData} />);
+		await flush();
+		const trigger = screen.getByRole("button", {
+			name: "Week 42 2026, choose week",
+		});
+		fireEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog");
+		fireEvent.click(within(dialog).getByRole("gridcell", { name: "20" }));
+		await waitForGone(() => screen.queryByRole("dialog"));
+		expect(loadData).toHaveBeenLastCalledWith(1, {});
+		expect(trigger).toHaveFocus();
+	});
+
+	it("[ISSUE-3477-ITEM-19] touch devices (mobile picker): Escape and a picked day return the focus to the week button", async () => {
+		// MUI X picks the mobile variant, a modal dialog, when "(pointer: fine)"
+		// does not match
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((query: string) => ({
+				matches: false,
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn(),
+			})),
+		);
+		try {
+			setNow(WED);
+			const loadData = vi.fn((offset: number) => week("o" + offset));
+			render(<WeekView loadData={loadData} />);
+			await flush();
+			const trigger = screen.getByRole("button", {
+				name: "Week 42 2026, choose week",
+			});
+			// a tap does not focus the button (fireEvent.click does not either)
+			fireEvent.click(trigger);
+			let dialog = await screen.findByRole("dialog");
+			// the mobile variant has an action bar; the desktop popper has none
+			expect(
+				within(dialog).getByRole("button", { name: "OK" }),
+			).toBeInTheDocument();
+			fireEvent.keyDown(dialog, { key: "Escape" });
+			await waitForGone(() => screen.queryByRole("dialog"));
+			expect(trigger).toHaveFocus();
+
+			trigger.blur();
+			fireEvent.click(trigger);
+			dialog = await screen.findByRole("dialog");
+			fireEvent.click(within(dialog).getByRole("gridcell", { name: "20" }));
+			await waitForGone(() => screen.queryByRole("dialog"));
+			expect(loadData).toHaveBeenLastCalledWith(1, {});
+			expect(trigger).toHaveFocus();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("[ISSUE-3477-ITEM-28] today's column is marked as the current date", async () => {
 		setNow(WED);
 		const { container } = render(<WeekView loadData={() => week("w")} />);
