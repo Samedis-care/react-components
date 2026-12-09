@@ -1402,7 +1402,7 @@ const expectShownAtTop = async (el: HTMLElement) => {
  * next Tab hides it again; on it again, Enter closes the drawer.
  * @param canvasElement The story's canvas
  * @param firstStop The element that has to start at the top of the drawer and
- * stay there (the menu, or topLeft in variant basic)
+ * stay there (the menu)
  * @param secondStop The drawer's Tab stop after the close button
  */
 const checkCloseMenuButton = async (
@@ -1468,14 +1468,14 @@ export const Issue3479Item11CloseButtonShownOnKeyboardFocus: LayoutStory = {
 	},
 };
 
-export const Issue3479Item11CloseButtonOverTopLeft: LayoutStory = {
+export const Issue3479Item5TopLeftInMobileHeader: LayoutStory = {
 	globals: MOBILE,
 	parameters: {
 		a11y: { test: "error" },
 		docs: {
 			description: {
 				story:
-					"ISSUE-3479-ITEM-11: in variant `basic` the drawer starts with the `topLeft` row as before; the close button, shown while it has keyboard focus, sits over that row. It comes before a focusable `topLeft` in the Tab order.",
+					"ISSUE-3479-ITEM-5: in mobile view, variant `basic` shows `topLeft` in the header, between the burger and `headerContent`, so the app's name or logo stays visible while the drawer is closed, and also without a menu. It takes the AppBar's text color, as `headerContent` does. The drawer starts with the menu, as in variant `no-top-left`; its close button, shown while it has keyboard focus, sits over the first entry.",
 			},
 		},
 	},
@@ -1485,9 +1485,9 @@ export const Issue3479Item11CloseButtonOverTopLeft: LayoutStory = {
 				{...args}
 				variant="basic"
 				topLeft={
-					<a href={"#home"} style={{ display: "block", padding: 8 }}>
+					<div style={{ padding: 8, fontWeight: "bold", fontSize: 20 }}>
 						MyApp
-					</a>
+					</div>
 				}
 				headerContent={pageTitle()}
 				menuContent={menu()}
@@ -1496,13 +1496,45 @@ export const Issue3479Item11CloseButtonOverTopLeft: LayoutStory = {
 		</div>
 	),
 	play: async ({ canvasElement }) => {
-		const home = () =>
-			within(drawerPaper()).getByRole("link", { name: "MyApp" });
+		const banner = within(canvasElement).getByRole("banner");
+		const appName = within(banner).getByText("MyApp");
+		const name = appName.getBoundingClientRect();
+		const burger = burgerIn(canvasElement).getBoundingClientRect();
+		const title = within(banner)
+			.getByText("Page Title")
+			.getBoundingClientRect();
+		const bar = banner.getBoundingClientRect();
+		// on the AppBar while the drawer is closed, after the burger and 16px
+		// before the page title, centered against the toolbar as the burger is
+		await expect(appName).toBeVisible();
+		await expect(name.left).toBeGreaterThanOrEqual(burger.right);
+		await expect(title.left - name.right).toBeGreaterThanOrEqual(16);
+		await expect(name.top).toBeGreaterThanOrEqual(bar.top);
+		await expect(name.bottom).toBeLessThanOrEqual(bar.bottom);
+		await expect(
+			Math.abs(name.top + name.bottom - (burger.top + burger.bottom)) / 2,
+		).toBeLessThanOrEqual(1);
+		// in the AppBar's text color
+		await expect(
+			contrast(
+				getComputedStyle(appName).color,
+				getComputedStyle(banner).backgroundColor,
+			),
+		).toBeGreaterThanOrEqual(4.5);
+		// burger, name and title fit a 320px phone without scrolling sideways
+		await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+			window.innerWidth,
+		);
+		// the drawer starts with the menu; the close button works as without
+		// topLeft
 		await checkCloseMenuButton(
 			canvasElement,
-			() => home().parentElement!,
-			home,
+			() => menuRootIn(drawerPaper()),
+			() => within(drawerPaper()).getByRole("button", { name: "Dashboard" }),
 		);
+		await expect(
+			within(drawerPaper()).queryByText("MyApp"),
+		).not.toBeInTheDocument();
 	},
 };
 

@@ -275,6 +275,73 @@ describe("PortalLayout: bugs", () => {
 		expect(document.getElementById("hdr")).toBeEmptyDOMElement();
 	});
 
+	it("[ISSUE-3479-ITEM-5] variant basic shows topLeft in mobile mode without a menu", () => {
+		renderLayout({
+			variant: "basic",
+			topLeft: <span data-testid={"logo"}>LOGO</span>,
+			collapseMenu: true,
+			menuContent: null,
+		});
+		expect(screen.getByTestId("logo")).toBeInTheDocument();
+	});
+	it("[ISSUE-3479-ITEM-5] mobile: topLeft is in the header between the burger and headerContent while the drawer is closed, and not in the drawer", async () => {
+		renderLayout({
+			variant: "basic",
+			topLeft: <a href={"#home"}>Home</a>,
+			collapseMenu: true,
+		});
+		expect(drawerIsOpen()).toBe(false);
+		const banner = screen.getByRole("banner");
+		const home = within(banner).getByRole("link", { name: "Home" });
+		const toolbar = Array.from(banner.firstElementChild!.children);
+		expect(toolbar).toHaveLength(3);
+		expect(toolbar[0]).toBe(burger());
+		expect(toolbar[1]).toContainElement(home);
+		expect(toolbar[2]).toHaveTextContent(/^Header$/);
+		expect(screen.getAllByRole("link", { name: "Home", hidden: true })).toEqual(
+			[home],
+		);
+		await openDrawer();
+		expect(
+			within(screen.getByRole("dialog")).queryByRole("link", {
+				name: "Home",
+			}),
+		).not.toBeInTheDocument();
+	});
+	it("[ISSUE-3479-ITEM-5] mobile without headerContent and menu: the header holds only topLeft; without topLeft there is no header", () => {
+		const { rerenderLayout } = renderLayout({
+			variant: "basic",
+			topLeft: <span data-testid={"logo"}>LOGO</span>,
+			collapseMenu: true,
+			headerContent: null,
+			menuContent: null,
+		});
+		const banner = screen.getByRole("banner");
+		expect(banner).toContainElement(screen.getByTestId("logo"));
+		expect(banner).toHaveTextContent(/^LOGO$/);
+		expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
+		rerenderLayout({ topLeft: null });
+		expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+		expect(document.getElementById("hdr")).toBeEmptyDOMElement();
+	});
+	it("[ISSUE-3479-ITEM-5] topLeft moves between its desktop cell and the header when the view changes, rendered once", () => {
+		stubViewport(1200);
+		renderLayout({
+			variant: "basic",
+			topLeft: <span data-testid={"logo"}>LOGO</span>,
+		});
+		const logoInBanner = () =>
+			screen.getByRole("banner").contains(screen.getByTestId("logo"));
+		expect(probe()).toBe("false/false");
+		expect(logoInBanner()).toBe(false);
+		resizeTo(600);
+		expect(probe()).toBe("true/false");
+		expect(logoInBanner()).toBe(true);
+		resizeTo(1200);
+		expect(probe()).toBe("false/false");
+		expect(logoInBanner()).toBe(false);
+	});
+
 	it("[ISSUE-3479-ITEM-11] the open drawer has a close button that closes it and returns focus to the burger", async () => {
 		renderLayout({ collapseMenu: true });
 		await openDrawer();
@@ -286,7 +353,7 @@ describe("PortalLayout: bugs", () => {
 		await waitFor(() => expect(drawerIsOpen()).toBe(false));
 		await waitFor(() => expect(document.activeElement).toBe(burger()));
 	});
-	it("[ISSUE-3479-ITEM-11] the close button is the first stop of Tab in the drawer, also before a focusable topLeft in variant basic", async () => {
+	it("[ISSUE-3479-ITEM-11] the close button is the first stop of Tab in the drawer, also in variant basic", async () => {
 		renderLayout({
 			collapseMenu: true,
 			variant: "basic",
@@ -301,9 +368,6 @@ describe("PortalLayout: bugs", () => {
 			within(dialog).getByRole("button", { name: "Close menu" }),
 		);
 		expect(tabbable[1]).toBe(
-			within(dialog).getByRole("link", { name: "Home" }),
-		);
-		expect(tabbable[2]).toBe(
 			within(dialog).getByRole("button", { name: "Dashboard" }),
 		);
 	});

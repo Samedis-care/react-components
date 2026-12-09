@@ -33,9 +33,13 @@ interface PortalLayoutBasic {
 	/**
 	 * Content displayed on the top-left corner of the screen
 	 *
-	 * In mobile view it is the first row of the drawer, 56px high. The drawer's
-	 * close button, shown while it has keyboard focus, sits over that row and
-	 * comes before it in the Tab order.
+	 * In mobile view it is shown in the header, after the burger and before
+	 * `headerContent` (the `mobileTopLeft` slot), so it stays visible while the
+	 * drawer is closed and also without `menuContent`; the drawer starts with
+	 * the menu. There it sits on the AppBar, whose text color it inherits as
+	 * `headerContent` does, so content that sets no color of its own (or uses
+	 * `inherit`) reads on the page's background on desktop and on the AppBar in
+	 * mobile view. Falsy: nothing is added to the header.
 	 */
 	topLeft: React.ReactNode;
 }
@@ -52,9 +56,10 @@ interface PortalLayoutPropsBase {
 	 * Content displayed inside the header
 	 *
 	 * The header is an MUI AppBar, the page's banner landmark. In mobile view
-	 * with `menuContent`, its Toolbar starts with the burger button, then this
-	 * content. Falsy: no header, except in mobile view with `menuContent`, where
-	 * the header holds only the burger, so the menu can still be opened.
+	 * its Toolbar starts with the burger button (with `menuContent`), then
+	 * `topLeft` (variant `"basic"`), then this content. Falsy: no header, except
+	 * in mobile view with `menuContent` or a `topLeft`, where the header holds
+	 * only those, so the menu can still be opened and `topLeft` stays visible.
 	 */
 	headerContent: React.ReactNode;
 	/**
@@ -197,9 +202,9 @@ const RenderLayoutMenu = styled("div", {
 	slot: "menu",
 })({ gridArea: "sidebar", minHeight: "100%" });
 // the page's navigation landmark around menuContent, in the desktop paper and
-// in the drawer. It fills the paper (below the drawer's topLeft row) as
-// menuContent did without it: a flex column that may shrink below its content,
-// so a menu with height 100% fills it and scrolls inside it.
+// in the drawer. It fills the paper as menuContent did without it: a flex
+// column that may shrink below its content, so a menu with height 100% fills
+// it and scrolls inside it.
 const RenderLayoutNav = styled("nav", {
 	name: "CcPortalRenderLayout",
 	slot: "nav",
@@ -226,10 +231,13 @@ const RenderLayoutMain = styled("main", {
 		outlineOffset: -2,
 	},
 }));
+// variant basic in mobile view: topLeft in the header's Toolbar (which centers
+// it vertically and grows with it), between the burger and headerContent, 16px
+// before headerContent
 const RenderLayoutMobileTopLeft = styled("div", {
 	name: "CcPortalRenderLayout",
 	slot: "mobileTopLeft",
-})({ height: 56 });
+})(({ theme }) => ({ marginInlineEnd: theme.spacing(2) }));
 // The drawer's close button, for screen readers and keyboard users. Visually
 // hidden and out of the flow, so the drawer looks as without it; shown only while
 // it has keyboard focus (as a skip link), at the top of the drawer, over the
@@ -267,9 +275,9 @@ const RenderLayoutCloseMenuButton = styled(IconButton, {
  * Style slots of the layout's areas (theme name `CcPortalRenderLayout`):
  * `header`, `topLeft`, `menu` (the menu column), `nav` (the `<nav>` around
  * `menuContent`, in the menu column or the drawer), `main` (the `<main>` around
- * `content`); in mobile view, `mobileTopLeft` (the `topLeft` row at the top of
- * the drawer) and `closeMenuButton` (the drawer's close button, shown while it
- * has keyboard focus).
+ * `content`); in mobile view, `mobileTopLeft` (the box around `topLeft` in the
+ * header, between the burger and `headerContent`) and `closeMenuButton` (the
+ * drawer's close button, shown while it has keyboard focus).
  */
 export type PortalRenderLayoutClassKey =
 	| "header"
@@ -316,6 +324,16 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 	// the burger opens the drawer, so in mobile view with a menu the header is
 	// rendered for it also without headerContent
 	const showBurger = mobile && !!menuContent;
+	// variant basic in mobile view: topLeft moves into the header, so it stays
+	// visible while the drawer is closed and also without a menu
+	const topLeft = props.variant === "basic" ? props.topLeft : null;
+	const mobileTopLeft = useMemo(
+		() =>
+			mobile && topLeft ? (
+				<RenderLayoutMobileTopLeft>{topLeft}</RenderLayoutMobileTopLeft>
+			) : null,
+		[mobile, topLeft],
+	);
 
 	const portalContext = useMemo(
 		() => ({
@@ -332,9 +350,10 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 				<RenderLayoutTopLeft>{props.topLeft}</RenderLayoutTopLeft>
 			)}
 			<RenderLayoutHeader id={props.headerId}>
-				{(!!headerContent || showBurger) && (
+				{(!!headerContent || showBurger || !!mobileTopLeft) && (
 					<Header
 						contents={headerContent}
+						topLeft={mobileTopLeft}
 						toggleMenu={toggleMenu}
 						mobile={showBurger}
 						drawerId={drawerId}
@@ -360,11 +379,6 @@ const RenderLayout = (props: PortalLayoutProps & IRenderProps) => {
 									>
 										<CloseIcon />
 									</RenderLayoutCloseMenuButton>
-								)}
-								{mobile && props.variant === "basic" && (
-									<RenderLayoutMobileTopLeft>
-										{props.topLeft}
-									</RenderLayoutMobileTopLeft>
 								)}
 								<RenderLayoutNav
 									id={props.menuId}
@@ -425,7 +439,8 @@ const PortalLayout = (inProps: PortalLayoutProps) => {
  *
  * Below `collapseBreakpoint`, with `collapseMenu`, or while
  * `mobileViewCondition` matches, the menu moves into a drawer that a burger
- * button in the header opens; the header is then rendered for the burger also
+ * button in the header opens, and variant `"basic"`'s `topLeft` moves into the
+ * header; the header is then rendered for the burger and `topLeft` also
  * without `headerContent`. Descendants read the mode and the drawer state with
  * {@link usePortalLayoutContext}.
  */

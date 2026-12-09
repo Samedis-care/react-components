@@ -40,9 +40,16 @@ export interface PortalLayoutHeaderProps {
 	 * The actual user-specified contents to display
 	 *
 	 * The layout's `headerContent`. Falsy when the header is rendered only for
-	 * the burger (mobile view with a menu, without `headerContent`).
+	 * the burger or `topLeft` (mobile view, without `headerContent`).
 	 */
 	contents: React.ReactNode;
+	/**
+	 * Rendered between the burger and `contents`
+	 *
+	 * The layout's `topLeft` in mobile view of variant `"basic"`, in its
+	 * `mobileTopLeft` slot. `null` or `undefined` otherwise.
+	 */
+	topLeft?: React.ReactNode;
 	/**
 	 * CSS styles to apply
 	 */
@@ -58,7 +65,8 @@ const MenuButton = styled(IconButton)(({ theme }) =>
 );
 
 const PortalLayoutHeader = (props: PortalLayoutHeaderProps) => {
-	const { mobile, customClasses, toggleMenu, contents, drawerId } = props;
+	const { mobile, customClasses, toggleMenu, contents, topLeft, drawerId } =
+		props;
 	const { t } = useCCTranslations();
 	const { menuOpen } = usePortalLayoutContext();
 
@@ -80,6 +88,7 @@ const PortalLayoutHeader = (props: PortalLayoutHeaderProps) => {
 						<MenuIcon />
 					</MenuButton>
 				)}
+				{topLeft}
 				{contents}
 			</Toolbar>
 		</AppBar>
