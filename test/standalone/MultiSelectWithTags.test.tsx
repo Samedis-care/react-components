@@ -431,6 +431,56 @@ describe("MultiSelectWithTags: a group's entries arrive after the selection chan
 	});
 });
 
+describe("MultiSelectWithTags: a group pick and filterIds", () => {
+	it("[ISSUE-3488-ITEM-13] keeps entries listed in filterIds out of a group pick", async () => {
+		const onChg = vi.fn();
+		renderUi(<Host onChg={onChg} filterIds={["cherry"]} />);
+		await flush();
+		await pickGroup("Red fruits");
+		expect(values(onChg)).toEqual([["apple"]]);
+	});
+
+	it("[ISSUE-3488-ITEM-13] counts a group as fully selected without its entries listed in filterIds", async () => {
+		renderUi(<Host filterIds={["cherry"]} />);
+		await flush();
+		await pickGroup("Red fruits");
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Yellow fruits"]);
+	});
+
+	it("[ISSUE-3488-ITEM-13] keeps a selected entry listed in filterIds when its group is picked", async () => {
+		const onChg = vi.fn();
+		renderUi(<Host initial={[CHERRY]} onChg={onChg} filterIds={["cherry"]} />);
+		await flush();
+		await pickGroup("Red fruits");
+		expect(values(onChg)).toEqual([["cherry", "apple"]]);
+	});
+
+	it("[ISSUE-3488-ITEM-13] leaves out the entries listed in filterIds when the group's entries arrive", async () => {
+		const gate = deferred<MultiSelectorData[]>();
+		const onChg = vi.fn();
+		const ui = (filterIds?: string[]) => (
+			<ThemeProvider theme={createTheme()}>
+				<Host
+					onChg={onChg}
+					filterIds={filterIds}
+					loadGroupEntries={() => gate.promise}
+				/>
+			</ThemeProvider>
+		);
+		const { rerender } = render(ui());
+		await flush();
+		await pickGroup("Red fruits");
+		rerender(ui(["cherry"]));
+		await flush();
+		act(() => {
+			gate.resolve([APPLE, CHERRY]);
+		});
+		await flush();
+		expect(values(onChg)).toEqual([["apple"]]);
+	});
+});
+
 describe("MultiSelectWithTags: changes that are not saved yet", () => {
 	it("[ISSUE-3505-ITEM-23] a group pick selects a removed entry of the group again as the removed entry, not as the group's copy of it", async () => {
 		// as a CRUD caller lists it: its own object, which it restores rather than adds

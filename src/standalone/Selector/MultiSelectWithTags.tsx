@@ -34,6 +34,7 @@ export type MultiSelectWithTagsProps<
 	// entries belong to is ambiguous - better absent than silently ignored
 	| "additionalOptions"
 	| "classes"
+	| "filterIds"
 	| "onChange"
 	| "dataOptions"
 	| "setDataOptions"
@@ -59,6 +60,13 @@ export type MultiSelectWithTagsProps<
 	 */
 	searchInputLabel?: string;
 	/**
+	 * Ids of data entries (compared by `getIdOfData`) to keep out of the selection: the
+	 * data field doesn't offer them, and a group pick doesn't add them, so the group counts
+	 * as fully selected without them. An entry that is selected already stays selected.
+	 * The group field's options are not filtered by it.
+	 */
+	filterIds?: string[] | undefined;
+	/**
 	 * Accessible name of the group field, the field whose pick adds all
 	 * entries of a group. Read by screen readers, not shown. An empty string
 	 * uses the default as well.
@@ -75,7 +83,8 @@ export type MultiSelectWithTagsProps<
 	 * Change event callback: called after a pick or removal in the data field, and after a
 	 * group pick once `loadGroupEntries` has returned. A group's entries are appended to
 	 * the selection as it is then (the latest `selected`, so a removal or pick made while
-	 * they load is kept); an entry that is selected already (by `getIdOfData`) stays as it is.
+	 * they load is kept), without the entries listed in `filterIds` (as it is then); an
+	 * entry that is selected already (by `getIdOfData`) stays as it is.
 	 * @param data The currently selected entries. This should be feed back to selected prop
 	 */
 	onChange?: (data: DataT[]) => void;
@@ -250,13 +259,13 @@ const MultiSelectWithTags = <
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [selected]);
 
-	// The selection, removed entries and handlers of the latest render. A group's entries
-	// are merged into the selection as it is when they arrive and reported to the onChange
-	// passed last, so a removal or a pick made while they load is kept, and an entry the
-	// caller replaced meanwhile (a loading placeholder by its record) is reported as the
-	// replacement.
-	const latest = useRef({ selected, removed, onChange, getId });
-	latest.current = { selected, removed, onChange, getId };
+	// The selection, removed entries, filterIds and handlers of the latest render. A group's
+	// entries are merged into the selection as it is when they arrive and reported to the
+	// onChange passed last, so a removal or a pick made while they load is kept, and an
+	// entry the caller replaced meanwhile (a loading placeholder by its record) is reported
+	// as the replacement.
+	const latest = useRef({ selected, removed, filterIds, onChange, getId });
+	latest.current = { selected, removed, filterIds, onChange, getId };
 
 	const handleGroupSelect = useCallback(
 		async (selectedGroup: GroupT | null) => {
@@ -271,13 +280,18 @@ const MultiSelectWithTags = <
 			try {
 				setLoadingGroupRecords(true);
 				const loadedEntries = await loadGroupEntries(selectedGroup);
-				const { selected, removed, onChange, getId } = latest.current;
+				const { selected, removed, filterIds, onChange, getId } =
+					latest.current;
 				if (!onChange) return;
-				// a removed entry comes back as itself: a caller with pending changes restores it
-				const groupEntries = loadedEntries.map(
-					(entry) =>
-						removed?.find((other) => getId(other) === getId(entry)) ?? entry,
-				);
+				// the entries the caller keeps out of the selection (filterIds) are not added,
+				// and the group counts as fully selected without them; a removed entry comes
+				// back as itself: a caller with pending changes restores it
+				const groupEntries = loadedEntries
+					.filter((entry) => !filterIds?.includes(getId(entry)))
+					.map(
+						(entry) =>
+							removed?.find((other) => getId(other) === getId(entry)) ?? entry,
+					);
 				const groupEntryIds = groupEntries.map(getId);
 				const combinedArray = [...selected, ...groupEntries];
 				setSelectedGroups((prevState) => [
