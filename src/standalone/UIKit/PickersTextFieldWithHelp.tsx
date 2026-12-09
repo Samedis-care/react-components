@@ -1,5 +1,5 @@
 import React, { ForwardedRef, useCallback, useRef, useState } from "react";
-import { IconButton, InputAdornment, InputAdornmentProps } from "@mui/material";
+import { InputAdornment, InputAdornmentProps } from "@mui/material";
 import { Clear as ClearIcon, Info as InfoIcon } from "@mui/icons-material";
 import {
 	InputLabelConfig,
@@ -15,6 +15,7 @@ import {
 	PickersTextFieldProps,
 } from "@mui/x-date-pickers";
 import { useRefComposer } from "react-ref-composer";
+import FieldAdornmentButton from "./FieldAdornmentButton";
 
 export interface PickersTextFieldWithHelpProps extends UIInputProps {
 	/**
@@ -152,13 +153,13 @@ const TextFieldWithHelp: React.ForwardRefExoticComponent<
 						<>
 							<InputAdornment position={"end"}>
 								{showClear && (
-									<IconButton
+									<FieldAdornmentButton
 										onClick={handleClear}
 										size="small"
 										aria-label={t("standalone.uikit.clear")}
 									>
 										<ClearIcon />
-									</IconButton>
+									</FieldAdornmentButton>
 								)}
 								{typeof existingEndAdornment === "string"
 									? existingEndAdornment
@@ -166,13 +167,13 @@ const TextFieldWithHelp: React.ForwardRefExoticComponent<
 											existingEndAdornment as React.ReactElement<InputAdornmentProps>
 										)?.props?.children}
 								{openInfo && (
-									<IconButton
+									<FieldAdornmentButton
 										onClick={openInfo}
 										size="small"
 										aria-label={t("standalone.uikit.info")}
 									>
 										<InfoIcon color={"disabled"} />
-									</IconButton>
+									</FieldAdornmentButton>
 								)}
 							</InputAdornment>
 						</>

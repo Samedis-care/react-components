@@ -104,6 +104,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [validatePresence counts 0 as a value](2026-12-09-validate-presence-counts-zero.md) | behavior |
 | 2026-12-09 | [The DataGrid's column filters and filter panel draw a keyboard focus ring](2026-12-09-data-grid-filter-focus-ring.md) | behavior |
 | 2026-12-09 | [WeeklySchedule's loading spinner is named "Loading…", and the week is aria-busy while it loads](2026-12-09-weekly-schedule-loading-named-and-busy.md) | behavior, DOM |
+| 2026-12-09 | [A field's Clear and info buttons draw a keyboard focus ring](2026-12-09-field-buttons-focus-ring.md) | behavior |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |
 | 2026-12-07 | [An InfoBox without a message shows only its header, which is static](2026-12-07-info-box-without-message-shows-only-its-header.md) | behavior, type |

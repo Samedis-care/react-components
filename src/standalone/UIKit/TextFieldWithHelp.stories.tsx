@@ -84,6 +84,21 @@ const emulateTouch = () => {
 	};
 };
 
+// an outline colour composited over white paper
+const overPaper = (color: string) => {
+	const [r, g, b, a = 1] = decomposeColor(color).values;
+	const over = (channel: number) => Math.round(channel * a + 255 * (1 - a));
+	return `rgb(${over(r)}, ${over(g)}, ${over(b)})`;
+};
+
+const focusRing = (el: Element) => {
+	const style = getComputedStyle(el);
+	if (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0)
+		return { outline: style.outlineColor };
+	if (style.boxShadow !== "none") return { shadow: style.boxShadow };
+	return null;
+};
+
 const noop = () => {};
 
 /** A text field whose value the story owns, so Clear can empty it */
@@ -835,5 +850,76 @@ export const Issue3483Item15ClearKeepsFocusInSelect: Story = {
 			expect(canvas.queryByRole("button", { name: "Clear" })).toBeNull(),
 		);
 		await expect(select).toHaveFocus();
+	},
+};
+
+export const Issue3483Item16FocusRingOnFieldButtons: Story = {
+	beforeEach: emulateTouch,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3483-ITEM-16: keyboard focus on the Clear and info buttons shows only MUI's faint ripple; there is no outline or ring (WCAG 2.4.7, 1.4.11).",
+			},
+		},
+	},
+	render: () => <ControlledField label="Notes" openInfo={noop} />,
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("textbox", { name: "Notes" });
+		await userEvent.tab();
+		for (const name of ["Clear", "More information"]) {
+			const button = canvas.getByRole("button", { name });
+			await userEvent.tab();
+			// keyboard focus as MUI sees it, so the ring is the only open question
+			await waitFor(() => expect(button).toHaveClass("Mui-focusVisible"));
+			const ring = focusRing(button);
+			await expect(ring, `${name} shows no focus ring`).not.toBeNull();
+			if (ring?.outline)
+				await expect(
+					getContrastRatio(overPaper(ring.outline), "#fff"),
+					`${name}'s focus ring is too faint`,
+				).toBeGreaterThanOrEqual(3);
+		}
+	},
+};
+
+export const Issue3483Item16FocusRingOnDateFieldButtons: Story = {
+	beforeEach: emulateTouch,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3483-ITEM-16: a date field's Clear and info buttons show keyboard focus as a ring too, the field's open button already does (WCAG 2.4.7, 1.4.11).",
+			},
+		},
+	},
+	render: () => (
+		<MuiPickerUtils>
+			<Box sx={{ width: 360 }}>
+				<DateInput
+					label="Day"
+					value={new Date("2026-08-01T12:00:00.000Z")}
+					onChange={noop}
+					openInfo={noop}
+				/>
+			</Box>
+		</MuiPickerUtils>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("group", { name: "Day" });
+		for (const name of ["Clear", "More information"]) {
+			const button = canvas.getByRole("button", { name });
+			// on from the date's sections, past the picker's open button
+			for (let i = 0; i < 8 && document.activeElement !== button; i++)
+				await userEvent.tab();
+			await waitFor(() => expect(button).toHaveClass("Mui-focusVisible"));
+			const outline = focusRing(button)?.outline;
+			await expect(outline, `${name} shows no focus ring`).toBeDefined();
+			if (outline)
+				await expect(
+					getContrastRatio(overPaper(outline), "#fff"),
+					`${name}'s focus ring is too faint`,
+				).toBeGreaterThanOrEqual(3);
+		}
 	},
 };

@@ -6,7 +6,6 @@ import React, {
 	useState,
 } from "react";
 import {
-	IconButton,
 	InputAdornment,
 	InputAdornmentProps,
 	InputBaseComponentProps,
@@ -21,6 +20,7 @@ import { withMuiFieldState } from "./MuiFieldState";
 import useCCTranslations from "../../utils/useCCTranslations";
 import { useRefComposer } from "react-ref-composer";
 import accessSlotProps from "../../utils/internal/accessSlotProps";
+import FieldAdornmentButton from "./FieldAdornmentButton";
 
 export interface TextFieldWithHelpProps extends UIInputProps {
 	/**
@@ -85,6 +85,10 @@ type ChangeHandlerArgs = [
  *
  * An `aria-describedby` in `slotProps.htmlInput` describes the input after the helper text,
  * where MUI's `TextField` would let it replace the helper text's id.
+ *
+ * Keyboard focus on the Clear and info buttons shows a 2px outline in
+ * `palette.primary.main` around the button, or the ring of the theme's `focusVisible`
+ * option when the theme sets one.
  */
 const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 	props: TextFieldWithHelpProps & TextFieldProps,
@@ -232,13 +236,13 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 							<>
 								<InputAdornment position={"end"}>
 									{showClear && (
-										<IconButton
+										<FieldAdornmentButton
 											onClick={handleClear}
 											size="small"
 											aria-label={t("standalone.uikit.clear")}
 										>
 											<ClearIcon />
-										</IconButton>
+										</FieldAdornmentButton>
 									)}
 									{typeof orgSlotProps?.endAdornment === "string"
 										? orgSlotProps.endAdornment
@@ -246,13 +250,13 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 												orgSlotProps?.endAdornment as React.ReactElement<InputAdornmentProps>
 											)?.props?.children}
 									{openInfo && (
-										<IconButton
+										<FieldAdornmentButton
 											onClick={handleInfo}
 											size="small"
 											aria-label={t("standalone.uikit.info")}
 										>
 											<InfoIcon color={"disabled"} />
-										</IconButton>
+										</FieldAdornmentButton>
 									)}
 								</InputAdornment>
 							</>
