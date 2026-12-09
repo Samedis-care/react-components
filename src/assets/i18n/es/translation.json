@@ -152,7 +152,8 @@
 				"no-data-reset-filters": "Borrar filtros",
 				"no-data-filters": "Ningún dato coincide con sus filtros.",
 				"select-row": "Seleccionar {{ROW}}",
-				"select-row-fallback": "Seleccionar fila"
+				"select-row-fallback": "Seleccionar fila",
+				"select-row-only-one": "Solo se puede seleccionar una fila"
 			},
 			"header": {
 				"new": "Nuevo",

@@ -152,7 +152,8 @@
 				"no-data-reset-filters": "Cancella filtri",
 				"no-data-filters": "Nessun dato corrisponde ai filtri impostati.",
 				"select-row": "Seleziona {{ROW}}",
-				"select-row-fallback": "Seleziona riga"
+				"select-row-fallback": "Seleziona riga",
+				"select-row-only-one": "È possibile selezionare una sola riga"
 			},
 			"header": {
 				"new": "Nuovo",

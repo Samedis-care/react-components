@@ -144,7 +144,8 @@
 				"no-data-filters": "Er zijn geen gegevens die aan uw filters voldoen.",
 				"no-data-reset-filters": "Filters wissen",
 				"select-row": "{{ROW}} selecteren",
-				"select-row-fallback": "Rij selecteren"
+				"select-row-fallback": "Rij selecteren",
+				"select-row-only-one": "Er kan maar één rij worden geselecteerd"
 			},
 			"header": {
 				"new": "Nieuw",

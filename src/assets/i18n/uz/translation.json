@@ -144,7 +144,8 @@
 				"no-data-filters": "Filtrlaringizga mos keladigan maʼlumotlar topilmadi.",
 				"no-data-reset-filters": "Filtrlarni tozalash",
 				"select-row": "{{ROW}} belgilash",
-				"select-row-fallback": "Qatorni belgilash"
+				"select-row-fallback": "Qatorni belgilash",
+				"select-row-only-one": "Faqat bitta qatorni belgilash mumkin"
 			},
 			"header": {
 				"new": "Yangi",

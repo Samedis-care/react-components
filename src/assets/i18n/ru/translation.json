@@ -148,7 +148,8 @@
 				"no-data-reset-filters": "Очистить фильтры",
 				"no-data-filters": "Данные, соответствующие вашим фильтрам, не найдены.",
 				"select-row": "Выбрать {{ROW}}",
-				"select-row-fallback": "Выбрать строку"
+				"select-row-fallback": "Выбрать строку",
+				"select-row-only-one": "Можно выбрать только одну строку"
 			},
 			"header": {
 				"new": "Новый",

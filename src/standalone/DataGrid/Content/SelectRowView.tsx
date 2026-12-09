@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import { CheckboxProps } from "@mui/material";
 import { DataGridSelectCheckbox, useDataGridProps } from "../DataGrid";
 import useCCTranslations from "../../../utils/useCCTranslations";
@@ -24,28 +24,43 @@ export interface IDataGridContentSelectRowViewProps {
 	rowLabel: string;
 }
 
+/**
+ * The default control of a row's selection: a checkbox named after its row.
+ * With DataGridProps.prohibitMultiSelect, ticking it replaces the selection,
+ * so its description says that only one row can be selected.
+ */
 const SelectRowView = (props: IDataGridContentSelectRowViewProps) => {
-	const { classes } = useDataGridProps();
+	const { classes, prohibitMultiSelect } = useDataGridProps();
 	const { t } = useCCTranslations();
 	const { rowLabel } = props;
+	const descriptionId = useId();
 	const slotProps = useMemo(
 		(): CheckboxProps["slotProps"] => ({
 			input: {
 				"aria-label": rowLabel
 					? t("standalone.data-grid.content.select-row", { ROW: rowLabel })
 					: t("standalone.data-grid.content.select-row-fallback"),
+				"aria-describedby": prohibitMultiSelect ? descriptionId : undefined,
 			},
 		}),
-		[rowLabel, t],
+		[rowLabel, t, prohibitMultiSelect, descriptionId],
 	);
 
 	return (
-		<DataGridSelectCheckbox
-			disabled={props.disabled}
-			checked={props.checked}
-			className={classes?.selectCheckbox}
-			slotProps={slotProps}
-		/>
+		<>
+			<DataGridSelectCheckbox
+				disabled={props.disabled}
+				checked={props.checked}
+				className={classes?.selectCheckbox}
+				slotProps={slotProps}
+			/>
+			{prohibitMultiSelect && (
+				// hidden: heard as the checkbox's description only
+				<span id={descriptionId} hidden>
+					{t("standalone.data-grid.content.select-row-only-one")}
+				</span>
+			)}
+		</>
 	);
 };
 

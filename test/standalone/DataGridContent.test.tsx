@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import React, { useCallback, useContext, useEffect } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -354,6 +356,81 @@ describe("Cell / SelectRow: selection", () => {
 		expect(seen).toContainEqual(
 			expect.objectContaining({ id: "2", rowLabel: "Bob" }),
 		);
+	});
+
+	it("[ISSUE-3493-ITEM-18] with prohibitMultiSelect the row controls say that only one row can be selected", async () => {
+		const { container } = render(<Grid prohibitMultiSelect />);
+		await screen.findByText("Alice");
+		const radios = screen.queryAllByRole("radio");
+		const box = rowCheckbox(container, "Alice");
+		const singleChoice =
+			radios.length === ROWS.length ||
+			(!!box && computeAccessibleDescription(box) !== "");
+		expect(
+			singleChoice,
+			"checkboxes that replace each other, with nothing to say so",
+		).toBe(true);
+	});
+
+	it("[ISSUE-3493-ITEM-18] with prohibitMultiSelect every row checkbox says that only one row can be selected", async () => {
+		const { container } = render(<Grid prohibitMultiSelect />);
+		await screen.findByText("Alice");
+		expect(screen.queryAllByRole("radio")).toEqual([]);
+		for (const name of ["Alice", "Bob", "Carol"]) {
+			const box = rowCheckbox(container, name)!;
+			expect(box).toHaveAccessibleName(`Select ${name}`);
+			expect(box).toHaveAccessibleDescription("Only one row can be selected");
+		}
+	});
+
+	it("[ISSUE-3493-ITEM-18] the row checkboxes of a grid that selects several rows have no description", async () => {
+		const { container } = render(<Grid />);
+		await screen.findByText("Alice");
+		expect(rowCheckbox(container, "Alice")).toHaveAccessibleDescription("");
+	});
+
+	it("[ISSUE-3493-ITEM-18] the description follows prohibitMultiSelect when it changes after mount", async () => {
+		const { container, rerender } = render(<Grid />);
+		await screen.findByText("Alice");
+		rerender(<Grid prohibitMultiSelect />);
+		expect(rowCheckbox(container, "Alice")).toHaveAccessibleDescription(
+			"Only one row can be selected",
+		);
+		rerender(<Grid />);
+		expect(rowCheckbox(container, "Alice")).toHaveAccessibleDescription("");
+	});
+
+	it("[ISSUE-3493-ITEM-18] with prohibitMultiSelect ticking a row replaces the selection, as the description says", async () => {
+		const { container } = render(<Grid prohibitMultiSelect />);
+		await screen.findByText("Alice");
+		fireEvent.click(rowCheckbox(container, "Alice")!);
+		expect(rowCheckbox(container, "Alice")).toBeChecked();
+		fireEvent.click(rowCheckbox(container, "Bob")!);
+		expect(rowCheckbox(container, "Bob")).toBeChecked();
+		expect(rowCheckbox(container, "Alice")).not.toBeChecked();
+		expect(probe!.state.selectedRows).toEqual(["2"]);
+	});
+
+	it("[ISSUE-3493-ITEM-18] every locale has the description of a single-select row checkbox", () => {
+		const i18nDir = path.resolve(__dirname, "../../src/assets/i18n");
+		const missing = fs
+			.readdirSync(i18nDir, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.filter((entry) => {
+				const translation = JSON.parse(
+					fs.readFileSync(
+						path.join(i18nDir, entry.name, "translation.json"),
+						"utf8",
+					),
+				) as {
+					standalone: { "data-grid": { content: Record<string, unknown> } };
+				};
+				const text =
+					translation.standalone["data-grid"].content["select-row-only-one"];
+				return typeof text !== "string" || !text.trim();
+			})
+			.map((entry) => entry.name);
+		expect(missing).toEqual([]);
 	});
 });
 

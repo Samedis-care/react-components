@@ -144,7 +144,8 @@
 				"no-data-reset-filters": "Filter löschen",
 				"no-data-filters": "Mit den eingestellten Filtern wurden keine Daten gefunden.",
 				"select-row": "{{ROW}} auswählen",
-				"select-row-fallback": "Zeile auswählen"
+				"select-row-fallback": "Zeile auswählen",
+				"select-row-only-one": "Es kann nur eine Zeile ausgewählt werden"
 			},
 			"header": {
 				"new": "Neu",
