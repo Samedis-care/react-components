@@ -58,7 +58,6 @@ import {
 	setupFormTests,
 	Sink,
 	TestFormProps,
-	wait,
 } from "./formFixture";
 import { leavePrompts, unloadIsBlocked } from "./pageFixture";
 import ActionButton from "../../../src/standalone/UIKit/ActionButton";
@@ -681,8 +680,7 @@ describe("FlowEngine: bugs", () => {
 		await act(async () => {
 			await sink.ctx!.refetchForm();
 		});
-		await wait(50);
-		expect(sink.ctx!.values.reason).toBe("R-server");
+		await waitFor(() => expect(sink.ctx!.values.reason).toBe("R-server"));
 		expect(sink.ctx!.values.title, "the staged title").toBe("staged");
 		expect(await go(flow, "c", true)).toBeNull();
 		expect(sent(update)).toEqual([{ id: "1", title: "staged" }]);
@@ -699,7 +697,9 @@ describe("FlowEngine: bugs", () => {
 		await act(async () => {
 			await sink.ctx!.refetchForm();
 		});
-		await wait(50);
+		// the refetch reached the form once the server's title is the dirty baseline (set in
+		// the render that also applies the refetch to the values)
+		await waitFor(() => expect(sink.ctx!.initialValues.title).toBe("T-server"));
 		expect(sink.ctx!.values.title).toBe("staged");
 		expect(await go(flow, "c", true)).toBeNull();
 		expect(sent(update)).toEqual([{ id: "1", title: "staged" }]);
@@ -717,8 +717,7 @@ describe("FlowEngine: bugs", () => {
 		await act(async () => {
 			await sink.ctx!.refetchForm();
 		});
-		await wait(50);
-		expect(sink.ctx!.values.title).toBe("T-server");
+		await waitFor(() => expect(sink.ctx!.values.title).toBe("T-server"));
 		expect(sink.ctx!.dirty).toBe(false);
 	});
 	/**
