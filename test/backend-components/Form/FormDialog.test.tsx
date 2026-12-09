@@ -11,6 +11,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { computeAccessibleName } from "dom-accessibility-api";
+import { dialogClasses } from "@mui/material";
 import {
 	Framework,
 	useCloseThisDialog,
@@ -365,6 +366,47 @@ describe("FullFormDialog", () => {
 		expect(await within(inline).findByText(/^caught: /)).toHaveTextContent(
 			/useCloseThisDialog/,
 		);
+	});
+
+	it("[ISSUE-3503-ITEM-32] FormDialogDefaultRenderer calls onClose without arguments on Escape, a backdrop click and the X", () => {
+		const onClose = vi.fn();
+		render(
+			<Framework>
+				<FormDialogDefaultRenderer
+					dialogTitle={"Edit person"}
+					onClose={onClose}
+				>
+					<div>content</div>
+				</FormDialogDefaultRenderer>
+			</Framework>,
+		);
+		// the renderer stays open: it closes only when its parent stops rendering it
+		const dialog = screen.getByRole("dialog", { name: "Edit person" });
+		// the arguments of each call, an event as "event"
+		const callsOf = (close: () => void) => {
+			onClose.mockClear();
+			close();
+			return onClose.mock.calls.map((args: unknown[]) =>
+				args.map((arg) =>
+					typeof arg === "object" && arg !== null && "nativeEvent" in arg
+						? "event"
+						: arg,
+				),
+			);
+		};
+		// MUI's Dialog closes on a press and a click on the area around its paper
+		const backdrop = dialog.parentElement!;
+		expect(backdrop).toHaveClass(dialogClasses.container);
+		expect({
+			escape: callsOf(() => fireEvent.keyDown(dialog, { key: "Escape" })),
+			backdropClick: callsOf(() => {
+				fireEvent.mouseDown(backdrop);
+				fireEvent.click(backdrop);
+			}),
+			closeButton: callsOf(() =>
+				fireEvent.click(within(dialog).getByRole("button", { name: "Close" })),
+			),
+		}).toEqual({ escape: [[]], backdropClick: [[]], closeButton: [[]] });
 	});
 
 	it("[ISSUE-3503-ITEM-12] setOpenInNewLink(fn) keeps fn as the link instead of calling it", () => {

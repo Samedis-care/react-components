@@ -91,7 +91,7 @@ export interface FormDialogProps {
 	 */
 	children?: React.ReactNode;
 	/**
-	 * Called when the X, Escape, a backdrop click or the content's
+	 * Called, without arguments, when the X, Escape, a backdrop click or the content's
 	 * `FormDialogDispatch.close` closes the dialog, after "Leave form page?" when a form page
 	 * inside is dirty. A dialog shown with pushDialog then closes itself, unless onClose closed
 	 * it already, so `onClose={popDialog}` closes only this dialog. A dialog rendered without
@@ -314,8 +314,9 @@ const useTitleActionFocusFallback = (
  * `theme.spacing(2)` with or without a title. The title names the dialog, else
  * `aria-label` does. A title that shows only after the dialog opened takes the keyboard focus if
  * it is still on the dialog itself, so screen readers read it (see `FullFormDialog`). When a
- * control of the title row goes away while it holds the focus, the dialog gets the focus. A
- * custom renderer can render it with changed props.
+ * control of the title row goes away while it holds the focus, the dialog gets the focus. The X,
+ * Escape and a backdrop click call `onClose` without arguments; the dialog stays open until its
+ * parent stops rendering it. A custom renderer can render it with changed props.
  * @param props The props of FullFormDialog, with the title to show as `dialogTitle`
  */
 export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
@@ -332,6 +333,12 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
 		"aria-label": ariaLabel,
 	} = props;
 	const { t } = useCCTranslations();
+	// onClose takes no arguments, as the X calls it: MUI's Dialog passes the event and the
+	// reason on Escape and a backdrop click
+	const closeWithoutArguments = useMemo(
+		() => (onClose ? () => onClose() : undefined),
+		[onClose],
+	);
 	const { paperRef, onPaperFocus } = useLateTitleFocus(!!dialogTitle);
 	// the paper is the element with role="dialog"; a shown title names it through MUI's
 	// aria-labelledby, which wins over aria-label
@@ -374,7 +381,7 @@ export const FormDialogDefaultRenderer = (props: FormDialogRendererProps) => {
 		<Dialog
 			maxWidth={maxWidth ?? "lg"}
 			open={true}
-			onClose={onClose}
+			onClose={closeWithoutArguments}
 			fullWidth={fullWidth ?? true}
 			className={combineClassNames(["CcFormDialog", className])}
 			slotProps={slotProps}
