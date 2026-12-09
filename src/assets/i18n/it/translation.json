@@ -240,6 +240,7 @@
 				"image": "Clicca per scattare una foto"
 			},
 			"no-files": "Nessun allegato disponibile",
+			"no-image": "Nessuna immagine presente",
 			"formats": "Formati file",
 			"formats-modern": "Formati file consentiti:",
 			"error": {

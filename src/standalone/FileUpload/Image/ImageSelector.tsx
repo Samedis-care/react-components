@@ -56,12 +56,13 @@ export interface ImageSelectorProps {
 	/**
 	 * An image that stands in for the missing one while `value` is empty: its URL or data URI.
 	 * It is drawn where the picture would be (modern: framed, with the upload and camera
-	 * buttons in its corner; normal: below the buttons; profile_picture: in place of the person
-	 * icon), but it is not the field's image: its alt is empty, so assistive technology skips
-	 * it, and in modern a click on it opens the file dialog (read-only: nothing), never the
-	 * preview.
-	 * @default none: modern shows its call to action, normal an empty image area and
-	 *          profile_picture a person icon
+	 * buttons in its corner, none in read-only; normal: below the buttons; profile_picture: in
+	 * place of the person icon), but it is not the field's image: its alt is empty, so
+	 * assistive technology skips it, and in modern a click on it opens the file dialog
+	 * (read-only: nothing), never the preview.
+	 * @remarks modern: its `previewModern` element has the class `CcImageSelector-placeholder`.
+	 * @default none: modern shows its call to action (read-only: "No image present"), normal
+	 *          an empty image area and profile_picture a person icon
 	 */
 	placeholder?: string;
 	/**
@@ -135,7 +136,7 @@ export interface ImageSelectorProps {
 	 * Label overwrite for Upload label
 	 * @remarks normal: the Upload button's text. modern: the empty field's call to action,
 	 *          which is the text and accessible name of its button, and the tooltip of the
-	 *          shown image or placeholder.
+	 *          shown image or placeholder. Not shown in read-only.
 	 */
 	uploadLabel?: string;
 	/**
@@ -144,11 +145,18 @@ export interface ImageSelectorProps {
 	uploadLabelCapture?: string;
 	/**
 	 * Label overwrite for Allowed file formats label
-	 * Modern variant only
+	 * Modern variant only, not shown in read-only
 	 */
 	formatsLabel?: string;
 	/**
 	 * Is the control read-only?
+	 * @remarks Drops are ignored, and nothing offers an upload. normal: no Upload and Take
+	 *          photo buttons. modern: no call to action, no upload and camera buttons, no drag
+	 *          and drop hint and no pointer, but a click on the picture still opens the
+	 *          preview; an empty field without a placeholder says "No image present"
+	 *          (`standalone.file-upload.no-image`, the `modernNoImageLabel` slot), and the
+	 *          root (`rootModern`) has the class `CcImageSelector-readOnly`. profile_picture:
+	 *          the button is disabled.
 	 */
 	readOnly: boolean;
 	/**
@@ -220,12 +228,19 @@ const RootClassic = styled(Grid, {
 	marginTop: theme.spacing(2),
 }));
 
+/**
+ * The modern variant's root. `CcImageSelector-readOnly` while it is read-only: nothing in it
+ * uploads, so it shows no pointer.
+ */
 const RootModern = styled(Grid, {
 	name: "CcImageSelector",
 	slot: "rootModern",
 })({
 	cursor: "pointer",
 	height: "100%",
+	"&.CcImageSelector-readOnly": {
+		cursor: "auto",
+	},
 });
 
 const ImageWrapper = styled(Grid, {
@@ -245,6 +260,11 @@ const PreviewClassic = styled("img", {
 	height: `calc(100% - ${theme.spacing(2)})`,
 }));
 
+/**
+ * The modern variant's picture, whose click opens the preview, or its placeholder
+ * (`CcImageSelector-placeholder`), whose click is the field's: it opens the file dialog, and
+ * in read-only does nothing, so it takes the field's cursor.
+ */
 const PreviewModern = styled("img", {
 	name: "CcImageSelector",
 	slot: "previewModern",
@@ -254,6 +274,9 @@ const PreviewModern = styled("img", {
 	width: "100%",
 	height: "100%",
 	cursor: "pointer",
+	"&.CcImageSelector-placeholder": {
+		cursor: "inherit",
+	},
 });
 
 const ChangeEventHelper = styled("input", {
@@ -296,6 +319,14 @@ const ModernUploadButton = styled("button", {
 		outlineOffset: 2,
 	},
 }));
+
+/**
+ * What the empty read-only modern field says instead of its call to action
+ */
+const ModernNoImageLabel = styled(Typography, {
+	name: "CcImageSelector",
+	slot: "modernNoImageLabel",
+})({});
 
 const ModernFullHeightBox = styled(Box, {
 	name: "CcImageSelector",
@@ -391,6 +422,7 @@ export type ImageSelectorClassKey =
 	| "changeEventHelper"
 	| "modernUploadLabel"
 	| "modernUploadButton"
+	| "modernNoImageLabel"
 	| "modernFullHeightBox"
 	| "modernFullHeightGrid"
 	| "modernFormatsLabel"
@@ -681,6 +713,28 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 				{props.uploadLabel ?? t("standalone.file-upload.upload-modern") ?? ""}
 			</ModernUploadLabel>
 		);
+		const modernPicture = value ? (
+			<PreviewModern
+				src={src}
+				alt={props.alt}
+				onClick={handlePreviewDialog}
+				className={classes?.previewModern}
+			/>
+		) : (
+			// stands in for the missing picture: assistive technology skips it (the tooltip
+			// shows its hint but must not name it, so its aria-label is unset), and a click
+			// opens the file dialog (read-only: nothing), not the preview
+			<PreviewModern
+				src={placeholder}
+				alt={""}
+				aria-label={undefined}
+				onClick={readOnly ? undefined : handleUpload}
+				className={combineClassNames([
+					classes?.previewModern,
+					"CcImageSelector-placeholder",
+				])}
+			/>
+		);
 		return (
 			<>
 				{previewDialog}
@@ -703,7 +757,10 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 							justifyContent: "center",
 						}}
 						wrap={"nowrap"}
-						className={classes?.rootModern}
+						className={combineClassNames([
+							classes?.rootModern,
+							readOnly && "CcImageSelector-readOnly",
+						])}
 						onDrop={handleDrop}
 						onDragOver={handleDragOver}
 					>
@@ -724,65 +781,55 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 							data-name={props.name}
 						>
 							{value || placeholder ? (
-								<>
-									<Tooltip
-										title={
-											props.uploadLabel ??
-											t("standalone.file-upload.upload-modern-dnd") ??
-											""
-										}
-									>
-										{value ? (
-											<PreviewModern
-												src={src}
-												alt={props.alt}
-												onClick={handlePreviewDialog}
-												className={classes?.previewModern}
-											/>
-										) : (
-											// stands in for the missing picture: assistive technology skips
-											// it (the tooltip shows its hint but must not name it, so its
-											// aria-label is unset), and a click opens the file dialog, not
-											// the preview
-											<PreviewModern
-												src={placeholder}
-												alt={""}
-												aria-label={undefined}
-												onClick={handleUpload}
-												className={classes?.previewModern}
-											/>
-										)}
-									</Tooltip>
-									<ModernUploadControlsWrapper container spacing={1}>
-										<Grid>
-											<Tooltip
-												title={t("standalone.file-upload.upload-modern-btn")}
-											>
-												<ModernUploadControlUpload
-													ref={modernImageUploadRef}
-													onClick={handleUpload}
-												>
-													<UploadIcon />
-												</ModernUploadControlUpload>
-											</Tooltip>
-										</Grid>
-										{captureEnabled && (
+								readOnly ? (
+									// nothing uploads: no drag and drop hint and no upload buttons
+									modernPicture
+								) : (
+									<>
+										<Tooltip
+											title={
+												props.uploadLabel ??
+												t("standalone.file-upload.upload-modern-dnd") ??
+												""
+											}
+										>
+											{modernPicture}
+										</Tooltip>
+										<ModernUploadControlsWrapper container spacing={1}>
 											<Grid>
 												<Tooltip
-													title={t(
-														"standalone.file-upload.upload-modern-btn-capture.image",
-													)}
+													title={t("standalone.file-upload.upload-modern-btn")}
 												>
 													<ModernUploadControlUpload
-														onClick={handleUploadCapture}
+														ref={modernImageUploadRef}
+														onClick={handleUpload}
 													>
-														<CameraIcon />
+														<UploadIcon />
 													</ModernUploadControlUpload>
 												</Tooltip>
 											</Grid>
-										)}
-									</ModernUploadControlsWrapper>
-								</>
+											{captureEnabled && (
+												<Grid>
+													<Tooltip
+														title={t(
+															"standalone.file-upload.upload-modern-btn-capture.image",
+														)}
+													>
+														<ModernUploadControlUpload
+															onClick={handleUploadCapture}
+														>
+															<CameraIcon />
+														</ModernUploadControlUpload>
+													</Tooltip>
+												</Grid>
+											)}
+										</ModernUploadControlsWrapper>
+									</>
+								)
+							) : readOnly ? (
+								<ModernNoImageLabel className={classes?.modernNoImageLabel}>
+									{t("standalone.file-upload.no-image")}
+								</ModernNoImageLabel>
 							) : (
 								<ModernFullHeightBox
 									sx={{ px: 2 }}
@@ -805,20 +852,16 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 											size="grow"
 										>
 											<Grid>
-												{readOnly ? (
-													modernUploadLabel
-												) : (
-													// no click handler of its own: its click, by mouse or by
-													// Enter and Space, reaches the field's, which opens the picker
-													<ModernUploadButton
-														ref={setModernUploadButton}
-														type={"button"}
-														name={props.name}
-														className={classes?.modernUploadButton}
-													>
-														{modernUploadLabel}
-													</ModernUploadButton>
-												)}
+												{/* no click handler of its own: its click, by mouse or by
+												Enter and Space, reaches the field's, which opens the picker */}
+												<ModernUploadButton
+													ref={setModernUploadButton}
+													type={"button"}
+													name={props.name}
+													className={classes?.modernUploadButton}
+												>
+													{modernUploadLabel}
+												</ModernUploadButton>
 											</Grid>
 										</Grid>
 										<Grid>

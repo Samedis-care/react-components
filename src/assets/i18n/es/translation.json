@@ -240,6 +240,7 @@
 				"image": "Haga clic para tomar una foto"
 			},
 			"no-files": "No hay archivos adjuntos disponibles",
+			"no-image": "No hay imagen",
 			"formats": "Formatos de archivo",
 			"formats-modern": "Formatos de archivo permitidos:",
 			"error": {

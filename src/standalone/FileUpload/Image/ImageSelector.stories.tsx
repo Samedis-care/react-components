@@ -407,6 +407,55 @@ export const Issue3490Item31PlaceholderWhereThePictureWouldBe: Story = {
 	},
 };
 
+/**
+ * Read-only modern fields, empty (left), with a placeholder (middle) and with a picture (right):
+ * no call to action, no upload or camera button and no hover hint, and a pointer only where a
+ * click does something. The empty field says that there is no image, and a click on the
+ * picture still opens the preview.
+ */
+export const Issue3490Item4ModernReadOnlyOffersNoUpload: Story = {
+	args: { variant: "modern", readOnly: true, capture: "environment" },
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<div style={{ display: "flex", gap: 16 }}>
+			<Controlled {...args} box={{ width: 300, height: 200 }} />
+			<Controlled
+				{...args}
+				placeholder={PLACEHOLDER}
+				box={{ width: 300, height: 200 }}
+			/>
+			<Controlled
+				{...args}
+				value={PLACEHOLDER}
+				box={{ width: 300, height: 200 }}
+			/>
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const [empty, withPlaceholder, stored] = Array.from(
+			canvasElement.querySelectorAll("fieldset"),
+		);
+		await expect(canvas.queryAllByRole("button")).toEqual([]);
+		await expect(
+			canvas.queryByText("Drag & drop file here or click for an upload dialog"),
+		).toBe(null);
+		const noImage = within(empty).getByText("No image present");
+		await expect(noImage).toBeVisible();
+		await expect(getComputedStyle(noImage).cursor).not.toBe("pointer");
+		const placeholder = withPlaceholder.querySelector("img");
+		if (!placeholder) throw new Error("no placeholder");
+		await expect(getComputedStyle(placeholder).cursor).not.toBe("pointer");
+
+		const picture = within(stored).getByRole("img");
+		await expect(getComputedStyle(picture).cursor).toBe("pointer");
+		await userEvent.click(picture);
+		const body = within(canvasElement.ownerDocument.body);
+		await body.findByRole("dialog");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(body.queryByRole("dialog")).toBe(null));
+	},
+};
+
 /** a 300 × 600 picture: as wide as the fields below, three times as tall as their parents */
 const TALL_PICTURE =
 	"data:image/svg+xml," +

@@ -105,11 +105,8 @@ describe("ImageSelector — roles and names", () => {
 		).toBeInTheDocument();
 	});
 
-	it("[ISSUE-3490-ITEM-1] modern, empty, read-only: the call to action is no button", () => {
+	it("[ISSUE-3490-ITEM-1] modern, empty, read-only: no button", () => {
 		renderSel({ variant: "modern", value: "", readOnly: true });
-		expect(
-			screen.getByText(t("standalone.file-upload.upload-modern")),
-		).toBeInTheDocument();
 		expect(screen.queryByRole("button")).toBe(null);
 	});
 

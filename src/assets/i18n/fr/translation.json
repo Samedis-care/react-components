@@ -220,6 +220,7 @@
 			},
 			"upload-modern": "Déposer le fichier par glisser-déposer ou cliquer ici",
 			"no-files": "Aucune pièce jointe disponible",
+			"no-image": "Image non présente",
 			"formats": "Formats de fichiers",
 			"formats-modern": "Formats de fichiers autorisés :",
 			"error": {

@@ -6,9 +6,12 @@ import {
 	createEvent,
 	fireEvent,
 	render,
+	screen,
 	waitFor,
 } from "@testing-library/react";
 import userEventLib from "@testing-library/user-event";
+import fs from "node:fs";
+import path from "node:path";
 import { createTheme, Theme, ThemeProvider } from "@mui/material";
 import ImageSelector, {
 	ImageSelectorProps,
@@ -68,6 +71,8 @@ afterEach(async () => {
 const PIXEL =
 	"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const theme = createTheme();
+const t = (key: string) => ccI18n.t(key);
+const CTA = () => t("standalone.file-upload.upload-modern");
 // the drop zones: the Grid inside the frame (normal, modern) or the root (profile_picture)
 const ZONES = { rootClassic: "zone", rootModern: "zone", pfpRoot: "zone" };
 const VARIANTS = ["normal", "modern", "profile_picture"] as const;
@@ -266,6 +271,90 @@ describe("ImageSelector — postEditCallback", () => {
 		expect(ui.onChange).toHaveBeenCalledTimes(1);
 		expect(ui.onChange.mock.calls[0][0]).toBe("photo");
 		expect(ui.onChange.mock.calls[0][1]).toBe(processed);
+	});
+});
+
+describe("ImageSelector — read-only and drag and drop", () => {
+	it("[ISSUE-3490-ITEM-4] modern, read-only: no upload controls and no call to action", () => {
+		renderSel({ variant: "modern", readOnly: true, capture: "user" });
+		expect(screen.queryAllByRole("button")).toHaveLength(0);
+		cleanup();
+		renderSel({ variant: "modern", readOnly: true, value: "" });
+		expect(screen.queryByText(CTA())).toBe(null);
+	});
+
+	it("[ISSUE-3490-ITEM-4] modern, read-only with a camera: neither the upload nor the camera button, and a click on the picture still opens the preview", async () => {
+		canCapture.value = true;
+		const ui = renderSel({ variant: "modern", capture: "user" });
+		expect(screen.getAllByRole("button")).toHaveLength(2);
+		ui.update({ readOnly: true });
+		expect(screen.queryAllByRole("button")).toHaveLength(0);
+		fireEvent.click(ui.container.querySelector("img")!);
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3490-ITEM-4] modern, read-only: neither the picture nor the placeholder shows the drag and drop hint", () => {
+		vi.useFakeTimers();
+		try {
+			for (const value of [PIXEL, ""]) {
+				const ui = renderSel({
+					variant: "modern",
+					readOnly: true,
+					value,
+					placeholder: PIXEL,
+				});
+				fireEvent.mouseOver(ui.container.querySelector("img")!);
+				act(() => {
+					vi.advanceTimersByTime(1000);
+				});
+				expect(screen.queryByRole("tooltip"), value || "placeholder").toBe(
+					null,
+				);
+				cleanup();
+			}
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("[ISSUE-3490-ITEM-4] modern, read-only and empty: says that there is no image, without the formats hint", () => {
+		renderSel({ variant: "modern", readOnly: true, value: "" });
+		expect(screen.getByText("No image present")).toBeInTheDocument();
+		expect(screen.queryByText(t("standalone.file-upload.formats-modern"))).toBe(
+			null,
+		);
+		cleanup();
+		// a placeholder stands in for the picture, as in an editable field
+		renderSel({
+			variant: "modern",
+			readOnly: true,
+			value: "",
+			placeholder: PIXEL,
+		});
+		expect(screen.queryByText("No image present")).toBe(null);
+	});
+
+	it("[ISSUE-3490-ITEM-4] every locale says that there is no image", () => {
+		const i18nDir = path.resolve(__dirname, "../../src/assets/i18n");
+		const missing = fs
+			.readdirSync(i18nDir, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.map((entry) => entry.name)
+			.filter((locale) => {
+				const texts = (
+					JSON.parse(
+						fs.readFileSync(
+							path.join(i18nDir, locale, "translation.json"),
+							"utf8",
+						),
+					) as {
+						standalone: { "file-upload": Record<string, unknown> };
+					}
+				).standalone["file-upload"];
+				const text = texts["no-image"];
+				return typeof text !== "string" || !text.trim();
+			});
+		expect(missing).toEqual([]);
 	});
 });
 
