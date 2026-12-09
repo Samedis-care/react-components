@@ -1739,6 +1739,10 @@ export const Issue3465Item2MultiSelectWithoutGroupSwitchRow: StoryObj = {
 	},
 };
 
+// ---------------------------------------------------------------------------
+// ISSUE-3487-ITEM-18: the options of a grouped selector
+// ---------------------------------------------------------------------------
+
 const PEAR = FRUITS[1];
 
 /** the elements from `element` up to its entry's list item, both included */
@@ -1834,5 +1838,50 @@ export const Issue3488Item31IgnoredEntriesSayInactive: StoryObj = {
 		}
 		await expect(struckThrough(canvas.getByText("Apple")), "Apple").toBe(false);
 		await expect(pageScrollsSideways()).toBe(false);
+	},
+};
+
+export const Issue3487Item18GroupedOptionsAreExposed: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3487-ITEM-18: with `grouped`, the listbox holds a group per header, named by it, with the group's options inside (the grouped listbox of the WAI-ARIA Authoring Practices), so assistive technology gets the options, their names and their group. ArrowDown makes an option the active descendant. The list stays open, so axe checks it.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 300 }}>
+			<SingleSelect<MultiSelectorData>
+				label="Fruit"
+				selected={null}
+				onSelect={() => {}}
+				onLoad={selectorLocalLoadHandler(FRUITS)}
+				grouped
+			/>
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("combobox"));
+		await expect(await within(document.body).findByText("Apple")).toBeVisible();
+		// [ISSUE-3487-ITEM-18] each group is named by its header and holds its options
+		const pome = within(document.body).getByRole("group", { name: "Pome" });
+		await expect(
+			within(pome)
+				.getAllByRole("option")
+				.map((option) => option.textContent),
+		).toEqual(["Apple", "Pear"]);
+		// the groups are sorted by name: Berry comes first
+		await userEvent.keyboard("{ArrowDown}");
+		const input = canvas.getByRole("combobox");
+		const active = document.getElementById(
+			input.getAttribute("aria-activedescendant") ?? "",
+		);
+		await expect(active).toHaveAttribute("role", "option");
+		await expect(active).toHaveAccessibleName("Strawberry");
+		await expect(active?.closest('[role="group"]')).toHaveAccessibleName(
+			"Berry",
+		);
 	},
 };

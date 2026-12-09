@@ -6,6 +6,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	within,
 } from "@testing-library/react";
 import { createTheme, Theme, ThemeProvider } from "@mui/material";
 import {
@@ -268,5 +269,69 @@ describe("BaseSelector bugs", () => {
 		await flush();
 		expect(combobox().id).not.toBe("");
 		expect(screen.getByRole("combobox", { name: "Country" })).toBe(combobox());
+	});
+
+	it("[ISSUE-3487-ITEM-18] exposes grouped options inside groups named by their header", async () => {
+		await mountOpen(<Host grouped noGroupLabel="Other" />);
+		const eu = screen.getByRole("group", { name: "EU" });
+		expect(
+			within(eu)
+				.getAllByRole("option")
+				.map((option) => option.textContent),
+		).toEqual(["Germany", "France"]);
+		// a <ul>/<li> between the listbox and its options must not be exposed as a list
+		screen.getAllByRole("option").forEach((option) => {
+			const parent = option.parentElement?.closest("[role], ul, li");
+			expect(parent?.getAttribute("role")).toMatch(/^(group|listbox)$/);
+		});
+	});
+
+	it("[ISSUE-3487-ITEM-18] names every group by its header and leaves no list between the listbox and the options", async () => {
+		await mountOpen(<Host grouped noGroupLabel="Other" />);
+		const optionsOf = (name: string) =>
+			within(screen.getByRole("group", { name }))
+				.getAllByRole("option")
+				.map((option) => option.textContent);
+		expect(optionsOf("Other")).toEqual(["United Kingdom"]);
+		expect(optionsOf("ZZ")).toEqual(["United States"]);
+		const listbox = screen.getByRole("listbox");
+		screen.getAllByRole("option").forEach((option) => {
+			for (
+				let element = option.parentElement;
+				element && element !== listbox;
+				element = element.parentElement
+			) {
+				if (/^(UL|OL|LI)$/.test(element.tagName))
+					expect(element.getAttribute("role")).toMatch(
+						/^(group|presentation|none)$/,
+					);
+			}
+		});
+	});
+
+	it("[ISSUE-3487-ITEM-18] keeps MUI's group header and list, which the theme's MuiAutocomplete overrides style", async () => {
+		const themed = createTheme({
+			components: {
+				MuiAutocomplete: {
+					styleOverrides: {
+						groupLabel: { color: "rgb(1, 2, 3)" },
+						groupUl: { marginLeft: 7 },
+					},
+				},
+			},
+		});
+		await mountOpen(
+			<ThemeProvider theme={themed}>
+				<Host grouped />
+			</ThemeProvider>,
+		);
+		const group = screen.getByRole("group", { name: "EU" });
+		const header = document.getElementById(
+			group.getAttribute("aria-labelledby") ?? "",
+		);
+		expect(header).toHaveClass("MuiAutocomplete-groupLabel");
+		expect(group).toHaveClass("MuiAutocomplete-groupUl");
+		expect(getComputedStyle(header as HTMLElement).color).toBe("rgb(1, 2, 3)");
+		expect(getComputedStyle(group).marginLeft).toBe("7px");
 	});
 });

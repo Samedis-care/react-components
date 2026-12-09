@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import {
 	Autocomplete,
+	autocompleteClasses,
 	AutocompleteChangeReason,
 	AutocompleteInputChangeReason,
 	Divider,
@@ -20,6 +21,7 @@ import {
 	InputLabel,
 	InputProps,
 	ListItemText,
+	ListSubheader,
 	Paper,
 	Popper,
 	styled,
@@ -45,6 +47,7 @@ import {
 	useLocalStorageState,
 } from "../../utils/useStorageState";
 import {
+	AutocompleteRenderGroupParams,
 	AutocompleteRenderInputParams,
 	AutocompleteRenderOptionState,
 } from "@mui/material/Autocomplete";
@@ -486,7 +489,10 @@ export type BaseSelectorProps<
 		 */
 		disableSearch?: boolean;
 		/**
-		 * Enable grouping
+		 * Enable grouping: the list shows a header per BaseSelectorData.group, and
+		 * assistive technology gets each group as a group of options named by its
+		 * header
+		 * @default false
 		 */
 		grouped?: boolean;
 		/**
@@ -693,6 +699,27 @@ const OptionListItem = styled(SelectorSmallListItemButton, {
 		},
 	},
 })) as typeof SelectorSmallListItemButton;
+
+// MUI's own group slots, with the name, slot and styles they have in its Autocomplete,
+// so the groups look the same and a theme's MuiAutocomplete styleOverrides for
+// groupLabel and groupUl still apply to them; renderGroup adds the roles
+const GroupLabel = styled(ListSubheader, {
+	name: "MuiAutocomplete",
+	slot: "GroupLabel",
+})(({ theme }) => ({
+	backgroundColor: (theme.vars || theme).palette.background.paper,
+	top: -8,
+})) as typeof ListSubheader;
+
+const GroupUl = styled("ul", {
+	name: "MuiAutocomplete",
+	slot: "GroupUl",
+})({
+	padding: 0,
+	[`& .${autocompleteClasses.option}`]: {
+		paddingLeft: 24,
+	},
+});
 
 const Wrapper = styled(Paper, { name: "CcBaseSelector", slot: "wrapper" })({});
 
@@ -942,6 +969,35 @@ const BaseSelector = <
 			renderIcon,
 			t,
 		],
+	);
+
+	// MUI's default group is a plain <li> holding the header and a plain <ul>, which
+	// hides the options from assistive technology: a listbox holds options and groups
+	// only. This is the grouped listbox of the WAI-ARIA Authoring Practices: a group
+	// per header, named by it, holding the group's options.
+	const renderGroup = useCallback(
+		(params: AutocompleteRenderGroupParams) => {
+			const headerId = `${inputId}-group-${params.key}`;
+			return (
+				<li key={params.key} role="presentation">
+					<GroupLabel
+						component="div"
+						id={headerId}
+						className={autocompleteClasses.groupLabel}
+					>
+						{params.group}
+					</GroupLabel>
+					<GroupUl
+						role="group"
+						aria-labelledby={headerId}
+						className={autocompleteClasses.groupUl}
+					>
+						{params.children}
+					</GroupUl>
+				</li>
+			);
+		},
+		[inputId],
 	);
 
 	const addToLru = useCallback(
@@ -1446,6 +1502,7 @@ const BaseSelector = <
 								? (option: DataT) => option.group ?? noGroupLabel ?? ""
 								: undefined
 						}
+						renderGroup={renderGroup}
 						slots={autocompleteSlots}
 						filterOptions={filterOptions}
 						value={selected}
