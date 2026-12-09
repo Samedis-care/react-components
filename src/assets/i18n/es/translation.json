@@ -214,6 +214,7 @@
 				"open-icon-text": "Abrir",
 				"clear-icon-text": "Borrar",
 				"loading-text": "Cargando…",
+				"load-error-text": "No se pudieron cargar las opciones.",
 				"start-typing-to-search-text": "Introduzca un texto de búsqueda para obtener resultados",
 				"truncated": "Mostrando los primeros {{LOADED}} de {{TOTAL}} resultados: refine su búsqueda",
 				"lru-label": "Usados recientemente",

@@ -206,6 +206,7 @@
 				"open-icon-text": "Ochiq",
 				"clear-icon-text": "Bo'shatish",
 				"loading-text": "Yuklanmoqda…",
+				"load-error-text": "Variantlarni yuklab bo‘lmadi.",
 				"start-typing-to-search-text": "Natija olish uchun qidiruv qatorini kiriting",
 				"truncated": "{{TOTAL}} natijadan birinchi {{LOADED}} tasi ko‘rsatilgan – qidiruvni aniqlashtiring",
 				"lru-label": "Oxirgi marta ishlatilgan",

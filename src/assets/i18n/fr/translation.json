@@ -208,6 +208,7 @@
 				"open-icon-text": "Ouvrir",
 				"clear-icon-text": "À vider",
 				"loading-text": "Chargement…",
+				"load-error-text": "Impossible de charger les options.",
 				"start-typing-to-search-text": "Entrez une chaîne de recherche pour obtenir des résultats",
 				"truncated": "Affichage des {{LOADED}} premiers résultats sur {{TOTAL}} – affinez votre recherche",
 				"lru-label": "Dernière utilisation récente",

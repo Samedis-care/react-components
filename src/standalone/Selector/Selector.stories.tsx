@@ -1885,3 +1885,79 @@ export const Issue3487Item18GroupedOptionsAreExposed: StoryObj = {
 		);
 	},
 };
+
+// a data source that is not reachable
+const failingLoad = () =>
+	Promise.reject(new Error("The server could not be reached"));
+
+export const Issue3487Item3FailedLoadIsSaid: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3487-ITEM-3: `onLoad` rejects every time. Loading ends, and the status of the list says that the options could not be loaded, in place of "No options". The error is logged to the console.',
+			},
+		},
+	},
+	render: () => (
+		<div style={{ width: 300 }}>
+			<SingleSelect<BaseSelectorData>
+				label="Country"
+				selected={null}
+				onSelect={() => {}}
+				onLoad={failingLoad}
+			/>
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("combobox"));
+		const body = within(document.body);
+		// [ISSUE-3487-ITEM-3] the list's status (role="status") says it
+		await expect(await body.findByRole("status")).toHaveTextContent(
+			"The options could not be loaded.",
+		);
+		await expect(body.queryByText("Loading…")).toBeNull();
+	},
+};
+
+export const Issue3487Item3FailedLoadAboveCreate: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3487-ITEM-3: `onLoad` rejects every time, and the field has `onAddNew`. The list says that the options could not be loaded above "Create", in a disabled entry like the truncation notice, and "Create" still works.',
+			},
+		},
+	},
+	render: () => {
+		const [selected, setSelected] = useState<BaseSelectorData | null>(null);
+		return (
+			<div style={{ width: 300 }}>
+				<SingleSelect<BaseSelectorData>
+					label="Country"
+					selected={selected}
+					onSelect={setSelected}
+					onLoad={failingLoad}
+					onAddNew={() => ({ value: "nr", label: "Narnia" })}
+				/>
+			</div>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("combobox"));
+		const body = within(document.body);
+		// [ISSUE-3487-ITEM-3] a disabled entry above Create says it
+		const notice = await body.findByRole("option", {
+			name: "The options could not be loaded.",
+		});
+		await expect(notice).toHaveAttribute("aria-disabled", "true");
+		await expect(optionTexts()).toEqual([
+			"The options could not be loaded.",
+			"Create",
+		]);
+		await userEvent.click(body.getByRole("option", { name: "Create" }));
+		await expect(canvas.getByRole("combobox")).toHaveValue("Narnia");
+	},
+};

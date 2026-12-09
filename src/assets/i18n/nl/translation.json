@@ -206,6 +206,7 @@
 				"open-icon-text": "Openen",
 				"clear-icon-text": "Wissen",
 				"loading-text": "Laadt…",
+				"load-error-text": "De opties konden niet worden geladen.",
 				"start-typing-to-search-text": "Voer een zoekreeks in om resultaten te krijgen",
 				"truncated": "Eerste {{LOADED}} van {{TOTAL}} resultaten – verfijn je zoekopdracht",
 				"lru-label": "Laatst recent gebruikt",

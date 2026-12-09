@@ -206,6 +206,7 @@
 				"open-icon-text": "Öffnen",
 				"clear-icon-text": "Leeren",
 				"loading-text": "Lädt…",
+				"load-error-text": "Die Optionen konnten nicht geladen werden.",
 				"start-typing-to-search-text": "Gib eine Suchzeichenfolge ein, um Ergebnisse zu erhalten",
 				"truncated": "Die ersten {{LOADED}} von {{TOTAL}} Ergebnissen – grenze deine Suche ein",
 				"lru-label": "Zuletzt verwendet",

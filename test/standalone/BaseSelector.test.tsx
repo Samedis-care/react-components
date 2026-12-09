@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	act,
 	cleanup,
@@ -11,6 +11,7 @@ import {
 import { createTheme, Theme, ThemeProvider } from "@mui/material";
 import {
 	BaseSelectorData,
+	BaseSelectorLoadHandler,
 	BaseSelectorProps,
 	selectorLocalLoadHandler,
 } from "../../src/standalone/Selector/BaseSelector";
@@ -20,6 +21,11 @@ import {
 	DistributiveOmit,
 	PartialExcept,
 } from "../../src/utils/distributiveOmit";
+import DialogContextProvider from "../../src/framework/DialogContextProvider";
+import {
+	configureErrorReporting,
+	getErrorReportingConfig,
+} from "../../src/framework/ErrorReporting";
 
 // jsdom has "ontouchstart" on window, so TextFieldWithHelp would add its touch
 // Clear button next to Autocomplete's own one
@@ -52,6 +58,9 @@ const COUNTRIES: BaseSelectorData[] = [
 const GERMANY = COUNTRIES[0];
 const FRANCE = COUNTRIES[1];
 const loadCountries = selectorLocalLoadHandler(COUNTRIES);
+
+const optionTexts = () =>
+	screen.queryAllByRole("option").map((option) => option.textContent ?? "");
 
 type SingleProps = BaseSelectorProps<BaseSelectorData, false>;
 type HostProps = PartialExcept<
@@ -105,7 +114,41 @@ const key = async (input: HTMLInputElement, keyName: string) => {
 	await flush();
 };
 
+/** The part of Node's process this file uses (the test config has no Node types) */
+interface RejectionEvents {
+	listeners(event: "unhandledRejection"): ((reason: unknown) => void)[];
+	removeAllListeners(event: "unhandledRejection"): void;
+	on(event: "unhandledRejection", listener: (reason: unknown) => void): void;
+	off(event: "unhandledRejection", listener: (reason: unknown) => void): void;
+}
+const nodeProcess = (globalThis as unknown as { process: RejectionEvents })
+	.process;
+
 describe("BaseSelector bugs", () => {
+	let rejections: unknown[] = [];
+	let savedListeners: ((reason: unknown) => void)[] = [];
+	const collectRejection = (reason: unknown) => {
+		rejections.push(reason);
+	};
+	beforeEach(() => {
+		// unhandled rejections are part of some bugs below: collect them instead of
+		// letting Vitest fail the whole run with them
+		rejections = [];
+		savedListeners = nodeProcess.listeners("unhandledRejection");
+		nodeProcess.removeAllListeners("unhandledRejection");
+		nodeProcess.on("unhandledRejection", collectRejection);
+	});
+	afterEach(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		nodeProcess.off("unhandledRejection", collectRejection);
+		savedListeners.forEach((listener) =>
+			nodeProcess.on("unhandledRejection", listener),
+		);
+	});
+	/** Node reports unhandled rejections once the microtask queue is empty */
+	const settleRejections = () =>
+		act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
 	it("[ISSUE-3487-ITEM-1] keeps the selected record when the user tabs through a freeSolo selector", async () => {
 		const onSel = vi.fn();
 		renderUi(<Host freeSolo initial={GERMANY} onSel={onSel} />);
@@ -293,6 +336,205 @@ describe("BaseSelector bugs", () => {
 		act(() => input.blur());
 		await flush();
 		expect(onSel.mock.calls).toEqual([[GERMANY], [FRANCE]]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] ends loading and handles the rejection when onLoad rejects", async () => {
+		await mountOpen(
+			<Host onLoad={() => Promise.reject(new Error("network down"))} />,
+		);
+		await settleRejections();
+		expect(document.body).not.toHaveTextContent("Loading…");
+		expect(rejections).toEqual([]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] handles a rejecting onAddNew", async () => {
+		const onSel = vi.fn();
+		await mountOpen(
+			<Host
+				initial={GERMANY}
+				onSel={onSel}
+				onAddNew={() => Promise.reject(new Error("dialog crashed"))}
+			/>,
+		);
+		fireEvent.click(screen.getByText("Create"));
+		await flush();
+		await settleRejections();
+		expect(onSel).not.toHaveBeenCalled();
+		expect(rejections).toEqual([]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] says in the list's status that the options could not be loaded, and logs the failure once", async () => {
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => {});
+		const failure = new Error("network down");
+		await mountOpen(<Host onLoad={() => Promise.reject(failure)} />);
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"The options could not be loaded.",
+		);
+		expect(optionTexts()).toEqual([]);
+		// both loads at mount fail: the older one is dropped
+		expect(consoleError.mock.calls).toEqual([
+			["[Components-Care] [BaseSelector] onLoad failed:", failure],
+		]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] fails the load the same way when onLoad throws", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		await mountOpen(
+			<Host
+				onLoad={() => {
+					throw new Error("bad query");
+				}}
+			/>,
+		);
+		await settleRejections();
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"The options could not be loaded.",
+		);
+		expect(rejections).toEqual([]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] says that the options could not be loaded above the entries the list still has", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		await mountOpen(
+			<Host
+				initial={GERMANY}
+				onLoad={() => Promise.reject(new Error("network down"))}
+				onAddNew={() => null}
+			/>,
+		);
+		expect(optionTexts()).toEqual([
+			"The options could not be loaded.",
+			"Create",
+			"Germany",
+		]);
+		expect(
+			screen.getByRole("option", { name: "The options could not be loaded." }),
+		).toHaveAttribute("aria-disabled", "true");
+		expect(screen.getByRole("option", { name: "Create" })).toHaveAttribute(
+			"aria-disabled",
+			"false",
+		);
+	});
+
+	it("[ISSUE-3487-ITEM-3] says that the options could not be loaded in a freeSolo selector without other entries", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		await mountOpen(
+			<Host
+				freeSolo
+				onLoad={() => Promise.reject(new Error("network down"))}
+			/>,
+		);
+		expect(optionTexts()).toEqual(["The options could not be loaded."]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] lists the options again once a later load succeeds", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		let fail = true;
+		const { input } = await mountOpen(
+			<Host
+				onLoad={(search) =>
+					fail
+						? Promise.reject(new Error("network down"))
+						: loadCountries(search)
+				}
+			/>,
+		);
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"The options could not be loaded.",
+		);
+		fail = false;
+		await type(input, "Fr");
+		expect(optionTexts()).toEqual(["France"]);
+		expect(document.body).not.toHaveTextContent("could not be loaded");
+	});
+
+	it("[ISSUE-3487-ITEM-3] drops the failure of a load that a newer one replaced", async () => {
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => {});
+		const onLoad =
+			vi.fn<BaseSelectorLoadHandler<BaseSelectorData>>(loadCountries);
+		const { input } = await mountOpen(<Host onLoad={onLoad} />);
+		let rejectOlder: (reason: unknown) => void = () => {};
+		onLoad.mockImplementationOnce(
+			() =>
+				new Promise((_resolve, reject) => {
+					rejectOlder = reject;
+				}),
+		);
+		await type(input, "G");
+		await type(input, "Fr");
+		act(() => rejectOlder(new Error("late failure")));
+		await flush();
+		await settleRejections();
+		expect(optionTexts()).toEqual(["France"]);
+		expect(document.body).not.toHaveTextContent("could not be loaded");
+		expect(consoleError).not.toHaveBeenCalled();
+		expect(rejections).toEqual([]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] keeps the selection, reports the error and shows it in an error dialog when onAddNew rejects", async () => {
+		const configBefore = { ...getErrorReportingConfig() };
+		const report = vi.fn();
+		configureErrorReporting({ report, shouldReport: () => true });
+		try {
+			const onSel = vi.fn();
+			const failure = new Error("dialog crashed");
+			const { input } = await mountOpen(
+				<DialogContextProvider>
+					<Host
+						initial={GERMANY}
+						onSel={onSel}
+						onAddNew={() => Promise.reject(failure)}
+					/>
+				</DialogContextProvider>,
+			);
+			fireEvent.click(screen.getByText("Create"));
+			await flush();
+			expect(await screen.findByRole("dialog")).toHaveTextContent(
+				"dialog crashed",
+			);
+			expect(report.mock.calls).toEqual([
+				[failure, expect.objectContaining({ source: "BaseSelector.onAddNew" })],
+			]);
+			expect(onSel).not.toHaveBeenCalled();
+			expect(input).toHaveValue("Germany");
+		} finally {
+			configureErrorReporting(configBefore);
+		}
+	});
+
+	it("[ISSUE-3487-ITEM-3] logs a rejecting onAddNew's error to the console outside a DialogContext", async () => {
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => {});
+		const failure = new Error("dialog crashed");
+		await mountOpen(<Host onAddNew={() => Promise.reject(failure)} />);
+		fireEvent.click(screen.getByText("Create"));
+		await flush();
+		expect(consoleError.mock.calls).toEqual([
+			["[Components-Care] [BaseSelector.onAddNew]", failure],
+		]);
+	});
+
+	it("[ISSUE-3487-ITEM-3] commits nothing when onAddNew rejects in a freeSolo selector", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const onSel = vi.fn();
+		const { input } = await mountOpen(
+			<Host
+				freeSolo
+				onSel={onSel}
+				onAddNew={() => Promise.reject(new Error("dialog crashed"))}
+			/>,
+		);
+		await type(input, "Nar");
+		fireEvent.click(screen.getByText("Create"));
+		await flush();
+		await settleRejections();
+		expect(onSel).not.toHaveBeenCalled();
+		expect(rejections).toEqual([]);
 	});
 
 	it("[ISSUE-3487-ITEM-17] names the combobox and its listbox with the label, with and without a selection", async () => {

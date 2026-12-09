@@ -61,6 +61,7 @@ import { InputProps as StandardInputProps } from "@mui/material/Input";
 import Checkbox from "../UIKit/Checkbox";
 import { withMuiFieldState } from "../UIKit/MuiFieldState";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
+import { useReportButtonError } from "../../non-standalone/Dialog/useReportButtonError";
 
 export interface BaseSelectorData {
 	/**
@@ -167,6 +168,11 @@ export interface BaseSelectorLoadResult<DataT extends BaseSelectorData> {
  * @param search The user search input
  * @param switchValue The value of the selector's switch (`displaySwitch`). BaseSelector
  * passes `false` while its switch is hidden.
+ * @remarks If the latest call rejects or throws, loading ends and the list says that the
+ * options could not be loaded: above the entries it still lists (the selection, "Add new",
+ * the LRU entries, `additionalOptions`), or in place of `noOptionsText` if there are none
+ * (with `freeSolo`, which shows no `noOptionsText`, as its only entry). The error is logged
+ * to the console. The next call that succeeds lists its options again.
  */
 export type BaseSelectorLoadHandler<DataT extends BaseSelectorData> = (
 	search: string,
@@ -422,6 +428,9 @@ export type BaseSelectorProps<
 		 * Handler for the "Add new" button
 		 * Add new button only shows if this is set.
 		 * @returns The newly created data entry which will be selected or null if user cancelled
+		 * @remarks A rejection (or a throw) keeps the selection, as `null` does. The error is
+		 * reported (captureError, source "BaseSelector.onAddNew") and shown in an error
+		 * dialog; outside a DialogContext it is logged to the console instead.
 		 */
 		onAddNew?: () => DataT | null | Promise<DataT | null>;
 		/**
@@ -445,6 +454,8 @@ export type BaseSelectorProps<
 		iconSize?: number;
 		/**
 		 * Label which is shown if there is no data
+		 * @remarks After a failed load (see `onLoad`) the list says that the options could
+		 * not be loaded instead
 		 */
 		noOptionsText?: string;
 		/**
@@ -864,7 +875,11 @@ const BaseSelector = <
 	const [open, setOpen] = useState(false);
 	const actualAddNewLabel = addNewLabel || t("standalone.selector.add-new");
 	const [selectorOptions, setSelectorOptions] = useState<DataT[]>([]);
-	const [loading, setLoading] = useState<string | null>(null);
+	const [loading, setLoading] = useState(false);
+	// whether the latest load failed: its options are missing, which the list says
+	const [loadFailed, setLoadFailed] = useState(false);
+	// the ticket of the latest load: only its outcome is listed, an older one's is dropped
+	const latestLoad = useRef<string | null>(null);
 	const [query, setQuery] = useState("");
 
 	const [lruIds, setLruIds] = useLocalStorageState(
@@ -1022,6 +1037,8 @@ const BaseSelector = <
 	// leaving the field, commits as before.
 	const pickInDispatch = useRef(false);
 
+	const reportAddNewError = useReportButtonError("BaseSelector.onAddNew");
+
 	const onChangeHandler = useCallback(
 		async (
 			data: Multi extends true ? (string | DataT)[] : (string | DataT) | null,
@@ -1128,7 +1145,14 @@ const BaseSelector = <
 					return;
 				}
 				if (!onAddNew) return;
-				const created = await onAddNew();
+				let created: DataT | null;
+				try {
+					created = await onAddNew();
+				} catch (e) {
+					// keeps the selection, as a cancel does
+					reportAddNewError(e);
+					return;
+				}
 				if (!created) return;
 				setSelectorOptions((old) => [created, ...old]);
 				dataNormalized[dataNormalized.length - 1] = created;
@@ -1152,7 +1176,16 @@ const BaseSelector = <
 				}
 			}
 		},
-		[onSelect, onAddNew, multiple, selected, selectorOptions, addToLru, getId],
+		[
+			onSelect,
+			onAddNew,
+			multiple,
+			selected,
+			selectorOptions,
+			addToLru,
+			getId,
+			reportAddNewError,
+		],
 	);
 
 	const context = useMemo<BaseSelectorContextType>(
@@ -1172,7 +1205,10 @@ const BaseSelector = <
 			} as DataT;
 
 			const loadTicket = Math.random().toString();
-			setLoading(loadTicket);
+			latestLoad.current = loadTicket;
+			setLoading(true);
+			// what a failed onLoad rejected with (or threw)
+			let loadError: { error: unknown } | null = null;
 			let results: DataT[];
 			// trailing entries (truncation notice, add new), appended after sorting so they
 			// always stay at the bottom of the list
@@ -1254,11 +1290,18 @@ const BaseSelector = <
 			} else {
 				const skipLoad =
 					query === "" && (forceQuery || (lruPrepend && lru?.forceQuery));
-				// independent of each other, so they load side by side
-				const [loadResult, prependLruEntries] = await Promise.all([
-					skipLoad ? null : onLoad(query, switchValue),
+				// independent of each other, so they load side by side. onLoad is called in
+				// an async function, so a throw fails the load as a rejection does
+				const [loaded, prependLruEntries] = await Promise.all([
+					skipLoad
+						? { result: null }
+						: (async () => ({
+								result: await onLoad(query, switchValue),
+							}))().catch((error: unknown) => ({ result: null, error })),
 					lruPrepend ? loadLruEntries() : [],
 				]);
+				const loadResult = loaded.result;
+				if ("error" in loaded) loadError = { error: loaded.error };
 				if (!loadResult) {
 					results = [];
 				} else {
@@ -1335,13 +1378,18 @@ const BaseSelector = <
 				}
 			}
 			results = leadingEntries.concat(lruEntries, results, trailingEntries);
-			setLoading((prev) => {
-				// if another load was started while completing this skip update
-				if (prev != loadTicket) return prev;
-				// otherwise update and finish loading
-				setSelectorOptions(results);
-				return null;
-			});
+			// a load started meanwhile lists its own outcome
+			if (latestLoad.current !== loadTicket) return;
+			if (loadError) {
+				// eslint-disable-next-line no-console
+				console.error(
+					"[Components-Care] [BaseSelector] onLoad failed:",
+					loadError.error,
+				);
+			}
+			setSelectorOptions(results);
+			setLoadFailed(!!loadError);
+			setLoading(false);
 		},
 		[
 			actualAddNewLabel,
@@ -1469,7 +1517,7 @@ const BaseSelector = <
 							setOpen(false);
 						}}
 						disableClearable={disableClearable}
-						loading={!!loading}
+						loading={loading}
 						loadingText={
 							loadingText ?? t("standalone.selector.base-selector.loading-text")
 						}
@@ -1512,6 +1560,15 @@ const BaseSelector = <
 								(value, idx, arr) =>
 									arr.findIndex((v2) => v2.value === value.value) === idx,
 							);
+							// a failed load is said above the entries the list still has. Without
+							// any, noOptionsText says it, except with freeSolo, which shows no
+							// noOptionsText
+							if (loadFailed && (options.length > 0 || freeSolo))
+								options.unshift({
+									value: "load-error-label",
+									label: t("standalone.selector.base-selector.load-error-text"),
+									isSmallLabel: true,
+								} as DataT);
 							return options;
 						})()}
 						groupBy={
@@ -1530,13 +1587,15 @@ const BaseSelector = <
 						autoSelect={freeSolo}
 						freeSolo={freeSolo}
 						noOptionsText={
-							query === "" && (forceQuery || lru?.forceQuery)
-								? (startTypingToSearchText ??
-									t(
-										"standalone.selector.base-selector.start-typing-to-search-text",
-									))
-								: (noOptionsText ??
-									t("standalone.selector.base-selector.no-options-text"))
+							loadFailed
+								? t("standalone.selector.base-selector.load-error-text")
+								: query === "" && (forceQuery || lru?.forceQuery)
+									? (startTypingToSearchText ??
+										t(
+											"standalone.selector.base-selector.start-typing-to-search-text",
+										))
+									: (noOptionsText ??
+										t("standalone.selector.base-selector.no-options-text"))
 						}
 						openText={
 							openText ?? t("standalone.selector.base-selector.open-icon-text")
