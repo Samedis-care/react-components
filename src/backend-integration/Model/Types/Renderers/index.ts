@@ -6,6 +6,7 @@ export { default as ModelDataTypeEnumSelectRenderer } from "./RendererEnumSelect
 export * from "./RendererEnumMultiSelect";
 export { default as ModelDataTypeEnumMultiSelectRenderer } from "./RendererEnumMultiSelect";
 export { default as ModelDataTypeImageRenderer } from "./RendererImage";
+export type { RendererImageClassKey } from "./RendererImage";
 export { default as ModelDataTypeFilesRenderer } from "./RendererFiles";
 export type { FilesGridClassKey } from "./FilesGrid/FilesGrid";
 export * from "./RendererSignature";

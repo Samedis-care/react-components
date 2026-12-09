@@ -117,6 +117,7 @@ import {
 	DefaultFormPageButtonsProps,
 } from "./backend-components/Form/DefaultFormPageButtons";
 import type { FilesGridClassKey } from "./backend-integration/Model/Types/Renderers/FilesGrid/FilesGrid";
+import type { RendererImageClassKey } from "./backend-integration/Model/Types/Renderers/RendererImage";
 import { InfoBoxClassKey, InfoBoxProps } from "./standalone/InfoBox";
 import {
 	SignalPortletItemClassKey,
@@ -456,6 +457,7 @@ declare module "@mui/material/styles" {
 		CcPageTitle: PageTitleClassKey;
 		CcPopupMenu: PopupMenuClassKey;
 		CcFilesGrid: FilesGridClassKey;
+		CcRendererImage: RendererImageClassKey;
 		CcPortalLayout: PortalLayoutClassKey;
 		CcInfiniteScroll: InfiniteScrollClassKey;
 		CcNotifications: NotificationsClassKey;
@@ -1094,6 +1096,9 @@ declare module "@mui/material/styles" {
 		};
 		CcFilesGrid?: {
 			styleOverrides?: StyleOverridesWithoutOwnerState<FilesGridClassKey>;
+		};
+		CcRendererImage?: {
+			styleOverrides?: StyleOverridesWithoutOwnerState<RendererImageClassKey>;
 		};
 		// No variants: MUI applies them to the root slot, and PortalLayout has
 		// none.

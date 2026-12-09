@@ -1,5 +1,7 @@
+import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createTheme, ThemeProvider } from "@mui/material";
 import RendererImage from "../../src/backend-integration/Model/Types/Renderers/RendererImage";
 import type ModelRenderParams from "../../src/backend-integration/Model/RenderParams";
 
@@ -197,5 +199,51 @@ describe("ModelDataTypeImageRenderer — placeholder from the record", () => {
 		expect(new RendererImage({ placeholder: PLACEHOLDER }).settings).toBe(
 			undefined,
 		);
+	});
+});
+
+describe("ModelDataTypeImageRenderer — theme", () => {
+	const themed = createTheme({
+		components: {
+			CcRendererImage: {
+				styleOverrides: {
+					root: { backgroundColor: "rgb(1, 2, 3)" },
+					box: { backgroundColor: "rgb(4, 5, 6)" },
+					image: { backgroundColor: "rgb(7, 8, 9)" },
+					cellImage: { backgroundColor: "rgb(10, 11, 12)" },
+				},
+			},
+		},
+	});
+
+	it("[ISSUE-3490-ITEM-43] a read-only form field styles its parts through the theme's CcRendererImage, not an inline style", () => {
+		const renderer = new RendererImage();
+		const { container } = render(
+			<ThemeProvider theme={themed}>
+				{renderer.render(renderParams(STORED, false))}
+			</ThemeProvider>,
+		);
+		const img = screen.getByRole("img", { name: "Logo" });
+		expect(img).not.toHaveAttribute("style");
+		expect(getComputedStyle(img).backgroundColor).toBe("rgb(7, 8, 9)");
+		expect(getComputedStyle(img.parentElement!).backgroundColor).toBe(
+			"rgb(4, 5, 6)",
+		);
+		const field = container.firstElementChild!;
+		expect(field).toContainElement(img);
+		expect(getComputedStyle(field).backgroundColor).toBe("rgb(1, 2, 3)");
+	});
+
+	it("[ISSUE-3490-ITEM-43] a grid cell styles its parts through the theme's CcRendererImage, not an inline style", () => {
+		const renderer = new RendererImage();
+		const { container } = render(
+			<ThemeProvider theme={themed}>
+				{renderer.render(renderParams(STORED, true))}
+			</ThemeProvider>,
+		);
+		const img = screen.getByRole("img", { name: "Logo" });
+		expect(img).toBe(container.firstElementChild);
+		expect(img).not.toHaveAttribute("style");
+		expect(getComputedStyle(img).backgroundColor).toBe("rgb(10, 11, 12)");
 	});
 });
