@@ -20,6 +20,10 @@ import type {
  *          (IDataGridLoadDataParameters.fieldFilter), so a filter whose first
  *          condition has none filters nothing. The empty and notEmpty conditions
  *          carry their type as value1, as the DataGrid's filter popup sets them.
+ *          The number conditions (lessThan, lessThanOrEqual, greaterThan,
+ *          greaterThanOrEqual, inRange, and equals and notEqual on a number
+ *          column) compare decimal numbers, the values and the filter's value1
+ *          and value2 read with parseFloat: "Greater than 2.5" keeps 2.7.
  */
 export const filterSortPaginate2 = (
 	rowData: DataGridRowData[],
@@ -64,6 +68,9 @@ export const filterSortPaginate2 = (
 		while (filter?.value1) {
 			const value1 = filter.value1.toLowerCase();
 			const value2 = filter.value2.toLowerCase();
+			// the number conditions compare decimal numbers, read with parseFloat
+			const number1 = parseFloat(value1);
+			const number2 = parseFloat(value2);
 			let exprFn: (value: string) => boolean;
 			switch (filter.type) {
 				case "contains":
@@ -74,14 +81,14 @@ export const filterSortPaginate2 = (
 					break;
 				case "equals":
 					if (column.type === "number") {
-						exprFn = (value: string) => parseInt(value) === parseInt(value1);
+						exprFn = (value: string) => parseFloat(value) === number1;
 					} else {
 						exprFn = (value: string) => value === value1;
 					}
 					break;
 				case "notEqual":
 					if (column.type === "number") {
-						exprFn = (value: string) => parseInt(value) !== parseInt(value1);
+						exprFn = (value: string) => parseFloat(value) !== number1;
 					} else {
 						exprFn = (value: string) => value !== value1;
 					}
@@ -99,21 +106,21 @@ export const filterSortPaginate2 = (
 					exprFn = (value: string) => value.endsWith(value1);
 					break;
 				case "lessThan":
-					exprFn = (value: string) => parseInt(value) < parseInt(value1);
+					exprFn = (value: string) => parseFloat(value) < number1;
 					break;
 				case "lessThanOrEqual":
-					exprFn = (value: string) => parseInt(value) <= parseInt(value1);
+					exprFn = (value: string) => parseFloat(value) <= number1;
 					break;
 				case "greaterThan":
-					exprFn = (value: string) => parseInt(value) > parseInt(value1);
+					exprFn = (value: string) => parseFloat(value) > number1;
 					break;
 				case "greaterThanOrEqual":
-					exprFn = (value: string) => parseInt(value) >= parseInt(value1);
+					exprFn = (value: string) => parseFloat(value) >= number1;
 					break;
 				case "inRange":
 					exprFn = (value: string) => {
-						const vI = parseInt(value);
-						return vI >= parseInt(value1) && vI <= parseInt(value2);
+						const number = parseFloat(value);
+						return number >= number1 && number <= number2;
 					};
 					break;
 				case "inSet":
@@ -195,7 +202,8 @@ export const filterSortPaginate2 = (
  * @returns An array containing the filtered, sorted and paginated data in the first slot
  *          and the total amount of filtered rows before pagination in the second slot
  * @remarks The column filters are read as in filterSortPaginate2: a chain ends
- *          before its first condition without a value1.
+ *          before its first condition without a value1, and the number
+ *          conditions compare decimal numbers.
  */
 const filterSortPaginate = (
 	rowData: DataGridRowData[],

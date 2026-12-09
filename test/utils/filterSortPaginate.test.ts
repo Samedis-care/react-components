@@ -107,4 +107,74 @@ describe("filterSortPaginate", () => {
 			).toEqual(["apple", "banana", "cherry", "kiwi"]);
 		});
 	});
+
+	describe("number filter", () => {
+		const numberColumns: IDataGridColumnDef[] = [
+			{ field: "amount", headerName: "Amount", type: "number" },
+		];
+
+		/** The amounts of the given rows that pass the given filter on the number column */
+		const amountsFor = (
+			filter: IFilterDef,
+			amounts: (number | string)[] = [2.4, 2.5, 2.7, 3, 10],
+		): (number | string)[] =>
+			filterSortPaginate(
+				amounts.map((amount, index) => ({ id: index.toString(), amount })),
+				{
+					page: 1,
+					rows: 100,
+					quickFilter: "",
+					additionalFilters: {},
+					fieldFilter: { amount: filter },
+					sort: [],
+				},
+				numberColumns,
+			)[0].map((row) => row.amount as number | string);
+
+		it("[ISSUE-3494-ITEM-41] greater than 2.5 keeps 2.7 and drops 2.4: the comparisons compare decimal numbers", () => {
+			expect(
+				amountsFor({ type: "greaterThan", value1: "2.5", value2: "" }),
+			).toEqual([2.7, 3, 10]);
+			expect(
+				amountsFor({ type: "greaterThanOrEqual", value1: "2.5", value2: "" }),
+			).toEqual([2.5, 2.7, 3, 10]);
+			expect(
+				amountsFor({ type: "lessThan", value1: "2.5", value2: "" }),
+			).toEqual([2.4]);
+			expect(
+				amountsFor({ type: "lessThanOrEqual", value1: "2.5", value2: "" }),
+			).toEqual([2.4, 2.5]);
+		});
+
+		it("[ISSUE-3494-ITEM-41] in range with decimal bounds keeps the rows between them, the bounds included", () => {
+			expect(
+				amountsFor({ type: "inRange", value1: "2.45", value2: "2.7" }),
+			).toEqual([2.5, 2.7]);
+		});
+
+		it("[ISSUE-3494-ITEM-41] equals and not equal compare the whole decimal number", () => {
+			expect(amountsFor({ type: "equals", value1: "2.5", value2: "" })).toEqual(
+				[2.5],
+			);
+			expect(
+				amountsFor({ type: "equals", value1: "2.50", value2: "" }),
+			).toEqual([2.5]);
+			expect(
+				amountsFor({ type: "notEqual", value1: "2.5", value2: "" }),
+			).toEqual([2.4, 2.7, 3, 10]);
+			expect(amountsFor({ type: "equals", value1: "10", value2: "" })).toEqual([
+				10,
+			]);
+		});
+
+		it("[ISSUE-3494-ITEM-41] values held as text, as in rows read from a file, compare as decimal numbers too", () => {
+			expect(
+				amountsFor({ type: "greaterThan", value1: "2.5", value2: "" }, [
+					"2.4",
+					"2.7",
+					"10",
+				]),
+			).toEqual(["2.7", "10"]);
+		});
+	});
 });
