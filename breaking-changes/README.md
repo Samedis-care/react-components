@@ -56,6 +56,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [PortalLayout's `topLeft` is in the header in mobile view](2026-12-09-portal-layout-top-left-in-mobile-header.md) | behavior |
 | 2026-12-09 | [The Jumbo menu entries take their text and icon colors from the palette](2026-12-09-jumbo-menu-items-colors-from-palette.md) | behavior |
 | 2026-12-09 | [Portal menu entries follow a CSS-variables theme's color scheme, and the active Jumbo entry uses primary.contrastText](2026-12-09-portal-menu-items-follow-color-scheme.md) | behavior |
+| 2026-12-09 | [MultiSelectWithTags: which groups the group field hides follows the selection](2026-12-09-multi-select-with-tags-hidden-groups-follow-selection.md) | behavior |
 | 2026-12-09 | [MultiSelectWithTags: a group pick leaves out the entries listed in filterIds](2026-12-09-multi-select-with-tags-group-pick-honors-filter-ids.md) | behavior |
 | 2026-12-09 | [ScrollableSchedule fills its parent's height, and `wrapperClass` is optional](2026-12-09-scrollable-schedule-fills-its-parent.md) | type, behavior |
 | 2026-12-09 | [ImageBox's buttons over the image sit on a backing](2026-12-09-image-box-button-backing.md) | behavior |

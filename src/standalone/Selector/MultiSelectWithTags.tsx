@@ -3,6 +3,7 @@ import React, {
 	useEffect,
 	useId,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -96,6 +97,10 @@ export type MultiSelectWithTagsProps<
 	 * An entry of `removed` among them (the same id, see `getIdOfData`; `removed` as it is
 	 * when they arrive) is selected again as the entry of `removed`, so that `onChange`
 	 * restores it rather than adding it anew.
+	 * The group field leaves a picked group out of its options and its last used groups
+	 * while all of the entries this returned for the group, without those in `filterIds`,
+	 * are in `selected` (by `getIdOfData`), whether by this pick or otherwise. A group it
+	 * returned no such entries for stays offered.
 	 * @param group The group which was selected
 	 * @returns The data entries to add for this group
 	 */
@@ -112,6 +117,8 @@ export type MultiSelectWithTagsProps<
 	loadGroupOptions: BaseSelectorLoadHandler<GroupT>;
 	/**
 	 * LRU options for group
+	 * @remarks A group the group field leaves out of its options (see
+	 * `loadGroupEntries`) is left out of the last used groups too.
 	 */
 	lruGroup?: SelectorLruOptions<GroupT>;
 	/**
@@ -128,13 +135,13 @@ export type MultiSelectWithTagsProps<
 	classes?: Partial<Record<MultiSelectWithTagsClassKey, string>>;
 };
 
-interface SelectedGroup {
+interface PickedGroup {
 	/**
 	 * ID of the Group
 	 */
 	group: string;
 	/**
-	 * IDs of the selected items
+	 * IDs of the entries loadGroupEntries returned for it, those in filterIds included
 	 */
 	items: string[];
 }
@@ -221,7 +228,7 @@ const MultiSelectWithTags = <
 
 	const switchShown = !!props.displaySwitch;
 	const defaultSwitchValue = !!(switchShown && props.defaultSwitchValue);
-	const [selectedGroups, setSelectedGroups] = useState<SelectedGroup[]>([]);
+	const [pickedGroups, setPickedGroups] = useState<PickedGroup[]>([]);
 	const [switchValue, setSwitchValue] = useState<boolean>(defaultSwitchValue);
 	// hiding the switch turns its filter off, and showing it starts it at
 	// defaultSwitchValue again. Reset while rendering, not in an effect, so the loads this
@@ -248,16 +255,26 @@ const MultiSelectWithTags = <
 	const [groupAutoFocus, setGroupAutoFocus] = useState(!!autoFocus);
 	useEffect(() => setGroupAutoFocus(false), []);
 
-	// remove selected groups if an item has been unselected
-	useEffect(() => {
-		const selectedIds = selected.map(getId);
-		setSelectedGroups((oldSelectedGroups) =>
-			oldSelectedGroups.filter(
-				(group) => !group.items.find((item) => !selectedIds.includes(item)),
-			),
-		);
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [selected]);
+	// The picked groups the group field hides: those whose entries, without the ones in
+	// filterIds, are all selected. A group without such entries stays offered. Follows the
+	// props of this render, so a pick the parent didn't apply, a removal or a filterIds
+	// change shows at once. As JSON, so that the group field's props stay the same while
+	// the hidden groups do.
+	const selectedIds = new Set(selected.map(getId));
+	const hiddenGroupsJson = JSON.stringify(
+		pickedGroups
+			.filter(({ items }) => {
+				const entries = items.filter((item) => !filterIds?.includes(item));
+				return (
+					entries.length > 0 && entries.every((item) => selectedIds.has(item))
+				);
+			})
+			.map(({ group }) => group),
+	);
+	const hiddenGroupIds = useMemo(
+		() => JSON.parse(hiddenGroupsJson) as string[],
+		[hiddenGroupsJson],
+	);
 
 	// The selection, removed entries, filterIds and handlers of the latest render. A group's
 	// entries are merged into the selection as it is when they arrive and reported to the
@@ -292,14 +309,12 @@ const MultiSelectWithTags = <
 						(entry) =>
 							removed?.find((other) => getId(other) === getId(entry)) ?? entry,
 					);
-				const groupEntryIds = groupEntries.map(getId);
 				const combinedArray = [...selected, ...groupEntries];
-				setSelectedGroups((prevState) => [
-					...prevState,
-					{
-						group: selectedGroup.value,
-						items: groupEntryIds,
-					},
+				// with all of its entries, so that a later filterIds change decides anew whether
+				// the group is hidden; a group picked again replaces its earlier entries
+				setPickedGroups((prev) => [
+					...prev.filter(({ group }) => group !== selectedGroup.value),
+					{ group: selectedGroup.value, items: loadedEntries.map(getId) },
 				]);
 				onChange(
 					uniqueArray(
@@ -347,10 +362,9 @@ const MultiSelectWithTags = <
 
 	const loadGroupOptionsAndProcess = useCallback(
 		async (query: string) => {
-			const selectedGroupIds = selectedGroups.map((group) => group.group);
 			const result = await loadGroupOptions(query, switchValue);
 			const options = result.options.filter(
-				(group) => !selectedGroupIds.includes(group.value),
+				(group) => !hiddenGroupIds.includes(group.value),
 			);
 			return {
 				options,
@@ -362,7 +376,7 @@ const MultiSelectWithTags = <
 						: undefined,
 			};
 		},
-		[loadGroupOptions, selectedGroups, switchValue],
+		[loadGroupOptions, hiddenGroupIds, switchValue],
 	);
 
 	return (
@@ -400,10 +414,13 @@ const MultiSelectWithTags = <
 				autocompleteId={groupFieldId}
 				selected={null}
 				onSelect={handleGroupSelect}
-				// the switch filters the group options too, so toggling it reloads them, as it
-				// reloads the data field's
-				refreshToken={`${selectedGroups.length} ${switchValue}`}
+				// the options load again when the hidden groups change, and when the switch is
+				// toggled: it filters the group options too, as it filters the data field's
+				refreshToken={`${hiddenGroupsJson} ${switchValue}`}
 				onLoad={loadGroupOptionsAndProcess}
+				// leaves the hidden groups out of the last used groups; the options are
+				// filtered by loadGroupOptionsAndProcess already, which corrects the total
+				filterIds={hiddenGroupIds}
 				disabled={disabled}
 				disableSearch={loadingGroupRecords}
 				enableIcons={enableIcons}

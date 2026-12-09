@@ -481,6 +481,110 @@ describe("MultiSelectWithTags: a group pick and filterIds", () => {
 	});
 });
 
+describe("MultiSelectWithTags: which groups the group field hides", () => {
+	it("[ISSUE-3488-ITEM-14] offers a group again when the parent did not apply its pick", async () => {
+		renderUi(<Host apply={false} />);
+		await flush();
+		await pickGroup("Red fruits");
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Red fruits", "Yellow fruits"]);
+	});
+
+	it("[ISSUE-3488-ITEM-14] keeps offering a group that has no entries", async () => {
+		renderUi(
+			<Host
+				loadGroupEntries={(group) =>
+					group.value === "g-red" ? [] : groupEntries(group)
+				}
+			/>,
+		);
+		await flush();
+		await pickGroup("Red fruits");
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Red fruits", "Yellow fruits"]);
+	});
+
+	it("[ISSUE-3488-ITEM-14] keeps offering a group whose entries are all listed in filterIds", async () => {
+		const onChg = vi.fn();
+		renderUi(<Host onChg={onChg} filterIds={["apple", "cherry"]} />);
+		await flush();
+		await pickGroup("Red fruits");
+		expect(values(onChg)).toEqual([[]]);
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Red fruits", "Yellow fruits"]);
+	});
+
+	it("[ISSUE-3488-ITEM-14] decides again whether a picked group is hidden when filterIds changes", async () => {
+		const ui = (filterIds?: string[]) => (
+			<ThemeProvider theme={createTheme()}>
+				<Host filterIds={filterIds} />
+			</ThemeProvider>
+		);
+		const { rerender } = render(ui(["cherry"]));
+		await flush();
+		await pickGroup("Red fruits");
+		const offeredWith = async (filterIds?: string[]) => {
+			act(() => groupField().blur());
+			rerender(ui(filterIds));
+			await flush();
+			await open(groupField());
+			return optionTexts();
+		};
+		// Cherry, which the pick left out, counts again and is not selected
+		expect(await offeredWith(undefined)).toEqual([
+			"Red fruits",
+			"Yellow fruits",
+		]);
+		expect(await offeredWith(["cherry"])).toEqual(["Yellow fruits"]);
+		// with all of its entries kept out, the group counts as one without entries
+		expect(await offeredWith(["apple", "cherry"])).toEqual([
+			"Red fruits",
+			"Yellow fruits",
+		]);
+	});
+
+	it("[ISSUE-3488-ITEM-14] hides a picked group again once all of its entries are selected again", async () => {
+		renderUi(<Host />);
+		await flush();
+		await pickGroup("Red fruits");
+		fireEvent.click(removeButton("Apple"));
+		await flush();
+		await open(dataField());
+		fireEvent.click(screen.getByRole("option", { name: "Apple" }));
+		await flush();
+		act(() => dataField().blur());
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Yellow fruits"]);
+	});
+
+	it("[ISSUE-3488-ITEM-14] leaves a hidden group out of the last used groups too", async () => {
+		const storageKey = "u-3488-14-group-lru";
+		localStorage.removeItem(storageKey);
+		renderUi(
+			<Host
+				lruGroup={{
+					storageKey,
+					count: 5,
+					forceQuery: false,
+					loadData: (id) => GROUPS.find((group) => group.value === id),
+				}}
+			/>,
+		);
+		await flush();
+		await pickGroup("Red fruits");
+		expect(localStorage.getItem(storageKey)).toBe('["g-red"]');
+		// no last used group is left to show, so the group options are
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Yellow fruits"]);
+		act(() => groupField().blur());
+		fireEvent.click(removeButton("Apple"));
+		await flush();
+		await open(groupField());
+		expect(optionTexts()).toEqual(["Last recently used", "Red fruits"]);
+		localStorage.removeItem(storageKey);
+	});
+});
+
 describe("MultiSelectWithTags: changes that are not saved yet", () => {
 	it("[ISSUE-3505-ITEM-23] a group pick selects a removed entry of the group again as the removed entry, not as the group's copy of it", async () => {
 		// as a CRUD caller lists it: its own object, which it restores rather than adds
