@@ -484,7 +484,7 @@ export const Issue3469Item14RowAndRefreshShowFocusRing: Story = {
 	play: async ({ canvas }) => {
 		const row = canvas.getByText("Open").closest(".MuiListItemButton-root");
 		if (!row) throw new Error("no linked row");
-		const refresh = canvas.getByRole("button", { name: "Refresh" });
+		const refresh = canvas.getByRole("button", { name: "Refresh Focus" });
 		await userEvent.tab();
 		await expect(row).toHaveFocus();
 		await waitFor(() => expect(row).toHaveClass("Mui-focusVisible"));
@@ -517,7 +517,7 @@ export const Issue3469Item14RefreshRingIsNotCovered: Story = {
 		</WithRouter>
 	),
 	play: async ({ canvas }) => {
-		const refresh = canvas.getByRole("button", { name: "Refresh" });
+		const refresh = canvas.getByRole("button", { name: "Refresh Focus" });
 		await userEvent.tab();
 		await expect(refresh).toHaveFocus();
 		await waitFor(() => expect(refresh).toHaveClass("Mui-focusVisible"));
@@ -553,7 +553,7 @@ export const Issue3469Item14ThemeFocusVisibleRing: Story = {
 	),
 	play: async ({ canvas }) => {
 		const row = canvas.getByRole("link", { name: "5 Open" });
-		const refresh = canvas.getByRole("button", { name: "Refresh" });
+		const refresh = canvas.getByRole("button", { name: "Refresh Focus" });
 		await userEvent.tab();
 		await expect(row).toHaveFocus();
 		await waitFor(() => expect(row).toHaveClass("Mui-focusVisible"));
@@ -603,7 +603,7 @@ export const Issue3469Item16RefreshShowsProgress: Story = {
 					finish = resolve;
 				}),
 		);
-		const refresh = canvas.getByRole("button", { name: "Refresh" });
+		const refresh = canvas.getByRole("button", { name: "Refresh Dashboard" });
 		const icon = refresh.querySelector(".MuiSvgIcon-root");
 		const size = () => [refresh.offsetWidth, refresh.offsetHeight];
 		const idleSize = size();

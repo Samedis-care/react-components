@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import SignalPortletItem, { SignalPortletItemProps } from "./SignalPortletItem";
 import {
 	buttonBaseClasses,
@@ -30,7 +30,8 @@ import { captureError } from "../../framework/ErrorReporting";
  */
 export interface SignalPortletProps {
 	/**
-	 * The title of the portlet
+	 * The title of the portlet. Its text also names the Refresh button (see
+	 * `onRefresh`), so that the cards' buttons can be told apart.
 	 */
 	title: React.ReactNode;
 	/**
@@ -51,10 +52,12 @@ export interface SignalPortletProps {
 	 */
 	updatedAt?: number | Date | null | undefined;
 	/**
-	 * Shows a refresh icon button (named "Refresh") at the end of the footer,
-	 * and is called without arguments on every click or keyboard activation of
-	 * it. So a function whose parameters are optional, such as react-query's
-	 * `refetch`, can be passed as it is. Omit it to hide the button.
+	 * Shows a refresh icon button at the end of the footer, and is called
+	 * without arguments on every click or keyboard activation of it. So a
+	 * function whose parameters are optional, such as react-query's `refetch`,
+	 * can be passed as it is. Omit it to hide the button. The button is named
+	 * "Refresh" followed by the text of `title` ("Refresh Incidents"), or
+	 * "Refresh" alone when the title is empty.
 	 *
 	 * Return the promise of the refresh to show its progress. Until that
 	 * promise settles, the button shows a progress circle in place of its
@@ -289,6 +292,11 @@ const SignalPortlet = (inProps: SignalPortletProps) => {
 	// re-renders the card while the "Last refresh" age below can change
 	useAgeTick(hasUpdatedAt ? updatedTime : null);
 	const { refreshing, outcome, refresh } = useRefresh(props.onRefresh);
+	// the Refresh button is named after the card: its own label, then the
+	// title, so the buttons of several cards can be told apart
+	const id = useId();
+	const titleId = `${id}-title`;
+	const refreshId = `${id}-refresh`;
 
 	return (
 		<SignalPortletRoot
@@ -311,6 +319,7 @@ const SignalPortlet = (inProps: SignalPortletProps) => {
 					>
 						<SignalPortletTitleWrapper className={props.classes?.titleWrapper}>
 							<SignalPortletTitle
+								id={titleId}
 								variant={"h5"}
 								align={"center"}
 								className={props.classes?.title}
@@ -370,7 +379,9 @@ const SignalPortlet = (inProps: SignalPortletProps) => {
 										disableFocusRipple
 										size={"small"}
 										color={"primary"}
+										id={refreshId}
 										aria-label={t("standalone.signal-portlet.refresh")}
+										aria-labelledby={`${refreshId} ${titleId}`}
 										// not disabled: a disabled button would drop keyboard
 										// focus to the page; clicks are ignored in refresh
 										aria-busy={refreshing || undefined}

@@ -71,7 +71,9 @@ const avatars = (container: HTMLElement) =>
 
 const ageLabel = () => screen.queryByText(/^Last refresh: /);
 
-const refreshButton = () => screen.queryByRole("button", { name: "Refresh" });
+// named "Refresh" and the card's title
+const refreshButton = () =>
+	screen.queryByRole("button", { name: /^Refresh\b/ });
 
 /** A pending promise and the functions that settle it */
 const deferred = () => {
@@ -673,6 +675,76 @@ describe("SignalPortlet: accessibility", () => {
 		} finally {
 			configureErrorReporting(configBefore);
 		}
+	});
+
+	it("[ISSUE-3469-ITEM-17] tells the Refresh buttons of two portlets apart", () => {
+		const Wrapper = ({ children }: { children: React.ReactNode }) => (
+			<ThemeProvider theme={theme}>
+				<HistoryRouter history={createMemoryHistory()}>
+					{children}
+				</HistoryRouter>
+			</ThemeProvider>
+		);
+		render(
+			<>
+				<SignalPortlet title="Incidents" items={[]} onRefresh={vi.fn()} />
+				<SignalPortlet title="Contracts" items={[]} onRefresh={vi.fn()} />
+			</>,
+			{ wrapper: Wrapper },
+		);
+		// named after the card, or described by it; a button that is both counts once
+		const refreshOf = (title: string): HTMLElement[] =>
+			Array.from(
+				new Set<HTMLElement>([
+					...screen.queryAllByRole("button", {
+						name: new RegExp(`Refresh.*${title}|${title}.*Refresh`),
+					}),
+					...screen.queryAllByRole("button", {
+						name: /Refresh/,
+						description: new RegExp(title),
+					}),
+				]),
+			);
+		expect(
+			refreshOf("Incidents"),
+			"Refresh named or described by Incidents",
+		).toHaveLength(1);
+		expect(
+			refreshOf("Contracts"),
+			"Refresh named or described by Contracts",
+		).toHaveLength(1);
+	});
+
+	it("[ISSUE-3469-ITEM-17] names Refresh after the card's title, and follows a changed title", () => {
+		const { rerenderP } = renderP({
+			title: "Incidents",
+			items: [],
+			onRefresh: vi.fn(),
+		});
+		expect(
+			screen.getByRole("button", { name: "Refresh Incidents" }),
+		).toBeInTheDocument();
+		rerenderP({ title: "Contracts", items: [], onRefresh: vi.fn() });
+		expect(
+			screen.getByRole("button", { name: "Refresh Contracts" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3469-ITEM-17] names Refresh after a title made of elements, and Refresh alone for an empty title", () => {
+		const { rerenderP } = renderP({
+			title: (
+				<>
+					Open <em>incidents</em>
+				</>
+			),
+			items: [],
+			onRefresh: vi.fn(),
+		});
+		expect(
+			screen.getByRole("button", { name: "Refresh Open incidents" }),
+		).toBeInTheDocument();
+		rerenderP({ title: "", items: [], onRefresh: vi.fn() });
+		expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
 	});
 });
 
