@@ -392,11 +392,18 @@ export type FileClassKey =
 	| "restoreIcon"
 	| "restoreIconBox";
 
+/*
+ * The extension (lower case, without dot) and MIME tables getFileType classifies by. Audio,
+ * image and video MIME types are matched by their prefix instead. An extension or MIME
+ * type belongs to one table only.
+ */
 export const ExcelFileExtensions = [
 	"xlsx",
 	"xlsm",
+	"xlsb",
 	"xltx",
 	"xltm",
+	"xlam",
 	"xls",
 	"xlt",
 	"xlm",
@@ -439,6 +446,7 @@ export const PowerPointFileExtensions = [
 	"potm",
 	"ppsx",
 	"ppsm",
+	"ppam",
 	"sldx",
 	"sldm",
 ];
@@ -455,7 +463,16 @@ export const PowerPointMimeType = [
 	"application/vnd.openxmlformats-officedocument.presentationml.template",
 ];
 
-export const ArchiveFileExtensions = ["zip", "7z", "rar", "tar"];
+export const ArchiveFileExtensions = [
+	"zip",
+	"7z",
+	"rar",
+	"tar",
+	"gz",
+	"tgz",
+	"bz2",
+	"xz",
+];
 export const ArchiveMimeType = [
 	"application/x-zip-compressed",
 	"application/zip",
@@ -464,11 +481,20 @@ export const ArchiveMimeType = [
 	"application/x-rar-compressed",
 	"application/vnd.rar",
 	"application/x-tar",
+	"application/gzip",
+	"application/x-gzip",
+	"application/x-bzip2",
+	"application/x-xz",
 ];
 export const AudioFileExtensions = [
-	"acc",
+	"aac",
+	"m4a",
 	"mp3",
 	"wav",
+	"flac",
+	"aif",
+	"aiff",
+	"wma",
 	"ogg",
 	"oga",
 	"opus",
@@ -482,6 +508,13 @@ export const ImageFileExtensions = [
 	"bmp",
 	"svg",
 	"webp",
+	"avif",
+	"tif",
+	"tiff",
+	"heic",
+	"heif",
+	"ico",
+	"jfif",
 ];
 export const CodeFileExtensions = [
 	"js",
@@ -498,25 +531,41 @@ export const CodeFileExtensions = [
 	"pyw",
 	"rb",
 	"html",
+	"htm",
 	"xml",
 	"css",
+	"scss",
 	"php",
+	"java",
+	"sh",
+	"sql",
+	"json",
+	"yaml",
+	"yml",
+	"mjs",
+	"cjs",
 ];
 export const CodeMimeType = [
 	"text/javascript",
+	"application/javascript",
 	"text/css",
 	"text/html",
 	"application/xml",
+	"text/xml",
+	"application/json",
 ];
 export const CsvFileExtensions = ["csv"];
-export const TextFileExtensions = ["txt"];
-export const TextFileMimeType = ["text/plain"];
+export const TextFileExtensions = ["txt", "md", "log"];
+export const TextFileMimeType = ["text/plain", "text/markdown"];
 export const VideoFileExtensions = [
 	"mp4",
+	"m4v",
 	"mov",
 	"mkv",
 	"avi",
+	"wmv",
 	"mpeg",
+	"mpg",
 	"ogv",
 	"webm",
 	"3gp",
