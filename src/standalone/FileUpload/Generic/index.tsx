@@ -49,7 +49,9 @@ export interface FileUploadProps {
 	 *          than slots are free is refused as a whole (`files.selector.too-many`). The
 	 *          free slots are counted on the list as it is when the selection is added,
 	 *          after its images are processed, so selections added at the same time
-	 *          cannot share a slot.
+	 *          cannot share a slot. A restore that would list more files than this is
+	 *          refused as well (`files.selector.limit-reached`), counted after the files
+	 *          it replaces (see `allowDuplicates`).
 	 */
 	maxFiles?: number;
 	/**
@@ -74,7 +76,7 @@ export interface FileUploadProps {
 	 *          `excludeFromLimits`: a picked one at its upload size (see `minFileSize`),
 	 *          any other at its `FileMeta.size`, which counts as 0 bytes where it is
 	 *          unset. A selection that would go over the limit is refused as a whole
-	 *          (`files.selector.too-large`). Unset means no maximum.
+	 *          (`files.selector.too-large`), and so is a restore. Unset means no maximum.
 	 */
 	maxTotalFileSize?: number;
 	/**
@@ -114,6 +116,9 @@ export interface FileUploadProps {
 	 * @remarks The replaced file is removed as the remove button removes it: one that exists
 	 *          on the server stays listed with `delete` set. A file with `preventDelete` is
 	 *          not replaced, and the new one is listed next to it.
+	 *
+	 *          A restored file replaces the files of its name in the same way, so
+	 *          restoring a file that a pick replaced takes that pick out of the list again.
 	 */
 	allowDuplicates?: boolean;
 	/**
@@ -149,6 +154,12 @@ export interface FileUploadProps {
 	 *          needed while the removal is only a flag on the file. Where it has already
 	 *          been handed to a connector queue, only the owner of that queue can undo
 	 *          it, so that owner takes the callback.
+	 *
+	 *          The control checks the restore first, as it does without the callback: a
+	 *          restore it refuses (see `maxFiles`, `maxTotalFileSize`) is reported to
+	 *          `handleError` and not passed on. Where the restored file replaces files of
+	 *          its name (see `allowDuplicates`), `onChange` reports the list without them
+	 *          before the callback is called.
 	 */
 	onRestoreFile?: (file: FileData) => void;
 	/**
@@ -310,6 +321,9 @@ export interface FileUploadRendererProps extends Omit<
 	/**
 	 * Undo a pending removal
 	 * @param file The file to restore
+	 * @remarks Replaces the files of its name unless `allowDuplicates` is set, and is
+	 *          refused through `handleError` where the list would break `maxFiles` or
+	 *          `maxTotalFileSize`, as a pick is.
 	 */
 	restoreFile: (file: FileData) => void;
 }
@@ -933,21 +947,63 @@ const FileUpload = (
 		[getFiles, onChange, onDelete, setFiles],
 	);
 
+	// A restore brings a file back as a pick adds one: it replaces the files of its name,
+	// which undoes the pick that replaced it, and it is refused where the list it makes
+	// would break maxFiles or maxTotalFileSize.
 	const restoreFile = useCallback(
 		(file: FileData) => {
-			if (onRestoreFile) {
-				onRestoreFile(file);
+			const prev = getFiles();
+			const isNamesake = (f: FileData) =>
+				!allowDuplicates &&
+				f !== file &&
+				!f.delete &&
+				!f.preventDelete &&
+				f.file.name === file.file.name;
+			const withoutNamesakes = prev.some(isNamesake)
+				? removeFiles(prev, isNamesake)
+				: prev;
+			const restored = withoutNamesakes.map((f) =>
+				f === file ? { ...f, delete: false } : f,
+			);
+			if (maxFiles && countLimitedFiles(restored) > maxFiles) {
+				handleError(
+					"files.selector.limit-reached",
+					t("standalone.file-upload.error.limit-reached"),
+				);
 				return;
 			}
-			setFiles((prev) => {
-				const newValue = prev.map((f) =>
-					f === file ? { ...f, delete: false } : f,
+			if (
+				maxTotalFileSize !== undefined &&
+				getTotalSize(restored) > maxTotalFileSize
+			) {
+				handleError(
+					"files.selector.too-large",
+					t("standalone.file-upload.error.total-too-large", {
+						SIZE: formatFileSize(maxTotalFileSize, locale),
+					}),
 				);
-				if (onChange) onChange(newValue);
-				return newValue;
-			});
+				return;
+			}
+			// the owner restores the file itself, after the change that drops its namesakes
+			const newValue = onRestoreFile ? withoutNamesakes : restored;
+			if (newValue !== prev) {
+				setFiles(newValue);
+				onChange?.(newValue);
+			}
+			onRestoreFile?.(file);
 		},
-		[onChange, onRestoreFile, setFiles],
+		[
+			allowDuplicates,
+			getFiles,
+			handleError,
+			locale,
+			maxFiles,
+			maxTotalFileSize,
+			onChange,
+			onRestoreFile,
+			setFiles,
+			t,
+		],
 	);
 
 	// Keyboard focus on a file's remove or restore button that goes away, as it does when a

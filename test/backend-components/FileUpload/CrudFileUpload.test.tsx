@@ -469,6 +469,25 @@ describe("CrudFileUpload", () => {
 			expect(lazy.getQueuedOperation("2")).toBe("delete");
 		});
 
+		it("[ISSUE-3489-ITEM-7] refuses a restore that would exceed maxFiles, and keeps the removal queued", async () => {
+			const backend = new RecordingConnector(SERVER_FILES);
+			const lazy = lazyOver(backend);
+			const ui = renderUpload({ connector: lazy, maxFiles: 2 });
+			await loaded(ui);
+			await ui.remove("document.pdf");
+			await waitFor(() => expect(ui.changeOf("document.pdf")).toBe("removed"));
+			// the slot the removal freed
+			await ui.addFile(pick("notes.txt"));
+			await waitFor(() => expect(ui.changeOf("notes.txt")).toBe("added"));
+
+			await ui.restore("document.pdf");
+			await ui.settle();
+
+			expect(ui.errorText()).toBe("Maximum amount of allowed files reached");
+			expect(ui.changeOf("document.pdf")).toBe("removed");
+			expect(lazy.getQueuedOperation("1")).toBe("delete");
+		});
+
 		it("takes an upload and a removal at the same time", async () => {
 			const backend = new RecordingConnector(SERVER_FILES);
 			const lazy = lazyOver(backend);
@@ -765,7 +784,7 @@ describe("CrudFileUpload", () => {
 			expect(await onServer(backend)).toEqual(["image.png", "document.pdf"]);
 		});
 
-		it("keeps both when the replaced file is restored", async () => {
+		it("[ISSUE-3489-ITEM-7] restoring the replaced file cancels the upload that replaced it", async () => {
 			const backend = new RecordingConnector(SERVER_FILES);
 			const lazy = lazyOver(backend);
 			const ui = renderUpload({ connector: lazy });
@@ -778,19 +797,15 @@ describe("CrudFileUpload", () => {
 			// the first of the two is the one being replaced
 			await ui.restore("document.pdf");
 
-			await waitFor(() =>
-				expect(ui.changesOf("document.pdf")).toEqual([null, "added"]),
-			);
+			await waitFor(() => expect(ui.changesOf("document.pdf")).toEqual([null]));
+			expect(lazy.getQueuedOperation("1")).toBe(null);
 			await act(async () => {
 				await lazy.workQueue();
 			});
 
+			expect(backend.creates).toHaveLength(0);
 			expect(backend.deletes).toEqual([]);
-			expect(await onServer(backend)).toEqual([
-				"document.pdf",
-				"image.png",
-				"document.pdf",
-			]);
+			expect(await onServer(backend)).toEqual(["document.pdf", "image.png"]);
 		});
 
 		it("cancels a queued upload it replaces", async () => {
@@ -2340,6 +2355,38 @@ describe("CrudFileUpload: bugs", () => {
 		});
 		expect(backend.deleteCalls).toEqual(["1"]);
 		expect(await onServer(backend)).toEqual(["image.png", "notes.txt"]);
+	});
+
+	it("[ISSUE-3489-ITEM-7] restoring the replaced file while its replacement is still being queued cancels that upload", async () => {
+		const backend = new RecordingConnector(SERVER_FILES);
+		const lazy = lazyOver(backend);
+		const serializing = gate();
+		const ui = renderUpload({
+			connector: lazy,
+			serialize: async (data) => {
+				await serializing.promise;
+				return serialize(data);
+			},
+		});
+		await loaded(ui);
+		await startPick(ui, pick("document.pdf", "application/pdf"));
+		expect(ui.changesOf("document.pdf")).toEqual(["removed", "added"]);
+
+		await ui.restore("document.pdf");
+		await act(async () => {
+			serializing.release();
+			await Promise.resolve();
+		});
+		await ui.settle();
+
+		await waitFor(() => expect(ui.changesOf("document.pdf")).toEqual([null]));
+		expect(lazy.isQueueEmpty()).toBe(true);
+		await act(async () => {
+			await lazy.workQueue();
+		});
+		expect(backend.creates).toHaveLength(0);
+		expect(backend.deletes).toEqual([]);
+		expect(await onServer(backend)).toEqual(["document.pdf", "image.png"]);
 	});
 	it("[ISSUE-3505-ITEM-33] a PartialDeleteError that is not this copy's class keeps only its failed ids marked, and names its cause", async () => {
 		// a connector built against another copy of the library: its PartialDeleteError

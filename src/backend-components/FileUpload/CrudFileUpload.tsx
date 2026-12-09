@@ -60,8 +60,9 @@ export interface CrudFileUploadProps extends Omit<
 	 * Renders the error of the last change above the field
 	 * @remarks Writes the connector refused come as a PartialApplyError that names each
 	 *          failed file, a refused selection (wrong type, too many or too large files,
-	 *          an image that cannot be read) as an Error with the translated message. The
-	 *          outcome of the next change replaces it: one that goes through clears it.
+	 *          an image that cannot be read) or restore (too many or too large files) as
+	 *          an Error with the translated message. The outcome of the next change
+	 *          replaces it: one that goes through clears it.
 	 *
 	 *          Outside a Form, DefaultErrorComponent shows each new error in a dialog.
 	 */
