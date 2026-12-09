@@ -588,3 +588,58 @@ export const Issue3468Item13UnreadRowsSayUnread: Story = {
 		}
 	},
 };
+
+type Rgb = [number, number, number];
+const parseRgb = (color: string): Rgb => {
+	const parts = (color.match(/[\d.]+/g) ?? []).map(Number);
+	return [parts[0], parts[1], parts[2]];
+};
+/** Text color composited through the element's and its ancestors' opacity onto white */
+const effectiveTextColor = (el: Element): Rgb => {
+	let opacity = 1;
+	for (let e: Element | null = el; e; e = e.parentElement) {
+		opacity *= Number(getComputedStyle(e).opacity);
+	}
+	const cs = getComputedStyle(el).color;
+	const alpha = (cs.match(/[\d.]+/g) ?? []).map(Number)[3] ?? 1;
+	const a = alpha * opacity;
+	return parseRgb(cs).map((c) => c * a + 255 * (1 - a)) as Rgb;
+};
+const luminance = (rgb: Rgb) =>
+	rgb
+		.map((v) => {
+			const c = v / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		})
+		.reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a: Rgb, b: Rgb) => {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (hi + 0.05) / (lo + 0.05);
+};
+
+export const Issue3468Item14UnreadRowsStandOutWithoutColor: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3468-ITEM-14: the default row shows the message of an unread notification in bold, so new notifications stand out from the read ones by more than the read rows' dimming, a step in lightness that users with low vision or a color vision deficiency may not see.",
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		await userEvent.click(canvas.getByRole("button"));
+		const paper = await openPaper();
+		const unread = within(paper).getByText("Your report is ready");
+		const read = within(paper).getByText("Invoice #1042 was paid");
+		const weights = [unread, read].map((el) => getComputedStyle(el).fontWeight);
+		const ratio = contrast(
+			effectiveTextColor(unread),
+			effectiveTextColor(read),
+		);
+		await expect(
+			weights[0] !== weights[1] || ratio >= 3,
+			`font weights ${weights.join(" / ")}, lightness contrast ${ratio.toFixed(2)}:1`,
+		).toBe(true);
+	},
+};

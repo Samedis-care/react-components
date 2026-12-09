@@ -22,6 +22,8 @@ import {
 	PopoverPaper,
 	PopoverProps,
 	styled,
+	SxProps,
+	Theme,
 	Tooltip,
 	Typography,
 	useThemeProps,
@@ -76,9 +78,11 @@ export interface NotificationData {
 	 */
 	expires?: Date;
 	/**
-	 * Has the user already read the notification? The default row dims a read
-	 * one, and starts an unread one with the visually hidden text "Unread"
-	 * (translated), so screen readers say which notifications are new.
+	 * Has the user already read the notification? The default row shows the
+	 * message of an unread one in bold and dims a read one, so new
+	 * notifications stand out by more than lightness, and starts an unread one
+	 * with the visually hidden text "Unread" (translated), so screen readers
+	 * say which notifications are new.
 	 */
 	read: boolean;
 }
@@ -195,7 +199,10 @@ export interface NotificationsProps {
 	 *
 	 * A renderer that shows whether a notification is read (dimmed, bold, a
 	 * dot) has to say it in text too, as the default row does: e.g. a visually
-	 * hidden "Unread" at the start of an unread row.
+	 * hidden "Unread" at the start of an unread row. Dimming alone is not
+	 * enough: it is a step in lightness, which users with low vision or a
+	 * color vision deficiency may not see, so the default row also shows the
+	 * message of an unread notification in bold.
 	 *
 	 * A renderer that shows the notification's age, computed during render
 	 * (e.g. with `timestampToAge`), calls `useAgeTick(created)` as the default
@@ -338,8 +345,17 @@ const readStyle: CSSProperties = {
 };
 
 /**
- * The default row's "Unread", which only screen readers read: the row's dimmed
- * look is not seen by them. It sits in the top left corner of the list item.
+ * The default row's message while unread: bold, the theme's
+ * `typography.fontWeightBold`. The read rows' dimming is a step in lightness
+ * only, which users with low vision or a color vision deficiency may not see
+ * (WCAG 1.4.1 Use of Color).
+ */
+const unreadMessageSx: SxProps<Theme> = { fontWeight: "fontWeightBold" };
+
+/**
+ * The default row's "Unread", which only screen readers read: the row's look
+ * (a bold message, a dimmed read row) is not seen by them. It sits in the top
+ * left corner of the list item.
  */
 const UnreadLabel = styled("span")(visuallyHidden);
 
@@ -375,7 +391,10 @@ const DefaultRenderer = (
 							paragraphs), which a <p>, Typography's default element,
 							cannot hold: both are in a <div> with the same text style */}
 							<Grid size={12}>
-								<Typography component={"div"}>
+								<Typography
+									component={"div"}
+									sx={notification.read ? undefined : unreadMessageSx}
+								>
 									{notification.message}
 								</Typography>
 							</Grid>
