@@ -7,7 +7,9 @@ import {
 import validatePresence from "./validatePresence";
 
 /**
- * Validate that the given value is truthy
+ * A hint that the field is empty: the values `validatePresence` refuses (`0` is a value)
+ * get the `utils.validation.missing` message with the field's label ("The Title field is
+ * missing"), e.g. as a field's `validateHint`
  */
 const validatePresenceOptional = <
 	TypeT,
