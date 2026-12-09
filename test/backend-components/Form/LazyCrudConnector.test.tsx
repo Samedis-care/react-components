@@ -2430,6 +2430,49 @@ describe("FormCrudMultiSelect: changes that are not saved yet", () => {
 		expect(listed()).toEqual(["Ls2Added"]);
 		expect(sink.ctx!.dirty).toBe(true);
 	});
+
+	it("[ISSUE-3505-ITEM-24] restoring an entry removed after an end adornment changed it brings the change back: the entry shows it, the form stays dirty, and the save sends it once", async () => {
+		const { env, sink } = await mountSelector();
+		await select([{ ...selected()[0], note: "changed" }]);
+		await remove("Ls1");
+
+		await restore("Ls1");
+
+		expect(listed()).toEqual(["Ls1"]);
+		expect(selected()[0].note).toBe("changed");
+		expect(sink.ctx!.dirty).toBe(true);
+		expect(await trySubmit(sink)).toBeNull();
+		await settle();
+		expect(env.calls).toEqual([
+			"index:joins/1",
+			"setApiEndpoint:joins/1",
+			"update:joins/1:j1:changed",
+		]);
+		expect(sink.ctx!.dirty).toBe(false);
+	});
+
+	it("[ISSUE-3505-ITEM-24] after the control was unmounted, an entry removed after it was changed is listed with the change, and restoring it brings the change back", async () => {
+		const { env, sink } = await mountSelector();
+		await select([{ ...selected()[0], note: "changed" }]);
+		await remove("Ls1");
+
+		await hideAndShow();
+		const removed = (selSink.ctx!.removed as JoinData[]).map(
+			(entry) => entry.note,
+		);
+		await restore("Ls1");
+
+		expect(removed).toEqual(["changed"]);
+		expect(selected()[0].note).toBe("changed");
+		expect(await trySubmit(sink)).toBeNull();
+		await settle();
+		expect(env.calls).toEqual([
+			"index:joins/1",
+			"index:joins/1",
+			"setApiEndpoint:joins/1",
+			"update:joins/1:j1:changed",
+		]);
+	});
 });
 
 describe("FormCrudMultiSelect: a save the backend refuses in part", () => {

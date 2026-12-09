@@ -56,6 +56,25 @@ interface QueuedFunction {
 	 *          the record instead.
 	 */
 	deleteCreated?: () => void;
+	/**
+	 * For a delete: the writes of its records it took out of the queue that undoing the
+	 * delete of a record brings back (see cancelQueuedOperation): an update, and the create
+	 * of a record workQueue is sending, which becomes an update of the created record when
+	 * an update is merged into it while it is sent
+	 * @remarks Looked up through deleteIds: undoing the delete of a record brings back its
+	 *          writes from the deletes that cover it. Left out: what workQueue sent all the
+	 *          same, as the backend has it.
+	 */
+	replaced?: ReplacedWrite[];
+}
+
+/**
+ * A write a delete took out of the queue, with the entries queued before it, so that undoing
+ * the delete can put it back in its place
+ */
+interface ReplacedWrite {
+	entry: QueuedFunction;
+	before: QueuedFunction[];
 }
 
 /**
@@ -195,10 +214,12 @@ class LazyConnector extends Connector {
 	 *          is still queued is not on the backend, so dropping its create is all it takes.
 	 *          One whose create workQueue is sending at that moment may be, so its delete is
 	 *          queued and sent by the next workQueue under its real id, see workQueue.
+	 *          Undoing the delete (cancelQueuedOperation) brings back the update it replaced.
 	 */
 	delete(id: string, model: ModelUnknown | undefined): void {
 		id = this.mapId(id);
 
+		const replaced = this.replacedBy([id]);
 		this.queue = this.queue.filter((entry) => !entry.id || entry.id !== id);
 
 		if (!this.mayBeOnBackend(id)) {
@@ -215,6 +236,7 @@ class LazyConnector extends Connector {
 			result: null,
 			deleteIds: [id],
 			// no rebuildDelete: cancelling the only id it covers drops the whole entry
+			replaced,
 		});
 
 		this.onAfterOperation();
@@ -462,6 +484,7 @@ class LazyConnector extends Connector {
 	 */
 	deleteMultiple(ids: string[], model?: ModelUnknown): void {
 		ids = ids.map((id) => this.mapId(id));
+		const replaced = this.replacedBy(ids);
 		this.queue = this.queue.filter(
 			(entry) => !entry.id || !ids.includes(entry.id),
 		);
@@ -483,6 +506,7 @@ class LazyConnector extends Connector {
 			result: null,
 			deleteIds: ids,
 			rebuildDelete,
+			replaced,
 		});
 		this.onAfterOperation();
 	}
@@ -510,6 +534,8 @@ class LazyConnector extends Connector {
 		// keeps naming the records the way the caller does
 		const ids = req[1].map((id) => this.mapId(id));
 		req = req.length === 2 ? [req[0], ids] : [req[0], ids, req[2]];
+		// only a request that names its records can be undone for one of them
+		const replaced = req.length === 2 && !req[0] ? this.replacedBy(ids) : [];
 		// optimize queue if filter is not active
 		if (req.length === 2) {
 			const [invert] = req;
@@ -552,6 +578,7 @@ class LazyConnector extends Connector {
 			...(namesItsRecords && {
 				deleteIds: req[1],
 				rebuildDelete: (remaining: string[]) => send([false, remaining]),
+				replaced,
 			}),
 		});
 		this.onAfterOperation();
@@ -588,6 +615,10 @@ class LazyConnector extends Connector {
 	 *          the record, as delete does, which the next workQueue sends once the create
 	 *          went through. Undoing that delete while the create is still being sent puts
 	 *          the create back in its place in the queue.
+	 *          Undoing a delete brings back the update of the record it replaced, in its
+	 *          place in the queue, so the next workQueue sends it: index and read serve the
+	 *          record with it again. Not if workQueue sent the update all the same, as the
+	 *          record was removed while it was being sent: the backend has it.
 	 */
 	public cancelQueuedOperation(id: string): boolean {
 		const mapped = this.mapId(id);
@@ -596,6 +627,7 @@ class LazyConnector extends Connector {
 			sending.entry.deleteCreated?.();
 			return true;
 		}
+		const replaced = this.takeReplaced(mapped);
 		if (!this.dropQueued(mapped)) return false;
 		if (sending) {
 			// the record is wanted again. Its create goes back after the writes sent before
@@ -605,8 +637,58 @@ class LazyConnector extends Connector {
 			);
 			this.queue.splice(at === -1 ? this.queue.length : at, 0, sending.entry);
 		}
+		replaced.forEach((write) => this.putBack(write));
 		this.onAfterOperation();
 		return true;
+	}
+
+	/**
+	 * The writes a delete of records takes out of the queue that undoing it brings back, see
+	 * QueuedFunction.replaced
+	 * @param ids The records' ids as mapId gives them
+	 * @returns Their queued updates and the creates workQueue is sending, and what a queued
+	 *          delete of one of them that the new one replaces took out before
+	 */
+	private replacedBy(ids: string[]): ReplacedWrite[] {
+		return this.queue.flatMap((entry, index): ReplacedWrite[] => {
+			if (entry.id === null || !ids.includes(entry.id)) return [];
+			if (entry.type === "delete") return entry.replaced ?? [];
+			// a create that is not being sent is dropped: the backend cannot have its record
+			if (entry.type === "create" && !this.sending.has(entry.id)) return [];
+			return [{ entry, before: this.queue.slice(0, index) }];
+		});
+	}
+
+	/**
+	 * Takes the writes of a record out of the deletes that replaced them
+	 * @param mapped The record's id as mapId gives it
+	 * @returns The writes, for cancelQueuedOperation to put back
+	 */
+	private takeReplaced(mapped: string): ReplacedWrite[] {
+		const taken: ReplacedWrite[] = [];
+		this.queue.forEach((entry) => {
+			if (!entry.replaced || !entry.deleteIds?.includes(mapped)) return;
+			taken.push(
+				...entry.replaced.filter((write) => write.entry.id === mapped),
+			);
+			entry.replaced = entry.replaced.filter(
+				(write) => write.entry.id !== mapped,
+			);
+		});
+		return taken;
+	}
+
+	/**
+	 * Puts a write a delete replaced back in its place in the queue: after the entries
+	 * queued before it, before those queued after it
+	 * @param write The write, with the entries queued before it
+	 * @remarks A write that is back in the queue already stays where it is: the create of a
+	 *          record workQueue is sending, see cancelQueuedOperation.
+	 */
+	private putBack({ entry, before }: ReplacedWrite): void {
+		if (this.queue.includes(entry)) return;
+		const at = this.queue.findIndex((queued) => !before.includes(queued));
+		this.queue.splice(at === -1 ? this.queue.length : at, 0, entry);
 	}
 
 	/**
@@ -664,14 +746,26 @@ class LazyConnector extends Connector {
 	 */
 	/**
 	 * The records index hid because their delete is queued
-	 * @returns The records as the backend handed them out, in no particular order
+	 * @returns The records as index listed them before their removal, in no particular
+	 *          order: as the backend handed them out, with the fields of the update the
+	 *          delete replaced laid over them, which undoing the delete brings back (see
+	 *          cancelQueuedOperation)
 	 * @remarks For a control which lists these as pending removals — see
 	 *          `CrudFileUpload`. A record is remembered from the index call which hid it
 	 *          and forgotten when the entry leaves the queue, so working the queue or
 	 *          cancelling the delete drops it without anything else having to.
 	 */
 	public getQueuedDeleteRecords(): Record<string, unknown>[] {
-		return this.queue.flatMap((entry) => entry.deletedRecords ?? []);
+		return this.queue.flatMap((entry) =>
+			(entry.deletedRecords ?? []).map((record) => {
+				// index hands out the ids a caller holds, the queue stores them mapped
+				const id = this.mapId((record as Record<"id", string>).id);
+				const update = entry.replaced?.find((write) => write.entry.id === id)
+					?.entry.result?.[0];
+				// laid over the record as index lays a queued update over its row
+				return update ? { ...record, ...update, id: record.id } : record;
+			}),
+		);
 	}
 
 	public addQueueChangeListener(listener: QueueChangeHandler): () => void {
@@ -788,6 +882,14 @@ class LazyConnector extends Connector {
 			// same records a second time. A refused write stays queued, and so does
 			// anything queued while this was running.
 			this.queue = this.queue.filter((entry) => !sent.has(entry));
+			// A write removed while it was sent is on the backend: undoing the removal has
+			// nothing to bring back.
+			this.queue.forEach((entry) => {
+				if (entry.replaced)
+					entry.replaced = entry.replaced.filter(
+						(write) => !sent.has(write.entry),
+					);
+			});
 			this.onAfterOperation();
 		}
 		if (refused.length === 0) return;

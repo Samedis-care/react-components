@@ -1696,3 +1696,236 @@ describe("LazyConnector writes made while workQueue sends", () => {
 		]);
 	});
 });
+
+describe("LazyConnector undoing the removal of a record with a queued update", () => {
+	/**
+	 * An existing record's connector over a backend with the records j1 and j2, whose writes
+	 * can be held, so that a test can write while workQueue waits for one. The backend
+	 * stores what they write: index lists it, read finds it by id.
+	 */
+	const makeBackend = () => {
+		const { connector, calls } = makeRealConnector();
+		const rows: Record<string, unknown>[] = [
+			{ id: "j1", name: "j", note: "before" },
+			{ id: "j2", name: "k", note: "before" },
+		];
+		let held = Promise.resolve();
+		let release: () => void = () => undefined;
+		/** Answers a write once the backend is not held, storing what it writes */
+		const answer = async (row: Record<string, unknown>) => {
+			await held;
+			const stored = rows.findIndex((candidate) => candidate.id === row.id);
+			if (stored === -1) rows.push(row);
+			else rows[stored] = { ...rows[stored], ...row };
+			return [{ ...row }, {}];
+		};
+		const real = connector as unknown as Record<string, unknown>;
+		real.create = vi.fn((data: Record<string, unknown>) => {
+			calls.push(`create:${String(data.name)}:${String(data.note)}`);
+			return answer({ ...data, id: `real-${String(data.name)}` });
+		});
+		real.update = vi.fn((data: Record<string, unknown>) => {
+			calls.push(`update:${String(data.id)}:${String(data.note)}`);
+			return answer({ ...data });
+		});
+		real.index = vi.fn(() =>
+			Promise.resolve([
+				rows.map((row) => ({ ...row })),
+				{ totalRows: rows.length, filteredRows: rows.length },
+			]),
+		);
+		real.read = vi.fn((id: string) => {
+			const row = rows.find((candidate) => candidate.id === id);
+			return row
+				? Promise.resolve([{ ...row }, {}])
+				: Promise.reject(new Error(`${id} not found`));
+		});
+		real.deleteAdvanced = vi.fn(([invert, ids]: AdvancedDeleteRequest) => {
+			calls.push(`deleteAdvanced:${String(invert)}:${ids.join("+")}`);
+			return Promise.resolve();
+		});
+		return {
+			lazy: new LazyConnector(connector, false),
+			calls,
+			/** Holds the writes sent from now on until release is called */
+			hold: () => {
+				held = new Promise((resolve) => {
+					release = resolve;
+				});
+			},
+			release: () => release(),
+		};
+	};
+
+	/**
+	 * The ways the record j1 is removed, with what the save sends once its removal was undone
+	 */
+	const removeJ1: [string, (lazy: LazyConnector) => void, string[]][] = [
+		["deleted", (lazy) => lazy.delete("j1", undefined), ["update:j1:edited"]],
+		[
+			"deleted with another record",
+			(lazy) => lazy.deleteMultiple(["j1", "j2"], undefined),
+			["update:j1:edited", "deleteMultiple:j2"],
+		],
+		[
+			"deleted by an advanced delete naming it and another record",
+			(lazy) => void lazy.deleteAdvanced!([false, ["j1", "j2"]], undefined),
+			["update:j1:edited", "deleteAdvanced:false:j2"],
+		],
+		[
+			"deleted twice",
+			(lazy) => {
+				lazy.delete("j1", undefined);
+				lazy.delete("j1", undefined);
+			},
+			["update:j1:edited"],
+		],
+		[
+			"deleted with another record and then alone",
+			(lazy) => {
+				lazy.deleteMultiple(["j1", "j2"], undefined);
+				lazy.delete("j1", undefined);
+			},
+			["update:j1:edited", "deleteMultiple:j2"],
+		],
+	];
+
+	it.each(removeJ1)(
+		"[ISSUE-3505-ITEM-24] undoing the removal of a record %s brings back its queued update: index and read serve it, and the save sends it once",
+		async (_how, remove, sent) => {
+			const { lazy, calls } = makeBackend();
+			void lazy.update({ id: "j1", note: "edited" }, undefined);
+			remove(lazy);
+
+			expect(lazy.cancelQueuedOperation("j1")).toBe(true);
+
+			expect(lazy.getQueuedOperation("j1")).toBe("update");
+			const [rows] = await lazy.index(undefined, undefined);
+			expect(rows).toContainEqual({ id: "j1", name: "j", note: "edited" });
+			expect((await lazy.read("j1", undefined))[0]).toStrictEqual({
+				id: "j1",
+				name: "j",
+				note: "edited",
+			});
+			await lazy.workQueue();
+			expect(calls).toStrictEqual(sent);
+			await lazy.workQueue();
+			expect(calls).toStrictEqual(sent);
+			expect(lazy.isQueueEmpty()).toBe(true);
+		},
+	);
+
+	it("[ISSUE-3505-ITEM-24] the update comes back in its place in the queue: the save sends it before the writes queued after it, as if the record had not been removed", async () => {
+		const { lazy, calls } = makeBackend();
+		void lazy.update({ id: "j1", note: "edited" }, undefined);
+		lazy.delete("j2", undefined);
+		lazy.delete("j1", undefined);
+
+		lazy.cancelQueuedOperation("j1");
+		await lazy.workQueue();
+
+		expect(calls).toStrictEqual(["update:j1:edited", "delete:j2"]);
+	});
+
+	it("[ISSUE-3505-ITEM-24] a removal undone while workQueue sends the update leaves it sent once", async () => {
+		const { lazy, calls, hold, release } = makeBackend();
+		void lazy.update({ id: "j1", note: "edited" }, undefined);
+
+		hold();
+		const saving = lazy.workQueue();
+		lazy.delete("j1", undefined);
+		expect(lazy.cancelQueuedOperation("j1")).toBe(true);
+		release();
+		await saving;
+
+		expect(lazy.isQueueEmpty()).toBe(true);
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["update:j1:edited"]);
+	});
+
+	it("[ISSUE-3505-ITEM-24] a removal made while workQueue sends the update and undone after the save brings back nothing: the backend has the update", async () => {
+		const { lazy, calls, hold, release } = makeBackend();
+		void lazy.update({ id: "j1", note: "edited" }, undefined);
+
+		hold();
+		const saving = lazy.workQueue();
+		lazy.delete("j1", undefined);
+		release();
+		await saving;
+		expect(lazy.getQueuedOperation("j1")).toBe("delete");
+
+		expect(lazy.cancelQueuedOperation("j1")).toBe(true);
+		expect(lazy.getQueuedOperation("j1")).toBeNull();
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["update:j1:edited"]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	it("[ISSUE-3505-ITEM-24] an update made while workQueue sends one of the record, then removed and undone after the save, is sent by the next save", async () => {
+		const { lazy, calls, hold, release } = makeBackend();
+		void lazy.update({ id: "j1", note: "first" }, undefined);
+
+		hold();
+		const saving = lazy.workQueue();
+		void lazy.update({ id: "j1", note: "second" }, undefined);
+		lazy.delete("j1", undefined);
+		release();
+		await saving;
+
+		expect(lazy.cancelQueuedOperation("j1")).toBe(true);
+		expect(lazy.getQueuedOperation("j1")).toBe("update");
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["update:j1:first", "update:j1:second"]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	it("[ISSUE-3505-ITEM-24] a record updated and removed while workQueue sends its create, whose removal is undone after the save, gets the update from the next save under its real id", async () => {
+		const { lazy, calls, hold, release } = makeBackend();
+		const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+		const fakeId = (created as Record<"id", string>).id;
+
+		hold();
+		const saving = lazy.workQueue();
+		void lazy.update({ id: fakeId, note: "second" }, undefined);
+		lazy.delete(fakeId, undefined);
+		release();
+		await saving;
+
+		expect(lazy.cancelQueuedOperation(fakeId)).toBe(true);
+		expect(lazy.getQueuedOperation(fakeId)).toBe("update");
+		await lazy.workQueue();
+		expect(calls).toStrictEqual(["create:a:first", "update:real-a:second"]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+	});
+
+	it("[ISSUE-3505-ITEM-24] a queued removal is handed back as the record was when it was removed, with its queued update", async () => {
+		const { lazy } = makeBackend();
+		void lazy.update({ id: "j1", note: "edited" }, undefined);
+		lazy.deleteMultiple(["j1", "j2"], undefined);
+
+		await lazy.index(undefined, undefined);
+
+		expect(lazy.getQueuedDeleteRecords()).toStrictEqual([
+			{ id: "j1", name: "j", note: "edited" },
+			{ id: "j2", name: "k", note: "before" },
+		]);
+	});
+
+	it("[ISSUE-3505-ITEM-24] the removal of a record created by an earlier save, after it was updated, is handed back and undone by the id the caller holds", async () => {
+		const { lazy, calls } = makeBackend();
+		const [created] = lazy.create({ name: "a", note: "first" }, undefined);
+		const fakeId = (created as Record<"id", string>).id;
+		await lazy.workQueue();
+		void lazy.update({ id: fakeId, note: "edited" }, undefined);
+		lazy.delete(fakeId, undefined);
+
+		await lazy.index(undefined, undefined);
+		expect(lazy.getQueuedDeleteRecords()).toStrictEqual([
+			{ id: fakeId, name: "a", note: "edited" },
+		]);
+		expect(lazy.cancelQueuedOperation(fakeId)).toBe(true);
+		await lazy.workQueue();
+
+		expect(calls).toStrictEqual(["create:a:first", "update:real-a:edited"]);
+	});
+});
