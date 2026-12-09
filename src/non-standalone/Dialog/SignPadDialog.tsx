@@ -8,8 +8,7 @@ import React, {
 	useState,
 } from "react";
 import {
-	Button,
-	Dialog,
+	buttonBaseClasses,
 	DialogActions,
 	IconButton,
 	styled,
@@ -27,6 +26,9 @@ import combineClassNames from "../../utils/combineClassNames";
 import trimCanvas from "trim-canvas";
 import { isTouchDevice } from "../../utils";
 import visuallyHidden from "../../utils/internal/visuallyHidden";
+import FocusRingButton from "../../utils/internal/FocusRingButton";
+import ForcedColorsEdgeDialog from "../../utils/internal/ForcedColorsEdgeDialog";
+import focusRing from "../../utils/internal/focusRing";
 
 export interface SignPadDialogProps extends IDialogConfigSign {
 	/**
@@ -58,9 +60,11 @@ type WrapperCanvasProps = React.ComponentProps<
 	typeof SignaturePad
 >["canvasProps"];
 
-const RootDialog = styled(Dialog, { name: "CcSignPadDialog", slot: "root" })(
-	{},
-);
+// keeps its edge in forced colors, as the library's other dialogs do
+const RootDialog = styled(ForcedColorsEdgeDialog, {
+	name: "CcSignPadDialog",
+	slot: "root",
+})({});
 
 /**
  * Width of the close button in px: MUI's large IconButton, a 24px icon with
@@ -92,6 +96,9 @@ const StyledCloseButton = styled(IconButton, {
 	// the color of MUI's default IconButton and of DialogTitle's close button,
 	// 3:1 and more on the dialog's paper in MUI's light and dark palettes
 	color: (theme.vars || theme).palette.action.active,
+	// a focus ring around the circle, as on DialogTitle's close button: the
+	// focus ripple alone is too faint, and forced colors drop it
+	[`&.${buttonBaseClasses.focusVisible}`]: focusRing(theme, 0),
 }));
 
 // how to sign, the dialog's description: read by screen readers when the dialog
@@ -419,12 +426,12 @@ const SignPadDialog = (inProps: SignPadDialogProps) => {
 				</HiddenDiv>
 			</SignDiv>
 			<DialogActions>
-				<Button onClick={saveCanvas} color="primary">
+				<FocusRingButton onClick={saveCanvas} color="primary">
 					{t("standalone.signature-pad.dialog.save-changes")}
-				</Button>
-				<Button onClick={clearCanvas} color="error">
+				</FocusRingButton>
+				<FocusRingButton onClick={clearCanvas} color="error">
 					{t("standalone.signature-pad.dialog.reset")}
-				</Button>
+				</FocusRingButton>
 			</DialogActions>
 		</RootDialog>
 	);

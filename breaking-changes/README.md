@@ -77,6 +77,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [SignalPortlet's Refresh button is named after its card](2026-12-09-signal-portlet-refresh-named-after-card.md) | behavior |
 | 2026-12-09 | [ColorInput's picker keeps its colors in forced-colors mode](2026-12-09-color-input-picker-keeps-its-colors-in-forced-colors.md) | behavior |
 | 2026-12-09 | [ColorInput's picker draws its field captions and borders darker](2026-12-09-color-input-picker-field-contrast.md) | behavior |
+| 2026-12-09 | [SignDialog's buttons and SignPad's info button draw a keyboard focus ring; SignDialog keeps its edge in forced colors](2026-12-09-sign-pad-focus-ring.md) | behavior |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |
 | 2026-12-07 | [An InfoBox without a message shows only its header, which is static](2026-12-07-info-box-without-message-shows-only-its-header.md) | behavior, type |

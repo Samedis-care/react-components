@@ -750,6 +750,257 @@ export const Issue3467Item21CloseIconFollowsColorScheme: Story = {
 	},
 };
 
+export const Issue3467Item22FocusShowsVisibleRing: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-22: Tab to Save Changes: the only focus cue is MUI's 30% ripple (about 1.5:1), no outline. Expected: a static focus ring of at least 2px and 3:1 on the dialog's buttons.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement, userEvent }) => {
+		tileIn(canvasElement).click();
+		await waitFor(() => expect(dialogEl()).not.toBeNull());
+		const save = page().getByRole("button", { name: "Save Changes" });
+		page().getByRole("button", { name: "Clear signature" }).focus();
+		await userEvent.tab({ shift: true });
+		await expect(save).toHaveFocus();
+		await waitFor(() => expect(save).toHaveClass("Mui-focusVisible"));
+		const cs = getComputedStyle(save);
+		const ring =
+			(cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2) ||
+			cs.boxShadow !== "none";
+		await expect(
+			ring,
+			`outline ${cs.outlineStyle} ${cs.outlineWidth}, box-shadow ${cs.boxShadow}`,
+		).toBe(true);
+		await closeDialog();
+	},
+};
+
+/**
+ * "ok" for a solid outline of at least 2px with 3:1 against `background`, an
+ * opaque color, else what is there
+ */
+const focusRingOf = (element: Element, background: number[]) => {
+	const cs = getComputedStyle(element);
+	if (cs.outlineStyle !== "solid" || parseFloat(cs.outlineWidth) < 2)
+		return `outline ${cs.outlineStyle} ${cs.outlineWidth}, box-shadow ${cs.boxShadow}`;
+	const ratio = contrast(
+		over(parseColor(cs.outlineColor), background),
+		background,
+	);
+	return ratio >= 3
+		? "ok"
+		: `outline ${cs.outlineColor} at ${ratio.toFixed(2)}:1`;
+};
+
+/** `width style color` of the outline of `element` */
+const outlineOf = (element: Element) => {
+	const cs = getComputedStyle(element);
+	return `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor}`;
+};
+
+/**
+ * Tabs from the tile to its info button, opens the drawing dialog with Enter
+ * on the tile and tabs through the dialog's buttons. Returns `measure` of
+ * each button while it has keyboard focus, by name.
+ */
+const measureFocusedButtons = async (
+	canvasElement: HTMLElement,
+	user: {
+		tab: (options?: { shift?: boolean }) => Promise<void>;
+		keyboard: (text: string) => Promise<void>;
+	},
+	measure: (button: HTMLElement, dialog: HTMLElement | null) => string,
+) => {
+	const measured: Record<string, string> = {};
+	const canvas = within(canvasElement);
+	const tile = canvas.getByRole("button", { name: /signature/i });
+	tile.focus();
+	await user.tab();
+	const info = canvas.getByRole("button", { name: "More information" });
+	await expect(info).toHaveFocus();
+	await waitFor(() => expect(info).toHaveClass("Mui-focusVisible"));
+	measured["More information"] = measure(info, null);
+
+	await user.tab({ shift: true });
+	await expect(tile).toHaveFocus();
+	await user.keyboard("{Enter}");
+	const dialog = await page().findByRole("dialog");
+	await waitFor(() =>
+		expect(dialog.parentElement).toContainElement(
+			document.activeElement as HTMLElement,
+		),
+	);
+	for (const name of ["Close", "Save Changes", "Clear signature"]) {
+		const button = within(dialog).getByRole("button", { name });
+		await user.tab();
+		await expect(button).toHaveFocus();
+		await waitFor(() => expect(button).toHaveClass("Mui-focusVisible"));
+		measured[name] = measure(button, dialog);
+	}
+	await user.keyboard("{Escape}");
+	await waitFor(() => expect(dialogEl()).toBeNull());
+	return measured;
+};
+
+export const Issue3467Item22EveryButtonShowsRing: Story = {
+	args: { initial: SAMPLE_SIGNATURE, openInfo: fn() },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-22: a keyboard-focused button of the tile and of the drawing dialog draws a 2px solid outline in `palette.primary.main`: the info button and the dialog's close button around their circle, Save Changes and Clear signature 2px outside the button, where MUI's own ring sits. At least 3:1 against the tile and the dialog. MUI's focus ripple stays.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement, userEvent }) => {
+		const tileBg = over(
+			parseColor(getComputedStyle(tileIn(canvasElement)).backgroundColor),
+			WHITE,
+		);
+		const rings = await measureFocusedButtons(
+			canvasElement,
+			userEvent,
+			(button, dialog) =>
+				focusRingOf(button, dialog ? paperColorOf(dialog) : tileBg),
+		);
+		await expect(rings, "focus ring of each button").toEqual({
+			"More information": "ok",
+			Close: "ok",
+			"Save Changes": "ok",
+			"Clear signature": "ok",
+		});
+	},
+};
+
+/** A theme with a focus ring of its own: 3px in purple */
+const themeRingTheme = createTheme({
+	focusVisible: { outlineColor: "#9c27b0", outlineWidth: "3px" },
+});
+
+export const Issue3467Item22KeepsThemeFocusRing: Story = {
+	args: { initial: SAMPLE_SIGNATURE, openInfo: fn() },
+	// the dialog renders beside the host, inside the provider that pushes it
+	render: (args) => (
+		<ThemeProvider theme={themeRingTheme}>
+			<DialogContextProvider>
+				<PadHost {...args} />
+			</DialogContextProvider>
+		</ThemeProvider>
+	),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-22: with the theme's `focusVisible` option MUI draws the theme's ring (here 3px in purple) on the info button and the dialog's buttons, and they add none of their own.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement, userEvent }) => {
+		const rings = await measureFocusedButtons(
+			canvasElement,
+			userEvent,
+			outlineOf,
+		);
+		const themeRing = "3px solid rgb(156, 39, 176)";
+		await expect(rings, "focus ring of each button").toEqual({
+			"More information": themeRing,
+			Close: themeRing,
+			"Save Changes": themeRing,
+			"Clear signature": themeRing,
+		});
+	},
+};
+
+/** `width style color` of the border of `element`, or of each side when they differ */
+const borderOf = (element: Element) => {
+	const cs = getComputedStyle(element);
+	const sides = ["Top", "Right", "Bottom", "Left"].map((side) =>
+		["Width", "Style", "Color"]
+			.map((part) => cs.getPropertyValue(`border-${side}-${part}`))
+			.join(" "),
+	);
+	return new Set(sides).size === 1 ? sides[0] : sides.join(" / ");
+};
+
+/**
+ * The border of `element` in forced colors, as far as the page's styles give
+ * it one: the rules of every `@media (forced-colors: active)` block are
+ * applied as if it matched. The browser's own forcing of colors is not
+ * emulated.
+ */
+const forcedColorsBorderOf = (element: Element) => {
+	const rules = Array.from(document.styleSheets)
+		.flatMap((sheet) => {
+			try {
+				return Array.from(sheet.cssRules);
+			} catch {
+				// a cross-origin sheet
+				return [];
+			}
+		})
+		.filter(
+			(rule): rule is CSSMediaRule =>
+				rule instanceof CSSMediaRule &&
+				rule.media.mediaText.includes("forced-colors: active"),
+		)
+		.flatMap((rule) => Array.from(rule.cssRules, (inner) => inner.cssText));
+	const sheet = document.createElement("style");
+	sheet.textContent = rules.join("\n");
+	document.head.append(sheet);
+	try {
+		return borderOf(element);
+	} finally {
+		sheet.remove();
+	}
+};
+
+/** A CSS system color, as getComputedStyle resolves it */
+const systemColor = (name: string) => {
+	const probe = document.createElement("div");
+	probe.style.color = name;
+	document.body.append(probe);
+	try {
+		return getComputedStyle(probe).color;
+	} finally {
+		probe.remove();
+	}
+};
+
+export const Issue3467Item22PaperHasEdgeInForcedColors: Story = {
+	args: { initial: SAMPLE_SIGNATURE },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3467-ITEM-22: forced-colors mode drops the paper's shadow, so the drawing dialog's paper draws a 1px `CanvasText` border there, as the library's other dialogs do, and the dialog keeps its edge over the page. Without forced colors the paper has no border.",
+			},
+		},
+		a11y: { test: "error" },
+	},
+	play: async ({ canvasElement }) => {
+		tileIn(canvasElement).click();
+		const dialog = await page().findByRole("dialog");
+		await expect(
+			{
+				normal: getComputedStyle(dialog).borderTopStyle,
+				forced: forcedColorsBorderOf(dialog),
+			},
+			"border of the dialog's paper",
+		).toEqual({
+			normal: "none",
+			forced: `1px solid ${systemColor("CanvasText")}`,
+		});
+		await closeDialog();
+	},
+};
+
 export const Issue3467Item11CanvasPropsReachTheCanvas: Story = {
 	args: {
 		className: "custom-tile",

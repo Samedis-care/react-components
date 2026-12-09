@@ -1,5 +1,6 @@
 import React, { useCallback, useId } from "react";
 import {
+	buttonBaseClasses,
 	IconButton,
 	InputAdornment,
 	styled,
@@ -9,6 +10,7 @@ import { SignIcon } from "../Icons";
 import { Info as InfoIcon } from "@mui/icons-material";
 import useCCTranslations from "../../utils/useCCTranslations";
 import combineClassNames from "../../utils/combineClassNames";
+import focusRing from "../../utils/internal/focusRing";
 
 /**
  * Props of {@link SignPad}. Theme defaults go in
@@ -215,11 +217,17 @@ const SignPreview = styled("img", { name: "CcSignPad", slot: "signPreview" })(
 
 // beside the button, vertically centered, as an end adornment beside the text
 // of a MUI input
-const InfoDiv = styled("div", { name: "CcSignPad", slot: "infoDiv" })({
-	flex: "none",
-	alignSelf: "center",
-	marginRight: 5,
-});
+const InfoDiv = styled("div", { name: "CcSignPad", slot: "infoDiv" })(
+	({ theme }) => ({
+		flex: "none",
+		alignSelf: "center",
+		marginRight: 5,
+		// a focus ring around the info button's circle, as on the tile's own
+		// button: the focus ripple alone is too faint on the tile, and forced
+		// colors drop it
+		[`& .${buttonBaseClasses.focusVisible}`]: focusRing(theme, 0),
+	}),
+);
 
 /**
  * Slot names of {@link SignPad} (theme name `CcSignPad`), see
