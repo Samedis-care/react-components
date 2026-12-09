@@ -1,18 +1,28 @@
 import React, { useMemo } from "react";
 import { Button, Grid, styled, useThemeProps } from "@mui/material";
+import type { Theme } from "@mui/material";
 import combineColors from "../../../utils/combineColors";
 
+/**
+ * One entry of a schedule day. An entry with `onClick` or `onAuxClick` is a
+ * button. An entry with neither is plain content in the same box: it has no
+ * button role, is no tab stop and has no hover effect.
+ */
 export interface IDayData {
 	/**
 	 * Unique identifier
 	 */
 	id: string;
 	/**
-	 * The text/title to display
+	 * The content of the entry. In an entry with `onClick` or `onAuxClick` it
+	 * is the content of a `<button>`, so use phrasing content only there: text
+	 * and inline elements such as `<span>`, `<strong>` or `<br>`; no
+	 * paragraphs, dividers, links or buttons.
 	 */
 	title: React.ReactNode;
 	/**
-	 * Optional left click handler
+	 * Optional left click handler: called on a primary click, and on Enter or
+	 * Space while the entry has the focus
 	 */
 	onClick?: React.MouseEventHandler;
 	/**
@@ -106,7 +116,8 @@ export interface DayContentsProps {
 	 */
 	className?: string;
 	/**
-	 * custom CSS classes
+	 * custom CSS classes: `button` applies to every entry, also to one without
+	 * a handler, which is a `<div>`
 	 */
 	classes?: Partial<Record<DayContentsClassKey, string>>;
 }
@@ -114,32 +125,80 @@ export interface DayContentsProps {
 // @deprecated use DayContentsProps
 export type IProps = DayContentsProps;
 
+/**
+ * Style state of an entry (slot `button` of CcDayContents)
+ */
 export interface DayContentsButtonOwnerState {
+	/**
+	 * Light border color, for contrast on a colored background
+	 * (DayContentsProps.altBorder)
+	 */
 	altBorder: boolean;
+	/**
+	 * The entry has neither onClick nor onAuxClick: it is plain content in a
+	 * `<div>`, not a button
+	 */
 	unClickable: boolean;
 }
-const StyledButton = styled(Button, { name: "CcDayContents", slot: "button" })<{
-	ownerState: DayContentsButtonOwnerState;
-}>(({ theme, ownerState: { altBorder, unClickable } }) => ({
+
+/** the light border color of an entry on a colored background (altBorder) */
+const altBorderColor = (theme: Theme) =>
+	`rgba(${combineColors(
+		theme.palette.background.paper,
+		theme.palette.action.hover,
+	).join()})`;
+
+/** the text layout of every entry */
+const ENTRY_TEXT = {
 	textTransform: "none",
 	textAlign: "left",
 	color: "inherit",
 	display: "block",
 	overflowWrap: "anywhere",
+} as const;
+
+/** an entry with a handler: MUI's small outlined Button */
+const StyledButton = styled(Button, { name: "CcDayContents", slot: "button" })<{
+	ownerState: DayContentsButtonOwnerState;
+}>(({ theme, ownerState: { altBorder } }) => ({
+	...ENTRY_TEXT,
 	...(altBorder && {
-		borderColor: `rgba(${combineColors(
-			theme.palette.background.paper,
-			theme.palette.action.hover,
-		).join()})`,
+		borderColor: altBorderColor(theme),
 		"&:hover": {
 			borderColor: theme.palette.background.paper,
 		},
 	}),
-	...(unClickable && {
-		cursor: "default",
-	}),
 }));
 
+/**
+ * An entry without a handler: plain content in the box of the entry buttons
+ * (MUI's small outlined Button), without their hover effect
+ */
+const StyledPlainEntry = styled("div", {
+	name: "CcDayContents",
+	slot: "button",
+})<{
+	ownerState: DayContentsButtonOwnerState;
+}>(({ theme, ownerState: { altBorder } }) => ({
+	...theme.typography.button,
+	...ENTRY_TEXT,
+	fontSize: theme.typography.pxToRem(13),
+	boxSizing: "border-box",
+	minWidth: 64,
+	width: "100%",
+	padding: "3px 9px",
+	border: "1px solid",
+	borderColor: altBorder
+		? altBorderColor(theme)
+		: theme.alpha((theme.vars || theme).palette.primary.main, 0.5),
+	borderRadius: (theme.vars || theme).shape.borderRadius,
+}));
+
+/**
+ * Slots of CcDayContents: `button` is every entry, a `<button>` for an entry
+ * with `onClick` or `onAuxClick` and a `<div>` for one without (its
+ * ownerState has `unClickable: true`)
+ */
 export type DayContentsClassKey = "button";
 
 /**
@@ -167,25 +226,38 @@ const DayContents = (inProps: DayContentsProps) => {
 			),
 		[data],
 	);
+	const buttonOwnerState = useMemo(
+		() => ({ altBorder: !!altBorder, unClickable: false }),
+		[altBorder],
+	);
+	const plainOwnerState = useMemo(
+		() => ({ altBorder: !!altBorder, unClickable: true }),
+		[altBorder],
+	);
 	return (
 		<Grid container spacing={2} className={className}>
 			{data.map((entry, idx) => (
 				<Grid key={entry.id} size={12}>
-					<StyledButton
-						variant={"outlined"}
-						size={"small"}
-						fullWidth
-						ownerState={{
-							altBorder: !!altBorder,
-							unClickable: !entry.onClick && !entry.onAuxClick,
-						}}
-						className={classes?.button}
-						onClick={entry.onClick}
-						onAuxClick={auxClickHandlers[idx]}
-						disableRipple={!entry.onClick && !entry.onAuxClick}
-					>
-						{entry.title}
-					</StyledButton>
+					{entry.onClick || entry.onAuxClick ? (
+						<StyledButton
+							variant={"outlined"}
+							size={"small"}
+							fullWidth
+							ownerState={buttonOwnerState}
+							className={classes?.button}
+							onClick={entry.onClick}
+							onAuxClick={auxClickHandlers[idx]}
+						>
+							{entry.title}
+						</StyledButton>
+					) : (
+						<StyledPlainEntry
+							ownerState={plainOwnerState}
+							className={classes?.button}
+						>
+							{entry.title}
+						</StyledPlainEntry>
+					)}
 				</Grid>
 			))}
 		</Grid>

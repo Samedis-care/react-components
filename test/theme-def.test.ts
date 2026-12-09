@@ -1740,10 +1740,8 @@ describe("theme-def", () => {
 			getComputedStyle(screen.getByRole("button", { name: "Inspection" }))
 				.outlineColor,
 		).not.toBe("rgb(1, 2, 3)");
-		expect(
-			getComputedStyle(
-				screen.getByText("Holiday").closest("button") as HTMLElement,
-			).outlineColor,
-		).toBe("rgb(1, 2, 3)");
+		expect(getComputedStyle(screen.getByText("Holiday")).outlineColor).toBe(
+			"rgb(1, 2, 3)",
+		);
 	});
 });

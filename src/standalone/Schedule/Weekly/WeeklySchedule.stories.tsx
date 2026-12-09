@@ -891,6 +891,8 @@ export const Issue3477Item45SettingsPopupKeepsSelectLabels: Story = {
 	},
 };
 
+// ─── Entries without a handler ───────────────────────────────────────────────
+
 export const Issue3477Item23DaysHaveStructure: Story = {
 	parameters: {
 		a11y: { test: "error" },
@@ -942,6 +944,76 @@ export const Issue3477Item23DaysHaveStructure: Story = {
 					inner.right <= outer.right,
 				"the full date is outside the heading",
 			).toBe(true);
+		}
+	},
+};
+
+/** the onClick of the story's entries that have one; the story is about the keyboard */
+const openVisit = () => undefined;
+
+/** every day: an entry with an onClick ("Visit"), then one without a handler ("Holiday") */
+const loadVisitsAndHolidays = (weekOffset: number): IDayData[][] =>
+	Array.from({ length: 7 }, (_, day) => [
+		{ id: `${weekOffset}-${day}-visit`, title: "Visit", onClick: openVisit },
+		{ id: `${weekOffset}-${day}-holiday`, title: "Holiday" },
+	]);
+
+/** what makes an entry's box look like the entry buttons */
+const ENTRY_BOX = [
+	"borderTopWidth",
+	"borderTopStyle",
+	"borderTopColor",
+	"borderRadius",
+	"paddingTop",
+	"paddingLeft",
+	"fontSize",
+	"fontWeight",
+	"lineHeight",
+	"textAlign",
+] as const;
+
+export const Issue3477Item24EntriesWithoutHandlerAreNotButtons: Story = {
+	args: { loadData: fn(loadVisitsAndHolidays), onEntryClick: undefined },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3477-ITEM-24: an entry without `onClick` and `onAuxClick` ("Holiday") is plain content in the box of the entry buttons, without their hover effect: no button role and no tab stop, so Tab goes from one day\'s "Visit" straight to the next day\'s. Its box is that of the button above it, in today\'s column too.',
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		const visits = await canvas.findAllByRole("button", { name: "Visit" });
+		await expect(visits).toHaveLength(7);
+		await expect(
+			canvas.queryAllByRole("button", { name: "Holiday" }),
+		).toHaveLength(0);
+		const holidays = canvas.getAllByText("Holiday");
+		await expect(holidays).toHaveLength(7);
+
+		// Tab goes from one day's Visit to the next day's, past the Holiday between
+		visits[0].focus();
+		await userEvent.tab();
+		await expect(visits[1]).toHaveFocus();
+		await userEvent.tab({ shift: true });
+		await expect(visits[0]).toHaveFocus();
+		visits[0].blur();
+
+		// each Holiday has the box of the Visit button above it
+		for (const [day, holiday] of holidays.entries()) {
+			const own = getComputedStyle(holiday);
+			const button = getComputedStyle(visits[day]);
+			for (const prop of ENTRY_BOX)
+				await expect(`${prop}: ${own[prop]}`).toBe(`${prop}: ${button[prop]}`);
+			await expect(rectOf(holiday).width).toBeCloseTo(
+				rectOf(visits[day]).width,
+				0,
+			);
+			await expect(rectOf(holiday).height).toBeCloseTo(
+				rectOf(visits[day]).height,
+				0,
+			);
 		}
 	},
 };

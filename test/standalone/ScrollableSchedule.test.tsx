@@ -220,11 +220,14 @@ const dayRows = (container: HTMLElement) =>
 		),
 	);
 
+/** an entry: a button, or a div if it has no handler (ISSUE-3477-ITEM-24) */
+const ENTRY = "[class*=CcDayContents-button]";
+
 const entriesOf = (row: HTMLElement) =>
-	Array.from(row.querySelectorAll("button")).map((b) => b.textContent);
+	Array.from(row.querySelectorAll(ENTRY)).map((b) => b.textContent);
 
 const allEntries = (container: HTMLElement) =>
-	Array.from(scrollerOf(container).querySelectorAll("button")).map(
+	Array.from(scrollerOf(container).querySelectorAll(ENTRY)).map(
 		(b) => b.textContent,
 	);
 
@@ -566,7 +569,7 @@ describe("language change", () => {
 		const { container } = render(
 			<ScrollableSchedule
 				wrapperClass={SCROLLER}
-				loadWeekCallback={(o) => week(`w${o}`)}
+				loadWeekCallback={(o) => clickableWeek(`w${o}`)}
 			/>,
 		);
 		await advance(400);
@@ -1470,7 +1473,9 @@ describe("scroll container", () => {
 		const { container } = render(
 			<ScrollableSchedule
 				wrapperClass={SCROLLER}
-				loadWeekCallback={(o) => (o === 0 ? current.promise : week("w" + o))}
+				loadWeekCallback={(o) =>
+					o === 0 ? current.promise : clickableWeek("w" + o)
+				}
 			/>,
 		);
 		await advance(400);

@@ -43,6 +43,7 @@ const waitForGone = async (query: () => Element | null) => {
 /** the 7 day columns in DOM order (portals such as the menu are outside container) */
 const columns = (container: HTMLElement) =>
 	Array.from(container.querySelectorAll<HTMLElement>(".MuiPaper-root"));
+
 const textOf = (el: Element) => el.textContent ?? "";
 
 const click = (name: string | RegExp) =>
@@ -411,7 +412,6 @@ describe("accessibility", () => {
 		await screen.findByRole("button", { name: "Second" });
 		expect(gear).toHaveAttribute("aria-expanded", "true");
 	});
-
 	it("[ISSUE-3477-ITEM-16] Tab inside the settings popup moves on instead of closing it", async () => {
 		render(
 			<WeekView
@@ -436,7 +436,6 @@ describe("accessibility", () => {
 		expect(gear).not.toHaveFocus();
 		expect(popup.contains(document.activeElement)).toBe(true);
 	});
-
 	it("[ISSUE-3477-ITEM-16] the settings popup is a dialog named by the gear, which points to it while it is open", async () => {
 		render(
 			<WeekView
@@ -469,7 +468,6 @@ describe("accessibility", () => {
 			within(dialog).getByRole("button", { name: "Second" }),
 		).toBeInTheDocument();
 	});
-
 	it("[ISSUE-3477-ITEM-16] the settings popup puts the focus on its first control", async () => {
 		render(
 			<WeekView
@@ -495,7 +493,6 @@ describe("accessibility", () => {
 		});
 		expect(within(dialog).getByRole("combobox")).toHaveFocus();
 	});
-
 	it("[ISSUE-3477-ITEM-16] with only actions in it, the first enabled action of the settings popup takes the focus", async () => {
 		render(
 			<WeekView
@@ -519,7 +516,6 @@ describe("accessibility", () => {
 		});
 		expect(within(dialog).getByRole("button", { name: "First" })).toHaveFocus();
 	});
-
 	it("[ISSUE-3477-ITEM-16] Escape closes the settings popup and returns focus to the gear", async () => {
 		render(
 			<WeekView
@@ -541,7 +537,6 @@ describe("accessibility", () => {
 		expect(gear).toHaveAttribute("aria-expanded", "false");
 		expect(gear).not.toHaveAttribute("aria-controls");
 	});
-
 	it("[ISSUE-3477-ITEM-17] the week label is a button that opens the week picker", async () => {
 		setNow(WED);
 		render(<WeekView loadData={() => week("w")} />);
@@ -551,7 +546,6 @@ describe("accessibility", () => {
 		fireEvent.click(trigger);
 		expect(await screen.findByRole("dialog")).toBeInTheDocument();
 	});
-
 	it("[ISSUE-3477-ITEM-17] the week button says that it opens a dialog and whether it is open", async () => {
 		setNow(WED);
 		render(<WeekView loadData={() => week("w")} />);
@@ -569,7 +563,6 @@ describe("accessibility", () => {
 		await waitForGone(() => screen.queryByRole("dialog"));
 		expect(trigger).toHaveAttribute("aria-expanded", "false");
 	});
-
 	it("[ISSUE-3477-ITEM-17] the week button's name follows the shown week and the language", async () => {
 		setNow(WED);
 		render(<WeekView loadData={() => week("w")} />);
@@ -587,7 +580,6 @@ describe("accessibility", () => {
 			screen.getByRole("button", { name: "Woche 43 2026, Woche auswählen" }),
 		).toHaveTextContent(/^Woche 43 2026$/);
 	});
-
 	it("[ISSUE-3477-ITEM-18] the hidden picker field adds no tab stops", async () => {
 		setNow(WED);
 		const { container } = render(<WeekView loadData={() => week("w")} />);
@@ -605,13 +597,11 @@ describe("accessibility", () => {
 			.filter((el) => !textOf(el).includes("Week 42 2026"));
 		expect(between.map((el) => el.outerHTML.slice(0, 80))).toEqual([]);
 	});
-
 	it("[ISSUE-3477-ITEM-18] the hidden picker field puts no format text into the page", async () => {
 		const { container } = render(<WeekView loadData={() => week("w")} />);
 		await flush();
 		expect(textOf(container)).not.toContain("II RRRR");
 	});
-
 	it("[ISSUE-3477-ITEM-18] the week button points to the open week picker, which it names", async () => {
 		setNow(WED);
 		render(<WeekView loadData={() => week("w")} />);
@@ -628,7 +618,6 @@ describe("accessibility", () => {
 		await waitForGone(() => screen.queryByRole("dialog"));
 		expect(trigger).not.toHaveAttribute("aria-controls");
 	});
-
 	it("[ISSUE-3477-ITEM-18] the calendar is in the page only while the week picker is open", async () => {
 		setNow(WED);
 		render(<WeekView loadData={() => week("w")} />);
@@ -641,7 +630,6 @@ describe("accessibility", () => {
 		await waitForGone(() => screen.queryByRole("dialog"));
 		expect(screen.queryByRole("grid")).toBeNull();
 	});
-
 	it("[ISSUE-3477-ITEM-19] Escape returns the focus to the week button, also when the click that opened the picker did not focus it", async () => {
 		setNow(WED);
 		render(<WeekView loadData={() => week("w")} />);
@@ -657,7 +645,6 @@ describe("accessibility", () => {
 		await waitForGone(() => screen.queryByRole("dialog"));
 		expect(trigger).toHaveFocus();
 	});
-
 	it("[ISSUE-3477-ITEM-19] a picked day returns the focus to the week button, also when the click that opened the picker did not focus it", async () => {
 		setNow(WED);
 		const loadData = vi.fn((offset: number) => week("o" + offset));
@@ -673,7 +660,6 @@ describe("accessibility", () => {
 		expect(loadData).toHaveBeenLastCalledWith(1, {});
 		expect(trigger).toHaveFocus();
 	});
-
 	it("[ISSUE-3477-ITEM-19] touch devices (mobile picker): Escape and a picked day return the focus to the week button", async () => {
 		// MUI X picks the mobile variant, a modal dialog, when "(pointer: fine)"
 		// does not match
@@ -720,7 +706,6 @@ describe("accessibility", () => {
 			vi.unstubAllGlobals();
 		}
 	});
-
 	it("[ISSUE-3477-ITEM-28] today's column is marked as the current date", async () => {
 		setNow(WED);
 		const { container } = render(<WeekView loadData={() => week("w")} />);
@@ -731,7 +716,6 @@ describe("accessibility", () => {
 		const today = columns(container)[3];
 		expect(today.contains(current[0]) || current[0].contains(today)).toBe(true);
 	});
-
 	it("[ISSUE-3477-ITEM-28] in another week no column is marked as the current date", async () => {
 		setNow(WED);
 		const { container } = render(<WeekView loadData={() => week("w")} />);
@@ -744,13 +728,11 @@ describe("accessibility", () => {
 		await flush();
 		expect(container.querySelectorAll("[aria-current='date']")).toHaveLength(1);
 	});
-
 	it("[ISSUE-3477-ITEM-20] the select filter has an accessible name", async () => {
 		render(<WeekView loadData={() => week("w")} filters={makeFilters()} />);
 		await flush();
 		expect(screen.getByRole("combobox")).toHaveAccessibleName(/\S/);
 	});
-
 	it("[ISSUE-3477-ITEM-20] the select filter is named by its label, a visible <label> on the page", async () => {
 		render(<WeekView loadData={() => week("w")} filters={makeFilters()} />);
 		await flush();
@@ -760,7 +742,6 @@ describe("accessibility", () => {
 		expect((label as HTMLLabelElement).control).toBe(select);
 		expect(select).not.toHaveAttribute("aria-label");
 	});
-
 	it("[ISSUE-3477-ITEM-20] the select filter in the settings menu is named by its label", async () => {
 		render(
 			<WeekView
@@ -784,7 +765,6 @@ describe("accessibility", () => {
 			"open",
 		);
 	});
-
 	it("[ISSUE-3477-ITEM-20] two select filters are each named by their own label", async () => {
 		render(
 			<WeekView
@@ -806,7 +786,6 @@ describe("accessibility", () => {
 		);
 		expect(screen.getByRole("combobox", { name: "Kind" })).toHaveValue("any");
 	});
-
 	it("[ISSUE-3477-ITEM-20] a changed label renders without a remount", async () => {
 		const filters = makeFilters();
 		const { rerender } = render(
@@ -954,5 +933,62 @@ describe("day structure", () => {
 		expect(entry.closest("[role=group]")).toHaveAccessibleName(
 			"Mittwoch, 14. Oktober 2026",
 		);
+	});
+});
+
+describe("entries without a handler", () => {
+	it("[ISSUE-3477-ITEM-24] an entry without a handler is not a button", async () => {
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		expect(screen.getByText("w-idx0")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "w-idx0" })).toBeNull();
+	});
+
+	it("[ISSUE-3477-ITEM-24] an entry without a handler cannot take the focus", async () => {
+		render(<WeekView loadData={() => week("w")} />);
+		await flush();
+		const entry = screen.getByText("w-idx0");
+		act(() => entry.focus());
+		expect(entry).not.toHaveFocus();
+		expect(entry).not.toHaveAttribute("tabindex");
+	});
+
+	it("[ISSUE-3477-ITEM-24] entries with onClick or onAuxClick stay buttons, in order with one without", async () => {
+		const data = week("w");
+		data[2] = [
+			{ id: "a", title: "Open", onClick: vi.fn() },
+			{ id: "b", title: "Note" },
+			{ id: "c", title: "Middle", onAuxClick: vi.fn() },
+		];
+		render(<WeekView loadData={() => data} />);
+		await flush();
+		const open = screen.getByRole("button", { name: "Open" });
+		const middle = screen.getByRole("button", { name: "Middle" });
+		expect(screen.queryByRole("button", { name: "Note" })).toBeNull();
+		const note = screen.getByText("Note");
+		expect(open.compareDocumentPosition(note)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+		expect(note.compareDocumentPosition(middle)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+	});
+
+	it("[ISSUE-3477-ITEM-24] an entry that gets a handler on the next load becomes a button", async () => {
+		const plain = () => week("w");
+		const clickable = () =>
+			week("w").map((day) =>
+				day.map((entry) => ({ ...entry, onClick: vi.fn() })),
+			);
+		const { rerender } = render(<WeekView loadData={plain} />);
+		await flush();
+		expect(screen.queryByRole("button", { name: "w-idx0" })).toBeNull();
+		rerender(<WeekView loadData={clickable} />);
+		await flush();
+		expect(screen.getByRole("button", { name: "w-idx0" })).toBeInTheDocument();
+		rerender(<WeekView loadData={plain} />);
+		await flush();
+		expect(screen.queryByRole("button", { name: "w-idx0" })).toBeNull();
+		expect(screen.getByText("w-idx0")).toBeInTheDocument();
 	});
 });
