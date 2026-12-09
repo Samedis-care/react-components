@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
 	render,
 	screen,
@@ -103,5 +103,100 @@ describe("CollapsibleMenu", () => {
 		expect(contentOf()).toHaveStyle({ display: "none" });
 		fireEvent.click(within(root).getByRole("button", { name: "Expand menu" }));
 		expect(contentOf()).not.toHaveStyle({ display: "none" });
+	});
+});
+
+describe("CollapsibleMenu collapsed state", () => {
+	it("[ISSUE-3479-ITEM-30] defaultCollapsed starts the menu collapsed, and Expand menu shows it", () => {
+		renderLayout({ menuContent: collapsible({ defaultCollapsed: true }) });
+		expect(contentOf()).toHaveStyle({ display: "none" });
+		fireEvent.click(screen.getByRole("button", { name: "Expand menu" }));
+		expect(contentOf()).not.toHaveStyle({ display: "none" });
+		expect(
+			screen.getByRole("button", { name: "Collapse menu" }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3479-ITEM-30] onCollapsedChange reports every click on the button with the new state", () => {
+		const onCollapsedChange = vi.fn();
+		renderLayout({ menuContent: collapsible({ onCollapsedChange }) });
+		fireEvent.click(screen.getByRole("button", { name: "Collapse menu" }));
+		expect(onCollapsedChange).toHaveBeenCalledTimes(1);
+		expect(onCollapsedChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ type: "click" }),
+			true,
+		);
+		expect(contentOf()).toHaveStyle({ display: "none" });
+		fireEvent.click(screen.getByRole("button", { name: "Expand menu" }));
+		expect(onCollapsedChange).toHaveBeenCalledTimes(2);
+		expect(onCollapsedChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ type: "click" }),
+			false,
+		);
+	});
+
+	it("[ISSUE-3479-ITEM-30] collapsed controls the menu: a click asks through onCollapsedChange, the prop decides", () => {
+		const onCollapsedChange = vi.fn();
+		const { rerenderLayout } = renderLayout({
+			menuContent: collapsible({ collapsed: false, onCollapsedChange }),
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Collapse menu" }));
+		expect(onCollapsedChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ type: "click" }),
+			true,
+		);
+		// the app has not passed the new state back yet
+		expect(contentOf()).not.toHaveStyle({ display: "none" });
+		rerenderLayout({
+			menuContent: collapsible({ collapsed: true, onCollapsedChange }),
+		});
+		expect(contentOf()).toHaveStyle({ display: "none" });
+		expect(
+			screen.getByRole("button", { name: "Expand menu" }),
+		).toBeInTheDocument();
+		rerenderLayout({
+			menuContent: collapsible({ collapsed: false, onCollapsedChange }),
+		});
+		expect(contentOf()).not.toHaveStyle({ display: "none" });
+		expect(onCollapsedChange).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3479-ITEM-30] in the mobile layout a menu with collapsed set is shown", () => {
+		renderLayout({
+			menuContent: <span>main menu</span>,
+			content: collapsible({ collapsed: true }),
+			collapseMenu: true,
+		});
+		expect(contentOf()).not.toHaveStyle({ display: "none" });
+		expect(
+			within(document.querySelector(".c-root") as HTMLElement).queryByRole(
+				"button",
+			),
+		).toBeNull();
+	});
+
+	const focusableMenu = (collapsed: boolean) => (
+		<CollapsibleMenu collapsed={collapsed} classes={classes}>
+			<button>Dashboard</button>
+		</CollapsibleMenu>
+	);
+
+	it("[ISSUE-3479-ITEM-30] collapsed by the app while the menu has keyboard focus, the focus moves to Expand menu", () => {
+		const { rerenderLayout } = renderLayout({
+			menuContent: focusableMenu(false),
+		});
+		screen.getByRole("button", { name: "Dashboard" }).focus();
+		rerenderLayout({ menuContent: focusableMenu(true) });
+		expect(screen.getByRole("button", { name: "Expand menu" })).toHaveFocus();
+	});
+
+	it("[ISSUE-3479-ITEM-30] collapsed by the app while the focus is elsewhere, the focus stays there", () => {
+		const { rerenderLayout } = renderLayout({
+			menuContent: focusableMenu(false),
+			content: <button>Hide menu</button>,
+		});
+		screen.getByRole("button", { name: "Hide menu" }).focus();
+		rerenderLayout({ menuContent: focusableMenu(true) });
+		expect(screen.getByRole("button", { name: "Hide menu" })).toHaveFocus();
 	});
 });

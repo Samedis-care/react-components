@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
 	BarChart as BarChartIcon,
@@ -17,10 +17,10 @@ import {
 	Typography,
 } from "@mui/material";
 // eslint-disable-next-line import/no-unresolved
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import PortalLayout, { PortalLayoutContext, PortalLayoutProps } from "./Layout";
 import MenuBase from "./Menu";
-import CollapsibleMenu from "./CollapsibleMenu";
+import CollapsibleMenu, { CollapsibleMenuProps } from "./CollapsibleMenu";
 import {
 	JumboReactDarkMenuItem,
 	JumboReactLightMenuItem,
@@ -1897,3 +1897,141 @@ export const Issue3479Item4PhoneWithoutHeaderContent: LayoutStory = {
 		).toBeVisible();
 	},
 };
+
+// ISSUE-3479-ITEM-30: the collapsed state of CollapsibleMenu, set and kept by the app
+type CollapsedStateArgs = Pick<
+	CollapsibleMenuProps,
+	"defaultCollapsed" | "onCollapsedChange"
+>;
+
+export const Issue3479Item30StartsCollapsed: StoryObj<CollapsedStateArgs> = {
+	args: { defaultCollapsed: true, onCollapsedChange: fn() },
+	parameters: {
+		a11y: A11Y_LIST_EXCEPTION,
+		docs: {
+			description: {
+				story:
+					'ISSUE-3479-ITEM-30: a CollapsibleMenu that starts collapsed (`defaultCollapsed`), e.g. with the choice the user made on an earlier visit. "Expand menu" shows the menu and reports the new state through `onCollapsedChange`, where the app can store it.',
+			},
+		},
+	},
+	render: (args) => (
+		<div style={fullHeight}>
+			<PortalLayout
+				variant="no-top-left"
+				headerContent={pageTitle()}
+				menuContent={
+					<CollapsibleMenu width={240} {...args}>
+						{menu()}
+					</CollapsibleMenu>
+				}
+				content={<div style={{ padding: 24 }}>Content</div>}
+			/>
+		</div>
+	),
+	play: async ({ args, canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			canvas.queryByRole("button", { name: "Dashboard" }),
+		).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Expand menu" }));
+		await expect(
+			canvas.getByRole("button", { name: "Dashboard" }),
+		).toBeVisible();
+		await expect(args.onCollapsedChange).toHaveBeenCalledTimes(1);
+		await expect(args.onCollapsedChange).toHaveBeenLastCalledWith(
+			expect.anything(),
+			false,
+		);
+	},
+};
+
+/**
+ * An app that holds the menu's collapsed state: a toggle button in the header
+ * hides the menu, and picking a page collapses it
+ */
+const MenuCollapsedByTheApp = ({ onCollapsedChange }: CollapsedStateArgs) => {
+	const [collapsed, setCollapsed] = useState(false);
+	const handleCollapsedChange = useCallback(
+		(event: React.MouseEvent<HTMLButtonElement>, next: boolean) => {
+			setCollapsed(next);
+			onCollapsedChange?.(event, next);
+		},
+		[onCollapsedChange],
+	);
+	const toggle = useCallback(() => setCollapsed((prev) => !prev), []);
+	const definition = useMemo(
+		() =>
+			menuDefinition.map((entry) =>
+				entry.children
+					? entry
+					: { ...entry, onClick: () => setCollapsed(true) },
+			),
+		[],
+	);
+	return (
+		<div style={fullHeight}>
+			<PortalLayout
+				variant="no-top-left"
+				headerContent={
+					<>
+						{pageTitle()}
+						<Button color="inherit" aria-pressed={collapsed} onClick={toggle}>
+							Hide menu
+						</Button>
+					</>
+				}
+				menuContent={
+					<CollapsibleMenu
+						width={240}
+						collapsed={collapsed}
+						onCollapsedChange={handleCollapsedChange}
+					>
+						{menu(definition)}
+					</CollapsibleMenu>
+				}
+				content={<div style={{ padding: 24 }}>Content</div>}
+			/>
+		</div>
+	);
+};
+
+export const Issue3479Item30CollapsedSetByTheApp: StoryObj<CollapsedStateArgs> =
+	{
+		args: { onCollapsedChange: fn() },
+		parameters: {
+			a11y: A11Y_LIST_EXCEPTION,
+			docs: {
+				description: {
+					story:
+						'ISSUE-3479-ITEM-30: an app holds the collapsed state (`collapsed`): "Hide menu" in the header toggles the menu, the menu\'s own button asks through `onCollapsedChange`, and picking a page collapses the menu. The focus then moves from the hidden entry to "Expand menu".',
+				},
+			},
+		},
+		render: (args) => <MenuCollapsedByTheApp {...args} />,
+		play: async ({ args, canvasElement }) => {
+			const canvas = within(canvasElement);
+			const hideMenu = canvas.getByRole("button", { name: "Hide menu" });
+			await userEvent.click(hideMenu);
+			await expect(hideMenu).toHaveAttribute("aria-pressed", "true");
+			await expect(
+				canvas.queryByRole("button", { name: "Dashboard" }),
+			).toBeNull();
+			await expect(args.onCollapsedChange).not.toHaveBeenCalled();
+
+			await userEvent.click(
+				canvas.getByRole("button", { name: "Expand menu" }),
+			);
+			await expect(args.onCollapsedChange).toHaveBeenLastCalledWith(
+				expect.anything(),
+				false,
+			);
+			await expect(hideMenu).toHaveAttribute("aria-pressed", "false");
+
+			await userEvent.click(canvas.getByRole("button", { name: "Users" }));
+			await expect(canvas.queryByRole("button", { name: "Users" })).toBeNull();
+			await expect(document.activeElement).toBe(
+				canvas.getByRole("button", { name: "Expand menu" }),
+			);
+		},
+	};
