@@ -1386,6 +1386,200 @@ describe("useCrudSelect bugs", () => {
 		expect(values(result.current.selected)).toEqual(["j1"]);
 	});
 
+	it("[ISSUE-3509-ITEM-10] onChange is not called with an empty selection before the rows are loaded", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const seen: number[] = [];
+		const { result } = mountJoins(be, {
+			onChange: (selected) => seen.push(selected.length),
+		});
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await flush();
+		expect(seen).not.toContain(0);
+	});
+
+	it("[ISSUE-3509-ITEM-10] onChange is not called again when the parent passes a new callback", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const seen: number[] = [];
+		const { result, rerender } = renderHook(() =>
+			useCrudSelect(
+				// an inline callback, a new function on every render
+				joinParams(be.connector, {
+					onChange: (selected) => seen.push(selected.length),
+				}),
+				{ current: null },
+			),
+		);
+		await waitFor(() => expect(result.current.selected).toHaveLength(1));
+		await flush();
+		const callsAfterLoad = seen.length;
+		rerender();
+		rerender();
+		await flush();
+		expect(seen).toHaveLength(callsAfterLoad);
+	});
+
+	it("[ISSUE-3509-ITEM-10] onChange reports the loaded entries once, also under StrictMode, and a load without rows as no entries", async () => {
+		const mount = (
+			backend: Backend,
+			onChange: (selected: SourceJoinData[]) => void,
+		) =>
+			renderHook(
+				() =>
+					useCrudSelect(joinParams(backend.connector, { onChange }), {
+						current: null,
+					}),
+				{ wrapper: React.StrictMode },
+			);
+		const onChange = vi.fn<(selected: SourceJoinData[]) => void>();
+		const onChangeEmpty = vi.fn<(selected: SourceJoinData[]) => void>();
+		const withRows = mount(
+			makeBackend([{ id: "j1", source_id: "s1" }]),
+			onChange,
+		);
+		const withoutRows = mount(makeBackend(), onChangeEmpty);
+		await waitFor(() => {
+			expect(withRows.result.current.loading).toBe(false);
+			expect(withoutRows.result.current.loading).toBe(false);
+		});
+		await flush();
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(values(onChange.mock.calls[0][0])).toEqual(["j1"]);
+		expect(onChangeEmpty.mock.calls).toEqual([[[]]]);
+	});
+
+	it("[ISSUE-3509-ITEM-10] onChange reports each change once: a pick, an update and a removal that went through", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1", note: "a" }]);
+		const onChange = vi.fn<(selected: SourceJoinData[]) => void>();
+		const { result } = mountJoins(be, { onChange });
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await flush();
+		onChange.mockClear();
+
+		await act(async () => {
+			await result.current.handleSelect(
+				["j1", "to-create-s2"],
+				[result.current.selected[0], pick("s2")],
+			);
+		});
+		await act(async () => {
+			const [first, second] = result.current.selected;
+			await result.current.handleSelect(
+				["j1", "100"],
+				[{ ...first, note: "b" }, second],
+			);
+		});
+		await act(async () => {
+			await result.current.handleSelect(["100"], [result.current.selected[1]]);
+		});
+		await flush();
+
+		expect(be.calls).toEqual(["create:s2", "update:j1:b", "delete:j1"]);
+		expect(
+			onChange.mock.calls.map(([selected]) =>
+				selected.map((entry) => `${entry.value}:${entry.note ?? "-"}`),
+			),
+		).toEqual([["j1:a", "100:-"], ["j1:b", "100:-"], ["100:-"]]);
+	});
+
+	it("[ISSUE-3509-ITEM-10] a change that leaves the same entries is not reported, also when the field hands back its copies of them: a refused pick, a cancelled prepareNewEntry", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const onChange = vi.fn<(selected: SourceJoinData[]) => void>();
+		const { result } = mountJoins(be, {
+			onChange,
+			// the pick of s3 is cancelled
+			prepareNewEntry: (entry) => (entry.source_id === "s3" ? null : entry),
+		});
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await flush();
+		onChange.mockClear();
+		be.create.mockRejectedValueOnce(new Error("refused"));
+
+		// the field reports its own copy of the listed entry
+		await act(async () => {
+			await result.current.handleSelect(
+				["j1", "to-create-s2"],
+				[{ ...result.current.selected[0] }, pick("s2")],
+			);
+		});
+		expect(result.current.error?.message).toBe("Ls2: refused");
+		await act(async () => {
+			await result.current.handleSelect(
+				["j1", "to-create-s3"],
+				[{ ...result.current.selected[0] }, pick("s3")],
+			);
+		});
+		await flush();
+
+		expect(be.calls).toEqual([]);
+		expect(values(result.current.selected)).toEqual(["j1"]);
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3509-ITEM-10] a change is reported to the callback of the latest render, not to one passed before", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		const first = vi.fn<(selected: SourceJoinData[]) => void>();
+		const second = vi.fn<(selected: SourceJoinData[]) => void>();
+		const { result, rerender } = renderHook(
+			({ onChange }) =>
+				useCrudSelect(joinParams(be.connector, { onChange }), {
+					current: null,
+				}),
+			{ initialProps: { onChange: first } },
+		);
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await flush();
+		rerender({ onChange: second });
+		await act(async () => {
+			await result.current.handleSelect(
+				["j1", "to-create-s2"],
+				[result.current.selected[0], pick("s2")],
+			);
+		});
+		await flush();
+
+		expect(first).toHaveBeenCalledTimes(1);
+		expect(second).toHaveBeenCalledTimes(1);
+		expect(values(second.mock.calls[0][0])).toEqual(["j1", "100"]);
+	});
+
+	it("[ISSUE-3509-ITEM-10] onChange is not called when the load fails", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		onTestFinished(() => warn.mockRestore());
+		const be = makeBackend();
+		be.index.mockRejectedValue(new Error("offline"));
+		const onChange = vi.fn<(selected: SourceJoinData[]) => void>();
+		const { result } = mountJoins(be, { onChange });
+		await waitFor(() => expect(result.current.loadError).not.toBeNull());
+		await flush();
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3509-ITEM-10] a parent that stores the reported ids, with an inline callback, renders a few times and not again and again", async () => {
+		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
+		// from this many renders on the parent stores nothing more, so that a render loop ends
+		// and fails the test instead of hanging it
+		const renderLimit = 50;
+		let renders = 0;
+		const { result } = renderHook(() => {
+			renders++;
+			const [ids, setIds] = React.useState<string[]>([]);
+			const { loading } = useCrudSelect(
+				joinParams(be.connector, {
+					// a new function on every render, which stores a new array
+					onChange: (selected) => {
+						if (renders < renderLimit) setIds(values(selected));
+					},
+				}),
+				{ current: null },
+			);
+			return { ids, loading };
+		});
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		await flush();
+		expect(renders).toBeLessThan(10);
+		expect(result.current.ids).toEqual(["j1"]);
+	});
+
 	it("[ISSUE-3509-ITEM-11] an entry that differs only in titleTooltip or freeSolo writes nothing", async () => {
 		const be = makeBackend([{ id: "j1", source_id: "s1" }]);
 		const { result } = mountJoins(be);

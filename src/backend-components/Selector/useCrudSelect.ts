@@ -102,8 +102,21 @@ export interface UseCrudSelectParams<
 	 */
 	prepareNewEntry?: (entry: DataT) => Promise<DataT | null> | DataT | null;
 	/**
-	 * Selection change event
-	 * @param selected The new selection
+	 * Reports the selected entries when they change; the control holds them itself, so this
+	 * does not set them. Called once the rows have loaded, with the loaded entries (also with
+	 * none), and then after every change that leaves other entries selected: a pick, a
+	 * removal, an update or a restore that went through, or other content the field reported
+	 * for an entry.
+	 * @param selected The selected entries: the loaded rows in the order the connector listed
+	 *   them, then the entries picked or restored since
+	 * @remarks Not called before the rows have loaded, nor when the load failed, nor for a
+	 *          change that leaves the same entries, such as one whose writes were all refused
+	 *          or whose `prepareNewEntry` resolved `null`. Entries are the same when they have
+	 *          the same values in the same order and the same content, compared as JSON, so a
+	 *          copy of an entry (the field hands back its own) is no change.
+	 *
+	 *          The function of the latest render is called: a new one, as an inline callback
+	 *          is on every render, is not called until the entries change.
 	 */
 	onChange?: (selected: DataT[]) => void;
 	/**
@@ -352,6 +365,29 @@ const queueChange = <T>(
 	const run = (queue.current ?? Promise.resolve()).then(change);
 	queue.current = run.then(noop, noop);
 	return run;
+};
+
+/**
+ * Do two selections hold the same entries: the same values in the same order, each with the
+ * same content? An entry may be another object with the same content: the field hands back
+ * its own copies of the listed entries, which a change that writes nothing then lists.
+ */
+const isSameSelection = (
+	a: BaseSelectorData[],
+	b: BaseSelectorData[],
+): boolean => {
+	if (a === b) return true;
+	if (
+		a.length !== b.length ||
+		a.some((entry, index) => entry.value !== b[index].value)
+	)
+		return false;
+	try {
+		return toComparisonJson(a) === toComparisonJson(b);
+	} catch {
+		// content that is no JSON (a cycle, a BigInt): only the same objects are the same
+		return a.every((entry, index) => entry === b[index]);
+	}
 };
 
 /**
@@ -934,10 +970,19 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 		};
 	}, [connector, lazyConnector]);
 
-	// on change event
+	// Reports the selection when it changed: once it has loaded (not the empty one before),
+	// then when a change left other entries than those reported last. The callback is the
+	// latest render's: a new function is no change.
+	const onChangeRef = useRef(onChange);
+	onChangeRef.current = onChange;
+	const reportedSelection = useRef<DataT[] | null>(null);
 	useEffect(() => {
-		if (onChange) onChange(selected);
-	}, [onChange, selected]);
+		if (loading || loadError) return;
+		const reported = reportedSelection.current;
+		if (reported && isSameSelection(reported, selected)) return;
+		reportedSelection.current = selected;
+		onChangeRef.current?.(selected);
+	}, [loading, loadError, selected]);
 
 	// validations: the lite context has what they need and does not change with the Form's
 	// values, so a value change elsewhere in the Form does not render the selector again
