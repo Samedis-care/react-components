@@ -60,12 +60,15 @@ export interface ToastProps {
 	/**
 	 * Milliseconds until the toast closes by itself (calls onClose), null keeps
 	 * it open until it is closed (see Toast). Unset, it is the theme's
-	 * autoHideDurations[severity], else the severity's default. As with MUI's
-	 * Snackbar, the timer waits while the pointer is over the toast, focus is
-	 * in it or the window is in the background, and then runs for half the
-	 * duration
-	 * @default autoHideDurations[severity], else 4000 for success and info and
-	 * null (stays until closed) for warning and error
+	 * autoHideDurations[severity], else the theme's autoHideDuration
+	 * (`components.CcToast.defaultProps.autoHideDuration`, for the severities
+	 * its autoHideDurations leave out), else the severity's default. As with
+	 * MUI's Snackbar, the timer waits while the pointer is over the toast,
+	 * focus is in it or the window is in the background, and then runs for
+	 * half the duration
+	 * @default autoHideDurations[severity], else the theme's autoHideDuration,
+	 * else 4000 for success and info and null (stays until closed) for warning
+	 * and error
 	 * @remarks A toast that closes by itself can be gone before a keyboard user
 	 * reaches it or a screen reader user has read it: null keeps a toast the
 	 * user must be able to read again
@@ -76,8 +79,8 @@ export interface ToastProps {
 	 * (`components.CcToast.defaultProps.autoHideDurations`): milliseconds, or
 	 * null for toasts that stay until closed, e.g. `{ success: null }` to keep
 	 * success toasts too, or `{ error: 6000 }` to have error toasts close after
-	 * 6 s. A severity left out keeps its default. Ignored where
-	 * autoHideDuration is set
+	 * 6 s. A severity left out keeps the theme's autoHideDuration, else its
+	 * default. Ignored where autoHideDuration is passed to the toast
 	 * @default 4000 for success and info, null (stays until closed) for warning
 	 * and error
 	 */
@@ -299,14 +302,20 @@ const ToastRaw = (inProps: ToastProps) => {
 		[phone, anchorOrigin, phoneVertical],
 	);
 
-	// the toast's own, else the theme's for the severity, else the default; a
-	// null set by the toast or the theme keeps the toast until it is closed
+	// the toast's own, else the one for the severity, else the theme's for
+	// every severity, else the default; a null set by any of them keeps the
+	// toast until it is closed. The toast's own is read from inProps: in the
+	// merged props, the theme's autoHideDuration looks like the toast's own
+	const ownDuration = inProps.autoHideDuration;
+	const severityDuration = autoHideDurations?.[severity];
 	const duration =
-		autoHideDuration !== undefined
-			? autoHideDuration
-			: autoHideDurations?.[severity] !== undefined
-				? autoHideDurations[severity]
-				: DEFAULT_AUTO_HIDE_DURATIONS[severity];
+		ownDuration !== undefined
+			? ownDuration
+			: severityDuration !== undefined
+				? severityDuration
+				: autoHideDuration !== undefined
+					? autoHideDuration
+					: DEFAULT_AUTO_HIDE_DURATIONS[severity];
 
 	// a closing toast has been closed already: its close button, Escape and
 	// timer do nothing until it opens again. Through the ToastContext, a second
@@ -459,7 +468,8 @@ const ToastRaw = (inProps: ToastProps) => {
  * they show (see below). The timer waits while the pointer is over the toast
  * or focus is in it. autoHideDuration sets the time for one toast, the theme's
  * autoHideDurations (`components.CcToast.defaultProps.autoHideDurations`) for
- * a severity app-wide; null keeps the toast until it is closed.
+ * a severity app-wide, and the theme's autoHideDuration for the severities
+ * its autoHideDurations leave out; null keeps the toast until it is closed.
  *
  * Screen readers announce it: errors and warnings at once (role="alert"),
  * success and info when the user is idle (role="status"). They announce the

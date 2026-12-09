@@ -338,6 +338,59 @@ describe("Toast: bugs", () => {
 		expect(document.querySelectorAll(".MuiSnackbar-root").length).toBe(0);
 	});
 
+	it("[ISSUE-3470-ITEM-4] a theme's per-severity autoHideDurations win over the theme's autoHideDuration", () => {
+		vi.useFakeTimers();
+		const t = createTheme({
+			components: {
+				CcToast: {
+					defaultProps: {
+						autoHideDuration: 150,
+						autoHideDurations: { error: null },
+					},
+				},
+			},
+		});
+		// severities left out of the map use the theme-wide value
+		const warning = renderToast({ severity: "warning" }, t);
+		tick(150);
+		expect(warning.onClose).toHaveBeenCalledTimes(1);
+		cleanup();
+
+		const error = renderToast({ severity: "error" }, t);
+		tick(600_000);
+		expect(
+			error.onClose,
+			"the error toast hid after 150 ms",
+		).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3470-ITEM-4] an autoHideDuration passed to the toast wins over the theme's autoHideDurations and autoHideDuration, null included", () => {
+		vi.useFakeTimers();
+		const t = createTheme({
+			components: {
+				CcToast: {
+					defaultProps: {
+						autoHideDuration: 150,
+						autoHideDurations: { error: null },
+					},
+				},
+			},
+		});
+		const quick = renderToast({ severity: "error", autoHideDuration: 500 }, t);
+		tick(499);
+		expect(quick.onClose).not.toHaveBeenCalled();
+		tick(1);
+		expect(quick.onClose).toHaveBeenCalledTimes(1);
+		cleanup();
+
+		const kept = renderToast(
+			{ severity: "warning", autoHideDuration: null },
+			t,
+		);
+		tick(600_000);
+		expect(kept.onClose).not.toHaveBeenCalled();
+	});
+
 	it("[ISSUE-3470-ITEM-3] a toast's message can use the DialogContext like the rest of the app", async () => {
 		// jsdom has no matchMedia, which the Framework's ThemeProvider needs
 		if (!window.matchMedia) {
