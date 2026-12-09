@@ -224,6 +224,77 @@ describe("BaseSelector bugs", () => {
 		expect(onSel.mock.calls[0][0]).toBe(FRANCE);
 	});
 
+	it("[ISSUE-3487-ITEM-2] calls onSelect once when free text is committed with Enter", async () => {
+		const onSel = vi.fn();
+		const { input } = await mountOpen(<Host freeSolo onSel={onSel} />);
+		await type(input, "Narnia");
+		await key(input, "Enter");
+		expect(onSel.mock.calls).toEqual([
+			[{ value: "Narnia", label: "Narnia", freeSolo: true }],
+		]);
+	});
+
+	it("[ISSUE-3487-ITEM-2] calls onSelect once when a freeSolo selector's option is clicked", async () => {
+		const onSel = vi.fn();
+		const { input } = await mountOpen(<Host freeSolo onSel={onSel} />);
+		await type(input, "Ger");
+		fireEvent.click(screen.getByRole("option", { name: "Germany" }));
+		await flush();
+		expect(onSel).toHaveBeenCalledTimes(1);
+		expect(onSel.mock.calls[0][0]).toBe(GERMANY);
+	});
+
+	it("[ISSUE-3487-ITEM-2] calls onSelect once when a freeSolo selector's option is clicked after the pointer moved over it", async () => {
+		const onSel = vi.fn();
+		const { input } = await mountOpen(<Host freeSolo onSel={onSel} />);
+		await type(input, "Ger");
+		const germany = screen.getByRole("option", { name: "Germany" });
+		fireEvent.mouseMove(germany);
+		fireEvent.click(germany);
+		await flush();
+		expect(onSel.mock.calls).toEqual([[GERMANY]]);
+		expect(input).toHaveValue("Germany");
+	});
+
+	it("[ISSUE-3487-ITEM-2] calls onSelect once when a freeSolo selector's option is picked with the arrow keys and Enter", async () => {
+		const onSel = vi.fn();
+		const { input } = await mountOpen(<Host freeSolo onSel={onSel} />);
+		await type(input, "Ger");
+		// the list starts with the typed text as free text, then Germany
+		await key(input, "ArrowDown");
+		await key(input, "ArrowDown");
+		await key(input, "Enter");
+		expect(onSel.mock.calls).toEqual([[GERMANY]]);
+	});
+
+	it("[ISSUE-3487-ITEM-2] calls onSelect once, with the created record, when Create is clicked in a freeSolo selector", async () => {
+		const onSel = vi.fn();
+		const created = { value: "nr", label: "Narnia" };
+		const { input } = await mountOpen(
+			<Host freeSolo onSel={onSel} onAddNew={() => Promise.resolve(created)} />,
+		);
+		await type(input, "Nar");
+		fireEvent.click(screen.getByText("Create"));
+		await flush();
+		expect(onSel.mock.calls).toEqual([[created]]);
+	});
+
+	it("[ISSUE-3487-ITEM-2] still commits the option reached with the arrow keys when a freeSolo selector is left after a pick", async () => {
+		const onSel = vi.fn();
+		const { input } = await mountOpen(<Host freeSolo onSel={onSel} />);
+		await type(input, "Ger");
+		fireEvent.click(screen.getByRole("option", { name: "Germany" }));
+		await flush();
+		act(() => input.focus());
+		fireEvent.mouseDown(input);
+		await flush();
+		// the list opens on the selection, Germany; ArrowDown moves on to France
+		await key(input, "ArrowDown");
+		act(() => input.blur());
+		await flush();
+		expect(onSel.mock.calls).toEqual([[GERMANY], [FRANCE]]);
+	});
+
 	it("[ISSUE-3487-ITEM-17] names the combobox and its listbox with the label, with and without a selection", async () => {
 		renderUi(<Host />);
 		await flush();

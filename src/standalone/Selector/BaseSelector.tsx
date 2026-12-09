@@ -7,6 +7,7 @@ import React, {
 	useEffect,
 	useId,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import {
@@ -551,7 +552,7 @@ export type BaseSelectorProps<
 		 * count), else the typed text. Typed text equal to the label of a listed, enabled
 		 * option commits that option. A single select left with the selection's own text,
 		 * with the selection highlighted, or with "Create" highlighted keeps the selection
-		 * and calls no onSelect.
+		 * and calls no onSelect. A pick calls onSelect once, like without freeSolo.
 		 */
 		freeSolo?: boolean;
 		/**
@@ -1013,11 +1014,27 @@ const BaseSelector = <
 		[lru, setLruIds],
 	);
 
+	// MUI blurs the input as part of a pick (blurOnSelect), before React re-renders, and
+	// with freeSolo its blur handler (autoSelect) commits again from the state before the
+	// pick: the picked option a second time, or the typed text as free text, also while
+	// onAddNew runs for "Create". That blur runs inside the pick's dispatch, so a blur
+	// commit is dropped until the dispatch has ended (a microtask); a later blur, the user
+	// leaving the field, commits as before.
+	const pickInDispatch = useRef(false);
+
 	const onChangeHandler = useCallback(
 		async (
 			data: Multi extends true ? (string | DataT)[] : (string | DataT) | null,
 			reason: AutocompleteChangeReason,
 		) => {
+			if (reason === "blur") {
+				if (pickInDispatch.current) return;
+			} else {
+				pickInDispatch.current = true;
+				queueMicrotask(() => {
+					pickInDispatch.current = false;
+				});
+			}
 			if (
 				multiple
 					? !Array.isArray(data)
