@@ -593,6 +593,21 @@ const MultiBetweenButtons = ({
 	);
 };
 
+/** a controlled MultiSelectWithoutGroup over FRUITS */
+const ChipsHost = ({ initial = [] }: { initial?: MultiSelectorData[] }) => {
+	const [selected, setSelected] = useState<MultiSelectorData[]>(initial);
+	return (
+		<div style={{ width: 350 }}>
+			<MultiSelectWithoutGroup<MultiSelectorData>
+				label="Search fruits"
+				selected={selected}
+				onSelect={setSelected}
+				loadDataOptions={loadFruitOptions}
+			/>
+		</div>
+	);
+};
+
 // ---------------------------------------------------------------------------
 // Truncated result sets
 // ---------------------------------------------------------------------------
@@ -1109,6 +1124,228 @@ export const Issue3488Item22EntriesAreOneList: StoryObj = {
 		await expect(
 			canvas.getAllByRole("button", { name: /^Remove/ }),
 		).toHaveLength(2);
+	},
+};
+
+export const Issue3488Item23KeepsFocusAfterKeyboardPick: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-23: picking an entry with Enter replaces the search input (the selection is part of its key), so focus falls to the page.",
+			},
+		},
+	},
+	render: () => <MultiBetweenButtons />,
+	play: async ({ canvas, userEvent }) => {
+		canvas.getByRole("button", { name: "before" }).focus();
+		await userEvent.tab();
+		await userEvent.keyboard("{ArrowDown}");
+		await waitFor(() =>
+			expect(canvas.getByRole("combobox")).toHaveAttribute(
+				"aria-expanded",
+				"true",
+			),
+		);
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await expect(
+			await canvas.findByRole("button", { name: "Remove Apple" }),
+		).toBeVisible();
+		await expect(canvas.getByRole("combobox")).toHaveFocus();
+	},
+};
+
+export const Issue3488Item23KeepsFocusAfterRemoval: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-23: removing an entry with its remove button unmounts the focused button, so focus falls to the page instead of moving to a neighbouring entry or the input.",
+			},
+		},
+	},
+	render: () => <MultiBetweenButtons initial={[APPLE, BANANA]} />,
+	play: async ({ canvas, userEvent }) => {
+		canvas.getByRole("button", { name: "Remove Apple" }).focus();
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() =>
+			expect(canvas.queryByRole("button", { name: "Remove Apple" })).toBeNull(),
+		);
+		await expect([
+			canvas.getByRole("button", { name: "Remove Banana" }),
+			canvas.getByRole("combobox"),
+		]).toContain(document.activeElement);
+	},
+};
+
+export const Issue3488Item23ChipKeepsFocusAfterRemoval: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-23: removing the last chip of MultiSelectWithoutGroup with Enter drops focus to the page (the chips are keyed by position, so removing another one leaves focus on a button that now removes the next chip).",
+			},
+		},
+	},
+	render: () => <ChipsHost initial={[APPLE, BANANA]} />,
+	play: async ({ canvas, userEvent }) => {
+		canvas.getByRole("button", { name: "Remove Banana" }).focus();
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() =>
+			expect(
+				canvas.queryByRole("button", { name: "Remove Banana" }),
+			).toBeNull(),
+		);
+		await expect([
+			canvas.getByRole("button", { name: "Remove Apple" }),
+			canvas.getByRole("combobox"),
+		]).toContain(document.activeElement);
+	},
+};
+
+const CHERRY = FRUITS[6];
+
+type PlayContext = Parameters<NonNullable<StoryObj["play"]>>[0];
+
+/** the accessible name of the focused element */
+const focusedName = () =>
+	document.activeElement?.getAttribute("aria-label") ??
+	document.activeElement?.getAttribute("role");
+
+/**
+ * Removes the entries Banana, Cherry and Apple of a selection of Apple, Banana and Cherry
+ * with Enter on their remove buttons, one after the other, and checks where the focus goes:
+ * to the entry that took the removed one's place, else the one before it, else the search
+ * field. Each time a new element takes the focus (a screen reader announces it), not the
+ * removed entry's button with another entry's name.
+ */
+const removeOneByOne = async (
+	canvas: PlayContext["canvas"],
+	userEvent: PlayContext["userEvent"],
+) => {
+	const steps: [string, string][] = [
+		["Remove Banana", "Remove Cherry"],
+		["Remove Cherry", "Remove Apple"],
+		["Remove Apple", "combobox"],
+	];
+	canvas.getByRole("button", { name: steps[0][0] }).focus();
+	for (const [remove, next] of steps) {
+		const button = canvas.getByRole("button", { name: remove });
+		await expect(button).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(button).not.toBeInTheDocument());
+		await expect(focusedName()).toBe(next);
+	}
+};
+
+export const Issue3488Item23RemovalFocusesNextEntry: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-23: after a removal the focus goes to the remove button of the entry that took the removed one's place, else to the one before it, else to the search field.",
+			},
+		},
+	},
+	render: () => <MultiBetweenButtons initial={[APPLE, BANANA, CHERRY]} />,
+	play: async ({ canvas, userEvent }) => {
+		await removeOneByOne(canvas, userEvent);
+	},
+};
+
+export const Issue3488Item23ChipRemovalFocusesNextChip: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-23: MultiSelectWithoutGroup moves the focus as MultiSelect does after a removal. The focus moves to another chip's button, so it is announced, rather than staying on the removed chip's button, which now removes the next chip.",
+			},
+		},
+	},
+	render: () => <ChipsHost initial={[APPLE, BANANA, CHERRY]} />,
+	play: async ({ canvas, userEvent }) => {
+		await removeOneByOne(canvas, userEvent);
+	},
+};
+
+/**
+ * MultiSelect, or MultiSelectWithoutGroup with `chips`, over Apple and Banana with pending
+ * changes: a removed entry stays listed as removed until it is restored
+ */
+const PendingHost = ({ chips }: { chips?: boolean }) => {
+	const [selected, setSelected] = useState<MultiSelectorData[]>([
+		APPLE,
+		BANANA,
+	]);
+	const removed = [APPLE, BANANA].filter(
+		(entry) => !selected.some((other) => other.value === entry.value),
+	);
+	return (
+		<div style={{ width: 350 }}>
+			{chips ? (
+				<MultiSelectWithoutGroup<MultiSelectorData>
+					label="Search fruits"
+					selected={selected}
+					removed={removed}
+					onSelect={setSelected}
+					loadDataOptions={loadFruitOptions}
+				/>
+			) : (
+				<MultiSelect<MultiSelectorData>
+					label="Fruits"
+					onLoad={loadFruitOptions}
+					selected={selected}
+					removed={removed}
+					onSelect={setSelected}
+				/>
+			)}
+		</div>
+	);
+};
+
+/** removes Apple and restores it with Enter: the focus stays with Apple's button */
+const removeAndRestore = async (
+	canvas: PlayContext["canvas"],
+	userEvent: PlayContext["userEvent"],
+) => {
+	canvas.getByRole("button", { name: "Remove Apple" }).focus();
+	await userEvent.keyboard("{Enter}");
+	await expect(
+		await canvas.findByRole("button", { name: "Restore Apple" }),
+	).toHaveFocus();
+	await userEvent.keyboard("{Enter}");
+	await expect(
+		await canvas.findByRole("button", { name: "Remove Apple" }),
+	).toHaveFocus();
+};
+
+export const Issue3488Item23PendingRemovalKeepsFocus: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-23: with pending changes (`removed`) a removed entry stays listed, after the selected ones, and keeps the focus on its button, which restores it.",
+			},
+		},
+	},
+	render: () => <PendingHost />,
+	play: async ({ canvas, userEvent }) => {
+		await removeAndRestore(canvas, userEvent);
+	},
+};
+
+export const Issue3488Item23PendingChipRemovalKeepsFocus: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3488-ITEM-23: MultiSelectWithoutGroup with pending changes (`removed`): a removed entry's chip keeps the focus on its button, which restores it.",
+			},
+		},
+	},
+	render: () => <PendingHost chips />,
+	play: async ({ canvas, userEvent }) => {
+		await removeAndRestore(canvas, userEvent);
 	},
 };
 

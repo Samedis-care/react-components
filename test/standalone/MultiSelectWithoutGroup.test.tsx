@@ -529,3 +529,27 @@ describe("MultiSelectWithoutGroup: changes that are not saved yet", () => {
 		expect(screen.queryByRole("button", { name: "Restore Cherry" })).toBeNull();
 	});
 });
+
+describe("MultiSelectWithoutGroup: focus after the selection changed", () => {
+	it("[ISSUE-3488-ITEM-23] gives focus back to the search field after a pick, but not after a touch", async () => {
+		renderUi(<Host />);
+		await flush();
+		const pick = async (label: string, pointerType: "mouse" | "touch") => {
+			await open();
+			const option = screen.getByRole("option", { name: label });
+			if (pointerType === "touch") fireEvent.touchStart(option);
+			fireEvent.pointerDown(option, { pointerType });
+			fireEvent.click(option);
+			await flush();
+		};
+
+		await pick("Apple", "mouse");
+		expect(removeButton("Apple")).toBeVisible();
+		expect(combobox()).toHaveFocus();
+
+		// a touch pick blurs the field to close the on-screen keyboard
+		await pick("Banana", "touch");
+		expect(removeButton("Banana")).toBeVisible();
+		expect(combobox()).not.toHaveFocus();
+	});
+});

@@ -16,6 +16,7 @@ import useCCTranslations from "../../utils/useCCTranslations";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
 import combineClassNames from "../../utils/combineClassNames";
 import { MultiSelectChangeState } from "./MultiSelectEntry";
+import useMultiSelectFocus from "../../utils/internal/useMultiSelectFocus";
 
 export type MultiSelectWithoutGroupProps<DataT extends MultiSelectorData> =
 	DistributiveOmit<
@@ -221,6 +222,36 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 			? entries.sort((a, b) => sortCompareFn(a.data, b.data))
 			: entries;
 	}, [added, removed, selected, sortCompareFn]);
+	const listedIds = useMemo(
+		() => listed.map(({ data }) => getId(data)),
+		[getId, listed],
+	);
+
+	// a chip's control is its remove or restore button, named after its entry's value
+	const getEntryControl = useCallback(
+		(root: HTMLElement, index: number) => {
+			const value = listed[index]?.data.value;
+			if (value === undefined) return null;
+			const buttons = root.querySelectorAll<HTMLButtonElement>("button[name]");
+			return (
+				Array.from(buttons).find((button) => button.name === value) ?? null
+			);
+		},
+		[listed],
+	);
+	const {
+		rootRef,
+		onPointerDownCapture,
+		onKeyDownCapture,
+		notePick,
+		noteEntryAction,
+		dropEntryAction,
+	} = useMultiSelectFocus({
+		inputId: fieldId,
+		selectedIds,
+		listedIds,
+		getEntryControl,
+	});
 
 	// The selection and handler of the latest render. A removal that waits for canUnselect
 	// is applied to the selection as it is once that answers and reported to the handler
@@ -243,25 +274,33 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 				);
 			}
 
+			const id = getId(entryToDelete);
+			noteEntryAction(id);
 			// check that we can delete the item
 			if (
 				entryToDelete.canUnselect &&
 				!(await entryToDelete.canUnselect(entryToDelete, evt))
 			) {
+				dropEntryAction(id);
 				return;
 			}
 
 			const current = latest.current;
-			if (!current.onSelect) return;
 			// by value, as the click found it: the entries may be new objects by now
 			const value = entryToDelete.value;
-			// e.g. a second click on its remove button already removed it
-			if (!current.selected.some((entry) => entry.value === value)) return;
+			if (
+				!current.onSelect ||
+				// e.g. a second click on its remove button already removed it
+				!current.selected.some((entry) => entry.value === value)
+			) {
+				dropEntryAction(id);
+				return;
+			}
 			current.onSelect(
 				current.selected.filter((entry) => entry.value !== value),
 			);
 		},
-		[onSelect, selected],
+		[dropEntryAction, getId, noteEntryAction, onSelect, selected],
 	);
 
 	const handleRestore = useCallback(
@@ -269,9 +308,10 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 			evt.stopPropagation();
 			const entry = removed.find((s) => s.value === evt.currentTarget.name);
 			if (!entry || !onSelect) return;
+			noteEntryAction(getId(entry));
 			onSelect([...selected, entry]);
 		},
-		[onSelect, removed, selected],
+		[getId, noteEntryAction, onSelect, removed, selected],
 	);
 
 	const multiSelectHandler = useCallback(
@@ -287,9 +327,11 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 			)
 				return;
 			const selectedOptions = [...selected, data];
-			if (onSelect) onSelect(selectedOptions);
+			if (!onSelect) return;
+			notePick();
+			onSelect(selectedOptions);
 		},
-		[getId, onSelect, selected, selectedIds],
+		[getId, notePick, onSelect, selected, selectedIds],
 	);
 
 	const onLoad = useCallback(
@@ -308,7 +350,14 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 	);
 
 	return (
-		<Typography component="div" className={className}>
+		<Typography
+			ref={rootRef}
+			component="div"
+			className={className}
+			// after a touch, the search field does not get the focus back
+			onPointerDownCapture={onPointerDownCapture}
+			onKeyDownCapture={onKeyDownCapture}
+		>
 			<BaseSelector
 				{...otherProps}
 				autocompleteId={fieldId}
@@ -347,7 +396,9 @@ const MultiSelectWithoutGroup = <DataT extends MultiSelectorData>(
 					const restorable = changeState === "removed";
 					return (
 						<Outlined
-							key={index}
+							// by entry: a removal unmounts the removed chip's button, and the focus
+							// moves on to another chip's (useMultiSelectFocus)
+							key={getId(data) || index.toString(16)}
 							className={combineClassNames([
 								classes?.outlined,
 								changeState && `CcMultiSelectWithoutGroup-${changeState}`,

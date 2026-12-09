@@ -19,6 +19,9 @@ import MultiSelect, {
 	MultiSelectProps,
 } from "../../src/standalone/Selector/MultiSelect";
 import ccI18n from "../../src/i18n";
+import DialogContextProvider from "../../src/framework/DialogContextProvider";
+import { setFrameworkHistory } from "../../src/framework/History";
+import { createMemoryHistory } from "history";
 import MultiSelectEntry, {
 	MultiSelectEntryProps,
 } from "../../src/standalone/Selector/MultiSelectEntry";
@@ -702,5 +705,120 @@ describe("MultiSelect: changes that are not saved yet", () => {
 		expect(
 			screen.getByRole("button", { name: "Cherry wiederherstellen" }),
 		).toBeInTheDocument();
+	});
+});
+
+describe("MultiSelect: focus after the selection changed", () => {
+	/** picks an option with a press of the given pointer type */
+	const pick = async (label: string, pointerType: "mouse" | "touch") => {
+		await open();
+		const option = screen.getByRole("option", { name: label });
+		if (pointerType === "touch") fireEvent.touchStart(option);
+		fireEvent.pointerDown(option, { pointerType });
+		fireEvent.click(option);
+		await flush();
+	};
+
+	/** an entry that is a Chip while selected, and a restore button once removed */
+	const ChipOrRestore = (props: MultiSelectEntryProps<MultiSelectorData>) => (
+		<li>
+			{props.changeState === "removed" ? (
+				<button type="button" onClick={props.handleRestore}>
+					Restore {getStringLabel(props.data)}
+				</button>
+			) : (
+				<Chip
+					label={getStringLabel(props.data)}
+					onDelete={props.handleDelete}
+				/>
+			)}
+		</li>
+	);
+
+	/** a MultiSelect whose removed entries stay listed as removed, as with pending changes */
+	const PendingHost = ({ all }: { all: MultiSelectorData[] }) => {
+		const [selected, setSelected] = useState(all);
+		return (
+			<MultiSelect
+				label="Fruits"
+				onLoad={loadFruits}
+				selected={selected}
+				removed={all.filter((entry) => !selected.includes(entry))}
+				onSelect={setSelected}
+				selectedEntryRenderer={ChipOrRestore}
+			/>
+		);
+	};
+
+	it("[ISSUE-3488-ITEM-23] gives focus back to the search field after a pick, but not after a touch", async () => {
+		renderUi(<Host />);
+		await flush();
+
+		await pick("Apple", "mouse");
+		expect(removeButton("Apple")).toBeVisible();
+		expect(combobox()).toHaveFocus();
+
+		// a touch pick blurs the field to close the on-screen keyboard
+		await pick("Banana", "touch");
+		expect(removeButton("Banana")).toBeVisible();
+		expect(combobox()).not.toHaveFocus();
+	});
+
+	it("[ISSUE-3488-ITEM-23] moves focus to the next entry once the confirmDelete question allowed the removal", async () => {
+		setFrameworkHistory(createMemoryHistory());
+		renderUi(
+			<DialogContextProvider>
+				<Host initial={[APPLE, BANANA]} confirmDelete />
+			</DialogContextProvider>,
+		);
+		await flush();
+		act(() => removeButton("Apple").focus());
+		fireEvent.click(removeButton("Apple"));
+		await flush();
+		fireEvent.click(
+			within(screen.getByRole("dialog")).getByRole("button", { name: "Yes" }),
+		);
+		await flush();
+
+		expect(screen.queryByRole("button", { name: "Remove Apple" })).toBeNull();
+		expect(removeButton("Banana")).toHaveFocus();
+	});
+
+	it("[ISSUE-3488-ITEM-23] leaves focus where the user moved it while canUnselect was pending", async () => {
+		const gate = deferred<boolean>();
+		renderUi(
+			<>
+				<Host
+					initial={[{ ...APPLE, canUnselect: () => gate.promise }, BANANA]}
+				/>
+				<button type="button">after</button>
+			</>,
+		);
+		await flush();
+		act(() => removeButton("Apple").focus());
+		fireEvent.click(removeButton("Apple"));
+		const after = screen.getByRole("button", { name: "after" });
+		act(() => after.focus());
+		await act(async () => {
+			gate.resolve(true);
+			await gate.promise;
+		});
+		await flush();
+
+		expect(screen.queryByRole("button", { name: "Remove Apple" })).toBeNull();
+		expect(after).toHaveFocus();
+	});
+
+	it("[ISSUE-3488-ITEM-23] gives focus to the control that replaces the focused one of an entry that stays listed as removed", async () => {
+		renderUi(<PendingHost all={[APPLE, BANANA]} />);
+		await flush();
+		const chip = screen.getByRole("button", { name: "Apple" });
+		act(() => chip.focus());
+		fireEvent.keyDown(chip, { key: "Delete" });
+		fireEvent.keyUp(chip, { key: "Delete" });
+		await flush();
+
+		expect(chip).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Restore Apple" })).toHaveFocus();
 	});
 });

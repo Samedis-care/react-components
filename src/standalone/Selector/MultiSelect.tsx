@@ -23,6 +23,9 @@ import useCCTranslations from "../../utils/useCCTranslations";
 import combineClassNames from "../../utils/combineClassNames";
 import { withMuiFieldState } from "../UIKit/MuiFieldState";
 import { DistributiveOmit } from "../../utils/distributiveOmit";
+import useMultiSelectFocus, {
+	lastTabStop,
+} from "../../utils/internal/useMultiSelectFocus";
 
 export interface MultiSelectorData extends BaseSelectorData {
 	/**
@@ -104,6 +107,10 @@ export type MultiSelectProps<DataT extends MultiSelectorData> =
 		 * @remarks With `added` or `removed` it has to show `changeState` and render
 		 *          `handleRestore`, as MultiSelectEntry does: a removed entry otherwise looks
 		 *          selected and cannot be restored.
+		 * @remarks When the user removes an entry and the focus falls to the page, it goes
+		 *          to the last element Tab reaches in the item of the entry that took its
+		 *          place (else of the one before it), as it goes to MultiSelectEntry's
+		 *          remove button; when no item has one, to the search field.
 		 */
 		selectedEntryRenderer?: React.ComponentType<MultiSelectEntryProps<DataT>>;
 		/**
@@ -230,9 +237,13 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 		classes,
 		filterIds,
 		refreshToken,
+		autocompleteId,
 	} = props;
 	const { t } = useCCTranslations();
 	const labelId = useId();
+	// the search field's id, to give it the focus back (useMultiSelectFocus)
+	const generatedFieldId = useId();
+	const fieldId = autocompleteId || generatedFieldId;
 
 	const getIdDefault = useCallback((data: DataT) => data.value, []);
 	const getId = getIdOfData ?? getIdDefault;
@@ -263,6 +274,31 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 			? entries.sort((a, b) => selectedSort(a.data, b.data))
 			: entries;
 	}, [added, removed, selected, selectedSort]);
+	const listedIds = useMemo(
+		() => listed.map(({ data }) => getId(data)),
+		[getId, listed],
+	);
+
+	// the list of entries: its items are the entries, each rendered by EntryRender
+	const listRef = useRef<HTMLUListElement>(null);
+	const getEntryControl = useCallback(
+		(_root: HTMLElement, index: number) =>
+			lastTabStop(listRef.current?.children[index]),
+		[],
+	);
+	const {
+		rootRef,
+		onPointerDownCapture,
+		onKeyDownCapture,
+		notePick,
+		noteEntryAction,
+		dropEntryAction,
+	} = useMultiSelectFocus({
+		inputId: fieldId,
+		selectedIds,
+		listedIds,
+		getEntryControl,
+	});
 
 	const EntryRender: React.ComponentType<MultiSelectEntryProps<DataT>> =
 		selectedEntryRenderer || MultiSelectEntry;
@@ -280,9 +316,11 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 			)
 				return;
 			const selectedOptions: DataT[] = [...selected, data];
-			if (onSelect) onSelect(selectedOptions);
+			if (!onSelect) return;
+			notePick();
+			onSelect(selectedOptions);
 		},
-		[getId, onSelect, selected, selectedIds],
+		[getId, notePick, onSelect, selected, selectedIds],
 	);
 
 	const multiSelectLoadHandler = useCallback(
@@ -330,6 +368,8 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 	const handleDelete = useCallback(
 		(entry: DataT, evt: React.MouseEvent | React.KeyboardEvent) => {
 			evt.stopPropagation(); // don't trigger onClick event on item itself
+			const id = getId(entry);
+			noteEntryAction(id);
 
 			void (async () => {
 				let canDelete = true;
@@ -339,24 +379,37 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 					canDelete = await genericDeleteConfirm(evt);
 				}
 				const current = latest.current;
-				if (!canDelete || !current.onSelect) return;
-				// e.g. a second click on its remove button already removed it
-				if (!current.selected.some((s) => s.value === entry.value)) return;
+				if (
+					!canDelete ||
+					!current.onSelect ||
+					// e.g. a second click on its remove button already removed it
+					!current.selected.some((s) => s.value === entry.value)
+				) {
+					dropEntryAction(id);
+					return;
+				}
 				current.onSelect(
 					current.selected.filter((s) => s.value !== entry.value),
 				);
 			})();
 		},
-		[genericDeleteConfirm, confirmDelete],
+		[
+			genericDeleteConfirm,
+			confirmDelete,
+			getId,
+			noteEntryAction,
+			dropEntryAction,
+		],
 	);
 
 	const handleRestore = useCallback(
 		(entry: DataT, evt: React.MouseEvent | React.KeyboardEvent) => {
 			evt.stopPropagation(); // don't trigger onClick event on item itself
 			if (!onSelect) return;
+			noteEntryAction(getId(entry));
 			onSelect([...selected, entry]);
 		},
-		[onSelect, selected],
+		[getId, noteEntryAction, onSelect, selected],
 	);
 
 	// each listed entry's handlers, bound to it, so that an entry can call them from any
@@ -389,6 +442,7 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 	const locked = disabled || readOnly;
 	const entries = listed.length > 0 && (
 		<List
+			ref={listRef}
 			disablePadding
 			aria-labelledby={readOnly && label ? labelId : undefined}
 			// the combobox is marked by BaseSelector, which gets busy with the other props
@@ -460,13 +514,18 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 
 	return (
 		<Root
+			ref={rootRef}
 			size={"grow"}
 			container
 			className={combineClassNames([className, classes?.root])}
+			// after a touch, the search field does not get the focus back
+			onPointerDownCapture={onPointerDownCapture}
+			onKeyDownCapture={onKeyDownCapture}
 		>
 			<Grid size={12}>
 				<StyledBaseSelector
 					{...props}
+					autocompleteId={fieldId}
 					// @ts-expect-error removed owner state from props to preserve generics
 					ownerState={{ selected: listed.length > 0 }}
 					className={classes?.selector}
