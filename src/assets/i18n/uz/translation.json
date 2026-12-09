@@ -525,9 +525,11 @@
 				},
 				"validations": {
 					"string": "Natija satr yoki null bo'lishi kerak",
+					"string_array": "Natija satrlar massivi bo'lishi kerak",
 					"number": "Natija raqam yoki null bo'lishi kerak",
 					"currency_unsupported": "Hozircha valyutani import qilib bo‘lmaydi",
 					"date": "Natija sana yoki null bo'lishi kerak",
+					"valid_date": "Natija yaroqli sana yoki null bo'lishi kerak",
 					"boolean": "Natija mantiqiy yoki null bo'lishi kerak",
 					"fail": "Tasdiqlash amalga oshmadi: {{REASON}}. Tafsilotlar uchun brauzer konsoliga qarang."
 				},

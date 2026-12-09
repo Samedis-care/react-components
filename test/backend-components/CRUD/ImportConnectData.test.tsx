@@ -142,6 +142,24 @@ describe("Step 2: the script check", () => {
 			error: null,
 		});
 	});
+
+	it("[ISSUE-3508-ITEM-3] refuses an invalid date and a number that is NaN, as the review does", async () => {
+		const { result } = mountStep2(baseFields(), [{ b: "n/a", c: "abc" }]);
+		act(() => {
+			void result.current.result.handleConversionScriptChange(
+				evt("born", "new Date(record.b)"),
+			);
+			void result.current.result.handleConversionScriptChange(
+				evt("count", "Number(record.c)"),
+			);
+		});
+		await debounce();
+		const { born, count } = result.current.state.conversionScripts;
+		expect(born.status).toBe("error");
+		expect(String(born.error)).toMatch(/Result must be a valid date or null/);
+		expect(count.status).toBe("error");
+		expect(String(count.error)).toMatch(/Result must be a number or null/);
+	});
 });
 
 describe("Step2ConnectData", () => {

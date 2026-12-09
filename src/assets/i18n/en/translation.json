@@ -525,9 +525,11 @@
 				},
 				"validations": {
 					"string": "Result must be a string or null",
+					"string_array": "Result must be an array of strings",
 					"number": "Result must be a number or null",
 					"currency_unsupported": "Currency cannot be imported yet",
 					"date": "Result must be a Date or null",
+					"valid_date": "Result must be a valid date or null",
 					"boolean": "Result must be a boolean or null",
 					"fail": "Validation failed: {{REASON}}. For details see browser console."
 				},

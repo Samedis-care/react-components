@@ -5,6 +5,7 @@ import convertImportRow, {
 	getImportCreateValues,
 	isImportCreate,
 } from "./convertImportRow";
+import { getImportValueErrors } from "./checkImportValue";
 import isObjectEmpty from "../../../utils/isObjectEmpty";
 import useAsyncMemo from "../../../utils/useAsyncMemo";
 import useCCTranslations from "../../../utils/useCCTranslations";
@@ -24,6 +25,8 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 				state.data.map(async (record): Promise<RecordT> => {
 					// the record step 4 writes; a row whose conversion throws shows the row
 					let modelRecord: Record<string, unknown> | null = null;
+					// the values step 4 cannot write, also shown when a validate throws
+					let valueErrors: Record<string, string> = {};
 					try {
 						const row = convertImportRow(
 							model,
@@ -31,22 +34,32 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 							record,
 						);
 						modelRecord = row.record;
+						valueErrors = getImportValueErrors(model, row.record);
 						// a row that creates a record has its fields without a value validated
-						// empty; a row that may update keeps their stored values
+						// empty; a row that may update keeps their stored values. A value step 4
+						// cannot write is not handed to its field's validators.
 						const validation = await model.validate(
 							isImportCreate(updateKey, row.record)
 								? getImportCreateValues(model, row)
 								: row.record,
+							undefined,
+							isObjectEmpty(valueErrors)
+								? undefined
+								: Object.keys(model.fields).filter(
+										(name) => !(name in valueErrors),
+									),
 						);
 						return [
 							modelRecord,
-							validate
-								? { ...(await validate(modelRecord)), ...validation }
-								: validation,
+							{
+								...(validate ? await validate(modelRecord) : {}),
+								...validation,
+								...valueErrors,
+							},
 							null,
 						];
 					} catch (e) {
-						return [modelRecord ?? record, {}, e as Error];
+						return [modelRecord ?? record, valueErrors, e as Error];
 					}
 				}),
 			),

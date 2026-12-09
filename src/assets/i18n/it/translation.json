@@ -532,9 +532,11 @@
 				},
 				"validations": {
 					"string": "Il risultato deve essere una stringa o null",
+					"string_array": "Il risultato deve essere un array di stringhe",
 					"number": "Il risultato deve essere un numero o null",
 					"currency_unsupported": "La valuta non può ancora essere importata",
 					"date": "Il risultato deve essere una data o null",
+					"valid_date": "Il risultato deve essere una data valida o null",
 					"boolean": "Il risultato deve essere un valore booleano o null",
 					"fail": "Validazione non riuscita: {{REASON}}. Per i dettagli consulta la console del browser."
 				},

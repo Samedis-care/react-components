@@ -46,6 +46,13 @@ import { useCrudDispatchContext } from "../index";
  * Every other result, `null`, `""`, `0` and `false` included, is validated in step 3
  * (Validation & Review) and written in step 4 (Import data). Each of the two steps calls the
  * function once per row.
+ *
+ * The result must be a value of the field's type, or the review refuses the row (and
+ * Connect data the script): a string for a text or enum field, an array of strings for a
+ * multi-enum, a finite number for a number field (not `NaN`, as `Number("abc")` gives), a
+ * valid Date for a date field (not an Invalid Date, as `new Date("n/a")` gives), `true` or
+ * `false` for a boolean field. `null` passes, except for a multi-enum. A currency field
+ * cannot be imported yet. The field's validators get only a value that passed.
  */
 export type ConversionScriptFn = (record: Record<string, unknown>) => unknown;
 export interface CrudImportProps<M extends ModelUnknown> {
@@ -81,7 +88,9 @@ export interface CrudImportProps<M extends ModelUnknown> {
 	/**
 	 * Additional validation callback for imported records
 	 * @param record The model record the row is written as: every conversion result
-	 *        except `undefined` (see ConversionScriptFn), dotted fields nested
+	 *        except `undefined` (see ConversionScriptFn), dotted fields nested. It can hold
+	 *        a value that is not of its field's type (an Invalid Date, `NaN`, a string for a
+	 *        number field): the review refuses that value whatever validate returns for it.
 	 * @returns Validation errors
 	 */
 	validate?: (

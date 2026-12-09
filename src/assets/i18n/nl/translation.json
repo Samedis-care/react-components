@@ -525,9 +525,11 @@
 				},
 				"validations": {
 					"string": "Resultaat moet een string of nul zijn",
+					"string_array": "Resultaat moet een array van strings zijn",
 					"number": "Resultaat moet een getal of null zijn",
 					"currency_unsupported": "Valuta kan nog niet worden geïmporteerd",
 					"date": "Het resultaat moet een Datum of null zijn",
+					"valid_date": "Het resultaat moet een geldige datum of null zijn",
 					"boolean": "Het resultaat moet een boolean of null zijn",
 					"fail": "Validatie mislukt: {{REASON}}. Zie browserconsole voor details."
 				},

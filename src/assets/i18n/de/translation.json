@@ -525,9 +525,11 @@
 				},
 				"validations": {
 					"string": "Ergebnis muss eine Zeichenfolge oder null sein",
+					"string_array": "Ergebnis muss ein Array von Zeichenfolgen sein",
 					"number": "Ergebnis muss eine Zahl oder null sein",
 					"currency_unsupported": "Währung kann noch nicht importiert werden",
 					"date": "Ergebnis muss ein Datum oder null sein",
+					"valid_date": "Ergebnis muss ein gültiges Datum oder null sein",
 					"boolean": "Ergebnis muss ein boolescher Wert oder null sein",
 					"fail": "Validierung fehlgeschlagen: {{REASON}}. Für Details siehe Browser-Konsole."
 				},

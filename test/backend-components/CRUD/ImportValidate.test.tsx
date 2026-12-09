@@ -169,6 +169,113 @@ describe("Step 3: the records it validates", () => {
 		expect(result.current.result.records![0][1]).toEqual({});
 		expect(result.current.result.everythingOkay).toBe(true);
 	});
+
+	it("[ISSUE-3508-ITEM-3] reports results the import cannot write: an invalid date and a number that is NaN", async () => {
+		const { result } = await validateRows(
+			[{ n: "Alice", b: "n/a", c: "abc" }],
+			{
+				first_name: script((r) => r.n),
+				born: script((r) => new Date(r.b as string)),
+				count: script((r) => Number(r.c)),
+			},
+		);
+		const validation = result.current.result.records![0][1];
+		expect(Object.keys(validation).sort()).toEqual(["born", "count"]);
+		expect(result.current.result.everythingOkay).toBe(false);
+	});
+
+	it("[ISSUE-3508-ITEM-3] refuses a result of another type than the field's, and says why in the review", async () => {
+		const { result } = await validateRows(
+			[
+				{ n: 5, c: "5", a: "yes", b: "2024-03-31", t: "a" },
+				{ n: "Alice", c: Infinity, a: true, b: "n/a", t: ["a"] },
+			],
+			{
+				first_name: script((r) => r.n),
+				count: script((r) => r.c),
+				active: script((r) => r.a),
+				// an Invalid Date, and the text of the cell
+				born: script((r) => (r.b === "n/a" ? new Date(r.b) : r.b)),
+				tags: script((r) => r.t),
+			},
+		);
+		expect(
+			result.current.result.recordsNormalized.map((r) => r.validation_errors),
+		).toEqual([
+			"First Name: Result must be a string or null; " +
+				"Count: Result must be a number or null; " +
+				"Active: Result must be a boolean or null; " +
+				"Born: Result must be a Date or null; " +
+				"Tags: Result must be an array of strings",
+			"Count: Result must be a number or null; " +
+				"Born: Result must be a valid date or null",
+		]);
+		expect(result.current.result.everythingOkay).toBe(false);
+	});
+
+	it("[ISSUE-3508-ITEM-3] passes null for a text, number, boolean and date field, and an array of strings for a multi-enum", async () => {
+		const { result } = await validateRows([{ n: "Alice" }], {
+			first_name: script((r) => r.n),
+			email: script(() => null),
+			count: script(() => null),
+			active: script(() => null),
+			born: script(() => null),
+			dept: script(() => "ops"),
+			tags: script(() => ["a", "b"]),
+		});
+		expect(result.current.result.records![0][1]).toEqual({});
+		expect(result.current.result.everythingOkay).toBe(true);
+	});
+
+	it("[ISSUE-3508-ITEM-3] hands a value the import cannot write to no validator of its field, and validates the other fields", async () => {
+		const bornValidate = vi.fn(() => null);
+		const fields = baseFields();
+		fields.born = { ...fields.born, validate: bornValidate };
+		const { result } = await validateRows(
+			[
+				{ n: "", b: "n/a" },
+				{ n: "Bob", b: "2024-03-31" },
+			],
+			{
+				first_name: script((r) => r.n),
+				born: script((r) => new Date(r.b as string)),
+			},
+			{},
+			importModel(new MockConnector([]), fields),
+		);
+		expect(
+			result.current.result.records!.map(([, validation]) =>
+				Object.keys(validation).sort(),
+			),
+		).toEqual([["born", "first_name"], []]);
+		// only the valid date of the second row
+		expect(bornValidate).toHaveBeenCalledTimes(1);
+		expect(bornValidate.mock.calls[0]).toEqual([
+			expect.any(Date),
+			expect.objectContaining({ first_name: "Bob" }),
+			expect.anything(),
+		]);
+	});
+
+	it("[ISSUE-3508-ITEM-3] keeps the values the import cannot write next to the error of a validate that throws", async () => {
+		const { result } = await validateRows(
+			[{ n: "Alice", c: "abc" }],
+			{
+				first_name: script((r) => r.n),
+				count: script((r) => Number(r.c)),
+			},
+			{
+				validate: () => {
+					throw new Error("vthrow");
+				},
+			},
+		);
+		expect(result.current.result.recordsNormalized[0]).toMatchObject({
+			validation_errors: "Count: Result must be a number or null",
+			conversion_errors: "Error: vthrow",
+		});
+		expect(result.current.result.everythingOkay).toBe(false);
+	});
 });
 
 describe("GenericDataPreview", () => {

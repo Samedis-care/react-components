@@ -30,6 +30,7 @@ import {
 	PageVisibility,
 } from "../../../backend-integration";
 import type { EnumValue } from "../../../backend-integration/Model/Types/TypeEnum";
+import checkImportValue from "./checkImportValue";
 import uniqueArray from "../../../utils/uniqueArray";
 import debouncePromise from "../../../utils/debouncePromise";
 
@@ -131,44 +132,8 @@ export const useImportStep2Logic = (props: CrudImporterStepProps) => {
 					): Promise<void> => {
 						for (const record of data) {
 							const result: unknown = scriptFn(record) ?? null; // ensure this is never undefined
-							let validation: string | null = null;
-							switch (field.type.getFilterType()) {
-								case "enum":
-								case "string":
-									if (result != null && typeof result !== "string") {
-										validation = t(
-											"backend-components.crud.import.validations.string",
-										);
-									}
-									break;
-								case "number":
-									if (result != null && typeof result !== "number") {
-										validation = t(
-											"backend-components.crud.import.validations.number",
-										);
-									}
-									break;
-								case "currency":
-									if (result !== null)
-										validation = t(
-											"backend-components.crud.import.validations.currency_unsupported",
-										);
-									break;
-								case "date":
-									if (result !== null && !(result instanceof Date)) {
-										validation = t(
-											"backend-components.crud.import.validations.date",
-										);
-									}
-									break;
-								case "boolean":
-									if (result !== true && result !== false && result !== null) {
-										validation = t(
-											"backend-components.crud.import.validations.boolean",
-										);
-									}
-									break;
-							}
+							// a value of the field's type the import can write, as the review checks it
+							let validation = checkImportValue(field, result);
 							if (!validation) {
 								// if type checks have passed, call field type validator
 								validation = await field.type.validate(result, field);
