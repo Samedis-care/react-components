@@ -152,10 +152,13 @@ const readableStickyLabel = (
 ): string => readableOnSticky(theme, variant, color, LABEL_CONTRAST);
 
 /**
- * The label colors of the "current" and "accent" column headers, as the
- * custom properties the header labels read.
+ * The label colors of the "current" and "accent" column headers, and the
+ * colors of the bars that mark those headers, as the custom properties the
+ * headers read. The bars are warning.main (current) and info.main (accent),
+ * darkened (on a dark theme: lightened) until they have 3:1 (WCAG 1.4.11) on
+ * their header's tint.
  * @remarks Set once on the grid root: the search for a readable color would
- * otherwise run in the style of every one of up to 400 header labels.
+ * otherwise run in the style of every one of up to 400 column headers.
  */
 export const columnLabelColorVars = (theme: Theme) => ({
 	[matrixVars.currentLabelColor]: readableStickyLabel(
@@ -169,6 +172,18 @@ export const columnLabelColorVars = (theme: Theme) => ({
 		theme,
 		"accent",
 		theme.palette.info.main,
+	),
+	[matrixVars.currentMarkColor]: readableOnSticky(
+		theme,
+		"current",
+		theme.palette.warning.main,
+		RING_CONTRAST,
+	),
+	[matrixVars.accentMarkColor]: readableOnSticky(
+		theme,
+		"accent",
+		theme.palette.info.main,
+		RING_CONTRAST,
 	),
 });
 
@@ -219,10 +234,7 @@ export const columnTintStyles = (theme: Theme) => ({
  * Opaque tints for the sticky cells: a gradient of one flat color, layered over
  * the opaque paper background, tints the cell without making it see-through.
  */
-export const stickyColumnTintStyles = (
-	theme: Theme,
-	accentExtra?: Record<string, string>,
-) => {
+export const stickyColumnTintStyles = (theme: Theme) => {
 	const layer = (variant: "muted" | "current" | "accent") => ({
 		backgroundImage: `linear-gradient(${stickyTint(theme, variant)}, ${stickyTint(
 			theme,
@@ -233,7 +245,7 @@ export const stickyColumnTintStyles = (
 		backgroundColor: theme.palette.background.paper,
 		[`&.${matrixClasses.columnMuted}`]: layer("muted"),
 		[`&.${matrixClasses.columnCurrent}`]: layer("current"),
-		[`&.${matrixClasses.columnAccent}`]: { ...layer("accent"), ...accentExtra },
+		[`&.${matrixClasses.columnAccent}`]: layer("accent"),
 	};
 };
 

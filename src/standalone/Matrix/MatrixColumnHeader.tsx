@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { styled } from "@mui/material";
+import { CSSObject, styled } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
 import {
 	columnVariantClass,
@@ -10,6 +10,39 @@ import {
 import { cellBorders, stickyColumnTintStyles } from "./matrixTints";
 import { useMatrixConfig } from "./MatrixGridContext";
 import { MatrixColumn } from "./types";
+
+/** thickness of the bars that mark the current and the accent column, in px */
+const MARK_THICKNESS = 3;
+
+/**
+ * A bar along the top or the bottom edge of a column header, inside its
+ * divider lines, as the styles of the header's ::after. A border rather than a
+ * box shadow or a background: forced-colors mode keeps borders, in the system
+ * color given, and drops the other two.
+ * @param edge The edge the bar lies on
+ * @param color The bar's color
+ * @param forcedColor The bar's system color in forced-colors mode
+ * @returns The styles of the pseudo element
+ */
+const markBar = (
+	edge: "top" | "bottom",
+	color: string,
+	forcedColor: string,
+): CSSObject => {
+	const border = edge === "top" ? "borderTop" : "borderBottom";
+	return {
+		content: '""',
+		position: "absolute",
+		left: 0,
+		right: 0,
+		[edge]: 0,
+		[border]: `${MARK_THICKNESS}px solid ${color}`,
+		pointerEvents: "none",
+		"@media (forced-colors: active)": {
+			[`${border}Color`]: forcedColor,
+		},
+	};
+};
 
 export const MatrixColumnHeaderRoot = styled("div", {
 	name: "CcMatrixGrid",
@@ -26,10 +59,20 @@ export const MatrixColumnHeaderRoot = styled("div", {
 		justifyContent: "center",
 		lineHeight: 1.1,
 		...cellBorders(theme),
-		// the accent column also gets an underline in its header
-		...stickyColumnTintStyles(theme, {
-			boxShadow: `inset 0 -3px 0 ${theme.palette.info.main}`,
-		}),
+		...stickyColumnTintStyles(theme),
+		// Not marked by their tint alone, which forced-colors mode drops too:
+		// the current column has a bar on the top edge of its header, the
+		// accent column one on the bottom edge, so the two also differ in shape.
+		[`&.${matrixClasses.columnCurrent}::after`]: markBar(
+			"top",
+			cssVar(matrixVars.currentMarkColor),
+			"Highlight",
+		),
+		[`&.${matrixClasses.columnAccent}::after`]: markBar(
+			"bottom",
+			cssVar(matrixVars.accentMarkColor),
+			"CanvasText",
+		),
 	};
 });
 

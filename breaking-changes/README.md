@@ -20,6 +20,7 @@ One file per change, so this never grows into a single unreadable log.
 
 | Date       | Change                                                                                                                         | Kind     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 2026-12-09 | [The Matrix marks today's column header with a bar, and keeps today's and the accent day's marks in forced colors](2026-12-09-matrix-current-and-accent-headers-have-bars.md) | behavior |
 | 2026-12-07 | [RoutedMenu: `preventDefault()` in an entry's onClick cancels the navigation, and entries a click does nothing on get no handlers](2026-12-07-routed-menu-cancelable-click-inert-entries.md) | type, behavior |
 | 2026-12-07 | [GroupBox looks like an outlined field: its border in the outline's colour, its title like the shrunk label](2026-12-07-group-box-looks-like-outlined-field.md) | behavior, theme |
 | 2026-12-07 | [An InfoBox without a message shows only its header, which is static](2026-12-07-info-box-without-message-shows-only-its-header.md) | behavior, type |

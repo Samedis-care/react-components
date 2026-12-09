@@ -68,6 +68,10 @@ export const matrixVars = {
 	currentLabelColor: "--cc-matrix-current-label-color",
 	/** label color of the "accent" column header, readable on its tint */
 	accentLabelColor: "--cc-matrix-accent-label-color",
+	/** color of the bar on the top edge of the "current" column header */
+	currentMarkColor: "--cc-matrix-current-mark-color",
+	/** color of the bar on the bottom edge of the "accent" column header */
+	accentMarkColor: "--cc-matrix-accent-mark-color",
 	/** color of the frame around the range the pointer is sweeping */
 	selectionColor: "--cc-matrix-selection-color",
 	tileBackground: "--cc-matrix-tile-bg",

@@ -2644,3 +2644,129 @@ export const Issue3473Item16HiddenNamesStayInside: Story = {
 		await expect(pageScrollsSideways()).toBe(false);
 	},
 };
+
+// ---- ISSUE-3480-ITEM-22: today and the accent day are marked by more than color
+
+/** a week: a weekend day at each end, today on the Tuesday, the accent day on the Thursday */
+const ITEM_22_COLUMNS = buildDateColumns({
+	from: "2026-02-08",
+	to: "2026-02-14",
+	locale: "en-GB",
+	today: "2026-02-10",
+	accent: "2026-02-12",
+});
+
+const ITEM_22_ROWS = PLAIN_ROWS.slice(0, 2);
+
+const ITEM_22_THEMES = [
+	createTheme(),
+	DARK_THEME,
+	// a light warning color, whose bar has to be darkened to stand out
+	createTheme({ palette: { warning: { main: "#FFCF00" } } }),
+];
+
+/**
+ * The bars a column header draws along its top and bottom edges: borders of
+ * its pseudo elements, which forced-colors mode keeps (it drops box shadows
+ * and background images)
+ */
+const barsOf = (header: HTMLElement) =>
+	(["::before", "::after"] as const).flatMap((pseudo) => {
+		const style = getComputedStyle(header, pseudo);
+		if (style.content === "none") return [];
+		return (["top", "bottom"] as const)
+			.map((edge) => {
+				const side = edge === "top" ? "Top" : "Bottom";
+				return {
+					edge,
+					style: style[`border${side}Style`],
+					width: Number.parseFloat(style[`border${side}Width`]),
+					color: style[`border${side}Color`],
+					// along the whole edge of the header, inside its divider lines
+					along:
+						style[edge] === "0px" &&
+						Math.abs(Number.parseFloat(style.width) - header.clientWidth) < 1,
+				};
+			})
+			.filter((bar) => bar.style !== "none" && bar.width > 0);
+	});
+
+/** ISSUE-3480-ITEM-22: today's header differs from the other days by its tint and label color alone, and forced-colors mode drops the accent day's underline (a box shadow). */
+export const Issue3480Item22TodayIsMarkedByMoreThanColor: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3480-ITEM-22: today's column header has a bar on its top edge, the accent day's header a bar on its bottom edge, each with 3:1 on its header, so neither is told apart by color alone (WCAG 1.4.1), and not from each other either. The bars are borders, which forced-colors mode keeps in a system color, where it drops the tints and box shadows. Weekends and the other days have no bar.",
+			},
+		},
+	},
+	render: () => (
+		<>
+			{ITEM_22_THEMES.map((theme, index) => (
+				<ThemeProvider key={index} theme={theme}>
+					{/* a section in the theme's own colors, as a page draws it */}
+					<Box
+						data-palette={index}
+						sx={{ mb: 2, color: "text.primary", bgcolor: "background.default" }}
+					>
+						<MatrixGrid<PlainCell>
+							columns={ITEM_22_COLUMNS}
+							rows={ITEM_22_ROWS}
+							label={`Week roster ${index + 1}`}
+							corner={"Ward B"}
+							classes={PLAIN_CLASSES}
+							renderRowHeader={renderPlainRowHeader}
+							renderCell={renderPlainCell}
+						/>
+					</Box>
+				</ThemeProvider>
+			))}
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		const palettes = Array.from(
+			canvasElement.querySelectorAll<HTMLElement>("[data-palette]"),
+		);
+		await expect(palettes).toHaveLength(ITEM_22_THEMES.length);
+		for (const palette of palettes) {
+			const headers = plainSlot(palette, "columnHeader");
+			await expect(headers).toHaveLength(ITEM_22_COLUMNS.length);
+			const [today, accent] = [
+				matrixClasses.columnCurrent,
+				matrixClasses.columnAccent,
+			].map((variant) => {
+				const header = headers.find((candidate) =>
+					candidate.classList.contains(variant),
+				);
+				if (!header) throw new Error(`no ${variant} column header`);
+				return header;
+			});
+			const where = `palette ${palette.dataset.palette}`;
+			for (const [header, edge] of [
+				[today, "top"],
+				[accent, "bottom"],
+			] as const) {
+				const bars = barsOf(header);
+				await expect(
+					bars.map((bar) => `${bar.edge} ${bar.style}`),
+					`${where}: ${header.className}`,
+				).toEqual([`${edge} solid`]);
+				await expect(bars[0].width).toBeGreaterThanOrEqual(2);
+				await expect(bars[0].along, `${where}: ${edge} bar`).toBe(true);
+				// WCAG 1.4.11: 3:1 on the header's tint
+				await expect(
+					contrast(parseColor(bars[0].color), backgroundOf(header)),
+					`${where}: ${edge} bar`,
+				).toBeGreaterThanOrEqual(3);
+			}
+			for (const header of headers.filter(
+				(candidate) => candidate !== today && candidate !== accent,
+			))
+				await expect(barsOf(header), `${where}: ${header.textContent}`).toEqual(
+					[],
+				);
+		}
+	},
+};

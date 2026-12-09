@@ -1,12 +1,19 @@
 import React from "react";
 
 /**
- * How a column is tinted. The concrete colors come from the theme, so a
- * consumer never has to know them:
+ * How a column is tinted and marked. The concrete colors come from the theme,
+ * so a consumer never has to know them:
  * - normal: no tint
  * - muted: a de-emphasized column (a weekend in a calendar, a closed day, ...)
- * - current: the column the grid scrolls to by default (today in a calendar)
- * - accent: a column the consumer wants to point at (the date a request is for)
+ * - current: the column the grid scrolls to by default (today in a calendar);
+ *   its header also has a bar on its top edge
+ * - accent: a column the consumer wants to point at (the date a request is
+ *   for); its header also has a bar on its bottom edge
+ *
+ * The bars mark the two columns by more than their color, also in a header
+ * drawn by renderColumnHeader, and stay in forced-colors mode, which drops the
+ * tints: there the current column's bar is in the Highlight system color, the
+ * accent column's in CanvasText.
  */
 export type MatrixColumnVariant = "normal" | "muted" | "current" | "accent";
 
@@ -35,7 +42,8 @@ export interface MatrixColumn {
 	 */
 	name?: string;
 	/**
-	 * How the whole column is tinted
+	 * How the whole column is tinted, and whether its header is marked (see
+	 * MatrixColumnVariant)
 	 * @default "normal"
 	 */
 	variant?: MatrixColumnVariant;
