@@ -541,7 +541,8 @@
 					"error": "{{FIELD}}: Skript ist ungültig"
 				},
 				"validation_errors": "Validierungsfehler",
-				"conversion_errors": "Datenkonvertierungsfehler"
+				"conversion_errors": "Datenkonvertierungsfehler",
+				"not_validated": "Nicht validiert"
 			},
 			"grid": {
 				"view": "Anzeigen"

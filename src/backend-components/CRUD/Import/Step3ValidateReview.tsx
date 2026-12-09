@@ -86,8 +86,12 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 					}
 				}
 				return {
+					// a row whose conversion or validate threw is not "-" (no errors): the
+					// review's filter on this column shows it, as it blocks the import
 					validation_errors: isObjectEmpty(validation)
-						? "-"
+						? error
+							? t("backend-components.crud.import.not_validated")
+							: "-"
 						: Object.entries(validation)
 								.map(
 									([name, error]) =>
@@ -162,6 +166,7 @@ const Step3ValidateReview = (props: CrudImporterStepProps) => {
 					hidden: false,
 				},
 			]}
+			// the rows with an error: each says so in its validation errors
 			defaultFilter={
 				everythingOkay
 					? []

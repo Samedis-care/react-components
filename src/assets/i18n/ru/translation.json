@@ -555,7 +555,8 @@
 					"error": "{{FIELD}}: сценарий некорректен"
 				},
 				"validation_errors": "Ошибки проверки",
-				"conversion_errors": "Ошибки преобразования данных"
+				"conversion_errors": "Ошибки преобразования данных",
+				"not_validated": "Не проверено"
 			},
 			"grid": {
 				"view": "Вид"

@@ -83,6 +83,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-09 | [A date the picker rejects is an error of the form's field, kept per form, also for a type from FormField `overrides`](2026-12-09-date-entry-error-is-a-form-field-error.md) | behavior, type |
 | 2026-12-09 | [DataGrid's Refresh clears the ticked rows, and the footer counts the selection](2026-12-09-data-grid-refresh-clears-ticked-rows-and-footer-counts-selection.md) | behavior |
 | 2026-12-09 | [ActionButton, SubActionButton and Checkbox forward refs on React 18](2026-12-09-action-buttons-and-checkbox-forward-refs.md) | type, behavior |
+| 2026-12-09 | [The import review shows the rows it could not validate, marked "Not validated"](2026-12-09-import-review-shows-rows-not-validated.md) | behavior, i18n |
 | 2026-12-09 | [The import review refuses a result that is not of its field's type, an Invalid Date and `NaN`](2026-12-09-import-review-refuses-values-of-another-type.md) | behavior, i18n |
 | 2026-12-09 | [MultiSelect's entries and MultiSelectWithoutGroup's chips are a list named after the field](2026-12-09-multi-select-entries-list-named-after-field.md) | behavior, type |
 | 2026-12-09 | [MultiSelect and MultiSelectWithoutGroup keep the focus after a pick or a removal](2026-12-09-multi-select-keeps-focus-after-pick-and-removal.md) | behavior |

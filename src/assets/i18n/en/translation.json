@@ -541,7 +541,8 @@
 					"error": "{{FIELD}}: the script is invalid"
 				},
 				"validation_errors": "Validation errors",
-				"conversion_errors": "Data conversion errors"
+				"conversion_errors": "Data conversion errors",
+				"not_validated": "Not validated"
 			},
 			"grid": {
 				"view": "View"

@@ -8,7 +8,9 @@ import React, { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory } from "history";
-import { useImportStep3Logic } from "../../../src/backend-components/CRUD/Import/Step3ValidateReview";
+import Step3ValidateReview, {
+	useImportStep3Logic,
+} from "../../../src/backend-components/CRUD/Import/Step3ValidateReview";
 import GenericDataPreview, {
 	GenericDataPreviewProps,
 } from "../../../src/backend-components/CRUD/Import/GenericDataPreview";
@@ -28,6 +30,7 @@ import {
 	importModel,
 	initState,
 	renderStep,
+	renderStepComponent,
 	script,
 } from "./importFixture";
 
@@ -275,6 +278,80 @@ describe("Step 3: the records it validates", () => {
 			conversion_errors: "Error: vthrow",
 		});
 		expect(result.current.result.everythingOkay).toBe(false);
+	});
+
+	it("[ISSUE-3508-ITEM-4] says a row is not validated when its conversion or validate threw and no error was found", async () => {
+		const { result } = await validateRows(
+			[{ n: "Alice" }, { n: "X" }],
+			{
+				first_name: script((r) => {
+					if (r.n === "X") throw new Error("boom");
+					return r.n;
+				}),
+			},
+			{
+				validate: (record) => {
+					if (record.first_name === "Alice") throw new Error("vthrow");
+					return {};
+				},
+			},
+		);
+		expect(result.current.result.recordsNormalized).toEqual([
+			{
+				validation_errors: "Not validated",
+				conversion_errors: "Error: vthrow",
+				first_name: "Alice",
+			},
+			{
+				validation_errors: "Not validated",
+				conversion_errors: "Error: boom",
+				n: "X",
+			},
+		]);
+	});
+});
+
+describe("Step3ValidateReview", () => {
+	it("[ISSUE-3508-ITEM-4] shows the rows whose conversion failed when it opens", async () => {
+		renderStepComponent(
+			Step3ValidateReview,
+			fullModel(),
+			initState([{ n: "Alice" }, { n: "X" }], {
+				first_name: script((r) => {
+					if (r.n === "X") throw new Error("boom");
+					return r.n;
+				}),
+			}),
+		);
+		// the grid is up
+		await screen.findByText(/Total: 2/, undefined, LOAD);
+		expect(
+			await screen.findByText("Error: boom", undefined, { timeout: 3000 }),
+		).toBeInTheDocument();
+	});
+
+	it("[ISSUE-3508-ITEM-4] opens filtered to the rows with either kind of error", async () => {
+		const fields = baseFields();
+		fields.first_name = {
+			...fields.first_name,
+			validate: (value: unknown) => (value === "Bob" ? "not allowed" : null),
+		} as typeof fields.first_name;
+		renderStepComponent(
+			Step3ValidateReview,
+			importModel(new MockConnector([]), fields),
+			initState([{ n: "Alice" }, { n: "Bob" }, { n: "X" }], {
+				first_name: script((r) => {
+					if (r.n === "X") throw new Error("boom");
+					return r.n;
+				}),
+			}),
+		);
+		expect(
+			await screen.findByText("First Name: not allowed", undefined, LOAD),
+		).toBeInTheDocument();
+		expect(screen.getByText("Error: boom")).toBeInTheDocument();
+		expect(screen.queryByText("Alice")).toBeNull();
+		expect(screen.getByText(/Filtered: 2/)).toBeInTheDocument();
 	});
 });
 

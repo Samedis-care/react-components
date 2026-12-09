@@ -548,7 +548,8 @@
 					"error": "{{FIELD}}: lo script non è valido"
 				},
 				"validation_errors": "Errori di validazione",
-				"conversion_errors": "Errori di conversione dei dati"
+				"conversion_errors": "Errori di conversione dei dati",
+				"not_validated": "Non validato"
 			},
 			"grid": {
 				"view": "Visualizza"

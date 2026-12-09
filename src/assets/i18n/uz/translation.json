@@ -541,7 +541,8 @@
 					"error": "{{FIELD}}: skript yaroqsiz"
 				},
 				"validation_errors": "Tasdiqlash xatolari",
-				"conversion_errors": "Ma'lumotlarni o'zgartirish xatolari"
+				"conversion_errors": "Ma'lumotlarni o'zgartirish xatolari",
+				"not_validated": "Tasdiqlanmagan"
 			},
 			"grid": {
 				"view": "Ko'rish"

@@ -541,7 +541,8 @@
 					"error": "{{FIELD}}: script is ongeldig"
 				},
 				"conversion_errors": "Fouten bij gegevensconversie",
-				"validation_errors": "Validatiefouten"
+				"validation_errors": "Validatiefouten",
+				"not_validated": "Niet gevalideerd"
 			},
 			"grid": {
 				"view": "Bekijken"
