@@ -2035,3 +2035,227 @@ export const Issue3479Item30CollapsedSetByTheApp: StoryObj<CollapsedStateArgs> =
 			);
 		},
 	};
+
+// ISSUE-3479-ITEM-38: a theme of CSS variables with both color schemes; an element
+// with the class `scheme-dark` gives its subtree the dark scheme's variables
+const cssVarsTheme = createTheme({
+	cssVariables: { colorSchemeSelector: ".scheme-%s" },
+	colorSchemes: { light: true, dark: true },
+});
+
+// keep the provider's color scheme off the page and out of the storage; MUI types
+// colorSchemeNode only for apps that declare their CSS variables in its types
+const SCHEME_IN_STORY_ONLY = { colorSchemeNode: null, storageManager: null };
+
+const darkPaletteTheme = createTheme({ palette: { mode: "dark" } });
+
+const COLOR_SCHEME_ENTRIES = [
+	"Material",
+	"Material active",
+	"Jumbo light",
+	"Jumbo light active",
+	"Jumbo dark",
+	"Jumbo dark active",
+];
+
+/** an inactive and an active entry of each renderer, named `${prefix} ${entry}` */
+const ColorSchemeEntries = ({
+	prefix,
+	className,
+}: {
+	prefix: string;
+	className?: string;
+}) => (
+	<Paper sx={lightSurface} className={className}>
+		<List component="nav" aria-label={prefix}>
+			<MaterialMenuItem
+				title={`${prefix} Material`}
+				icon={DashboardIcon}
+				expandable={false}
+				active={false}
+				onClick={noop}
+				onAuxClick={noop}
+				depth={0}
+			/>
+			<MaterialMenuItem
+				title={`${prefix} Material active`}
+				icon={SettingsIcon}
+				expandable={false}
+				active={true}
+				onClick={noop}
+				onAuxClick={noop}
+				depth={0}
+			/>
+			<JumboReactLightMenuItem
+				title={`${prefix} Jumbo light`}
+				expandable={false}
+				active={false}
+				onClick={noop}
+				onAuxClick={noop}
+				depth={0}
+			/>
+			<JumboReactLightMenuItem
+				title={`${prefix} Jumbo light active`}
+				expandable={false}
+				active={true}
+				onClick={noop}
+				onAuxClick={noop}
+				depth={0}
+			/>
+			<Paper sx={darkSurface}>
+				<JumboReactDarkMenuItem
+					title={`${prefix} Jumbo dark`}
+					expandable={false}
+					active={false}
+					onClick={noop}
+					onAuxClick={noop}
+					depth={0}
+				/>
+				<JumboReactDarkMenuItem
+					title={`${prefix} Jumbo dark active`}
+					expandable={false}
+					active={true}
+					onClick={noop}
+					onAuxClick={noop}
+					depth={0}
+				/>
+			</Paper>
+		</List>
+	</Paper>
+);
+
+export const Issue3479Item38ColorsFollowTheColorScheme: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-38: with a theme of CSS variables, the menu entries take their colors from the variables, so in the dark color scheme (right) they look as with MUI's dark palette (left), not as in the light scheme: the active entry's bar, pill and dot, the hover look and the keyboard focus ring.",
+			},
+		},
+	},
+	render: () => (
+		<>
+			<Button>Start</Button>
+			<div style={{ display: "flex" }}>
+				<ThemeProvider theme={darkPaletteTheme}>
+					<ColorSchemeEntries prefix="Dark palette" />
+				</ThemeProvider>
+				<ThemeProvider theme={cssVarsTheme} {...SCHEME_IN_STORY_ONLY}>
+					<ColorSchemeEntries prefix="Dark scheme" className="scheme-dark" />
+				</ThemeProvider>
+			</div>
+		</>
+	),
+	play: async ({ canvas }) => {
+		// the dot: the entry's only element besides its icon and its title
+		const dotOf = (entry: HTMLElement) =>
+			entry.querySelector<HTMLElement>(
+				":scope > div:not(.MuiListItemIcon-root):not(.MuiListItemText-root)",
+			);
+		// the colors of each entry, the keyboard focus ring's added while tabbing
+		const looks = {
+			"Dark palette": {} as Record<string, string>,
+			"Dark scheme": {} as Record<string, string>,
+		};
+		for (const [prefix, look] of Object.entries(looks))
+			for (const name of COLOR_SCHEME_ENTRIES) {
+				const entry = canvas.getByRole("button", { name: `${prefix} ${name}` });
+				const { color, backgroundColor } = getComputedStyle(entry);
+				const dot = dotOf(entry);
+				Object.assign(look, {
+					[`${name}: color`]: color,
+					[`${name}: background`]: backgroundColor,
+					[`${name}: bar`]: getComputedStyle(entry, "::before").borderLeftColor,
+					[`${name}: dot`]: dot
+						? getComputedStyle(dot).backgroundColor
+						: "none",
+				});
+				// last: the entry's colors transition back from the hover look
+				const hovered = hoveredStyle(entry);
+				look[`${name}: hovered color`] = hovered.color;
+				look[`${name}: hovered background`] = hovered.backgroundColor;
+			}
+		canvas.getByRole("button", { name: "Start" }).focus();
+		for (const [prefix, look] of Object.entries(looks))
+			for (const name of COLOR_SCHEME_ENTRIES) {
+				await userEvent.tab();
+				const entry = canvas.getByRole("button", { name: `${prefix} ${name}` });
+				await expect(document.activeElement).toBe(entry);
+				await waitFor(() => expect(entry).toHaveClass("Mui-focusVisible"));
+				look[`${name}: focus ring`] = getComputedStyle(entry).outlineColor;
+			}
+
+		// the reference is the dark palette: its primary, not the light one
+		const darkPrimary = "rgb(144, 202, 249)";
+		const palette = looks["Dark palette"];
+		await expect(palette["Material active: bar"]).toBe(darkPrimary);
+		await expect(palette["Jumbo light active: background"]).toBe(darkPrimary);
+		await expect(palette["Jumbo light: focus ring"]).toBe(darkPrimary);
+		await expect(looks["Dark scheme"]).toEqual(palette);
+	},
+};
+
+// a theme with its own text color on primary: a light teal instead of the
+// white MUI computes for the dark teal
+const ownContrastTextTheme = createTheme({
+	palette: { primary: { main: "#00695c", contrastText: "#e0f2f1" } },
+});
+
+export const Issue3479Item38JumboPillUsesThemeContrastText: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-38: the active Jumbo entry's text, dot and focus ring are the theme's `palette.primary.contrastText`, as on MUI's contained buttons, here a light teal the theme sets instead of the white MUI computes for the dark teal `primary.main`.",
+			},
+		},
+	},
+	render: () => (
+		<ThemeProvider theme={ownContrastTextTheme}>
+			<Paper sx={lightSurface}>
+				<Button>Start</Button>
+				<NavWrapper>
+					<JumboReactLightMenuItem
+						title="Jumbo light active"
+						expandable={false}
+						active={true}
+						onClick={noop}
+						onAuxClick={noop}
+						depth={0}
+					/>
+					<Paper sx={darkSurface}>
+						<JumboReactDarkMenuItem
+							title="Jumbo dark active"
+							expandable={false}
+							active={true}
+							onClick={noop}
+							onAuxClick={noop}
+							depth={0}
+						/>
+					</Paper>
+				</NavWrapper>
+			</Paper>
+		</ThemeProvider>
+	),
+	play: async ({ canvas }) => {
+		const contrastText = "rgb(224, 242, 241)";
+		canvas.getByRole("button", { name: "Start" }).focus();
+		for (const name of ["Jumbo light active", "Jumbo dark active"]) {
+			const entry = canvas.getByRole("button", { name });
+			const dot = entry.querySelector<HTMLElement>(
+				":scope > div:not(.MuiListItemIcon-root):not(.MuiListItemText-root)",
+			);
+			await expect(getComputedStyle(entry).backgroundColor).toBe(
+				"rgb(0, 105, 92)",
+			);
+			await expect(getComputedStyle(entry).color).toBe(contrastText);
+			await expect(getComputedStyle(dot!).backgroundColor).toBe(contrastText);
+			await userEvent.tab();
+			await expect(document.activeElement).toBe(entry);
+			await waitFor(() => expect(entry).toHaveClass("Mui-focusVisible"));
+			await expect(getComputedStyle(entry).outlineColor).toBe(contrastText);
+		}
+	},
+};

@@ -20,7 +20,7 @@ const StyledListItem = styled(ListItemButton, {
 	name: "CcMenuItemMaterial",
 	slot: "root",
 })(({ theme }) => ({
-	...focusRing(theme.palette.primary.main),
+	...focusRing((theme.vars || theme).palette.primary.main),
 	// not MUI's selected tint only, which forced-colors mode replaces: a bar on
 	// the left edge and a medium-weight title. The bar is a border (forced colors
 	// keep borders) on an overlay, so the title stays in line with the others.
