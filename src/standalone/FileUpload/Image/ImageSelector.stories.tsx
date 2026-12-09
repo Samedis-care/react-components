@@ -4,6 +4,19 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import ImageSelector, { ImageSelectorProps } from "./ImageSelector";
 
+const svg = (width: number, height: number, body: string) =>
+	"data:image/svg+xml;base64," +
+	btoa(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`,
+	);
+
+// a 4:3 picture: square fixtures hide stretching and offsets
+const PHOTO = svg(
+	400,
+	300,
+	'<rect width="400" height="300" fill="#2196f3"/><circle cx="200" cy="150" r="90" fill="#ff9800"/>',
+);
+
 /**
  * Holds the value like a form does: the File onChange delivers is passed back as value
  */
@@ -86,7 +99,7 @@ const meta: Meta<typeof ImageSelector> = {
 			control: "inline-radio",
 			options: ["normal", "modern", "profile_picture"],
 			description:
-				'"normal": framed, Upload button above the image. "modern": framed; empty, the whole area opens the file dialog; with an image, a click opens the preview. "profile_picture": a round avatar button.',
+				'"normal": framed, Upload button above the image. "modern": framed; empty, the whole area opens the file dialog; with an image, the picture is a button that opens the preview (click, Enter or Space). "profile_picture": a round avatar button.',
 		},
 		capture: {
 			control: "inline-radio",
@@ -435,7 +448,12 @@ export const Issue3490Item4ModernReadOnlyOffersNoUpload: Story = {
 		const [empty, withPlaceholder, stored] = Array.from(
 			canvasElement.querySelectorAll("fieldset"),
 		);
-		await expect(canvas.queryAllByRole("button")).toEqual([]);
+		// only the picture's button, which opens the preview
+		await expect(canvas.queryAllByRole("button")).toEqual([
+			within(stored).getByRole("button", {
+				name: "Open Employee photo in full screen",
+			}),
+		]);
 		await expect(
 			canvas.queryByText("Drag & drop file here or click for an upload dialog"),
 		).toBe(null);
@@ -453,6 +471,70 @@ export const Issue3490Item4ModernReadOnlyOffersNoUpload: Story = {
 		await body.findByRole("dialog");
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(body.queryByRole("dialog")).toBe(null));
+	},
+};
+
+export const Issue3490Item5PreviewOpensFromKeyboard: Story = {
+	args: { variant: "modern", value: PHOTO },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3490-ITEM-5: in modern, the zoom and rotate preview opens only when the image is clicked; the image is not focusable, and after the preview closes focus is on the page body. Expected: the image is (inside) a keyboard control that opens the preview, and focus returns to it when the preview closes.",
+			},
+		},
+	},
+	render: (args) => <Controlled {...args} box={{ width: 300, height: 220 }} />,
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole("img");
+		const control = img.closest<HTMLElement>(
+			'button, [role="button"], a[href], [tabindex]:not([tabindex="-1"])',
+		);
+		await expect(control, "no keyboard control around the image").not.toBe(
+			null,
+		);
+		control?.focus();
+		await userEvent.keyboard("{Enter}");
+		await within(document.body).findByRole("dialog");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(within(document.body).queryByRole("dialog")).toBe(null),
+		);
+		await expect(control).toHaveFocus();
+	},
+};
+
+/**
+ * A read-only modern field with a picture: Tab reaches the button around the picture, which
+ * shows a focus ring, Space opens the preview, and focus returns to the button when the
+ * preview closes.
+ */
+export const Issue3490Item5ReadOnlyPreviewByKeyboard: Story = {
+	args: { variant: "modern", value: PHOTO, readOnly: true },
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<div>
+			<button type={"button"}>before</button>
+			<Controlled {...args} box={{ width: 300, height: 220 }} />
+		</div>
+	),
+	play: async ({ canvas }) => {
+		canvas.getByRole("button", { name: "before" }).focus();
+		await userEvent.tab();
+		const control = canvas.getByRole("button", {
+			name: "Open Employee photo in full screen",
+		});
+		await expect(control).toHaveFocus();
+		await expect(control).toContainElement(canvas.getByRole("img"));
+		await waitFor(() => expect(control).toHaveClass("Mui-focusVisible"));
+		const ring = getComputedStyle(control);
+		await expect(`${ring.outlineStyle} ${ring.outlineWidth}`).toBe("solid 2px");
+		await userEvent.keyboard(" ");
+		const body = within(document.body);
+		await body.findByRole("dialog", { name: "Employee photo" });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(body.queryByRole("dialog")).toBe(null));
+		await expect(control).toHaveFocus();
 	},
 };
 

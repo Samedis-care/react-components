@@ -6,7 +6,9 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createTheme, ThemeProvider } from "@mui/material";
 import ImageSelector, {
 	ImageSelectorProps,
@@ -198,6 +200,92 @@ describe("ImageSelector — roles and names", () => {
 		await pick();
 		expect(cta2).not.toBeInTheDocument();
 		expect(screen.getByRole("textbox", { name: "next" })).toHaveFocus();
+	});
+});
+
+describe("ImageSelector — preview", () => {
+	const preview = (alt: string) =>
+		ccI18n.t("standalone.file-upload.multi-image.open-full-screen", {
+			NAME: alt,
+		});
+	const closePreview = async () => {
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBe(null));
+	};
+
+	it("[ISSUE-3490-ITEM-5] modern with a picture: the picture is inside a button named after its alt, also read-only", () => {
+		for (const readOnly of [false, true]) {
+			const what = readOnly ? "read-only" : "editable";
+			const { container } = renderSel({ variant: "modern", readOnly });
+			const button = screen.getByRole("button", {
+				name: preview("Employee photo"),
+			});
+			expect(button, what).toContainElement(container.querySelector("img"));
+			expect(button, what).toHaveAttribute("type", "button");
+			expect(button.tabIndex, what).toBe(0);
+			cleanup();
+		}
+		// without an alt the button still says what it does
+		for (const alt of ["", "  "]) {
+			renderSel({ variant: "modern", alt });
+			expect(
+				screen.getByRole("button", {
+					name: t(
+						"standalone.file-upload.multi-image.open-full-screen-unnamed",
+					),
+				}),
+				JSON.stringify(alt),
+			).toBeInTheDocument();
+			cleanup();
+		}
+	});
+
+	it("[ISSUE-3490-ITEM-5] modern: a placeholder is no preview button", () => {
+		for (const readOnly of [false, true]) {
+			renderSel({
+				variant: "modern",
+				value: "",
+				placeholder: PIXEL,
+				readOnly,
+			});
+			expect(
+				screen.queryByRole("button", { name: preview("Employee photo") }),
+				readOnly ? "read-only" : "editable",
+			).toBe(null);
+			cleanup();
+		}
+	});
+
+	it("[ISSUE-3490-ITEM-5] modern: Enter and Space on the picture's button open the preview, and focus returns to the button when it closes", async () => {
+		const user = userEvent.setup();
+		for (const readOnly of [false, true]) {
+			renderSel({ variant: "modern", readOnly });
+			const button = screen.getByRole("button", {
+				name: preview("Employee photo"),
+			});
+			for (const key of ["{Enter}", " "]) {
+				const what = `${key}${readOnly ? ", read-only" : ""}`;
+				act(() => button.focus());
+				await user.keyboard(key);
+				expect(await screen.findByRole("dialog"), what).toBeInTheDocument();
+				await closePreview();
+				expect(button, what).toHaveFocus();
+			}
+			cleanup();
+		}
+	});
+
+	it("[ISSUE-3490-ITEM-5] modern: after a click that does not focus the picture's button, as in Safari, focus still returns to it when the preview closes", async () => {
+		renderSel({ variant: "modern" });
+		const button = screen.getByRole("button", {
+			name: preview("Employee photo"),
+		});
+		expect(document.activeElement).toBe(document.body);
+		// fireEvent.click, unlike a click in most browsers, does not focus the button
+		fireEvent.click(button);
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+		await closePreview();
+		expect(button).toHaveFocus();
 	});
 });
 

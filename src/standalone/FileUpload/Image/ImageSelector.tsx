@@ -3,6 +3,7 @@ import {
 	alpha,
 	Box,
 	Button,
+	ButtonBase,
 	Grid,
 	IconButton,
 	styled,
@@ -19,6 +20,7 @@ import {
 } from "@mui/icons-material";
 import ImagePreviewDialog from "./ImagePreviewDialog";
 import combineClassNames from "../../../utils/combineClassNames";
+import focusRing from "../../../utils/internal/focusRing";
 import processImage, { IDownscaleProps } from "../../../utils/processImage";
 import { assertImageDecodes } from "../../../utils/imageCanvas";
 import GroupBox from "../../GroupBox";
@@ -114,6 +116,9 @@ export interface ImageSelectorProps {
 	warning?: boolean;
 	/**
 	 * The alt text of the image
+	 * @remarks modern: also names the button around the picture that opens the preview,
+	 *          "Open {alt} in full screen" (`standalone.file-upload.multi-image.open-full-screen`),
+	 *          or "Open image in full screen" for an empty alt
 	 */
 	alt: string;
 	/**
@@ -129,8 +134,9 @@ export interface ImageSelectorProps {
 	/**
 	 * The blur event handler of the input
 	 * @remarks normal: blur of the Upload and Take photo buttons. modern: blur of any element
-	 *          in the image area (the empty field's button, or the upload and camera buttons
-	 *          shown with an image or a placeholder).
+	 *          in the image area (the empty field's button, the button around the picture,
+	 *          also when the preview opens from it, or the upload and camera buttons shown
+	 *          with an image or a placeholder).
 	 */
 	onBlur?: React.FocusEventHandler<HTMLElement>;
 	/**
@@ -284,6 +290,22 @@ const PreviewModern = styled("img", {
 	},
 });
 
+/**
+ * The button around the modern variant's picture (not around its placeholder): a click, Enter
+ * or Space opens the preview, and focus returns to it when the preview closes. It fills the
+ * image area as the picture did, with MUI's ripple on click and a focus ring on keyboard focus.
+ */
+const PreviewModernButton = styled(ButtonBase, {
+	name: "CcImageSelector",
+	slot: "previewModernButton",
+})(({ theme }) => ({
+	display: "block",
+	width: "100%",
+	height: "100%",
+	borderRadius: theme.shape.borderRadius,
+	"&.Mui-focusVisible": focusRing(theme, 2),
+}));
+
 const ChangeEventHelper = styled("input", {
 	name: "CcImageSelector",
 	slot: "changeEventHelper",
@@ -424,6 +446,7 @@ export type ImageSelectorClassKey =
 	| "imgWrapper"
 	| "previewClassic"
 	| "previewModern"
+	| "previewModernButton"
 	| "changeEventHelper"
 	| "modernUploadLabel"
 	| "modernUploadButton"
@@ -602,9 +625,16 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 	}, [showsModernUploadButton]);
 
 	const [showPreviewDialog, setShowPreviewDialog] = useState(false);
-	const handlePreviewDialog = useCallback(() => {
-		setShowPreviewDialog(true);
-	}, []);
+	const handlePreviewDialog = useCallback(
+		(evt: React.MouseEvent<HTMLButtonElement>) => {
+			// the preview returns focus to the element that had it when it opened: a click
+			// does not focus a button in every browser (Safari), and focus would then fall to
+			// the page when the preview closes
+			evt.currentTarget.focus({ preventScroll: true });
+			setShowPreviewDialog(true);
+		},
+		[],
+	);
 	const handlePreviewDialogClose = useCallback(() => {
 		setShowPreviewDialog(false);
 	}, []);
@@ -720,12 +750,24 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 			</ModernUploadLabel>
 		);
 		const modernPicture = value ? (
-			<PreviewModern
-				src={src}
-				alt={props.alt}
+			// its own name wins over the tooltip's, which MUI's Tooltip would set as aria-label
+			<PreviewModernButton
+				aria-label={
+					props.alt.trim()
+						? t("standalone.file-upload.multi-image.open-full-screen", {
+								NAME: props.alt,
+							})
+						: t("standalone.file-upload.multi-image.open-full-screen-unnamed")
+				}
 				onClick={handlePreviewDialog}
-				className={classes?.previewModern}
-			/>
+				className={classes?.previewModernButton}
+			>
+				<PreviewModern
+					src={src}
+					alt={props.alt}
+					className={classes?.previewModern}
+				/>
+			</PreviewModernButton>
 		) : (
 			// stands in for the missing picture: assistive technology skips it (the tooltip
 			// shows its hint but must not name it, so its aria-label is unset), and a click

@@ -73,6 +73,11 @@ const PIXEL =
 const theme = createTheme();
 const t = (key: string) => ccI18n.t(key);
 const CTA = () => t("standalone.file-upload.upload-modern");
+// the name of the button around the modern picture, which opens the preview
+const PREVIEW = (alt: string) =>
+	ccI18n.t("standalone.file-upload.multi-image.open-full-screen", {
+		NAME: alt,
+	});
 // the drop zones: the Grid inside the frame (normal, modern) or the root (profile_picture)
 const ZONES = { rootClassic: "zone", rootModern: "zone", pfpRoot: "zone" };
 const VARIANTS = ["normal", "modern", "profile_picture"] as const;
@@ -277,7 +282,10 @@ describe("ImageSelector — postEditCallback", () => {
 describe("ImageSelector — read-only and drag and drop", () => {
 	it("[ISSUE-3490-ITEM-4] modern, read-only: no upload controls and no call to action", () => {
 		renderSel({ variant: "modern", readOnly: true, capture: "user" });
-		expect(screen.queryAllByRole("button")).toHaveLength(0);
+		// only the picture's button, which opens the preview
+		expect(screen.queryAllByRole("button")).toEqual([
+			screen.getByRole("button", { name: PREVIEW("Photo") }),
+		]);
 		cleanup();
 		renderSel({ variant: "modern", readOnly: true, value: "" });
 		expect(screen.queryByText(CTA())).toBe(null);
@@ -286,9 +294,12 @@ describe("ImageSelector — read-only and drag and drop", () => {
 	it("[ISSUE-3490-ITEM-4] modern, read-only with a camera: neither the upload nor the camera button, and a click on the picture still opens the preview", async () => {
 		canCapture.value = true;
 		const ui = renderSel({ variant: "modern", capture: "user" });
-		expect(screen.getAllByRole("button")).toHaveLength(2);
+		// the picture's button, upload and camera
+		expect(screen.getAllByRole("button")).toHaveLength(3);
 		ui.update({ readOnly: true });
-		expect(screen.queryAllByRole("button")).toHaveLength(0);
+		expect(screen.queryAllByRole("button")).toEqual([
+			screen.getByRole("button", { name: PREVIEW("Photo") }),
+		]);
 		fireEvent.click(ui.container.querySelector("img")!);
 		expect(await screen.findByRole("dialog")).toBeInTheDocument();
 	});
