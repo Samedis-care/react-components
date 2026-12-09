@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { styled } from "@mui/material";
+import { createTheme, styled, ThemeProvider } from "@mui/material";
 import MultiImage, { MultiImageImage, MultiImageProps } from "./MultiImage";
 import ImageBox from "./ImageBox";
 import {
@@ -132,6 +132,29 @@ const activeDot = (root: HTMLElement) =>
 const readScale = (image: HTMLImageElement) => {
 	const match = /scale\(([-\d.e]+)\)/.exec(image.style.transform);
 	return match ? parseFloat(match[1]) : 1;
+};
+
+type Rgba = { r: number; g: number; b: number; a: number };
+const parseColor = (color: string): Rgba => {
+	const [r, g, b, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+	return { r, g, b, a };
+};
+const over = (fg: Rgba, bg: Rgba): Rgba => ({
+	r: fg.r * fg.a + bg.r * (1 - fg.a),
+	g: fg.g * fg.a + bg.g * (1 - fg.a),
+	b: fg.b * fg.a + bg.b * (1 - fg.a),
+	a: 1,
+});
+const luminance = (c: Rgba) => {
+	const channel = (v: number) => {
+		const s = v / 255;
+		return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+};
+const contrast = (a: Rgba, b: Rgba) => {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (hi + 0.05) / (lo + 0.05);
 };
 
 const meta: Meta<OwnerArgs> = {
@@ -873,6 +896,191 @@ export const Issue3490Item19FullScreenPinchLeavesPageZoomAlone: Story = {
 		await expect(getComputedStyle(container).touchAction).toBe("none");
 		await userEvent.click(view.getByRole("button", { name: "Reset zoom" }));
 		await expect(getComputedStyle(container).touchAction).toBe("pan-x pan-y");
+	},
+};
+
+// AXE_GATE for stories that open the full-screen view, whose swipe pane fails
+// scrollable-region-focusable (ISSUE-3491-ITEM-30)
+const FULL_SCREEN_AXE_GATE = {
+	a11y: {
+		test: "error",
+		config: {
+			rules: [
+				{ id: "presentation-role-conflict", enabled: false },
+				{ id: "scrollable-region-focusable", enabled: false },
+			],
+		},
+	},
+} as const;
+
+// a dark photo with the full-screen view's aspect ratio, so the buttons sit on it
+const DARK_PHOTO = solid("#000000", 1200, 900);
+
+/**
+ * The button lies on the photo, and its icon over its backing over a photo of the given
+ * colour measures 3:1 or more
+ */
+const expectIconOverPhoto = async (
+	button: HTMLElement,
+	image: Element,
+	photoColor: string,
+	name: string,
+) => {
+	const box = button.getBoundingClientRect();
+	const imageBox = image.getBoundingClientRect();
+	// precondition: the button sits on the photo
+	await expect(
+		box.left < imageBox.right &&
+			box.right > imageBox.left &&
+			box.top < imageBox.bottom &&
+			box.bottom > imageBox.top,
+		`${name}: on the photo`,
+	).toBe(true);
+	const backing = over(
+		parseColor(getComputedStyle(button).backgroundColor),
+		parseColor(photoColor),
+	);
+	const icon = over(parseColor(getComputedStyle(button).color), backing);
+	const ratio = contrast(icon, backing);
+	await expect(ratio, `${name}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+		3,
+	);
+};
+
+export const Issue3491Item11OverlayButtonsHaveBacking: Story = {
+	args: {
+		readOnly: true,
+		initialImages: [{ id: "dark", image: DARK_PHOTO, name: "dark.png" }],
+		initialPrimary: "dark",
+	},
+	parameters: {
+		...FULL_SCREEN_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-11: Close and the rotate and zoom buttons of the full-screen view (and Previous and Next, see the next story) are default IconButtons with a transparent background, placed over the photo: on a dark photo the icon measures about 1:1. Expected: a backing that keeps the icon at 3:1 or more over any photo.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const dialog = await openFullScreen(canvasElement);
+		const image = dialog.querySelector("img");
+		if (!image) throw new Error("no image");
+		for (const name of ["Close", ...FULL_SCREEN_TOOLBAR]) {
+			await expectIconOverPhoto(
+				within(dialog).getByRole("button", { name }),
+				image,
+				"rgb(0, 0, 0)",
+				name,
+			);
+		}
+	},
+};
+
+/**
+ * Previous and Next of the page and of the full-screen view keep their icons at 3:1 or more
+ * over a photo of the given colour; on the page, while they show (the field holds the focus).
+ * Leaves the full-screen view open and returns it.
+ */
+const expectPrevNextOverPhoto = async (
+	canvasElement: HTMLElement,
+	photoColor: string,
+) => {
+	const box = pageBox(canvasElement);
+	const pageImage = box.querySelector("img");
+	if (!pageImage) throw new Error("no image");
+	for (const name of ["Previous image", "Next image"]) {
+		const button = within(box).getByRole("button", { name });
+		button.focus();
+		// shown while the field holds the focus
+		await expect(getComputedStyle(button).opacity).toBe("1");
+		await expectIconOverPhoto(button, pageImage, photoColor, `page: ${name}`);
+	}
+	const dialog = await openPageFullScreen(canvasElement);
+	const image = dialog.querySelector("img");
+	if (!image) throw new Error("no image");
+	for (const name of ["Previous image", "Next image"]) {
+		await expectIconOverPhoto(
+			within(dialog).getByRole("button", { name }),
+			image,
+			photoColor,
+			`full screen: ${name}`,
+		);
+	}
+	return dialog;
+};
+
+const DARK_PHOTOS: MultiImageImage[] = ["front", "type-plate", "back"].map(
+	(name) => ({ id: name, image: DARK_PHOTO, name: `${name}.png` }),
+);
+
+export const Issue3491Item11PreviousAndNextHaveBacking: Story = {
+	args: {
+		readOnly: true,
+		initialImages: DARK_PHOTOS,
+		initialPrimary: "type-plate",
+	},
+	parameters: {
+		...FULL_SCREEN_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-11: Previous and Next lie over the photo, on the page and in the full-screen view, each on a backing that keeps its icon at 3:1 or more over a black photo.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		await expectPrevNextOverPhoto(canvasElement, "rgb(0, 0, 0)");
+	},
+};
+
+const LIGHT_PHOTOS: MultiImageImage[] = ["front", "type-plate", "back"].map(
+	(name) => ({
+		id: name,
+		image: solid("#ffffff", 1200, 900),
+		name: `${name}.png`,
+	}),
+);
+
+const darkTheme = createTheme({ palette: { mode: "dark" } });
+
+export const Issue3491Item11BackingInDarkTheme: Story = {
+	args: {
+		readOnly: true,
+		initialImages: LIGHT_PHOTOS,
+		initialPrimary: "type-plate",
+	},
+	decorators: [
+		(Story) => (
+			<ThemeProvider theme={darkTheme}>
+				<Story />
+			</ThemeProvider>
+		),
+	],
+	parameters: {
+		...FULL_SCREEN_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-11: in a dark theme the icons are white and the backing is the dark paper, so a white photo is the hardest case: every button over the photo, on the page and in the full-screen view, keeps its icon at 3:1 or more over it.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const dialog = await expectPrevNextOverPhoto(
+			canvasElement,
+			"rgb(255, 255, 255)",
+		);
+		const image = dialog.querySelector("img");
+		if (!image) throw new Error("no image");
+		for (const name of ["Close", ...FULL_SCREEN_TOOLBAR]) {
+			await expectIconOverPhoto(
+				within(dialog).getByRole("button", { name }),
+				image,
+				"rgb(255, 255, 255)",
+				name,
+			);
+		}
 	},
 };
 

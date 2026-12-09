@@ -35,6 +35,7 @@ import useImageZoomPan from "../../../utils/useImageZoomPan";
 import useObjectUrl from "../../../utils/useObjectUrl";
 import focusRing from "../../../utils/internal/focusRing";
 import useFileActionButtonFocus from "../Generic/useFileActionButtonFocus";
+import overlayButtonStyles from "../overlayButtonStyles";
 
 export interface ImageBoxProps {
 	/**
@@ -161,26 +162,32 @@ const Root = styled("div", { name: "CcImageBox", slot: "root" })<{
 const RemoveButton = styled(IconButton, {
 	name: "CcImageBox",
 	slot: "removeBtn",
-})(({ theme }) => ({
+})(overlayButtonStyles, ({ theme }) => ({
 	padding: theme.spacing(1),
 	position: "absolute",
 	top: 0,
 	right: 0,
 }));
 
-const PrevButton = styled(IconButton, { name: "CcImageBox", slot: "prevBtn" })({
-	position: "absolute",
-	top: "50%",
-	left: 0,
-	transform: "translateY(-50%)",
-});
+const PrevButton = styled(IconButton, { name: "CcImageBox", slot: "prevBtn" })(
+	overlayButtonStyles,
+	{
+		position: "absolute",
+		top: "50%",
+		left: 0,
+		transform: "translateY(-50%)",
+	},
+);
 
-const NextButton = styled(IconButton, { name: "CcImageBox", slot: "nextBtn" })({
-	position: "absolute",
-	top: "50%",
-	right: 0,
-	transform: "translateY(-50%)",
-});
+const NextButton = styled(IconButton, { name: "CcImageBox", slot: "nextBtn" })(
+	overlayButtonStyles,
+	{
+		position: "absolute",
+		top: "50%",
+		right: 0,
+		transform: "translateY(-50%)",
+	},
+);
 
 /**
  * State classes of the open button: there is a previous (swipeLeft) or a next (swipeRight)
@@ -219,59 +226,63 @@ const OpenButton = styled(ButtonBase, {
 const FullScreenToolbar = styled("div", {
 	name: "CcImageBox",
 	slot: "fullScreenToolbar",
-})({
+})(({ theme }) => ({
 	position: "absolute",
 	top: 0,
 	left: 0,
 	display: "flex",
-});
+	// keeps the buttons' backings apart
+	gap: theme.spacing(0.5),
+}));
 
 const FullScreenRotateButtons = styled("div", {
 	name: "CcImageBox",
 	slot: "fullScreenRotateButtons",
-})({
+})(({ theme }) => ({
 	display: "flex",
-});
+	gap: theme.spacing(0.5),
+}));
 
 const RotateLeftButton = styled(IconButton, {
 	name: "CcImageBox",
 	slot: "rotateLeftBtn",
-})(({ theme }) => ({
+})(overlayButtonStyles, ({ theme }) => ({
 	padding: theme.spacing(1),
 }));
 
 const RotateRightButton = styled(IconButton, {
 	name: "CcImageBox",
 	slot: "rotateRightBtn",
-})(({ theme }) => ({
+})(overlayButtonStyles, ({ theme }) => ({
 	padding: theme.spacing(1),
 }));
 
 const FullScreenZoomButtons = styled("div", {
 	name: "CcImageBox",
 	slot: "fullScreenZoomButtons",
-})({
+})(({ theme }) => ({
 	display: "flex",
-});
+	gap: theme.spacing(0.5),
+}));
 
 const ZoomInButton = styled(IconButton, {
 	name: "CcImageBox",
 	slot: "zoomInBtn",
-})(({ theme }) => ({
+})(overlayButtonStyles, ({ theme }) => ({
 	padding: theme.spacing(1),
 }));
 
 const ZoomOutButton = styled(IconButton, {
 	name: "CcImageBox",
 	slot: "zoomOutBtn",
-})(({ theme }) => ({
+})(overlayButtonStyles, ({ theme }) => ({
 	padding: theme.spacing(1),
 }));
 
 const ResetZoomButton = styled(IconButton, {
 	name: "CcImageBox",
 	slot: "resetZoomBtn",
-})(({ theme }) => ({
+})(overlayButtonStyles, ({ theme }) => ({
 	padding: theme.spacing(1),
 }));
 
@@ -506,6 +517,11 @@ const useScrollSwipe = (
  * the last image and Previous at the first, hands the focus to the other one; with neither
  * left, to the button that opens the full-screen preview, or in the full-screen preview to
  * Close.
+ *
+ * The buttons over the image, Previous and Next, and in the full-screen preview Close and the
+ * rotate and zoom buttons, each sit on a round backing of the theme's
+ * `palette.background.paper` at 70% opacity, so their icons stay visible over a dark photo
+ * as over a light one.
  */
 const ImageBox = (inProps: ImageBoxProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcImageBox" });
