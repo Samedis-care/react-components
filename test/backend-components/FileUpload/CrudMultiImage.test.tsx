@@ -1699,3 +1699,64 @@ describe("CrudMultiImage: conventions", () => {
 		expect(backend.indexParams).toHaveLength(1);
 	});
 });
+
+describe("CrudMultiImage: primary of an image dropped on the page preview", () => {
+	/** The payload of each create the backend took, by image name */
+	const createdByName = (backend: Backend) =>
+		Object.fromEntries(
+			backend.creates.map((record) => [record.name as string, record]),
+		);
+
+	it("[ISSUE-3491-ITEM-44] an image dropped on the page preview is written as the primary one", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const { container } = renderOwner({
+			connector: backend,
+			initialPrimary: "2",
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png")]);
+		await waitFor(() => expect(backend.creates).toHaveLength(1));
+
+		expect(backend.creates[0]).toMatchObject({ name: "c.png", primary: true });
+	});
+
+	it("[ISSUE-3491-ITEM-44] of the images dropped on the page preview together, only the first is written as the primary one", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const { container } = renderOwner({
+			connector: backend,
+			initialPrimary: "2",
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png"), png("d.png")]);
+		await waitFor(() => expect(backend.creates).toHaveLength(2));
+
+		const created = createdByName(backend);
+		expect(created["c.png"]).toMatchObject({ primary: true });
+		expect(created["d.png"]).toMatchObject({ primary: false });
+	});
+
+	it("[ISSUE-3491-ITEM-44] an image dropped on the page preview of a LazyConnector field is queued and written as the primary one", async () => {
+		usePassThroughImages();
+		const backend = new Backend(OWN);
+		const lazy = new LazyConnector(backend as unknown as ApiConnector, false);
+		const { container } = renderOwner({
+			connector: lazy,
+			initialPrimary: "2",
+		});
+		await ready(container);
+
+		await dropOnPage(container, [png("c.png")]);
+		await waitFor(() => expect(lazy.isQueueEmpty()).toBe(false));
+		await settle();
+		await act(async () => {
+			await lazy.workQueue();
+		});
+
+		expect(backend.creates).toHaveLength(1);
+		expect(backend.creates[0]).toMatchObject({ name: "c.png", primary: true });
+	});
+});

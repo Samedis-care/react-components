@@ -141,7 +141,9 @@ export interface BackendMultiImageImage extends MultiImageImage {
 	 * Was the image the primary one when it was last written?
 	 * @remarks Set for `serialize` when the image is created or replaced, so a change of
 	 *          the primary alone writes nothing. The primary itself is the owner's
-	 *          (`primary`, `onPrimaryChange`).
+	 *          (`primary`, `onPrimaryChange`): the one it passes, or the one reported to it
+	 *          that it has not passed back yet. So the first image dropped on the page
+	 *          preview is written as the primary one.
 	 */
 	primary?: boolean;
 	/**
@@ -236,9 +238,24 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 	}, []);
 	const [loadError, setLoadError] = useState<Error | null>(null);
 	const [images, setImages] = useState<BackendMultiImageImage[]>([]);
-	// the primary when a change is done, which may have moved on since it started
+	// The primary when a change is written, which may have moved on since it started: the
+	// owner's, or the one reported to it since, which it has not passed back yet. The write
+	// of an image dropped on the page preview starts before the owner renders it as primary.
 	const primaryRef = useRef(primary);
 	primaryRef.current = primary;
+	const onPrimaryChangeRef = useRef(onPrimaryChange);
+	onPrimaryChangeRef.current = onPrimaryChange;
+	// Reports a primary to the handler passed last, and has the writes that start before
+	// the owner passes it back use it
+	const reportPrimary = useCallback(
+		(fieldName: string | undefined, id: string | null) => {
+			const handler = onPrimaryChangeRef.current;
+			if (!handler) return;
+			primaryRef.current = id;
+			handler(fieldName, id);
+		},
+		[],
+	);
 
 	// The images as last written, for the change that comes next to start from. Changes
 	// are applied one after the other, and a change applied in the meantime has not been
@@ -382,10 +399,9 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 			// whether it is one of these images, an additional one, or an id that is no
 			// longer listed at all (an image deleted elsewhere).
 			const current = primaryRef.current;
-			if (onPrimaryChange && current && deletedIds.includes(current))
-				onPrimaryChange(name, null);
+			if (current && deletedIds.includes(current)) reportPrimary(name, null);
 		},
-		[commitImages, connector, deserialize, name, onPrimaryChange, serialize],
+		[commitImages, connector, deserialize, name, reportPrimary, serialize],
 	);
 
 	// The additional images last passed while they were not loading, null until then. A
@@ -516,12 +532,10 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 	// this control never lists. Once the owner passes that primary and the image's write is
 	// done, in either order, the owner gets the id the image was created with, or null when
 	// its upload was refused.
-	const onPrimaryChangeRef = useRef(onPrimaryChange);
-	onPrimaryChangeRef.current = onPrimaryChange;
 	useEffect(() => {
 		if (primary === null || !createdIds.current.has(primary)) return;
-		onPrimaryChangeRef.current?.(name, createdIds.current.get(primary) ?? null);
-	}, [images, name, primary]);
+		reportPrimary(name, createdIds.current.get(primary) ?? null);
+	}, [images, name, primary, reportPrimary]);
 
 	if ((connector && loading) || loadError || !shownAdditional)
 		return (
@@ -546,6 +560,8 @@ const CrudMultiImage = (props: CrudMultiImageProps) => {
 				dialogMessage={dialogError}
 				onDialogOpenChange={handleDialogOpenChange}
 				onChange={handleChange}
+				// undefined unless set: MultiImage reports no primary without a handler
+				onPrimaryChange={onPrimaryChange ? reportPrimary : undefined}
 				// undefined unless set, so that the theme's default applies
 				readOnly={connector == null ? true : otherProps.readOnly}
 			/>
