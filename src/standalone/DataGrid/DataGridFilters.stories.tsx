@@ -29,6 +29,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import type { IDataGridFilterBarProps } from "./Header/FilterBar";
 import type { BaseSelectorData, MultiSelectorData } from "../Selector";
 import { Framework } from "../../framework";
+import ccI18n from "../../i18n";
 import createTestModel from "../../stories/test-utils/TestModel";
 
 type Task = {
@@ -1245,6 +1246,103 @@ export const Issue3494Item32FilterPanelOnAPhone: Story = {
 		await userEvent.click(show);
 		await waitFor(() => expect(panel).not.toBeVisible());
 		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+	},
+};
+
+/** Do the two boxes share a point? */
+const intersects = (a: DOMRect, b: DOMRect) =>
+	a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * ISSUE-3494-ITEM-39: on a 320px phone with a filter bar and an add button, the
+ * filter panel's button ("Filter" and its icon) runs 12px under "More options"
+ * (24px in Russian), so a tap on its right edge opens the menu instead of the
+ * panel. In English and in Russian the button, "More options" and "New" keep
+ * their names, no two of the header's buttons overlap, the page does not
+ * scroll sideways, and the button's text shows as its tooltip.
+ */
+export const Issue3494Item39FilterButtonFitsOnAPhone: Story = {
+	args: {
+		columns: COLUMNS,
+		loadData: loadTasks,
+		filterBar: StatusKindsBar,
+		onAddNew: fn(),
+		classes: { header: "story-header" },
+	},
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: {
+			test: "error",
+			// the rows below the header have violations of their own
+			context: { include: [".story-header"] },
+		},
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await expect(await canvas.findByText("Alice Müller")).toBeVisible();
+		const body = within(document.body);
+		const header = canvasElement.querySelector<HTMLElement>(".story-header")!;
+		const languages = [
+			{
+				lng: "en",
+				name: "Filter selection",
+				text: "Filter",
+				more: "More options",
+				add: "New",
+			},
+			{
+				lng: "ru",
+				name: "Фильтр: выбор фильтров",
+				text: "Фильтр",
+				more: "Другие параметры",
+				add: "Новый",
+			},
+		];
+		try {
+			for (const { lng, name, text, more, add } of languages) {
+				await ccI18n.changeLanguage(lng);
+				const button = await canvas.findByRole(
+					"button",
+					{ name },
+					{ timeout: 3000 },
+				);
+				// both keep their names
+				await expect(canvas.getByRole("button", { name: more })).toBeVisible();
+				await expect(canvas.getByRole("button", { name: add })).toBeVisible();
+				const buttons = within(header)
+					.getAllByRole("button")
+					.map((element) => ({
+						label: element.getAttribute("aria-label") ?? element.textContent,
+						rect: element.getBoundingClientRect(),
+					}));
+				for (const [index, a] of buttons.entries())
+					for (const b of buttons.slice(index + 1))
+						await expect(
+							intersects(a.rect, b.rect),
+							`${lng}: "${a.label}" at ${a.rect.left}-${a.rect.right} overlaps "${b.label}" at ${b.rect.left}-${b.rect.right}`,
+						).toBe(false);
+				await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+					document.documentElement.clientWidth,
+				);
+				const box = button.getBoundingClientRect();
+				// a tap on the button's right edge reaches the button
+				const hit = document.elementFromPoint(
+					box.right - 2,
+					box.top + box.height / 2,
+				);
+				await expect(
+					button.contains(hit),
+					`${lng}: the right edge hits ${hit?.outerHTML}`,
+				).toBe(true);
+				// the text the button has no room for shows as its tooltip
+				await userEvent.hover(button);
+				const tooltip = await body.findByRole("tooltip");
+				await expect(tooltip.textContent).toBe(text);
+				await userEvent.unhover(button);
+				await waitFor(() => expect(body.queryByRole("tooltip")).toBeNull());
+			}
+		} finally {
+			await ccI18n.changeLanguage("en");
+		}
 	},
 };
 

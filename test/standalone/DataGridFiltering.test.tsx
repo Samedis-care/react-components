@@ -2155,3 +2155,52 @@ describe("CustomFilterDialog: the footer with the row count, Reset and Show resu
 		expect(missing).toEqual([]);
 	});
 });
+
+// --- ISSUE-3494-ITEM-39: the panel's button on a phone
+describe("CustomFiltersButton: only its icon on a phone", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("[ISSUE-3494-ITEM-39] on a phone the panel's button shows only its icon and keeps its name, with its text as its tooltip, none while the panel is open; turned wide it is the same button, with its text and no tooltip", async () => {
+		const turn = viewport(true);
+		render(<Grid enableFilterDialogWidth={500} />);
+		const button = await filterButton();
+		vi.useFakeTimers();
+		/** the text of the tooltip that hovering the button opens, or null */
+		const hoverTooltip = () => {
+			fireEvent.mouseOver(button);
+			act(() => {
+				vi.advanceTimersByTime(1000);
+			});
+			const text = screen.queryByRole("tooltip")?.textContent ?? null;
+			fireEvent.mouseLeave(button);
+			act(() => {
+				vi.advanceTimersByTime(1000);
+			});
+			return text;
+		};
+		expect(button).toHaveTextContent(/^$/);
+		expect(button.querySelector("svg")).not.toBeNull();
+		expect(button).toHaveAccessibleName("Filter selection");
+		expect(hoverTooltip()).toBe("Filter");
+		// none while the panel is open: it hides the header with the button
+		fireEvent.mouseOver(button);
+		fireEvent.click(button);
+		act(() => {
+			vi.advanceTimersByTime(1000);
+		});
+		expect(panelOpen()).toBe(true);
+		expect(screen.queryByRole("tooltip")).toBeNull();
+		fireEvent.mouseLeave(button);
+		fireEvent.click(screen.getByRole("button", { name: "Show results" }));
+		expect(panelOpen()).toBe(false);
+		// a phone turned wide keeps the button, and with it the focus
+		button.focus();
+		turn(false);
+		expect(document.activeElement).toBe(button);
+		expect(button).toHaveTextContent(/^Filter$/);
+		expect(button).toHaveAccessibleName("Filter selection");
+		expect(hoverTooltip()).toBeNull();
+	});
+});
