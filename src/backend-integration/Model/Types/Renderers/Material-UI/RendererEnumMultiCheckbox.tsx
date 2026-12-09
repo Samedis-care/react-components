@@ -33,7 +33,9 @@ export type ModelDataTypeEnumMultiCheckboxRendererMUIWrapButtonFunc<
 /**
  * Renders TypeEnumMulti as checkboxes
  */
-class RendererEnumRadio<T extends string = string> extends TypeEnumMulti<T> {
+class RendererEnumMultiCheckbox<
+	T extends string = string,
+> extends TypeEnumMulti<T> {
 	protected horizontal: boolean;
 	protected wrapButton: ModelDataTypeEnumMultiCheckboxRendererMUIWrapButtonFunc<T>;
 
@@ -164,4 +166,4 @@ class RendererEnumRadio<T extends string = string> extends TypeEnumMulti<T> {
 	}
 }
 
-export default RendererEnumRadio;
+export default RendererEnumMultiCheckbox;
