@@ -35,6 +35,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [CollapsibleMenu's collapse button focus ring follows a CSS-variables theme's color scheme](2026-12-10-collapsible-menu-focus-ring-follows-color-scheme.md) | behavior |
 | 2026-12-10 | [The date pickers report a typed date when they unmount](2026-12-10-pickers-report-typed-date-on-unmount.md) | behavior |
 | 2026-12-10 | [DataGrid calls no onSelectionChange when it mounts](2026-12-10-data-grid-mount-reports-no-selection-change.md) | behavior |
+| 2026-12-10 | [MultiSelectWithoutGroup adds typed text only with `freeSolo`](2026-12-10-multi-select-without-group-adds-typed-text-only-with-free-solo.md) | behavior |
 | 2026-12-10 | [ScrollableSchedule's day label is two lines, the day of the month over the weekday](2026-12-10-scrollable-schedule-day-label-two-lines.md) | behavior, theme |
 | 2026-12-10 | [The enum multi select marks a held invisible value `isDisabled`](2026-12-10-enum-multi-select-held-invisible-value-is-disabled.md) | behavior |
 | 2026-12-10 | [The MUI enum select leaves invisible values out of its menu, unless the field holds one](2026-12-10-enum-simple-select-leaves-out-invisible-values.md) | behavior |

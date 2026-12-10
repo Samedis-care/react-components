@@ -72,6 +72,10 @@ const open = async (input: HTMLElement = combobox()) => {
 	fireEvent.mouseDown(input);
 	await flush();
 };
+const type = async (input: HTMLElement, text: string) => {
+	fireEvent.change(input, { target: { value: text } });
+	await flush();
+};
 const removeButton = (label: string) =>
 	screen.getByRole("button", { name: `Remove ${label}` });
 const switchInput = (container: HTMLElement) =>
@@ -115,6 +119,74 @@ const Host = ({ initial = [], onSel, ...other }: HostProps) => {
 };
 
 describe("MultiSelectWithoutGroup bugs", () => {
+	it("[ISSUE-3488-ITEM-1] does not add the typed search text to the selection when the field is left", async () => {
+		const onSel = vi.fn();
+		renderUi(<Host onSel={onSel} />);
+		await flush();
+		const input = combobox();
+		await open(input);
+		await type(input, "App");
+		act(() => input.blur());
+		await flush();
+		expect(onSel).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3488-ITEM-1] does not add text that matches no option when Enter is pressed", async () => {
+		const onSel = vi.fn();
+		renderUi(<Host onSel={onSel} />);
+		await flush();
+		const input = combobox();
+		await open(input);
+		await type(input, "xyz");
+		fireEvent.keyDown(input, { key: "Enter" });
+		await flush();
+		expect(onSel).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3488-ITEM-1] adds nothing when Enter is pressed on an option's exact label that is not highlighted, and the option once it is", async () => {
+		const onSel = vi.fn();
+		renderUi(<Host onSel={onSel} />);
+		await flush();
+		const input = combobox();
+		await open(input);
+		await type(input, "Apple");
+		fireEvent.keyDown(input, { key: "Enter" });
+		await flush();
+		expect(onSel).not.toHaveBeenCalled();
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		fireEvent.keyDown(input, { key: "Enter" });
+		await flush();
+		expect(onSel).toHaveBeenCalledTimes(1);
+		expect(onSel.mock.calls[0][0]).toEqual([APPLE]);
+	});
+
+	it("[ISSUE-3488-ITEM-1] reports a clicked option once, although the click takes the focus out of the field", async () => {
+		const onSel = vi.fn();
+		renderUi(<Host onSel={onSel} />);
+		await flush();
+		const input = combobox();
+		await open(input);
+		const option = screen.getByRole("option", { name: "Banana" });
+		// a mouse highlights the option it is over before it clicks it
+		fireEvent.mouseMove(option);
+		fireEvent.click(option);
+		await flush();
+		expect(values(onSel)).toEqual([["banana"]]);
+	});
+
+	it("[ISSUE-3488-ITEM-1] adds the typed text as an entry when the field is left, with freeSolo", async () => {
+		const onSel = vi.fn();
+		renderUi(<Host freeSolo onSel={onSel} />);
+		await flush();
+		const input = combobox();
+		await open(input);
+		await type(input, "Kiwi");
+		act(() => input.blur());
+		await flush();
+		expect(values(onSel).at(-1)).toEqual(["Kiwi"]);
+		expect(chipLabels()).toEqual(["Kiwi"]);
+	});
+
 	it("[ISSUE-3488-ITEM-3] applies two quick removals with async canUnselect to the current selection", async () => {
 		const gates: Record<string, ReturnType<typeof deferred<boolean>>> = {};
 		const withCheck = (entry: MultiSelectorData): MultiSelectorData => ({

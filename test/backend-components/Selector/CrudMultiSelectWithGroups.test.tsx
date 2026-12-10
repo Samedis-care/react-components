@@ -389,8 +389,6 @@ describe("CrudMultiSelectWithGroups with a LazyConnector", () => {
 	const personField = () =>
 		screen.getAllByRole<HTMLInputElement>("combobox")[1];
 
-	// picked from the whole list: a typed search text would be added again when the field
-	// loses focus, a defect of the search field of its own
 	const pickPerson = async (name: string) => {
 		await openList(personField());
 		await pickOption(name);
@@ -408,6 +406,20 @@ describe("CrudMultiSelectWithGroups with a LazyConnector", () => {
 		});
 		await flush();
 	};
+
+	it("[ISSUE-3488-ITEM-1] leaving the person search after typing in it selects, queues and sends nothing", async () => {
+		const { backend, lazy } = await mountLazy(TWO_ROWS());
+
+		await openList(personField());
+		await typeText("Car", personField());
+		act(() => personField().blur());
+		await flush();
+
+		expect(entries()).toEqual(["L1", "L2"]);
+		expect(lazy.isQueueEmpty()).toBe(true);
+		await save(lazy);
+		expect(backend.calls).toEqual([]);
+	});
 
 	it("[ISSUE-3505-ITEM-23] marks a queued pick as added, in text, until the queue is sent", async () => {
 		const { backend, lazy } = await mountLazy([{ id: "j1", source_id: "1" }]);
