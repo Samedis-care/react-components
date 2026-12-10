@@ -94,6 +94,12 @@ const LocaleList = styled(Grid, {
 		flex: "1 1 auto",
 		minHeight: 70,
 	},
+	// the list fills the area also when its rows end above the area's bottom, so
+	// that a click below the last row focuses the list, as a click on its
+	// scrollbar does, and not the dialog
+	'& [role="listbox"]': {
+		height: "100%",
+	},
 	// the list holds keyboard focus while the focused row is scrolled out of the
 	// rendered range; inside its edges, because the dialog content clips its sides
 	'& [role="listbox"]:focus-visible': {
@@ -124,9 +130,11 @@ const SearchStatus = styled("div", {
  * (`components.CcLocaleSelectorDialogContent.styleOverrides.<slot>`):
  * - `search`: the area above the list that holds the search box and the
  *   status region; 16px of padding at its sides and 8px below
- * - `localeList`: the area below the search box that holds the rows. It also
- *   draws the list's keyboard focus ring (`& [role="listbox"]:focus-visible`),
- *   shown while the list holds focus for a row that is scrolled out of view. It
+ * - `localeList`: the area below the search box that holds the rows. The list
+ *   (`& [role="listbox"]`) fills it, also when a search leaves few rows, so a
+ *   click below the last row focuses the list. It also draws the list's
+ *   keyboard focus ring (`& [role="listbox"]:focus-visible`), shown while the
+ *   list holds focus for a row that is scrolled out of view. It
  *   is `position: relative`, the box that the loader (a FormLoaderOverlay) covers
  *   while a picked language loads, so the loader leaves the search box and the
  *   dialog's title and close button free

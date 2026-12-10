@@ -1533,3 +1533,85 @@ export const Issue3499Item23SpaceInTypedTextPicksNothing: Story = {
 		}
 	},
 };
+
+/**
+ * Searches for "canada", which two rows match, and clicks the list's area below
+ * them, on the element the pointer reaches there: the click focuses the list
+ */
+const checkClickBelowRowsFocusesList = async (canvasElement: HTMLElement) => {
+	await reset();
+	const dialog = await openDialog(canvasElement);
+	await userEvent.type(within(dialog).getByRole("textbox"), "canada");
+	await waitFor(() =>
+		expect(rowButton(dialog, 1)).toHaveAttribute("aria-setsize", "2"),
+	);
+	await frames(2);
+	const list = within(dialog).getByRole("listbox");
+	// the localeList slot, the area below the search box that holds the list
+	const area = list.parentElement as HTMLElement;
+	const rows = rowButton(dialog, 2).getBoundingClientRect();
+	const box = area.getBoundingClientRect();
+	// precondition: the area reaches well below the last row
+	await expect(box.bottom - rows.bottom).toBeGreaterThan(100);
+	const hit = document.elementFromPoint(
+		box.left + box.width / 2,
+		(rows.bottom + box.bottom) / 2,
+	);
+	await expect(list, "the pointer reaches the list").toContainElement(
+		hit as HTMLElement | null,
+	);
+	// the elements that get focus, in order: captured, because the list's own
+	// focus handler moves focus on before the event bubbles up
+	const focused: EventTarget[] = [];
+	const record = (evt: FocusEvent) => {
+		if (evt.target) focused.push(evt.target);
+	};
+	document.addEventListener("focusin", record, true);
+	try {
+		await userEvent.click(hit as HTMLElement);
+	} finally {
+		document.removeEventListener("focusin", record, true);
+	}
+	await expect(focused[0], "the element the click focuses").toBe(list);
+	// userEvent focuses by script, which Chromium shows as keyboard focus after the
+	// search box, so the list passes it on to its active row, as on Tab; a mouse
+	// click leaves it on the list. Either way it stays in the list
+	await expect(list).toContainElement(
+		document.activeElement as HTMLElement | null,
+	);
+};
+
+export const Issue3499Item24ClickBelowRowsFocusesList: Story = {
+	args: { supportedLocales: SCF },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3499-ITEM-24: search for "canada", which two rows match, and click the list\'s area below them. The list fills its area, so the click focuses the list, as a click on any empty part of it does, not the dialog.',
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await checkClickBelowRowsFocusesList(canvasElement);
+	},
+};
+
+export const Issue3499Item24ClickBelowRowsFocusesListOnPhone: Story = {
+	args: { supportedLocales: SCF },
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3499-ITEM-24: on a phone, where the dialog is full screen and the list\'s area fills the height below the search box, a click below the two rows "canada" matches focuses the list too.',
+			},
+		},
+	},
+	render: (args) => <Opener {...args} />,
+	play: async ({ canvasElement }) => {
+		await checkClickBelowRowsFocusesList(canvasElement);
+	},
+};
