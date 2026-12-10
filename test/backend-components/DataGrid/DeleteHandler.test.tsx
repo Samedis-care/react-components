@@ -434,9 +434,9 @@ describe("useBackendDataGridDeleteHandler", () => {
 			// the select all confirmation (ISSUE-3506-ITEM-15)
 			deAll:
 				"Wirklich alle 3 Einträge löschen, die zur aktuellen Suche und zu den Filtern passen?",
-			fr: "Souhaitez-vous vraiment supprimer 3 entrées ?",
+			fr: "Souhaitez-vous vraiment supprimer 3 entrées\u00a0?",
 			frAll:
-				"Souhaitez-vous vraiment supprimer 1 entrée correspondant à la recherche et aux filtres actuels ?",
+				"Souhaitez-vous vraiment supprimer 1 entrée correspondant à la recherche et aux filtres actuels\u00a0?",
 			ru1: "Вы действительно хотите удалить 1 запись?",
 			ru3: "Вы действительно хотите удалить 3 записи?",
 			ru5: "Вы действительно хотите удалить 5 записей?",
