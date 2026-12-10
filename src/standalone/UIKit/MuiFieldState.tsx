@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId, useMemo } from "react";
 import {
 	CSSObject,
 	FormControl,
@@ -13,6 +13,8 @@ import {
 	TextFieldProps,
 	Theme,
 } from "@mui/material";
+import accessSlotProps from "../../utils/internal/accessSlotProps";
+import mergeDescribedBy from "../../utils/internal/mergeDescribedBy";
 import readableTextColor from "../../utils/internal/readableTextColor";
 import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 import useCCTranslations from "../../utils/useCCTranslations";
@@ -455,4 +457,59 @@ export const FormLabelCC = withMuiFieldState<FormLabelProps>(
 );
 export const FormHelperTextCC =
 	withMuiFieldState<FormHelperTextProps>(FormHelperText);
-export const TextFieldCC = withMuiFieldState<TextFieldProps>(TextField);
+
+/**
+ * MUI's `TextField`, whose helper text stays in the input's description next to an
+ * `aria-describedby` given in `slotProps.htmlInput`, which MUI lets replace the helper
+ * text's id. MUI gets an `id` in every case, the given one, else one from React's
+ * `useId`, as MUI would generate, so the helper text's id is known.
+ */
+const TextFieldHelperTextFirst = React.memo(
+	React.forwardRef<HTMLDivElement, TextFieldProps>(
+		function TextFieldHelperTextFirstInner(props, ref) {
+			const generatedId = useId();
+			const id = props.id ?? generatedId;
+			const helperTextId =
+				props.helperText && id ? `${id}-helper-text` : undefined;
+			const { slotProps } = props;
+			const ownSlotProps = useMemo(
+				(): TextFieldProps["slotProps"] =>
+					helperTextId
+						? {
+								...slotProps,
+								htmlInput: (state) => {
+									const own = accessSlotProps(state, slotProps?.htmlInput);
+									return {
+										...own,
+										// the helper text first, as it is shown, then the given
+										// ids; by the id slotProps.formHelperText gives it, if any
+										"aria-describedby": mergeDescribedBy(
+											accessSlotProps(state, slotProps?.formHelperText)?.id ||
+												helperTextId,
+											own?.["aria-describedby"],
+										),
+									};
+								},
+							}
+						: slotProps,
+				[helperTextId, slotProps],
+			);
+			return (
+				<TextField {...props} id={id} ref={ref} slotProps={ownSlotProps} />
+			);
+		},
+	),
+);
+
+/**
+ * MUI's `TextField` with the field states of {@link withMuiFieldState} (`warning`,
+ * `dirty`)
+ *
+ * @remarks An `aria-describedby` in `slotProps.htmlInput` (an object or a function)
+ * describes the input, or a select's combobox, after the helper text, where MUI's
+ * `TextField` would let it replace the helper text's id. A list that already names the
+ * helper text is kept as it is.
+ */
+export const TextFieldCC = withMuiFieldState<TextFieldProps>(
+	TextFieldHelperTextFirst,
+);

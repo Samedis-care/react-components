@@ -6,6 +6,7 @@ import {
 	createTheme,
 	FormControlLabel,
 	getContrastRatio,
+	MenuItem,
 	Theme,
 	ThemeProvider,
 } from "@mui/material";
@@ -348,4 +349,152 @@ describe("warning on a filled field", () => {
 			getContrastRatio(getComputedStyle(label).color, "rgb(204, 204, 204)"),
 		).toBeGreaterThanOrEqual(4.5);
 	});
+});
+
+describe("TextFieldCC: the input's description", () => {
+	it.each([
+		["the field's id", "timeout"],
+		["a generated id", undefined],
+	] as const)(
+		"[ISSUE-3483-ITEM-29] an aria-describedby in slotProps.htmlInput is added after the helper text, with %s",
+		(_, id) => {
+			wrap(
+				<>
+					<TextFieldCC
+						id={id}
+						label="Timeout"
+						helperText="Between 1 and 60"
+						slotProps={{ htmlInput: { "aria-describedby": "unit" } }}
+					/>
+					<span id="unit">seconds</span>
+				</>,
+			);
+			const input = screen.getByRole("textbox", { name: "Timeout" });
+			if (id) expect(input.id).toBe(id);
+			expect(input).toHaveAccessibleDescription("Between 1 and 60 seconds");
+		},
+	);
+
+	it("[ISSUE-3483-ITEM-29] keeps the helper text when slotProps.htmlInput is a function", () => {
+		wrap(
+			<>
+				<TextFieldCC
+					label="Timeout"
+					helperText="Between 1 and 60"
+					slotProps={{ htmlInput: () => ({ "aria-describedby": "unit" }) }}
+				/>
+				<span id="unit">seconds</span>
+			</>,
+		);
+		expect(
+			screen.getByRole("textbox", { name: "Timeout" }),
+		).toHaveAccessibleDescription("Between 1 and 60 seconds");
+	});
+
+	it("[ISSUE-3483-ITEM-29] keeps the helper text in a select's description", () => {
+		wrap(
+			<>
+				<TextFieldCC
+					label="Status"
+					select
+					value="active"
+					helperText="Who can see it"
+					slotProps={{ htmlInput: { "aria-describedby": "note" } }}
+				>
+					<MenuItem value="active">Active</MenuItem>
+				</TextFieldCC>
+				<span id="note">Changes apply tomorrow</span>
+			</>,
+		);
+		expect(
+			screen.getByRole("combobox", { name: "Status" }),
+		).toHaveAccessibleDescription("Who can see it Changes apply tomorrow");
+	});
+
+	it("[ISSUE-3483-ITEM-29] names the helper text once when slotProps.htmlInput already references it", () => {
+		wrap(
+			<>
+				<span id="unit">seconds</span>
+				<TextFieldCC
+					id="timeout"
+					label="Timeout"
+					helperText="Between 1 and 60"
+					slotProps={{
+						htmlInput: { "aria-describedby": "unit timeout-helper-text" },
+					}}
+				/>
+			</>,
+		);
+		expect(screen.getByRole("textbox", { name: "Timeout" })).toHaveAttribute(
+			"aria-describedby",
+			"unit timeout-helper-text",
+		);
+	});
+
+	it("[ISSUE-3483-ITEM-29] puts the id slotProps.formHelperText gives the helper text first", () => {
+		wrap(
+			<>
+				<TextFieldCC
+					id="timeout"
+					label="Timeout"
+					helperText="Between 1 and 60"
+					slotProps={{
+						formHelperText: { id: "timeout-hint" },
+						htmlInput: { "aria-describedby": "unit" },
+					}}
+				/>
+				<span id="unit">seconds</span>
+				<TextFieldCC
+					label="Retries"
+					helperText="At most 5"
+					slotProps={{ formHelperText: () => ({ id: "retries-hint" }) }}
+				/>
+			</>,
+		);
+		const timeout = screen.getByRole("textbox", { name: "Timeout" });
+		expect(timeout).toHaveAttribute("aria-describedby", "timeout-hint unit");
+		expect(timeout).toHaveAccessibleDescription("Between 1 and 60 seconds");
+		expect(
+			screen.getByRole("textbox", { name: "Retries" }),
+		).toHaveAccessibleDescription("At most 5");
+	});
+
+	it("[ISSUE-3483-ITEM-29] without helper text only the given ids describe the input, and without them only the helper text", () => {
+		wrap(
+			<>
+				<TextFieldCC
+					label="Timeout"
+					slotProps={{ htmlInput: { "aria-describedby": "unit" } }}
+				/>
+				<span id="unit">seconds</span>
+				<TextFieldCC label="Retries" helperText="At most 5" />
+			</>,
+		);
+		expect(screen.getByRole("textbox", { name: "Timeout" })).toHaveAttribute(
+			"aria-describedby",
+			"unit",
+		);
+		expect(
+			screen.getByRole("textbox", { name: "Retries" }),
+		).toHaveAccessibleDescription("At most 5");
+	});
+
+	it.each([
+		["an empty", ""],
+		["an undefined", undefined],
+	] as const)(
+		"[ISSUE-3483-ITEM-29] %s aria-describedby in slotProps.htmlInput keeps the helper text",
+		(_, describedBy) => {
+			wrap(
+				<TextFieldCC
+					label="Retries"
+					helperText="At most 5"
+					slotProps={{ htmlInput: { "aria-describedby": describedBy } }}
+				/>,
+			);
+			expect(
+				screen.getByRole("textbox", { name: "Retries" }),
+			).toHaveAccessibleDescription("At most 5");
+		},
+	);
 });

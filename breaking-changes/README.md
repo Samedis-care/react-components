@@ -39,6 +39,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [The enum multi select marks a held invisible value `isDisabled`](2026-12-10-enum-multi-select-held-invisible-value-is-disabled.md) | behavior |
 | 2026-12-10 | [The MUI enum select leaves invisible values out of its menu, unless the field holds one](2026-12-10-enum-simple-select-leaves-out-invisible-values.md) | behavior |
 | 2026-12-10 | [ActionButton: the label is in a `<span>`, not a `<div class="MuiBox-root">`](2026-12-10-action-button-label-in-span.md) | behavior |
+| 2026-12-10 | [TextFieldCC's helper text stays in its description when slotProps.htmlInput adds to it](2026-12-10-text-field-cc-helper-text-stays-in-description.md) | behavior |
 | 2026-12-09 | [The Matrix marks today's column header with a bar, and keeps today's and the accent day's marks in forced colors](2026-12-09-matrix-current-and-accent-headers-have-bars.md) | behavior |
 | 2026-12-09 | [A file upload's restore holds to maxFiles and maxTotalFileSize, and undoes the pick that replaced the file](2026-12-09-file-upload-restore-holds-to-limits.md) | behavior |
 | 2026-12-09 | [filterSortPaginate compares number filters as decimal numbers](2026-12-09-filter-sort-paginate-number-filters-compare-decimals.md) | behavior |

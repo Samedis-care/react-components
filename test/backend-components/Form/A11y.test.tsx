@@ -381,4 +381,25 @@ describe("Form accessibility: bugs", () => {
 			);
 		},
 	);
+
+	it("[ISSUE-3483-ITEM-29] a text field's helper text and the form's message both describe it, the helper text first", async () => {
+		const sink: Sink = {};
+		mountForm(
+			makeModel({
+				title: {
+					type: new ModelDataTypeStringRendererMUI({
+						helperText: "Max 20 chars",
+					}),
+					validate: required,
+				},
+			}),
+			capture(sink, () => <FormField name={"title"} />),
+		);
+		await loaded(sink);
+		const title = screen.getByRole("textbox", { name: "Title" });
+		expect(title).toHaveAccessibleDescription("Max 20 chars");
+		act(() => sink.ctx!.setFieldValue("title", ""));
+		await settle();
+		expect(title).toHaveAccessibleDescription("Max 20 chars required");
+	});
 });
