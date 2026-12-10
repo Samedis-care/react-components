@@ -113,7 +113,7 @@ export interface UseCrudSelectParams<
 	 *          change that leaves the same entries, such as one whose writes were all refused
 	 *          or whose `prepareNewEntry` resolved `null`. Entries are the same when they have
 	 *          the same values in the same order and the same content, compared as JSON, so a
-	 *          copy of an entry (the field hands back its own) is no change.
+	 *          copy of an entry (an end adornment can hand back its own) is no change.
 	 *
 	 *          The function of the latest render is called: a new one, as an inline callback
 	 *          is on every render, is not called until the entries change.
@@ -222,8 +222,7 @@ export interface UseCrudSelectResult<
 	 * Selection handler
 	 * @param ids The new selected entry ids
 	 * @param newSelected The new selected entries. A listed entry whose id is in `ids` but
-	 *        that is missing here stays as it is, in its place: BackendMultiSelect reports
-	 *        an entry that is still loading by its id only.
+	 *        that is missing here stays as it is, in its place.
 	 * @returns Resolves once the change is applied, after the changes made before it. A
 	 *   write or a `prepareNewEntry` that failed does not reject it: it is reported in
 	 *   `error`.
@@ -369,8 +368,9 @@ const queueChange = <T>(
 
 /**
  * Do two selections hold the same entries: the same values in the same order, each with the
- * same content? An entry may be another object with the same content: the field hands back
- * its own copies of the listed entries, which a change that writes nothing then lists.
+ * same content? An entry may be another object with the same content: an end adornment can
+ * hand back its own copies of the listed entries, which a change that writes nothing then
+ * lists.
  */
 const isSameSelection = (
 	a: BaseSelectorData[],
@@ -632,12 +632,12 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 			const toRestore = restoredEntries.filter((entry) => !currentEntry(entry));
 
 			// An entry is updated only when what it would send differs from what the listed
-			// entry sends. The field hands back copies of the listed entries (BackendMultiSelect
-			// deserializes the rows itself), so neither a deserialize that builds a new object,
-			// array or Date per call nor a field serialize leaves out (label, titleTooltip,
-			// freeSolo, onClick, …) may turn an untouched entry into a write. A serialize that
-			// fails counts as a change, so the update reports it. What a change before wrote
-			// meanwhile is not written again.
+			// entry sends. An end adornment can hand back copies of the listed entries (the
+			// context's modelToSelectorData deserializes a listed row again), so neither a
+			// deserialize that builds a new object, array or Date per call nor a field
+			// serialize leaves out (label, titleTooltip, freeSolo, onClick, …) may turn an
+			// untouched entry into a write. A serialize that fails counts as a change, so the
+			// update reports it. What a change before wrote meanwhile is not written again.
 			const differs = async (oldEntry: DataT, entry: DataT) => {
 				if (oldEntry === entry) return false;
 				try {
@@ -843,7 +843,7 @@ const useCrudSelect = <M extends ModelUnknown, DataT extends BaseSelectorData>(
 			const listed = selected;
 			const listedEntry = (entry: DataT) =>
 				listed.find((selEntry) => selEntry.value === entry.value);
-			// an id reported without its entry (still loading in the field) keeps its entry
+			// an id reported without its entry keeps its entry
 			const kept = listed.filter(
 				(entry) =>
 					ids.includes(entry.value) &&

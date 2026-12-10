@@ -1,5 +1,5 @@
 import React, { ForwardedRef, RefAttributes } from "react";
-import { ModelRecord, ModelUnknown } from "../../backend-integration";
+import { ModelUnknown } from "../../backend-integration";
 import { ErrorComponentProps } from "../Form";
 import { BaseSelectorData, MultiSelectorData } from "../../standalone";
 import BackendMultiSelectWithTags, {
@@ -26,6 +26,7 @@ export type CrudMultiSelectWithGroupsProps<
 		DataDataT
 	>,
 	| "selected"
+	| "selectedEntries"
 	| "added"
 	| "removed"
 	| "onChange"
@@ -87,7 +88,6 @@ const CrudMultiSelectWithGroups = <
 		removed,
 		pendingChanges,
 		writing,
-		initialRawData,
 		handleSelect,
 		modelToSelectorData,
 	} = useCrudSelect(props, ref, "CrudMultiSelectWithGroups");
@@ -111,13 +111,13 @@ const CrudMultiSelectWithGroups = <
 					{...props}
 					disabled={props.disabled || locked}
 					selected={selected.map((entry) => entry.value)}
+					// the field lists the hook's entries, so a change hands them back as they are
+					selectedEntries={selected}
 					added={added}
 					removed={removed}
 					dirty={dirty}
 					onChange={handleSelect}
 					convData={modelToSelectorData}
-					// the connector's records seed the selected cache: modelToSelectorData tells them apart
-					initialData={initialRawData as ModelRecord<DataModelT>[]}
 				/>
 			</div>
 			<CrudSelectLoadState

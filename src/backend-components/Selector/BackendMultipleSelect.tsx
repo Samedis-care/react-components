@@ -48,6 +48,7 @@ export type BackendMultipleSelectThemeProps = DistributiveOmit<
 	| "modelFetch"
 	| "modelToSelectorData"
 	| "selected"
+	| "selectedEntries"
 	| "onSelect"
 	| "initialData"
 	| "lru"
@@ -77,6 +78,8 @@ const BackendMultipleSelect = <
 		onSelect,
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		selected: selectedIds,
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		selectedEntries,
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		initialData,
 		searchDebounceTime,

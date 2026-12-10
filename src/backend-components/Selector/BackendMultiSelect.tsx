@@ -170,13 +170,13 @@ export type BackendMultiSelectProps<
 		 */
 		onSelect?: (value: string[], raw: DataT[]) => void;
 		/**
-		 * The ids of the selected records, listed in this order. An id is shown from a
-		 * matching `additionalOptions` entry (never looked up, never dropped by
-		 * `onLoadError`), an `initialData` record or an entry picked in this field without a
-		 * request, otherwise loaded through `modelFetch`; until then it is listed as a
-		 * translated "Loading…" entry, and the field is busy (`aria-busy`, see `busy`). Each
-		 * entry is listed as soon as its own record has loaded. An id `onLoadError` dropped is
-		 * not listed, also while `selected` keeps it.
+		 * The ids of the selected records, listed in this order. An id is shown from its
+		 * entry in `selectedEntries`, a matching `additionalOptions` entry (never looked up,
+		 * never dropped by `onLoadError`), an `initialData` record or an entry picked in this
+		 * field without a request, otherwise loaded through `modelFetch`; until then it is
+		 * listed as a translated "Loading…" entry, and the field is busy (`aria-busy`, see
+		 * `busy`). Each entry is listed as soon as its own record has loaded. An id
+		 * `onLoadError` dropped is not listed, also while `selected` keeps it.
 		 *
 		 * The listed entries follow the props: a new `modelToSelectorData` converts them
 		 * again from the records this field listed or loaded for their ids, without a
@@ -188,6 +188,17 @@ export type BackendMultiSelectProps<
 		 * stay listed meanwhile.
 		 */
 		selected: string[];
+		/**
+		 * The entries of selected ids, for a parent that holds them itself (the CRUD selects
+		 * hold the entries of their rows): an id of `selected` with an entry here, by `value`,
+		 * is listed with that entry, as it is and as long as it is here, and a change in the
+		 * field hands it back to `onSelect` as it is. Nothing is looked up or converted for
+		 * such an id, so `initialData`, `onLoadError`, `modelFetch`, `refreshToken` and a new
+		 * `modelToSelectorData` don't concern it. An entry whose `value` is not in `selected`
+		 * is not listed.
+		 * @default undefined (every selected id is resolved as `selected` says)
+		 */
+		selectedEntries?: DataT[];
 		/**
 		 * Records (model format) of selected ids, which are then shown without a request: a
 		 * selected id with a record here is converted from it by `modelToSelectorData` once it
@@ -294,9 +305,10 @@ export interface UseSelectedCacheResult<
 /**
  * The display cache of the backend multi selects (BackendMultiSelect,
  * BackendMultipleSelect, BackendMultiSelectWithTags): turns the selected ids into the
- * entries listed for them. An entry comes from `initialData`, `additionalOptions` or a
- * pick (handleSelect), or is loaded through `modelFetch` (default `model`); a record
- * that fails to load is labelled or dropped as `onLoadError` says.
+ * entries listed for them. An entry comes from `selectedEntries` (as it is, while it is
+ * there), `initialData`, `additionalOptions` or a pick (handleSelect), or is loaded
+ * through `modelFetch` (default `model`); a record that fails to load is labelled or
+ * dropped as `onLoadError` says.
  * @param props The selector's props; only the ones listed in its type are read
  * @returns The listed entries, the selection handler, the load state and the converter
  */
@@ -312,6 +324,7 @@ export const useSelectedCache = <
 		| "modelToSelectorData"
 		| "onSelect"
 		| "selected"
+		| "selectedEntries"
 		| "initialData"
 		| "onLoadError"
 		| "additionalOptions"
@@ -324,6 +337,7 @@ export const useSelectedCache = <
 		modelToSelectorData,
 		onSelect,
 		selected,
+		selectedEntries,
 		initialData,
 		onLoadError,
 		additionalOptions,
@@ -336,6 +350,11 @@ export const useSelectedCache = <
 		refreshToken,
 	);
 
+	// the entries the parent holds, by value: listed as they are, never looked up
+	const givenEntries = useMemo(
+		() => new Map(selectedEntries?.map((entry) => [entry.value, entry])),
+		[selectedEntries],
+	);
 	const [selectedCache, setSelectedCache] = useState<Record<string, DataT>>({});
 	// the ids onLoadError dropped, with the load key of the lookup that dropped each: not
 	// listed while they are selected without an entry, also when the selection is not
@@ -352,11 +371,16 @@ export const useSelectedCache = <
 	// counts the lookups that listed an entry made with props that changed while it
 	// loaded: the effect below then makes it again
 	const [revision, setRevision] = useState(0);
-	// the selection and load key the effect below last ran for: ids without an entry are
-	// looked up for a new selection or load key (those onLoadError dropped only under
-	// another load key); when only modelToSelectorData (or the revision) changed, they are
-	// loading already or onLoadError dropped them
-	const lastRun = useRef<{ selected: string[]; loadKey: string } | null>(null);
+	// the selection, load key and parent's entries the effect below last ran for: ids
+	// without an entry are looked up for a new selection, load key or set of the parent's
+	// entries (those onLoadError dropped only under another load key); when only
+	// modelToSelectorData (or the revision) changed, they are loading already or
+	// onLoadError dropped them
+	const lastRun = useRef<{
+		selected: string[];
+		loadKey: string;
+		givenEntries: ReadonlyMap<string, DataT>;
+	} | null>(null);
 
 	// the selection, entries, handler and props of the latest render: a drop by
 	// onLoadError removes its ids from this selection, not from the one its lookup
@@ -454,8 +478,9 @@ export const useSelectedCache = <
 	useEffect(() => {
 		const loadMissing =
 			lastRun.current?.selected !== selected ||
-			lastRun.current.loadKey !== loadKey;
-		lastRun.current = { selected, loadKey };
+			lastRun.current.loadKey !== loadKey ||
+			lastRun.current.givenEntries !== givenEntries;
+		lastRun.current = { selected, loadKey, givenEntries };
 		void (async () => {
 			// the entries this run made, by id: onSelect's raw holds them before they render
 			const newCache: Record<string, DataT | MultiSelectorData> = {};
@@ -507,8 +532,12 @@ export const useSelectedCache = <
 					show(option.value, option);
 				}
 			});
+			// an id with an entry of the parent is listed with it: neither looked up nor
+			// converted again
 			const isIdNotInCache = (value: string): boolean =>
-				!(value in selectedCache) && !(value in newCache);
+				!givenEntries.has(value) &&
+				!(value in selectedCache) &&
+				!(value in newCache);
 			// an id onLoadError dropped is looked up again only under another load key, not
 			// while selected keeps it or comes back to it
 			const missing = loadMissing
@@ -519,7 +548,10 @@ export const useSelectedCache = <
 				: [];
 			// listed entries made with props that changed since
 			const outdated = selected.filter(
-				(value) => value in selectedCache && !isCurrent(selectedCache[value]),
+				(value) =>
+					!givenEntries.has(value) &&
+					value in selectedCache &&
+					!isCurrent(selectedCache[value]),
 			);
 			const lookUp = async (value: string) =>
 				(
@@ -618,28 +650,31 @@ export const useSelectedCache = <
 			}
 		})();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [selected, modelToSelectorData, loadKey, revision]);
+	}, [selected, givenEntries, modelToSelectorData, loadKey, revision]);
 
 	// stable identity: a new array on every render makes the selector reset its search
 	const selectedData = useMemo(
 		(): DataT[] =>
 			selected
-				// an id onLoadError dropped is left out until it has an entry: a pick from
-				// the list, or a lookup under another load key that loads or labels it
+				// an id onLoadError dropped is left out until it has an entry: one of the
+				// parent, a pick from the list, or a lookup under another load key that loads
+				// or labels it
 				.filter((value) => {
 					if (!droppedIds.has(value)) return true;
-					const entry = selectedCache[value] as DataT | undefined;
+					const entry = givenEntries.get(value) ?? selectedCache[value];
 					return entry !== undefined && !isLoadingPlaceholder(entry);
 				})
+				// the parent's entry wins over the one cached for its id
 				.map(
 					(value) =>
+						givenEntries.get(value) ??
 						selectedCache[value] ??
 						(makeLoadingPlaceholder(
 							value,
 							t("backend-components.selector.loading"),
 						) as DataT),
 				),
-		[selected, selectedCache, droppedIds, t],
+		[selected, givenEntries, selectedCache, droppedIds, t],
 	);
 
 	return {
@@ -661,6 +696,7 @@ export type BackendMultiSelectThemeProps = DistributiveOmit<
 	| "modelFetch"
 	| "modelToSelectorData"
 	| "selected"
+	| "selectedEntries"
 	| "onSelect"
 	| "initialData"
 	| "lru"
@@ -691,6 +727,8 @@ const BackendMultiSelect = <
 		onSelect,
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		selected: selectedIds,
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		selectedEntries,
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		initialData,
 		searchDebounceTime,

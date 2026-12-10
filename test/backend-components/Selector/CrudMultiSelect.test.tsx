@@ -7,7 +7,7 @@
  * writes, the entries capture the select context (a read-only field renders no end
  * adornment).
  */
-import React from "react";
+import React, { useCallback } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	act,
@@ -271,6 +271,44 @@ describe("CrudMultiSelect", () => {
 });
 
 describe("CrudMultiSelect bugs", () => {
+	it("[ISSUE-3509-ITEM-2] an entry updated through the context's handleSelect is shown, and the next removal does not write its old data back", async () => {
+		const be = makeBackend([
+			{ id: "j1", source_id: "1", note: "a" },
+			{ id: "j2", source_id: "2", note: "x" },
+		]);
+		const ChangeNote = () => {
+			const ctx = useCrudSelectContext();
+			const change = useCallback(() => {
+				const entries = (ctx.selected as JoinData[]).map((entry) =>
+					entry.value === "j1"
+						? { ...entry, note: "b", label: "L1 (b)" }
+						: entry,
+				);
+				void ctx.handleSelect(
+					entries.map((entry) => entry.value),
+					entries,
+				);
+			}, [ctx]);
+			return (
+				<button type={"button"} onClick={change}>
+					change note
+				</button>
+			);
+		};
+		mount(be, { endAdornment: <ChangeNote /> });
+		await screen.findByRole("button", { name: "Remove L1" });
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: "change note" }));
+		await waitFor(() => expect(be.calls).toEqual(["update:j1:b"]));
+		expect(
+			await screen.findByRole("button", { name: "Remove L1 (b)" }),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Remove L2" }));
+		await waitFor(() => expect(be.rows.has("j2")).toBe(false));
+		expect(be.calls).toEqual(["update:j1:b", "delete:j2"]);
+		expect(be.rows.get("j1")!.note).toBe("b");
+	});
+
 	it("[ISSUE-3509-ITEM-16] marks the field busy while a removal is being written", async () => {
 		const be = makeBackend([
 			{ id: "j1", source_id: "1" },

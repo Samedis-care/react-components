@@ -89,6 +89,13 @@ export type BackendMultiSelectWithTagsProps<
 		 */
 		selected: string[];
 		/**
+		 * The entries of selected ids, for a parent that holds them itself, as
+		 * BackendMultiSelect's `selectedEntries` (see there): an id with an entry here is
+		 * listed with it, as it is, and neither looked up nor converted by `convData`
+		 * @default undefined (every selected id is resolved as `selected` says)
+		 */
+		selectedEntries?: DataDataT[];
+		/**
 		 * Change event callback
 		 * @param selected The ids of the new selection, in order
 		 * @param raw The entries of these ids, in the same order. An id whose record is still
@@ -231,6 +238,7 @@ export type BackendMultiSelectWithTagsThemeProps = DistributiveOmit<
 	| "convData"
 	| "getGroupDataEntries"
 	| "selected"
+	| "selectedEntries"
 	| "onChange"
 	| "initialData"
 	| "lruGroup"
@@ -282,6 +290,7 @@ const BackendMultiSelectWithTags = <
 		groupSearchDebounceTime,
 		dataSearchDebounceTime,
 		selected: selectedIds,
+		selectedEntries,
 		dataSort,
 		groupSort,
 		lruGroup,
@@ -303,6 +312,7 @@ const BackendMultiSelectWithTags = <
 			onSelect: onChange,
 			onLoadError,
 			selected: selectedIds,
+			selectedEntries,
 		});
 
 	const loadGroupEntries = useCallback(

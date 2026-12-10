@@ -1048,6 +1048,116 @@ describe("BackendMultiSelect: the listed entries follow modelToSelectorData, mod
 	});
 });
 
+describe("BackendMultiSelect: the entries a parent holds (selectedEntries)", () => {
+	const alice: MultiSelectorData = { value: "1", label: "Alice (parent)" };
+	const bob: MultiSelectorData = { value: "2", label: "Bob (parent)" };
+
+	it("[ISSUE-3509-ITEM-2] lists the parent's entry of a selected id as it is, without a lookup, follows a new one, and hands it back as it is", async () => {
+		const { model, connector } = peopleModel();
+		const onSelect = vi.fn();
+		const props = {
+			model,
+			selected: ["1", "2", "3"],
+			onSelect,
+			disableRequestBatching: true,
+		};
+		const { rerender } = render(
+			ui({ ...props, selectedEntries: [alice, bob] }),
+		);
+		await waitFor(() =>
+			expect(removeButtons()).toEqual([
+				"Remove Alice (parent)",
+				"Remove Bob (parent)",
+				"Remove Carol",
+			]),
+		);
+		// only Carol, who has no entry of the parent, is looked up
+		expect(lookups(connector)).toEqual(["read:3"]);
+
+		const renamed = { ...alice, label: "Alicia (parent)" };
+		rerender(ui({ ...props, selectedEntries: [renamed, bob] }));
+		await flush();
+		expect(removeButtons()).toEqual([
+			"Remove Alicia (parent)",
+			"Remove Bob (parent)",
+			"Remove Carol",
+		]);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Remove Bob (parent)" }),
+		);
+		await waitFor(() => expect(onSelect).toHaveBeenCalled());
+		const [ids, raw] = onSelect.mock.lastCall as [
+			string[],
+			MultiSelectorData[],
+		];
+		expect(ids).toEqual(["1", "3"]);
+		expect(raw[0]).toBe(renamed);
+		expect(raw[1]).toEqual({ value: "3", label: "Carol" });
+		expect(lookups(connector)).toEqual(["read:3"]);
+
+		// a new load key loads the listed records again, but not one of the parent
+		rerender(
+			ui({
+				...props,
+				selected: ["1", "3"],
+				selectedEntries: [renamed],
+				refreshToken: "renamed",
+			}),
+		);
+		await flush();
+		expect(removeButtons()).toEqual(["Remove Alicia (parent)", "Remove Carol"]);
+		expect(lookups(connector)).not.toContain("read:1");
+	});
+
+	it("[ISSUE-3509-ITEM-2] an id whose entry the parent no longer holds is resolved as without it, and an entry of an id that is not selected is not listed", async () => {
+		const { model, connector } = peopleModel();
+		// the same ids: only the parent's entries change
+		const selected = ["1", "2"];
+		const props = { model, disableRequestBatching: true };
+		const { rerender } = render(
+			ui({ ...props, selected, selectedEntries: [alice, bob] }),
+		);
+		await waitFor(() =>
+			expect(removeButtons()).toEqual([
+				"Remove Alice (parent)",
+				"Remove Bob (parent)",
+			]),
+		);
+		rerender(ui({ ...props, selected, selectedEntries: [alice] }));
+		await waitFor(() =>
+			expect(removeButtons()).toEqual(["Remove Alice (parent)", "Remove Bob"]),
+		);
+		expect(lookups(connector)).toEqual(["read:2"]);
+
+		rerender(ui({ ...props, selected: ["2"], selectedEntries: [alice] }));
+		await flush();
+		expect(removeButtons()).toEqual(["Remove Bob"]);
+		expect(lookups(connector)).toEqual(["read:2"]);
+	});
+
+	it("[ISSUE-3509-ITEM-2] an id onLoadError dropped is listed again once the parent holds its entry", async () => {
+		const { model } = peopleModel();
+		// people() has no record 9
+		const props = {
+			model,
+			selected: ["9", "2"],
+			onLoadError: () => null,
+			disableRequestBatching: true,
+		};
+		const { rerender } = render(ui(props));
+		await waitFor(() => expect(removeButtons()).toEqual(["Remove Bob"]));
+		rerender(
+			ui({
+				...props,
+				selectedEntries: [{ value: "9", label: "Nina (parent)" }],
+			}),
+		);
+		await flush();
+		expect(removeButtons()).toEqual(["Remove Nina (parent)", "Remove Bob"]);
+	});
+});
+
 /**
  * A form (formFixture's model) whose record "1" has the field people, a
  * BackendMultiSelect over people() that drops a record it cannot load, set to ["9", "2"]:

@@ -179,7 +179,7 @@ describe("CrudMultiSelectWithGroups", () => {
 		expect(groupSearchDisabled()).toBe(true);
 	});
 
-	it("[ISSUE-3510-ITEM-20] a pick while a selected entry is still 'Loading…' neither updates nor removes its row", async () => {
+	it("[ISSUE-3509-ITEM-2] lists its rows as the selection holds them, without deserializing them again, and a pick neither updates nor removes them", async () => {
 		const create = vi.fn((data: Record<string, unknown>) =>
 			Promise.resolve([{ ...data, id: "new-" + String(data.source_id) }, {}]),
 		);
@@ -196,7 +196,7 @@ describe("CrudMultiSelectWithGroups", () => {
 			update,
 			delete: remove,
 		} as unknown as Connector;
-		// the selection loads at once, the field's entries of its rows wait
+		// the load's deserialize resolves at once, any later call waits
 		let release!: () => void;
 		const held = new Promise<void>((resolve) => (release = resolve));
 		let calls = 0;
@@ -206,7 +206,8 @@ describe("CrudMultiSelectWithGroups", () => {
 		};
 		mountGroups(connector, slowDeserialize);
 		await settle();
-		expect(removeButtons()).toEqual(["Remove Loading…"]);
+		expect(removeButtons()).toEqual(["Remove L1"]);
+		expect(calls).toBe(1);
 
 		const personInput = screen.getAllByRole<HTMLInputElement>("combobox")[1];
 		await openList(personInput);
@@ -216,13 +217,17 @@ describe("CrudMultiSelectWithGroups", () => {
 		expect(update).not.toHaveBeenCalled();
 		expect(remove).not.toHaveBeenCalled();
 
+		// the created row is listed once its deserialize has resolved, and not deserialized
+		// again for the field
 		await act(async () => {
 			release();
 			await Promise.resolve();
 		});
 		await settle();
-		// j1 is listed from its row once the field has built its entry
-		expect(removeButtons()[0]).toBe("Remove L1");
+		expect(removeButtons()).toEqual(["Remove L1", "Remove L2"]);
+		expect(calls).toBe(2);
+		expect(update).not.toHaveBeenCalled();
+		expect(remove).not.toHaveBeenCalled();
 	});
 
 	it("[ISSUE-3509-ITEM-16] marks the field busy and says that a removal is being saved until its delete settled", async () => {

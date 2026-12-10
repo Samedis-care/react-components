@@ -4,7 +4,7 @@ import React, {
 	RefAttributes,
 	useContext,
 } from "react";
-import { ModelRecord, ModelUnknown } from "../../backend-integration";
+import { ModelUnknown } from "../../backend-integration";
 import { ErrorComponentProps } from "../Form";
 import { MultiSelectorData } from "../../standalone";
 import BackendMultiSelect, {
@@ -28,6 +28,7 @@ export type CrudMultiSelectProps<
 	| "modelToSelectorData"
 	| "initialData"
 	| "selected"
+	| "selectedEntries"
 	| "added"
 	| "removed"
 	| "onSelect"
@@ -96,7 +97,6 @@ const CrudMultiSelect = <
 		removed,
 		pendingChanges,
 		writing,
-		initialRawData,
 		handleSelect,
 		modelToSelectorData,
 	} = crudSelect;
@@ -130,13 +130,14 @@ const CrudMultiSelect = <
 						endAdornment={locked ? undefined : props.endAdornment}
 						endAdornmentLeft={locked ? undefined : props.endAdornmentLeft}
 						selected={selected.map((entry) => entry.value)}
+						// the field lists the hook's entries, so a change hands them back as
+						// they are, also after an end adornment changed one
+						selectedEntries={selected}
 						added={added}
 						removed={removed}
 						dirty={dirty}
 						onSelect={handleSelect}
 						modelToSelectorData={modelToSelectorData}
-						// the connector's records seed the selected cache: modelToSelectorData tells them apart
-						initialData={initialRawData as ModelRecord<M>[]}
 					/>
 				</div>
 				<CrudSelectLoadState
