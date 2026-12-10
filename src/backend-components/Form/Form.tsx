@@ -379,9 +379,10 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 	 *          again; they keep the parent dirty and are saved by the parent's save, unless
 	 *          the parent has onlySubmitMounted or this form has onlySubmitNestedIfMounted.
 	 * @remarks The parent validates, warns about and saves this form once its record has
-	 *          loaded. While the record loads, or when its load failed (deleted meanwhile, no
-	 *          permission), the parent's save leaves it out; only the edits an earlier mount
-	 *          kept in the parent are saved meanwhile.
+	 *          loaded. While the record loads, the parent does not save at all (see
+	 *          FormContextData.nestedFormsLoading). When its load failed (deleted meanwhile,
+	 *          no permission), the parent saves without it; only the edits an earlier mount
+	 *          kept in the parent are saved then.
 	 * @remarks In a flow form (the parent's flowEngine), a submit that only stages
 	 *          (goToStage without submitToServer) stages the nested form's edits along with
 	 *          the values of the shown stage and sends nothing. A nested form that unmounts
@@ -797,6 +798,30 @@ export interface FormContextData<
 	 */
 	removeSubmittingBlocker: (name: string) => void;
 	/**
+	 * Is a nested form of this form (FormProps.nestedFormName), or a form nested in one,
+	 * still loading its record? The form does not save meanwhile, so that a save never
+	 * leaves out a nested form the user is about to fill in: submit rejects (see submit),
+	 * the library's Save buttons (DefaultFormPage's, FlowEngineSaveButton) are disabled and
+	 * say why (FormPageSaveButton), and FormAutoSave waits. A Save button of your own should
+	 * be disabled while it is true too.
+	 *
+	 * A nested form whose record failed to load (deleted meanwhile, no permission) does not
+	 * count: it shows the error and has nothing to save, so the form saves without it. Nor
+	 * does one with disableNestedSubmit, which the form's save does not save.
+	 * @remarks This is rendered state, so it lags behind by a render; submit checks the
+	 *          nested forms as they are at the call.
+	 */
+	nestedFormsLoading: boolean;
+	/**
+	 * Tells the form whether one of its nested forms is still loading (nestedFormsLoading).
+	 * Each nested form (FormProps.nestedFormName) calls it for itself.
+	 * @param name The nested form's name (FormProps.nestedFormName)
+	 * @param loading true while the nested form, or a form nested in it, has not loaded its
+	 *                record; false once it has, once its load failed, or when it unmounts
+	 * @remarks The same function for the life of the Form.
+	 */
+	setNestedFormLoading: (name: string, loading: boolean) => void;
+	/**
 	 * Submit the form
 	 * @param params The submit options; an event (the form element's submit) counts as none
 	 * @returns true once the form submitted: the record was saved (deleted with
@@ -806,6 +831,10 @@ export interface FormContextData<
 	 *          FormSubmitOptions.ignoreDirtyCheck is set), or FormProps.preSubmit cancelled
 	 *          the submit (returned true or threw).
 	 * @remarks Rejects when submitting fails, e.g. with a ValidationError
+	 * @remarks Rejects without saving while a nested form loads (nestedFormsLoading), with
+	 *          an Error whose message is the translated "The form can be saved once it has
+	 *          fully loaded", which the errorComponent shows like other submit errors. A
+	 *          form that is not dirty (outside flow mode) resolves false then, as always.
 	 */
 	submit: (
 		params?: FormSubmitOptions | React.SyntheticEvent,
@@ -986,9 +1015,10 @@ export const useFormContext = <
  * @typeParam M The model of the form, ModelUnknown for code that works with any form
  * @typeParam CustomPropsT The custom props of the form
  * @remarks Its value changes with id, model, customProps, the read-only reasons, submitting,
- *          dirty and stagedDirty, but not with a value, an error, a warning or a touched flag,
- *          so a control that reads only this context (useFormContextLite) does not render
- *          again while the user types into another field. getFieldValue and getFieldValues
+ *          nestedFormsLoading, dirty and stagedDirty, but not with a value, an error, a
+ *          warning or a touched flag, so a control that reads only this context
+ *          (useFormContextLite) does not render again while the user types into another
+ *          field. getFieldValue and getFieldValues
  *          read the latest values without subscribing to them.
  */
 export type FormContextDataLite<
@@ -1032,6 +1062,7 @@ export type FormContextDataLite<
 	| "submit"
 	| "safeSubmit"
 	| "submitting"
+	| "nestedFormsLoading"
 	| "dirty"
 	| "stagedDirty"
 	| "showDirtyState"
@@ -1519,6 +1550,15 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		(submittingForm || submittingOther.length > 0) &&
 		!submittingBlocked &&
 		submittingBlocker.length === 0;
+	// the nested forms that are still loading (FormContextData.nestedFormsLoading), by name:
+	// the ref for submit, which checks them as they are at the call, the state for rendering
+	const nestedLoadingRef = useRef<Set<string>>(new Set());
+	const [nestedFormsLoading, setNestedFormsLoading] = useState(false);
+	const setNestedFormLoading = useCallback((name: string, loading: boolean) => {
+		if (loading) nestedLoadingRef.current.add(name);
+		else nestedLoadingRef.current.delete(name);
+		setNestedFormsLoading(nestedLoadingRef.current.size > 0);
+	}, []);
 
 	// main form handling - read-only
 	const readOnlyReasons = useMemo((): Record<string, string | null> => {
@@ -2215,6 +2255,14 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			)
 				return false; // when form isn't dirty we don't have to submit unless it's flow engine and nothing has changed yet (to trigger validations)
 
+			// a nested form that has not loaded yet would be left out of the save, and the
+			// user may be about to fill it in: the form saves once every nested form has loaded
+			if (nestedLoadingRef.current.size > 0) {
+				const refusal = new Error(t("backend-components.form.nested-loading"));
+				setUpdateError(refusal);
+				throw refusal;
+			}
+
 			if (preSubmit) {
 				let cancelSubmit: boolean;
 				try {
@@ -2643,6 +2691,23 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 	// has loaded. Before that (still loading, or the load failed) it has nothing to validate
 	// or save, and its handlers would fail the parent's save for want of a record
 	const nestedRecordLoaded = !!serverData && !!defaultRecord;
+	// until then the parent does not save (FormContextData.nestedFormsLoading), nor while a
+	// form nested in this one loads, whose save this one's runs. A load that failed holds
+	// nothing up: the form shows the error and has nothing to save
+	const nestedLoading =
+		!error &&
+		!defaultRecordError &&
+		(!nestedRecordLoaded || nestedFormsLoading);
+	useEffect(() => {
+		if (!parentFormContext || !nestedFormName) return;
+		if (disableNestedSubmit || !nestedLoading) return;
+		const { setNestedFormLoading } = parentFormContext;
+		setNestedFormLoading(nestedFormName, true);
+		return () => setNestedFormLoading(nestedFormName, false);
+		// parentFormContext omitted from deps: its identity changes often, but
+		// setNestedFormLoading is stable
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [nestedLoading, disableNestedSubmit, nestedFormName]);
 	// whether the handlers in the parent are this form's, registered for a loaded record
 	const nestedRegisteredRef = useRef(false);
 	useEffect(() => {
@@ -2913,6 +2978,8 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			removeBusyReason,
 			addSubmittingBlocker,
 			removeSubmittingBlocker,
+			nestedFormsLoading,
+			setNestedFormLoading,
 			submit: submitFormReferenced,
 			safeSubmit: safeSubmitForm,
 			deleteOnSubmit: !!deleteOnSubmit,
@@ -2975,6 +3042,8 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			removeBusyReason,
 			addSubmittingBlocker,
 			removeSubmittingBlocker,
+			nestedFormsLoading,
+			setNestedFormLoading,
 			submitFormReferenced,
 			safeSubmitForm,
 			deleteOnSubmit,
@@ -3040,6 +3109,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			submit: submitFormReferenced,
 			safeSubmit: safeSubmitForm,
 			submitting,
+			nestedFormsLoading,
 			dirty,
 			stagedDirty,
 			showDirtyState: !!showDirtyState,
@@ -3081,6 +3151,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 			submitFormReferenced,
 			safeSubmitForm,
 			submitting,
+			nestedFormsLoading,
 			dirty,
 			stagedDirty,
 			showDirtyState,

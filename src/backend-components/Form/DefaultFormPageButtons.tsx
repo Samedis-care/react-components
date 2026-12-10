@@ -24,6 +24,8 @@ import {
 	useThemeProps,
 } from "@mui/material";
 import FormPageSaveButton from "./FormPageSaveButton";
+import { useFormContextLite } from "./Form";
+import { ModelUnknown } from "../../backend-integration/Model/Model";
 import type { DefaultFormPageProps } from "./DefaultFormPage";
 
 /**
@@ -145,6 +147,8 @@ const DefaultFormPageButtons = (inProps: DefaultFormPageButtonsProps) => {
 	const goBack = customProps?.goBack;
 	const hasCustomCloseHandler = customProps?.hasCustomSubmitHandler;
 	const { t } = useCCTranslations();
+	// the form does not save while a nested form loads (FormContextData.nestedFormsLoading)
+	const { nestedFormsLoading } = useFormContextLite<ModelUnknown>();
 	const isInDialog = useContext(IsInFormDialogContext);
 	const [pushDialog] = useDialogContext();
 	const displayConfirmDialog = !!confirmDialogMessage;
@@ -183,7 +187,7 @@ const DefaultFormPageButtons = (inProps: DefaultFormPageButtonsProps) => {
 		<FormButtons>
 			{!showBackButtonOnly && (
 				<FormPageSaveButton
-					disabled={!dirty || isSubmitting || readOnly}
+					disabled={!dirty || isSubmitting || readOnly || nestedFormsLoading}
 					onClick={
 						displayConfirmDialog ? submitWithConfirmDialog : submitAndAutoBack
 					}

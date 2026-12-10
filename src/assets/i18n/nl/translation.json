@@ -455,6 +455,7 @@
 			"read-only": {
 				"submitting": "Het formulier wordt momenteel opgeslagen"
 			},
+			"nested-loading": "Het formulier kan worden opgeslagen zodra het volledig is geladen",
 			"auto-save": {
 				"saving": "Opslaan…",
 				"saved": "Opgeslagen",

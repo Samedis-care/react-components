@@ -469,6 +469,13 @@ did nothing. A flow form's `goToStage` keeps the stage and resolves to `false` t
 in nested forms (`nestedFormName`) too: those don't render an error component of their own, and rely
 on the error propagating to the parent form.
 
+While a nested form (`nestedFormName`) is still loading its record, the form around it does not save:
+`submit` rejects with "The form can be saved once it has fully loaded", which the error component
+shows, the Save of `DefaultFormPage` and `FlowEngineSaveButton` are disabled with that text as their
+tooltip, and `FormAutoSave` waits. A Save button of your own should be disabled while
+`nestedFormsLoading` (from `useFormContextLite`) is true, next to `submitting`. A nested form whose
+record failed to load does not count: it shows the error, and the form saves without it.
+
 ### Pre-filling a new record
 
 A create form (`id={null}`) starts with the model's default record: each field's

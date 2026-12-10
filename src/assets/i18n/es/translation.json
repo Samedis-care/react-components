@@ -462,6 +462,7 @@
 			"read-only": {
 				"submitting": "El formulario se está guardando"
 			},
+			"nested-loading": "El formulario se podrá guardar cuando se haya cargado por completo",
 			"auto-save": {
 				"saving": "Guardando…",
 				"saved": "Guardado",

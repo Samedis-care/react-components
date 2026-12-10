@@ -1,15 +1,22 @@
 /**
  * Nested forms (FormProps.nestedFormName): saved, validated and counted as dirty by the
  * parent form, their state kept in the parent across an unmount, and their registration
- * following their props.
+ * following their props. The parent does not save while a nested form is loading
+ * (FormContextData.nestedFormsLoading).
  */
 import { describe, expect, it, vi } from "vitest";
 import React from "react";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { computeAccessibleDescription } from "dom-accessibility-api";
 import Form, {
+	PageProps,
 	useFormContext,
 } from "../../../src/backend-components/Form/Form";
 import DefaultErrorComponent from "../../../src/backend-components/Form/DefaultErrorComponent";
+import DefaultFormPage from "../../../src/backend-components/Form/DefaultFormPage";
+import FormField from "../../../src/backend-components/Form/Field";
+import FlowEngineSaveButton from "../../../src/backend-components/Form/FlowEngine/FlowEngineSaveButton";
+import FormAutoSave from "../../../src/backend-components/Form/FormAutoSave";
 import Connector from "../../../src/backend-integration/Connector/Connector";
 import { ModelUnknown } from "../../../src/backend-integration";
 import ModelDataStore from "../../../src/backend-integration/Store";
@@ -28,6 +35,16 @@ import {
 } from "./formFixture";
 
 setupFormTests();
+
+/**
+ * Why the form does not save while a nested form is loading: the refusal of submit, and
+ * the description of the Save buttons
+ */
+const LOADING = "The form can be saved once it has fully loaded";
+
+/** The message of a caught error, else the value itself (null: nothing was thrown) */
+const messageOf = (error: unknown) =>
+	error instanceof Error ? error.message : error;
 
 /**
  * Holds the connector's reads from now on until the returned function is called, as a
@@ -133,7 +150,8 @@ describe("Nested forms: bugs", () => {
 		});
 	});
 
-	it("[ISSUE-3502-ITEM-5] a nested form whose record is still loading does not break the parent's save, and is saved with it once loaded", async () => {
+	it("[ISSUE-3502-ITEM-5] the parent does not save while a nested form's record is loading, says why, and saves both once it has loaded", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
 		const parentConnector = new MockConnector(recordData());
 		const parentUpdate = vi.spyOn(parentConnector, "update");
 		const childConnector = new MockConnector(recordData());
@@ -146,8 +164,12 @@ describe("Nested forms: bugs", () => {
 		await loaded(parent);
 		act(() => parent.ctx!.setFieldValue("title", "parent edit"));
 		await settle();
+		const loadingFlag = parent.ctx!.nestedFormsLoading;
 		const whileLoading = await trySubmit(parent);
-		const parentTitles = parentUpdate.mock.calls.map((call) => call[0].title);
+		await settle();
+		// the form's error component shows the refusal (DefaultErrorComponent: a dialog)
+		const shown = screen.queryByText(LOADING) !== null;
+		const updatesWhileLoading = parentUpdate.mock.calls.length;
 
 		release();
 		await loaded(child, "T2");
@@ -155,16 +177,239 @@ describe("Nested forms: bugs", () => {
 		await settle();
 		const onceLoaded = await trySubmit(parent);
 		expect({
-			whileLoading:
-				whileLoading instanceof Error ? whileLoading.message : whileLoading,
-			parentTitles,
-			onceLoaded: onceLoaded instanceof Error ? onceLoaded.message : onceLoaded,
+			loadingFlag,
+			whileLoading: messageOf(whileLoading),
+			shown,
+			updatesWhileLoading,
+			loadedFlag: parent.ctx!.nestedFormsLoading,
+			onceLoaded: messageOf(onceLoaded),
+			parentTitles: parentUpdate.mock.calls.map((call) => call[0].title),
 			childTitles: childUpdate.mock.calls.map((call) => call[0].title),
 		}).toEqual({
-			whileLoading: null,
-			parentTitles: ["parent edit"],
+			loadingFlag: true,
+			whileLoading: LOADING,
+			shown: true,
+			updatesWhileLoading: 0,
+			loadedFlag: false,
 			onceLoaded: null,
+			parentTitles: ["parent edit"],
 			childTitles: ["child edit"],
+		});
+	});
+
+	it("[ISSUE-3502-ITEM-5] while a nested form's record is loading, the parent's Save buttons are unavailable and say why", async () => {
+		const parentConnector = new MockConnector(recordData());
+		const parentUpdate = vi.spyOn(parentConnector, "update");
+		const childConnector = new MockConnector(recordData());
+		const release = holdReads(childConnector);
+		const childModel = makeModel({}, childConnector);
+		const child: Sink = {};
+		const ChildPage = capture(child);
+		const Page = (props: PageProps<ModelUnknown, undefined>) => (
+			<DefaultFormPage
+				{...props}
+				customProps={{
+					goBack: () => {},
+					open: () => {},
+					hasCustomSubmitHandler: false,
+				}}
+				autoBack={false}
+			>
+				<FormField name={"title"} />
+				<FlowEngineSaveButton>{"Save all"}</FlowEngineSaveButton>
+				<Form
+					model={childModel}
+					id={"2"}
+					nestedFormName={"child"}
+					errorComponent={DefaultErrorComponent}
+					customProps={undefined}
+				>
+					{ChildPage}
+				</Form>
+			</DefaultFormPage>
+		);
+		mountForm(makeModel({}, parentConnector), Page);
+		fireEvent.change(await screen.findByDisplayValue("T1"), {
+			target: { value: "parent edit" },
+		});
+		await settle();
+		const save = screen.getByRole("button", { name: "Save" });
+		const saveAll = screen.getByRole("button", { name: "Save all" });
+		const state = () => ({
+			save: save.getAttribute("aria-disabled"),
+			saveAll: saveAll.getAttribute("aria-disabled"),
+			description: computeAccessibleDescription(save),
+			saveAllDescription: computeAccessibleDescription(saveAll),
+		});
+		const whileLoading = state();
+		fireEvent.mouseOver(save);
+		const tooltip = (await screen.findByRole("tooltip")).textContent;
+		fireEvent.click(save);
+		fireEvent.click(saveAll);
+		await settle();
+		const updatesWhileLoading = parentUpdate.mock.calls.length;
+
+		release();
+		await loaded(child, "T2");
+		const onceLoaded = state();
+		fireEvent.click(save);
+		await waitFor(() => expect(parentUpdate).toHaveBeenCalled());
+		await settle();
+		expect({
+			whileLoading,
+			tooltip,
+			updatesWhileLoading,
+			onceLoaded,
+			parentTitles: parentUpdate.mock.calls.map((call) => call[0].title),
+		}).toEqual({
+			whileLoading: {
+				save: "true",
+				saveAll: "true",
+				description: LOADING,
+				saveAllDescription: LOADING,
+			},
+			tooltip: LOADING,
+			updatesWhileLoading: 0,
+			onceLoaded: {
+				save: null,
+				saveAll: null,
+				description: "",
+				saveAllDescription: "",
+			},
+			parentTitles: ["parent edit"],
+		});
+	});
+
+	it("[ISSUE-3502-ITEM-5] FormAutoSave waits while a nested form's record is loading, and saves once it has loaded", async () => {
+		const parentConnector = new MockConnector(recordData());
+		const parentUpdate = vi.spyOn(parentConnector, "update");
+		const childConnector = new MockConnector(recordData());
+		const release = holdReads(childConnector);
+		const childModel = makeModel({}, childConnector);
+		const parent: Sink = {};
+		const child: Sink = {};
+		const ChildPage = capture(child);
+		const ParentPage = () => {
+			parent.ctx = useFormContext<ModelUnknown>();
+			return (
+				<>
+					<FormAutoSave debounceTime={0} className={"auto-save"} />
+					<Form
+						model={childModel}
+						id={"2"}
+						nestedFormName={"child"}
+						errorComponent={DefaultErrorComponent}
+						customProps={undefined}
+					>
+						{ChildPage}
+					</Form>
+				</>
+			);
+		};
+		mountForm(makeModel({}, parentConnector), ParentPage);
+		await loaded(parent);
+		act(() => parent.ctx!.setFieldValue("title", "parent edit"));
+		await settle();
+		// the auto-save's status region (the nested form's loader is a status too)
+		const status = () => document.querySelector(".auto-save")?.textContent;
+		const whileLoading = {
+			updates: parentUpdate.mock.calls.length,
+			status: status(),
+		};
+
+		release();
+		await loaded(child, "T2");
+		await waitFor(() => expect(parentUpdate).toHaveBeenCalled());
+		await settle();
+		expect({
+			whileLoading,
+			parentTitles: parentUpdate.mock.calls.map((call) => call[0].title),
+			status: status(),
+		}).toEqual({
+			whileLoading: { updates: 0, status: "" },
+			parentTitles: ["parent edit"],
+			status: "Saved",
+		});
+	});
+
+	it("[ISSUE-3502-ITEM-5] a form nested in a nested form holds up the parent's save until it has loaded", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const parentConnector = new MockConnector(recordData());
+		const parentUpdate = vi.spyOn(parentConnector, "update");
+		const innerConnector = new MockConnector(recordData());
+		const release = holdReads(innerConnector);
+		const innerModel = makeModel({}, innerConnector);
+		const inner: Sink = {};
+		const InnerPage = capture(inner);
+		const { parent, child } = mountNested(
+			makeModel(),
+			makeModel({}, parentConnector),
+			{},
+			() => (
+				<Form
+					model={innerModel}
+					id={"1"}
+					nestedFormName={"inner"}
+					errorComponent={DefaultErrorComponent}
+					customProps={undefined}
+				>
+					{InnerPage}
+				</Form>
+			),
+		);
+		await loaded(parent);
+		await loaded(child, "T2");
+		act(() => parent.ctx!.setFieldValue("title", "parent edit"));
+		await settle();
+		const flagsWhileLoading = {
+			parent: parent.ctx!.nestedFormsLoading,
+			child: child.ctx!.nestedFormsLoading,
+		};
+		const whileLoading = await trySubmit(parent);
+		const updatesWhileLoading = parentUpdate.mock.calls.length;
+
+		release();
+		await loaded(inner);
+		const onceLoaded = await trySubmit(parent);
+		expect({
+			flagsWhileLoading,
+			whileLoading: messageOf(whileLoading),
+			updatesWhileLoading,
+			loadedFlag: parent.ctx!.nestedFormsLoading,
+			onceLoaded: messageOf(onceLoaded),
+			parentTitles: parentUpdate.mock.calls.map((call) => call[0].title),
+		}).toEqual({
+			flagsWhileLoading: { parent: true, child: true },
+			whileLoading: LOADING,
+			updatesWhileLoading: 0,
+			loadedFlag: false,
+			onceLoaded: null,
+			parentTitles: ["parent edit"],
+		});
+	});
+
+	it("[ISSUE-3502-ITEM-5] a nested form the parent does not save (disableNestedSubmit) does not hold up its save while it loads", async () => {
+		const parentConnector = new MockConnector(recordData());
+		const parentUpdate = vi.spyOn(parentConnector, "update");
+		const childConnector = new MockConnector(recordData());
+		const release = holdReads(childConnector);
+		const { parent, child } = mountNested(
+			makeModel({}, childConnector),
+			makeModel({}, parentConnector),
+			{ disableNestedSubmit: true },
+		);
+		await loaded(parent);
+		act(() => parent.ctx!.setFieldValue("title", "parent edit"));
+		await settle();
+		const loadingFlag = parent.ctx!.nestedFormsLoading;
+		const error = await trySubmit(parent);
+		const parentTitles = parentUpdate.mock.calls.map((call) => call[0].title);
+		release();
+		await loaded(child, "T2");
+		expect({ loadingFlag, error: messageOf(error), parentTitles }).toEqual({
+			loadingFlag: false,
+			error: null,
+			parentTitles: ["parent edit"],
 		});
 	});
 
@@ -210,11 +455,17 @@ describe("Nested forms: bugs", () => {
 		}).toEqual({ error: null, parentUpdates: 1, childUpdates: 0 });
 	});
 
-	it("[ISSUE-3502-ITEM-5] the edits of a nested form shown again are saved with the parent while its record loads again", async () => {
+	it("[ISSUE-3502-ITEM-5] a nested form shown again holds up the parent's save while its record loads again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const parentConnector = new MockConnector(recordData());
+		const parentUpdate = vi.spyOn(parentConnector, "update");
 		const childConnector = new MockConnector(recordData());
 		const childUpdate = vi.spyOn(childConnector, "update");
 		const childModel = makeModel({}, childConnector);
-		const { parent, child, control } = mountNested(childModel);
+		const { parent, child, control } = mountNested(
+			childModel,
+			makeModel({}, parentConnector),
+		);
 		await loaded(parent);
 		await loaded(child, "T2");
 		act(() => child.ctx!.setFieldValue("title", "edited"));
@@ -231,15 +482,52 @@ describe("Nested forms: bugs", () => {
 		act(() => parent.ctx!.setFieldValue("note", "parent edit"));
 		await settle();
 		const error = await trySubmit(parent);
+		const sent = {
+			parent: parentUpdate.mock.calls.length,
+			child: childUpdate.mock.calls.length,
+		};
 		release();
 		await settle();
-		expect({
-			error: error instanceof Error ? error.message : error,
-			childTitles: childUpdate.mock.calls.map((call) => call[0].title),
-		}).toEqual({ error: null, childTitles: ["edited"] });
+		expect({ error: messageOf(error), sent }).toEqual({
+			error: LOADING,
+			sent: { parent: 0, child: 0 },
+		});
 	});
 
-	it("[ISSUE-3502-ITEM-32] a parent saves while the record of a nested onlyWarnChanged form is loading, and its changes leave no rejection unhandled", async () => {
+	it("[ISSUE-3502-ITEM-5] the edits a nested form kept in the parent are saved with it when its record then fails to load", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const childConnector = new MockConnector(recordData());
+		const childUpdate = vi.spyOn(childConnector, "update");
+		const childModel = makeModel({}, childConnector);
+		const { parent, child, control } = mountNested(childModel);
+		await loaded(parent);
+		await loaded(child, "T2");
+		act(() => child.ctx!.setFieldValue("title", "edited"));
+		await settle();
+		act(() => control.setShow(false));
+		await settle();
+		// the record leaves the query cache (react-query's gcTime), and may no longer be read
+		ModelDataStore.removeQueries({
+			queryKey: childModel.getReactQueryKey("2", false),
+		});
+		const reader: Connector = childConnector;
+		vi.spyOn(reader, "read").mockImplementation(() => {
+			throw new Error("No permission to read the record");
+		});
+		act(() => control.setShow(true));
+		await screen.findByText(/No permission/);
+		act(() => parent.ctx!.setFieldValue("note", "parent edit"));
+		await settle();
+		const error = await trySubmit(parent);
+		expect({
+			error: messageOf(error),
+			loadingFlag: parent.ctx!.nestedFormsLoading,
+			childTitles: childUpdate.mock.calls.map((call) => call[0].title),
+		}).toEqual({ error: null, loadingFlag: false, childTitles: ["edited"] });
+	});
+
+	it("[ISSUE-3502-ITEM-32] while the record of a nested onlyWarnChanged form is loading, the parent's hint validation and changes leave no rejection unhandled, and its save goes through once it has loaded", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
 		const parentConnector = new MockConnector(recordData());
 		const parentUpdate = vi.spyOn(parentConnector, "update");
 		const childConnector = new MockConnector(recordData());
@@ -263,17 +551,32 @@ describe("Nested forms: bugs", () => {
 				);
 				error = await parent
 					.ctx!.submit({ ignoreWarnings: true })
-					.then(() => null, String);
+					.then(() => null, messageOf);
 			});
 		});
-		const parentUpdates = parentUpdate.mock.calls.length;
+		const updatesWhileLoading = parentUpdate.mock.calls.length;
 		release();
 		await loaded(child, "T2");
+		let onceLoaded: unknown = null;
+		await act(async () => {
+			onceLoaded = await parent
+				.ctx!.submit({ ignoreWarnings: true })
+				.then(() => null, messageOf);
+		});
 		expect({
 			unhandled: unhandled.map(String),
 			hints,
 			error,
-			parentUpdates,
-		}).toEqual({ unhandled: [], hints: {}, error: null, parentUpdates: 1 });
+			updatesWhileLoading,
+			onceLoaded,
+			parentUpdates: parentUpdate.mock.calls.length,
+		}).toEqual({
+			unhandled: [],
+			hints: {},
+			error: LOADING,
+			updatesWhileLoading: 0,
+			onceLoaded: null,
+			parentUpdates: 1,
+		});
 	});
 });
