@@ -11,6 +11,7 @@ import {
 	Typography,
 } from "@mui/material";
 import { ScrollableSchedule, WeeklySchedule } from "./index";
+import ccI18n from "../../i18n";
 import type { IDayData, ScheduleFilterDefinition } from "./Common/DayContents";
 import type { LoadWeekCallback, ScrollableScheduleProps } from "./Scrollable";
 import type { WeekViewProps } from "./Weekly";
@@ -1056,7 +1057,7 @@ export const Issue3478Item17WeeksAndDaysHaveStructure: Story = {
 		docs: {
 			description: {
 				story:
-					'ISSUE-3478-ITEM-17: each week starts with a heading of level 3, "Week N, DD MMM - DD MMM YYYY", which looks like the text around it. Each day is a group named by its full date ("Wednesday, October 14, 2026"). The full date is visually hidden inside the day\'s label, so a screen reader that brings it into view keeps the list at that day.',
+					'ISSUE-3478-ITEM-17: each week starts with a heading of level 3, "Week N" and the week\'s dates with the year in the locale\'s format ("Week 42, Oct 11 – 17, 2026"), which looks like the text around it. Each day is a group named by its full date ("Wednesday, October 14, 2026"). The full date is visually hidden inside the day\'s label, so a screen reader that brings it into view keeps the list at that day.',
 			},
 		},
 	},
@@ -1065,8 +1066,10 @@ export const Issue3478Item17WeeksAndDaysHaveStructure: Story = {
 		const headings = within(scroller).getAllByRole("heading", { level: 3 });
 		await expect(headings.length).toBeGreaterThan(0);
 		for (const heading of headings) {
+			// en-US: "Oct 11 – 17, 2026", "Oct 25 – Nov 1, 2026",
+			// "Dec 27, 2026 – Jan 2, 2027"
 			await expect(heading).toHaveAccessibleName(
-				/^Week \d+, \d{2} \w{3}( \d{4})? - \d{2} \w{3} \d{4}$/,
+				/^Week \d+, \w{3} \d{1,2}(, \d{4})?\s–\s(\w{3} )?\d{1,2}, \d{4}$/,
 			);
 			// no heading font or margins: it looks as the week line did
 			const style = getComputedStyle(heading);
@@ -1295,6 +1298,38 @@ export const Issue3478Item23DayLabelsOnWideScreens: Story = {
 		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
 		await expect(window.innerWidth).toBeGreaterThanOrEqual(1200);
 		await expectDayLabelsFit(scroller);
+	},
+};
+
+export const Issue3478Item10UzbekDatesInEveryBrowser: Story = {
+	beforeEach: async () => {
+		await ccI18n.changeLanguage("uz");
+		return async () => {
+			await ccI18n.changeLanguage("en");
+		};
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3478-ITEM-10: the view in Uzbek. The dates follow the locale\'s order, as the browser writes them ("Chor, 14-oktabr"). Chromium has no Uzbek date names and would write October as "M10": there the header, the week lines and the day labels take the names of moment\'s locale (the one an app loads with the language) and put the day before the month, so no date reads "M10".',
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
+		const dates = [
+			todayButtonOf(canvasElement),
+			...within(scroller).getAllByRole("heading", { level: 3 }),
+			...Array.from(
+				scroller.querySelectorAll(
+					"[class*=CcScrollableScheduleDay-label] > [aria-hidden]",
+				),
+			),
+		].map((element) => element.textContent ?? "");
+		await expect(dates.length).toBeGreaterThan(7);
+		await expect(dates.filter((text) => /\bM\d+\b/.test(text))).toEqual([]);
 	},
 };
 

@@ -18,6 +18,10 @@ import { WithTranslation } from "react-i18next";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import type { LoadWeekCallback } from "./index";
 import focusRing from "../../../utils/internal/focusRing";
+import {
+	ScrollableScheduleDateFormats,
+	useScrollableScheduleDateFormats,
+} from "./ScrollableScheduleDateFormats";
 
 export interface IProps extends WithTranslation {
 	/**
@@ -51,6 +55,11 @@ export interface IProps extends WithTranslation {
 	 * Unique prefix for the ids of the week's elements (from `useId`)
 	 */
 	idPrefix: string;
+	/**
+	 * How the week line writes the week's dates (`weekRange`), those of the
+	 * ScrollableSchedule around
+	 */
+	dateFormats: ScrollableScheduleDateFormats;
 }
 
 interface IState {
@@ -152,8 +161,11 @@ const checkWeek = (result: unknown): IDayData[][] => {
 
 /**
  * One week of ScrollableSchedule: a spinner while it loads, then its week line
- * and its day rows. The week line is an `h3` heading, "Week N, DD MMM -
- * DD MMM YYYY" (both years for a week that runs into the next one). When the
+ * and its day rows. The week line is an `h3` heading, one translated text
+ * (`standalone.schedule.week-heading`) with the week's number and its dates in
+ * the locale's format, with the year: "Week 42, Oct 11 – 17, 2026" (en),
+ * "Woche 42, 12.–18. Okt. 2026" (de), both years for a week that runs into the
+ * next one (see ScrollableScheduleDateFormats' `weekRange`). When the
  * load fails, whatever it rejects with, or its result is not 7 days (see
  * checkWeek), the week line stays and an alert names the week and shows the
  * error's message (see getErrorText), with a Retry button that loads the week
@@ -251,7 +263,7 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 
 	render(): React.ReactElement {
 		const { data, loadError, retrying } = this.state;
-		const { t, idPrefix } = this.props;
+		const { t, idPrefix, dateFormats } = this.props;
 
 		if (!data && loadError === null) {
 			return this.renderProgress();
@@ -295,16 +307,16 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 
 		const errorId = `${idPrefix}-error`;
 		const endOfWeek = firstDay.clone().add(6, "days");
-		const startFormat =
-			firstDay.year() === endOfWeek.year() ? "DD MMM" : "DD MMM YYYY";
 		return (
 			<>
 				<Grid size={12}>
 					<Divider />
 				</Grid>
 				<WeekHeading size={12} component="h3" ref={this.weekLine} tabIndex={-1}>
-					{t("standalone.schedule.week")} {firstDay.week()},{" "}
-					{firstDay.format(startFormat)} - {endOfWeek.format("DD MMM YYYY")}
+					{t("standalone.schedule.week-heading", {
+						WEEK: firstDay.week(),
+						RANGE: dateFormats.weekRange(firstDay, endOfWeek),
+					})}
 				</WeekHeading>
 				{data ? (
 					dayItems
@@ -341,14 +353,16 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 }
 
 const ScrollableScheduleWeekWithTranslation = (
-	props: Omit<IProps, keyof WithTranslation | "idPrefix">,
+	props: Omit<IProps, keyof WithTranslation | "idPrefix" | "dateFormats">,
 ): React.ReactElement => {
 	const { i18n, t, ready: tReady } = useCCTranslations();
 	const idPrefix = useId();
+	const dateFormats = useScrollableScheduleDateFormats();
 	return (
 		<ScrollableScheduleWeek
 			{...props}
 			idPrefix={idPrefix}
+			dateFormats={dateFormats}
 			i18n={i18n}
 			t={t}
 			tReady={tReady}

@@ -1,4 +1,6 @@
 import React, { useCallback } from "react";
+import fs from "node:fs";
+import path from "node:path";
 import {
 	afterAll,
 	afterEach,
@@ -76,6 +78,7 @@ const listHeight = (scroller: Element) => {
 
 // a side-effect import of a moment locale has no type declarations (TS2882)
 const MOMENT_DE = "moment/locale/de";
+const MOMENT_UZ = "moment/locale/uz";
 
 beforeAll(async () => {
 	await import(/* @vite-ignore */ MOMENT_DE);
@@ -199,9 +202,15 @@ const clampScroll = (el: HTMLElement) => {
 	if (el.scrollTop > max) scrollTo(el, max);
 };
 
+/**
+ * A text with plain spaces: Intl writes a range with thin spaces around its
+ * dash in some locales ("Oct 11 – 17, 2026" in en)
+ */
+const plain = (text: string | null) => (text ?? "").replace(/\s/gu, " ");
+
 const weekLabels = (container: HTMLElement) =>
 	Array.from(scrollerOf(container).querySelectorAll(".MuiGrid-container > *"))
-		.map((d) => d.textContent ?? "")
+		.map((d) => plain(d.textContent))
 		.filter(isWeekLabel);
 
 const dayRows = (container: HTMLElement) =>
@@ -219,6 +228,10 @@ const allEntries = (container: HTMLElement) =>
 		(b) => b.textContent,
 	);
 
+const todayButton = (container: HTMLElement) =>
+	container.querySelector<HTMLElement>(
+		"[class*=CcScrollableSchedule-todayBtn]",
+	)!;
 const todayRow = (container: HTMLElement) =>
 	container.querySelector<HTMLElement>(".CcScrollableScheduleDay-today");
 
@@ -315,9 +328,9 @@ describe("fill and weeks", () => {
 		await advance(400);
 		const labels = weekLabels(container);
 		expect(labels).toEqual([
-			"Week 41, 04 Oct - 10 Oct 2026",
-			"Week 42, 11 Oct - 17 Oct 2026",
-			"Week 43, 18 Oct - 24 Oct 2026",
+			"Week 41, Oct 4 – 10, 2026",
+			"Week 42, Oct 11 – 17, 2026",
+			"Week 43, Oct 18 – 24, 2026",
 		]);
 		rerender(<Harness tag="B" />);
 		await advance(400);
@@ -526,9 +539,9 @@ describe("language change", () => {
 		);
 		// as on mount: the current week, the next one, and the week above them
 		expect(weekLabels(container)).toEqual([
-			"Woche 41, 05 Okt. - 11 Okt. 2026",
-			"Woche 42, 12 Okt. - 18 Okt. 2026",
-			"Woche 43, 19 Okt. - 25 Okt. 2026",
+			"Woche 41, 5.–11. Okt. 2026",
+			"Woche 42, 12.–18. Okt. 2026",
+			"Woche 43, 19.–25. Okt. 2026",
 		]);
 		expect(scrollerOf(container).scrollTop).toBe(scrollTopOnMount);
 	});
@@ -954,7 +967,7 @@ describe("accessibility", () => {
 			screen.queryByRole("alert") ?? screen.queryByRole("status");
 		expect(announcer, "no alert or status region").not.toBeNull();
 		expect(announcer).toHaveTextContent("Network failure");
-		expect(weekLabels(container)).toContain("Week 42, 11 Oct - 17 Oct 2026");
+		expect(weekLabels(container)).toContain("Week 42, Oct 11 – 17, 2026");
 	});
 	it("[ISSUE-3478-ITEM-16] Retry loads the failed week again with the filter values; its rows replace the error", async () => {
 		let fail = true;
@@ -982,7 +995,7 @@ describe("accessibility", () => {
 			[0, { f: true }],
 		]);
 		expect(screen.queryByRole("alert")).toBeNull();
-		expect(weekLabels(container)).toContain("Week 42, 11 Oct - 17 Oct 2026");
+		expect(weekLabels(container)).toContain("Week 42, Oct 11 – 17, 2026");
 		expect(allEntries(container)).toContain("w0-idx0");
 	});
 	it("[ISSUE-3478-ITEM-16] the error is announced once: the failed week re-renders with the same alert", async () => {
@@ -1054,7 +1067,7 @@ describe("accessibility", () => {
 		fireEvent.click(retry);
 		await advance(100);
 		const line = document.activeElement as HTMLElement;
-		expect(line.textContent).toBe("Week 42, 11 Oct - 17 Oct 2026");
+		expect(plain(line.textContent)).toBe("Week 42, Oct 11 – 17, 2026");
 		// the retry is pending: a spinner below the week line, no alert
 		expect(screen.queryByRole("alert")).toBeNull();
 		expect(screen.getAllByRole("progressbar")).toHaveLength(1);
@@ -1176,11 +1189,13 @@ describe("accessibility", () => {
 		);
 		await advance(400);
 		expect(
-			screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+			screen
+				.getAllByRole("heading", { level: 3 })
+				.map((h) => plain(h.textContent)),
 		).toEqual([
-			"Week 52, 20 Dec - 26 Dec 2026",
-			"Week 1, 27 Dec 2026 - 02 Jan 2027",
-			"Week 2, 03 Jan - 09 Jan 2027",
+			"Week 52, Dec 20 – 26, 2026",
+			"Week 1, Dec 27, 2026 – Jan 2, 2027",
+			"Week 2, Jan 3 – 9, 2027",
 		]);
 	});
 	it("[ISSUE-3478-ITEM-17] de: the day groups and the week headings follow the locale", async () => {
@@ -1196,7 +1211,7 @@ describe("accessibility", () => {
 		);
 		await advance(400);
 		expect(
-			screen.getByRole("heading", { name: "Woche 42, 12 Okt. - 18 Okt. 2026" }),
+			screen.getByRole("heading", { name: "Woche 42, 12.–18. Okt. 2026" }),
 		).toBeInTheDocument();
 		// the result is indexed by JS weekday in every locale: [3] is Wednesday
 		const entry = screen.getByRole("button", { name: "w0-idx3" });
@@ -1376,7 +1391,7 @@ describe("scroll container", () => {
 		await advance(400);
 		const scroller = scrollerOf(container);
 		expect(scroller.scrollTop).not.toBe(TODAY_TOP);
-		fireEvent.click(screen.getByRole("button", { name: "Wed 14 October" }));
+		fireEvent.click(screen.getByRole("button", { name: "Wed, October 14" }));
 		expect(scroller.scrollTop).toBe(TODAY_TOP);
 	});
 	it("[ISSUE-3478-ITEM-12] the date button moves the focus to today's row, named by its date", async () => {
@@ -1387,7 +1402,7 @@ describe("scroll container", () => {
 			/>,
 		);
 		await advance(400);
-		const button = screen.getByRole("button", { name: "Wed 14 October" });
+		const button = screen.getByRole("button", { name: "Wed, October 14" });
 		button.focus();
 		fireEvent.click(button);
 		expect(todayRow(container)).toHaveFocus();
@@ -1419,7 +1434,7 @@ describe("scroll container", () => {
 		);
 		await advance(400);
 		expect(todayRow(container)).toBeNull();
-		const button = screen.getByRole("button", { name: "Wed 14 October" });
+		const button = screen.getByRole("button", { name: "Wed, October 14" });
 		button.focus();
 		fireEvent.click(button);
 		expect(button).toHaveFocus();
@@ -1459,7 +1474,7 @@ describe("scroll container", () => {
 			/>,
 		);
 		await advance(400);
-		const button = screen.getByRole("button", { name: "Wed 14 October" });
+		const button = screen.getByRole("button", { name: "Wed, October 14" });
 		button.focus();
 		fireEvent.click(button);
 		// the user goes on to next week's first entry
@@ -1492,4 +1507,159 @@ describe("layout", () => {
 		expect(headerBar?.parentElement).toBe(root);
 		expect(container.querySelector(".list")?.parentElement).toBe(root);
 	});
+});
+
+describe("date formats", () => {
+	it("[ISSUE-3478-ITEM-10] en: the header date follows the locale's order (month before day)", async () => {
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={() => week("w")}
+			/>,
+		);
+		await advance(400);
+		expect(todayButton(container).textContent).toMatch(/October 14/);
+	});
+	it("[ISSUE-3478-ITEM-10] de: the header date, the day labels and the week line have the locale's order and forms", async () => {
+		moment.locale("de");
+		await act(async () => {
+			await ccI18n.changeLanguage("de");
+		});
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => week("w" + o)}
+			/>,
+		);
+		await advance(400);
+		expect(todayButton(container)).toHaveTextContent(/^Mi\., 14\. Oktober$/);
+		const wednesday = screen.getByRole("group", {
+			name: "Mittwoch, 14. Oktober 2026",
+		});
+		expect(
+			wednesday.querySelector("[class*=CcScrollableScheduleDay-dayNumber]"),
+		).toHaveTextContent(/^14$/);
+		expect(
+			wednesday.querySelector("[class*=CcScrollableScheduleDay-weekday]"),
+		).toHaveTextContent(/^Mi$/);
+		expect(weekLabels(container)).toContain("Woche 42, 12.–18. Okt. 2026");
+	});
+	it("[ISSUE-3478-ITEM-10] en: the week line has the month before the days and the year once, and both months for a week that runs into the next month", async () => {
+		// Wed 2026-12-02: the current week is Sun 29 Nov - Sat 5 Dec 2026
+		vi.setSystemTime(new Date(2026, 11, 2, 12));
+		const { container } = render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={(o) => week("w" + o)}
+			/>,
+		);
+		await advance(400);
+		expect(weekLabels(container)).toEqual([
+			"Week 48, Nov 22 – 28, 2026",
+			"Week 49, Nov 29 – Dec 5, 2026",
+			"Week 50, Dec 6 – 12, 2026",
+		]);
+	});
+	it("[ISSUE-3478-ITEM-10] the week line is one translated text, which a translation can reorder", async () => {
+		const key = "standalone.schedule.week-heading";
+		const text: unknown = ccI18n.getResource("en", "translation", key);
+		ccI18n.addResource("en", "translation", key, "{{RANGE}} (W{{WEEK}})");
+		try {
+			render(
+				<ScrollableSchedule
+					wrapperClass={SCROLLER}
+					loadWeekCallback={(o) => week("w" + o)}
+				/>,
+			);
+			await advance(400);
+			expect(
+				screen
+					.getAllByRole("heading", { level: 3 })
+					.map((h) => plain(h.textContent)),
+			).toContain("Oct 11 – 17, 2026 (W42)");
+		} finally {
+			ccI18n.addResource("en", "translation", key, text as string);
+		}
+	});
+	it("[ISSUE-3478-ITEM-10] every locale has the week line, with the week's number and its dates", () => {
+		const i18nDir = path.resolve(__dirname, "../../src/assets/i18n");
+		const missing = fs
+			.readdirSync(i18nDir, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.map((entry) => entry.name)
+			.filter((locale) => {
+				const text = (
+					JSON.parse(
+						fs.readFileSync(
+							path.join(i18nDir, locale, "translation.json"),
+							"utf8",
+						),
+					) as { standalone: { schedule: Record<string, unknown> } }
+				).standalone.schedule["week-heading"];
+				return (
+					typeof text !== "string" ||
+					!text.includes("{{WEEK}}") ||
+					!text.includes("{{RANGE}}")
+				);
+			});
+		expect(missing).toEqual([]);
+	});
+	it.each([
+		// Chromium resolves uz but has no Uzbek date names: it writes those of
+		// CLDR's root locale, "M10" for October
+		["writes CLDR's root names, M10 for October", "root"],
+		["has no Uzbek and writes English", "english"],
+	] as const)(
+		"[ISSUE-3478-ITEM-10] uz, in a browser that %s: the dates name their weekday and month as moment's locale does",
+		async (_, browser) => {
+			const RealDateTimeFormat = Intl.DateTimeFormat;
+			vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
+				locales?: string | string[],
+				options?: Intl.DateTimeFormatOptions,
+			) {
+				const real = new RealDateTimeFormat(locales, options);
+				if (!String(locales).startsWith("uz")) return real;
+				if (browser === "english")
+					return new RealDateTimeFormat("en-US", options);
+				const rootNames = (date: Date) =>
+					new RealDateTimeFormat("en-US", options)
+						.formatToParts(date)
+						.map((part) =>
+							part.type === "month"
+								? `M${String(date.getMonth() + 1).padStart(2, "0")}`
+								: part.value,
+						)
+						.join("");
+				return Object.assign(Object.create(real) as Intl.DateTimeFormat, {
+					resolvedOptions: () => ({ ...real.resolvedOptions(), locale: "uz" }),
+					format: rootNames,
+				});
+			} as unknown as typeof Intl.DateTimeFormat);
+			await import(/* @vite-ignore */ MOMENT_UZ);
+			moment.locale("uz");
+			await act(async () => {
+				await ccI18n.changeLanguage("uz");
+			});
+			const { container } = render(
+				<ScrollableSchedule
+					wrapperClass={SCROLLER}
+					loadWeekCallback={(o) => week("w" + o)}
+				/>,
+			);
+			await advance(400);
+			expect(todayButton(container)).toHaveTextContent(/^Чор, 14 октябр$/);
+			const wednesday = screen.getByRole("group", {
+				name: "Чоршанба, 14 октябр 2026",
+			});
+			expect(
+				wednesday.querySelector("[class*=CcScrollableScheduleDay-dayNumber]"),
+			).toHaveTextContent(/^14$/);
+			expect(
+				wednesday.querySelector("[class*=CcScrollableScheduleDay-weekday]"),
+			).toHaveTextContent(/^Чор$/);
+			expect(
+				screen.getByRole("heading", { name: "42-hafta, 12 окт – 18 окт 2026" }),
+			).toBeInTheDocument();
+		},
+	);
 });

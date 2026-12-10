@@ -2,6 +2,7 @@
 	"standalone": {
 		"schedule": {
 			"week": "Week",
+			"week-heading": "Week {{WEEK}}, {{RANGE}}",
 			"choose-week": "{{WEEK}}, week kiezen",
 			"today": "Vandaag",
 			"prev-week": "Vorige week",

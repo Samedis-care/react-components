@@ -33,6 +33,11 @@ import useCCTranslations from "../../../utils/useCCTranslations";
 import ScrollableFilterRenderer from "../Common/ScheduleFilterRenderers";
 import throwError from "../../../utils/throwError";
 import FocusRingButton from "../../../utils/internal/FocusRingButton";
+import getCurrentLocale from "../../../utils/getCurrentLocale";
+import {
+	getScrollableScheduleDateFormats,
+	ScrollableScheduleDateFormatsContext,
+} from "./ScrollableScheduleDateFormats";
 
 /**
  * Callback to load week data from a data source
@@ -290,6 +295,14 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 	const filters = props.filters ?? EMPTY_FILTERS;
 	const actions = props.actions ?? NO_ACTIONS;
 	const { t, i18n } = useCCTranslations();
+	// the dates are written in components-care's locale (see
+	// getScrollableScheduleDateFormats), the header's here, the weeks' and day
+	// rows' through the context
+	const locale = getCurrentLocale(i18n);
+	const dateFormats = useMemo(
+		() => getScrollableScheduleDateFormats(locale),
+		[locale],
+	);
 	const todayElem = useRef<HTMLElement | null>(null);
 	/**
 	 * A jump to today that waits for today's row while its week loads:
@@ -522,7 +535,7 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 							color="inherit"
 							fullWidth
 						>
-							<Box sx={{ m: 2 }}>{state.today.format("ddd DD MMMM")}</Box>
+							<Box sx={{ m: 2 }}>{dateFormats.today(state.today)}</Box>
 						</TodayButton>
 					</Grid>
 					<Grid>
@@ -635,19 +648,21 @@ const ScrollableSchedule = (inProps: ScrollableScheduleProps) => {
 					</Grid>
 				</Grid>
 			</TodayButtonWrapper>
-			<StyledInfiniteScroll
-				key={state.listKey}
-				className={combineClassNames([wrapperClass, classes?.scroller])}
-				loadMoreTop={loadMoreTop}
-				loadMoreBottom={loadMoreBottom}
-				ref={scrollElem}
-			>
-				<Box sx={{ m: 2 }}>
-					<Grid container spacing={2}>
-						{weeks}
-					</Grid>
-				</Box>
-			</StyledInfiniteScroll>
+			<ScrollableScheduleDateFormatsContext.Provider value={dateFormats}>
+				<StyledInfiniteScroll
+					key={state.listKey}
+					className={combineClassNames([wrapperClass, classes?.scroller])}
+					loadMoreTop={loadMoreTop}
+					loadMoreBottom={loadMoreBottom}
+					ref={scrollElem}
+				>
+					<Box sx={{ m: 2 }}>
+						<Grid container spacing={2}>
+							{weeks}
+						</Grid>
+					</Box>
+				</StyledInfiniteScroll>
+			</ScrollableScheduleDateFormatsContext.Provider>
 		</ScrollableScheduleRoot>
 	);
 };
