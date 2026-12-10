@@ -810,6 +810,124 @@ export const Issue3490Item19FullScreenPinchLeavesPageZoomAlone: Story = {
 	},
 };
 
+// AXE_GATE for stories that open the full-screen view, whose swipe pane fails
+// scrollable-region-focusable (ISSUE-3491-ITEM-30) and whose dialog has no
+// accessible name yet (aria-dialog-name)
+const FULL_SCREEN_AXE_GATE = {
+	a11y: {
+		test: "error",
+		config: {
+			rules: [
+				{ id: "presentation-role-conflict", enabled: false },
+				{ id: "scrollable-region-focusable", enabled: false },
+				{ id: "aria-dialog-name", enabled: false },
+			],
+		},
+	},
+} as const;
+
+export const Issue3491Item19FullScreenDotsAreCentred: Story = {
+	args: { readOnly: true },
+	parameters: {
+		...FULL_SCREEN_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-19: in the full-screen view the dots should sit centred under the image, but the style that centres them targets a class that is never rendered, so the row starts at the centre and runs to the right. Expected: the dots' centre within a dot of the view's centre.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const dialog = await openFullScreen(canvasElement);
+		const wrapper = rectOf(
+			dialog.querySelector('[class*="CcImageBox-fullScreenImageWrapper"]'),
+		);
+		const dots = Array.from(
+			dialog.querySelectorAll('[class*="CcImageDots-imageDot"]'),
+		).map((dot) => dot.getBoundingClientRect());
+		await expect(dots).toHaveLength(3);
+		const dotsCentre = (dots[0].left + dots[dots.length - 1].right) / 2;
+		const viewCentre = wrapper.left + wrapper.width / 2;
+		await expect(Math.abs(dotsCentre - viewCentre)).toBeLessThanOrEqual(12);
+	},
+};
+
+export const Issue3491Item19FullScreenImageLeavesRoomForDots: Story = {
+	args: { readOnly: true },
+	parameters: {
+		...FULL_SCREEN_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-19: the full-screen image is meant to leave 48px for the dots below it, but the condition is inverted: with dots the image takes the full height and the dots paint over it. Expected: the image ends above the dots.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const dialog = await openFullScreen(canvasElement);
+		const image = rectOf(dialog.querySelector("img"));
+		const dot = rectOf(dialog.querySelector('[class*="CcImageDots-imageDot"]'));
+		await expect(image.bottom).toBeLessThanOrEqual(dot.top);
+	},
+};
+
+export const Issue3491Item19FullScreenWithoutDotsUsesFullHeight: StoryObj = {
+	parameters: {
+		...FULL_SCREEN_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-19: an ImageBox without imageDots (a dialog entry, a photo an app shows on its own) reserves 48px for dots it does not show. Expected: the image takes the full height of the view.",
+			},
+		},
+	},
+	render: () => (
+		<ImageBox
+			image={solid("#43a047")}
+			fileName={"walk.png"}
+			width={200}
+			height={200}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const box = canvasElement.querySelector<HTMLElement>(
+			'[class*="CcImageBox-root"]',
+		);
+		if (!box) throw new Error("no box");
+		box.click();
+		const dialog = await within(document.body).findByRole("dialog");
+		const wrapper = rectOf(
+			dialog.querySelector('[class*="CcImageBox-fullScreenImageWrapper"]'),
+		);
+		const image = rectOf(dialog.querySelector("img"));
+		await expect(Math.round(wrapper.height - image.height)).toBe(0);
+	},
+};
+
+export const Issue3491Item19FullScreenOneImageUsesFullHeight: Story = {
+	args: { readOnly: true, initialImages: makeImages(1) },
+	parameters: {
+		...FULL_SCREEN_AXE_GATE,
+		docs: {
+			description: {
+				story:
+					"ISSUE-3491-ITEM-19: a field with one image shows no dots, in the full-screen view either, so its image takes the full height of the view.",
+			},
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const dialog = await openFullScreen(canvasElement);
+		await expect(
+			dialog.querySelectorAll('[class*="CcImageDots-imageDot"]'),
+		).toHaveLength(0);
+		const wrapper = rectOf(
+			dialog.querySelector('[class*="CcImageBox-fullScreenImageWrapper"]'),
+		);
+		const image = rectOf(dialog.querySelector("img"));
+		await expect(Math.round(wrapper.height - image.height)).toBe(0);
+	},
+};
+
 export const Issue3491Item29EditDialogEntriesFormAList: Story = {
 	parameters: {
 		...AXE_GATE,
