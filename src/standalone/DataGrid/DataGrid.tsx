@@ -311,6 +311,8 @@ export interface IDataGridCallbacks {
 	 * Set the (initial) selection of the grid when provided/updated.
 	 * Content: [invert, ids].
 	 * Use together with onSelectionChange for controlled selection.
+	 * The grid shows it from its first render, and mounting reports nothing
+	 * through onSelectionChange.
 	 * @remarks While this prop is set, the selection is the parent's value: a
 	 *          reload (a search, filter, sort, custom data or forceRefreshToken
 	 *          change, or Reset → "Refresh") and Reset → "Reset all" keep it,
@@ -325,8 +327,10 @@ export interface IDataGridCallbacks {
 	 * Event for selection change: a row click, a row checkbox, select all, a
 	 * successful delete clearing the selection, or (without the selection prop)
 	 * a reload (Reset → "Refresh" included) clearing the selected ids and
-	 * Reset → "Reset all" clearing the selection. Not called for a change made
-	 * through the selection prop.
+	 * Reset → "Reset all" clearing the selection. Not called when the grid
+	 * mounts or mounts again (e.g. with a new key), which starts it with the
+	 * selection prop or, without it, with no row selected; nor for a change
+	 * made through the selection prop.
 	 * @param invert Are ids inverted? If true: Everything is selected except ids. If false: Only ids are selected
 	 * @param ids The ids that are selected/not selected based on invert
 	 */
@@ -1712,6 +1716,12 @@ const DataGrid = (
 	const statePack = useState<IDataGridState>(() => ({
 		...getDataGridDefaultState(columns, undefined),
 		...persisted.state,
+		// the selection prop is the selection from the first render on
+		...(selection && {
+			selectAll: selection[0],
+			selectedRows: selection[1],
+			selectionUpdatedByProps: true,
+		}),
 		search: overrideSearch ?? persisted.state.search ?? "",
 		customData:
 			overrideCustomData ??
@@ -2039,8 +2049,19 @@ const DataGrid = (
 		[updateRow, search, customData, columnsState, getAdditionalFilters],
 	);
 
+	// the selection the change event below saw last, at first the one the grid
+	// mounts with: mounting (twice under StrictMode) changes no selection
+	const seenSelectAll = useRef(selectAll);
+	const seenSelectedRows = useRef(selectedRows);
 	// selection change event
 	useEffect(() => {
+		if (
+			seenSelectAll.current === selectAll &&
+			seenSelectedRows.current === selectedRows
+		)
+			return;
+		seenSelectAll.current = selectAll;
+		seenSelectedRows.current = selectedRows;
 		// don't trigger selection update event when triggered by prop update
 		if (selectionUpdatedByProps) return;
 		if (onSelectionChange) {

@@ -339,12 +339,14 @@ const setSearch = (search: string) =>
 	act(() => probe!.setState((p) => ({ ...p, search })));
 
 /**
- * A parent that holds the selection and passes every change back in, as
- * BackendDataGridMultiSelect does
+ * A parent that holds the selection, starting with the selection passed (or
+ * none), and passes every change back in, as BackendDataGridMultiSelect does
  */
 const ControlledGrid = (props: Partial<DataGridProps>) => {
-	const { onSelectionChange, ...rest } = props;
-	const [selection, setSelection] = useState<[boolean, string[]]>([false, []]);
+	const { onSelectionChange, selection: initialSelection, ...rest } = props;
+	const [selection, setSelection] = useState<[boolean, string[]]>(
+		initialSelection ?? [false, []],
+	);
 	const handleSelectionChange = useCallback(
 		(invert: boolean, ids: string[]) => {
 			setSelection([invert, ids]);
@@ -393,6 +395,73 @@ describe("selection", () => {
 		await waitFor(() => expect(loadData).toHaveBeenCalled());
 		await idle();
 		expect(probe!.state.selectedRows).toEqual(["1"]);
+	});
+
+	it("[ISSUE-3492-ITEM-2] mounting with a selection prop does not report an empty selection", async () => {
+		const onSelectionChange = vi.fn();
+		render(
+			<Grid selection={[false, ["1"]]} onSelectionChange={onSelectionChange} />,
+		);
+		await idle();
+		expect(probe!.state.selectedRows).toEqual(["1"]);
+		expect(onSelectionChange).not.toHaveBeenCalledWith(false, []);
+	});
+
+	it("[ISSUE-3492-ITEM-2] a parent that holds the selection keeps the one it mounts the grid with, and gets the user's first change", async () => {
+		const onSelectionChange = vi.fn();
+		render(
+			<ControlledGrid
+				selection={[false, ["1"]]}
+				onSelectionChange={onSelectionChange}
+			/>,
+		);
+		await idle();
+		expect(onSelectionChange).not.toHaveBeenCalled();
+		expect(probe!.state.selectedRows).toEqual(["1"]);
+		toggleRow("2");
+		expect(onSelectionChange.mock.calls).toEqual([[false, ["1", "2"]]]);
+		expect(probe!.state.selectedRows).toEqual(["1", "2"]);
+	});
+
+	it("[ISSUE-3492-ITEM-2] a grid without the selection prop reports nothing when it mounts, then the user's first change", async () => {
+		const onSelectionChange = vi.fn();
+		render(<Grid onSelectionChange={onSelectionChange} />);
+		await idle();
+		expect(onSelectionChange).not.toHaveBeenCalled();
+		toggleRow("2");
+		expect(onSelectionChange.mock.calls).toEqual([[false, ["2"]]]);
+	});
+
+	it.each<[string, Partial<DataGridProps>]>([
+		["with the selection prop", { selection: [false, ["1"]] }],
+		["without the selection prop", {}],
+	])(
+		"[ISSUE-3492-ITEM-2] under StrictMode, a grid %s reports nothing when it mounts",
+		async (_case, props) => {
+			const onSelectionChange = vi.fn();
+			render(
+				<React.StrictMode>
+					<Grid {...props} onSelectionChange={onSelectionChange} />
+				</React.StrictMode>,
+			);
+			await idle();
+			expect(onSelectionChange).not.toHaveBeenCalled();
+			toggleRow("2");
+			expect(onSelectionChange).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it("[ISSUE-3492-ITEM-2] the grid shows the selection prop from its first render", async () => {
+		const seen: string[][] = [];
+		const LogBar = React.memo(function LogBar(p: IDataGridFilterBarProps) {
+			seen.push(useDataGridState()[0].selectedRows);
+			return <ProbeBar {...p} />;
+		});
+		render(<Grid filterBar={LogBar} selection={[false, ["1"]]} />);
+		await idle();
+		expect(seen.length).toBeGreaterThan(0);
+		// every render
+		expect(seen).toEqual(seen.map(() => ["1"]));
 	});
 
 	it.each<[string, (refreshWith: (token: string) => void) => void]>([

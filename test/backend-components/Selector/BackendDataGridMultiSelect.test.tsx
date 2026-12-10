@@ -402,6 +402,23 @@ describe("BackendDataGridMultiSelect bugs", () => {
 		expect(onChange).not.toHaveBeenCalledWith([]);
 	});
 
+	it("[ISSUE-3492-ITEM-2] mounting calls no onChange, and the user's first change reaches it", async () => {
+		const { model } = gridModel();
+		const onChange = vi.fn();
+		store.real = true;
+		render(ui({ model, selected: ["7"], onChange, enableSelectAll: true }));
+		const all = await screen.findByRole("checkbox", { name: "All" });
+		await flush();
+		expect(onChange).not.toHaveBeenCalled();
+		// the grid shows the first page of 25 rows: select all loads the second
+		act(() => all.click());
+		await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+		const ids = onChange.mock.calls[0][0] as string[];
+		expect([...ids].sort((a, b) => Number(a) - Number(b))).toEqual(
+			rows30().map((row) => row.id),
+		);
+	});
+
 	it("[ISSUE-3510-ITEM-12] 'Select all' selects every record by its id, the pages the grid hasn't loaded too, and unticked it clears the selection", async () => {
 		const { model } = gridModel();
 		store.real = true;
@@ -534,8 +551,7 @@ describe("BackendDataGridMultiSelect bugs", () => {
 		render(<Parent />);
 		await flush();
 		expect(screen.getByRole("status")).toHaveTextContent("Selected: 0");
-		// the grid's first report after mounting is ignored, then a tick
-		act(() => gridProps().onSelectionChange!(false, []));
+		// a tick
 		act(() => gridProps().onSelectionChange!(false, ["4", "5", "6"]));
 		await flush();
 		expect(screen.getByRole("status")).toHaveTextContent("Selected: 3");
@@ -603,8 +619,6 @@ describe("BackendDataGridMultiSelect bugs", () => {
 			enableSelectAll: true,
 		};
 		const { rerender } = await mount(props);
-		// the grid's first report after mounting
-		act(() => gridProps().onSelectionChange!(false, ["3"]));
 		expect(gridProps().canSelectRow?.({ id: "5" })).toBe(true);
 		expect(gridProps().canSelectRow?.({ id: "4" })).toBe(false);
 		expect(gridProps().enableSelectAll).toBe(true);

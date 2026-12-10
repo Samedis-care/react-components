@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useReducer, useRef, useState } from "react";
+import React, { useEffect, useId, useReducer, useRef } from "react";
 import { FormLabel, styled } from "@mui/material";
 import { ModelRecord, ModelUnknown } from "../../backend-integration";
 import DataGrid, {
@@ -205,8 +205,6 @@ const BackendDataGridMultiSelect = <M extends ModelUnknown>(
 	const getRowLabel = useBackendDataGridRowLabel(model, getRecordLabel);
 	const { t } = useCCTranslations();
 	const statusId = useId();
-	const [initialSelectionChangeReceived, setInitialSelectionChangeReceived] =
-		useState(false);
 	// renders the field again, which hands the grid `selected` again: a new selection
 	// array, which the grid applies when its own selection differs
 	const [, showSelected] = useReducer((renders: number) => renders + 1, 0);
@@ -257,10 +255,6 @@ const BackendDataGridMultiSelect = <M extends ModelUnknown>(
 				canSelectRow={readOnly ? refuseRow : canSelectRow}
 				getRowLabel={getRowLabel}
 				onSelectionChange={(invert, newIds) => {
-					if (!initialSelectionChangeReceived) {
-						setInitialSelectionChangeReceived(true);
-						return;
-					}
 					// a change the grid still makes after the field turned read-only (a
 					// select all that was loading, e.g. when the form started to save) is
 					// not taken: the grid shows `selected` again
