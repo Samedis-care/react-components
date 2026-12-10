@@ -729,7 +729,9 @@ export const Issue3478Item12TodayMovesFocusToToday: Story = {
 		await waitFor(() =>
 			expect(args.loadWeekCallback).toHaveBeenLastCalledWith(-1, {}),
 		);
-		await waitFor(() => expect(weekNumbers(scroller)).toHaveLength(3));
+		await waitFor(() =>
+			expect(weekNumbers(scroller)[0]).not.toBe(currentWeekOf(scroller)),
+		);
 		const todayButton = todayButtonOf(canvasElement);
 		todayButton.focus();
 		await userEvent.keyboard("{Enter}");
@@ -762,6 +764,13 @@ export const Issue3478Item12TodayRowShowsFocusRing: Story = {
 	},
 	play: async ({ canvasElement, args }) => {
 		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
+		// load the week after today's, so that today's row can reach the top of
+		// the list on any weekday
+		const weeks = weekNumbers(scroller).length;
+		scroller.scrollTop = scroller.scrollHeight;
+		await waitFor(() =>
+			expect(weekNumbers(scroller).length).toBeGreaterThan(weeks),
+		);
 		todayButtonOf(canvasElement).focus();
 		await userEvent.keyboard("{Enter}");
 		const today = todayRowOf(canvasElement)!;
@@ -1088,6 +1097,204 @@ export const Issue3478Item17WeeksAndDaysHaveStructure: Story = {
 				"the full date is outside the day's label",
 			).toBe(true);
 		}
+	},
+};
+
+/**
+ * The vertical position of the baseline of an element's first line of text: a
+ * probe of no height that sits on it, added and removed at once
+ */
+const baselineOf = (el: Element) => {
+	const probe = document.createElement("span");
+	probe.style.display = "inline-block";
+	probe.style.height = "0";
+	el.prepend(probe);
+	const baseline = rectOf(probe).bottom;
+	probe.remove();
+	return baseline;
+};
+
+/**
+ * the boxes of the lines of an element's text: of its text nodes, not of the
+ * elements around them
+ */
+const textLinesOf = (el: Element) => {
+	const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+	const range = document.createRange();
+	const lines: DOMRect[] = [];
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		range.selectNodeContents(node);
+		lines.push(...Array.from(range.getClientRects()));
+	}
+	return lines.filter((r) => r.width > 0);
+};
+
+/** the box around all of an element's text */
+const textBoxOf = (el: Element) => {
+	const lines = textLinesOf(el);
+	const left = Math.min(...lines.map((r) => r.left));
+	const right = Math.max(...lines.map((r) => r.right));
+	return {
+		left,
+		right,
+		top: Math.min(...lines.map((r) => r.top)),
+		bottom: Math.max(...lines.map((r) => r.bottom)),
+		center: (left + right) / 2,
+		lines: new Set(lines.map((r) => Math.round(r.top))).size,
+	};
+};
+
+/**
+ * Checks the day rows in the list: each date label is two lines, the day of
+ * the month over the weekday, centered in the label's column, and ends left of
+ * its row's entries; the day of the month stands on the baseline of the first
+ * entry's title; the entries of all rows start at the same place and the week
+ * lines with them; a row has as much room on its right as on its left; and the
+ * page does not scroll sideways
+ */
+const expectDayLabelsFit = async (scroller: HTMLElement) => {
+	const rows = Array.from(
+		scroller.querySelectorAll<HTMLElement>(
+			"[class*=CcScrollableScheduleDay-root] > .MuiGrid-container",
+		),
+	);
+	await expect(rows.length).toBeGreaterThan(0);
+	const days = rows.map((row) => {
+		const [label, entries] = Array.from(row.children);
+		// the short label that is shown; the full date beside it is visually hidden
+		const shown = label.querySelector("[aria-hidden]")!;
+		return {
+			label: shown.textContent,
+			shown,
+			textRight: textBoxOf(shown).right,
+			labelBox: rectOf(label),
+			entries: rectOf(entries),
+			firstEntry: entries.querySelector("button"),
+		};
+	});
+	const overlaps = days
+		.map(({ label, textRight, entries }) => ({
+			label,
+			by: textRight - entries.left,
+		}))
+		.filter((o) => o.by > 0);
+	await expect(overlaps).toEqual([]);
+	const lines = days.map((day) => {
+		const part = (slot: string) =>
+			day.shown.querySelector(`[class*=CcScrollableScheduleDay-${slot}]`);
+		const dayNumber = part("dayNumber");
+		const weekday = part("weekday");
+		return {
+			...day,
+			dayNumber: dayNumber && textBoxOf(dayNumber),
+			weekday: weekday && textBoxOf(weekday),
+			dayNumberBaseline: dayNumber && baselineOf(dayNumber),
+			firstEntryBaseline: day.firstEntry && baselineOf(day.firstEntry),
+		};
+	});
+	// two lines, the day of the month over the weekday, each on one line
+	await expect(
+		lines
+			.filter(
+				({ dayNumber, weekday }) =>
+					!dayNumber ||
+					!weekday ||
+					dayNumber.lines !== 1 ||
+					weekday.lines !== 1 ||
+					weekday.top < dayNumber.bottom - 1,
+			)
+			.map((day) => day.label),
+	).toEqual([]);
+	for (const day of lines) {
+		const columnCenter = (day.labelBox.left + day.labelBox.right) / 2;
+		await expect(day.dayNumber!.center).toBeCloseTo(columnCenter, 0);
+		await expect(day.weekday!.center).toBeCloseTo(columnCenter, 0);
+		if (day.firstEntryBaseline !== null)
+			await expect(day.dayNumberBaseline).toBeCloseTo(
+				day.firstEntryBaseline,
+				0,
+			);
+	}
+	await expect(lines.some((day) => day.firstEntryBaseline !== null)).toBe(true);
+	const entriesLeft = days[0].entries.left;
+	for (const day of days)
+		await expect(day.entries.left).toBeCloseTo(entriesLeft, 0);
+	for (const heading of within(scroller).getAllByRole("heading", {
+		level: 3,
+	}))
+		await expect(textLinesOf(heading)[0].left).toBeCloseTo(entriesLeft, 0);
+	const view = rectOf(scroller);
+	const viewLeft = view.left + scroller.clientLeft;
+	const viewRight = viewLeft + scroller.clientWidth;
+	for (const day of days) {
+		await expect(day.labelBox.left - viewLeft).toBeGreaterThan(0);
+		await expect(viewRight - day.entries.right).toBeCloseTo(
+			day.labelBox.left - viewLeft,
+			0,
+		);
+	}
+	const page = document.scrollingElement!;
+	await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
+};
+
+export const Issue3478Item23DayLabelsFitOnPhones: Story = {
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-23: at 320px each day's date label is two lines, the day of the month over the weekday, centered in a column as wide in every row, so the entries of all rows start at the same place, with the week lines, and no label runs into them. The day of the month stands on the baseline of the first entry's title. The rows have as much room on the right as on the left, and the page does not scroll sideways.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
+		await expect(window.innerWidth).toBe(320);
+		await expectDayLabelsFit(scroller);
+	},
+};
+
+export const Issue3478Item23DayLabelsFitWithLargerText: Story = {
+	globals: { viewport: { value: "mobile1", isRotated: false } },
+	beforeEach: () => {
+		document.documentElement.style.fontSize = "200%";
+		return () => {
+			document.documentElement.style.fontSize = "";
+		};
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-23: at 320px with text at 200 % (the page's root font size), the label's column grows with the text: each day's date label is still two lines and ends left of its row's entries.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
+		await expect(
+			parseFloat(getComputedStyle(scroller).fontSize),
+		).toBeGreaterThanOrEqual(28);
+		await expectDayLabelsFit(scroller);
+	},
+};
+
+export const Issue3478Item23DayLabelsOnWideScreens: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3478-ITEM-23: on a wide screen the date label is the same as on a phone, two lines in a narrow column, and the entries take the rest of the row.",
+			},
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const scroller = await waitForFill(canvasElement, args.loadWeekCallback);
+		await expect(window.innerWidth).toBeGreaterThanOrEqual(1200);
+		await expectDayLabelsFit(scroller);
 	},
 };
 

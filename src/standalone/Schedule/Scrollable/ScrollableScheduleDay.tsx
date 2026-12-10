@@ -7,9 +7,9 @@ import focusRing from "../../../utils/internal/focusRing";
 
 export interface ScrollableScheduleDayProps {
 	/**
-	 * The day of the row, formatted in its own locale: the label shows
-	 * "DD ddd", and the row is a group named by the full date, "dddd, LL"
-	 * ("Wednesday, October 14, 2026" in en)
+	 * The day of the row, formatted in its own locale: the label shows the
+	 * day of the month ("DD") over the weekday ("ddd"), and the row is a group
+	 * named by the full date, "dddd, LL" ("Wednesday, October 14, 2026" in en)
 	 */
 	moment: Moment;
 	/**
@@ -29,12 +29,20 @@ export interface ScrollableScheduleDayProps {
 /** width of the bar that marks today's row, in px */
 const TODAY_BAR_WIDTH = 4;
 
+/**
+ * The least width of a day row's date label column: the day of the month and
+ * the weekday ("ddd") fit in it in each of the library's locales in Roboto,
+ * MUI's default font, also in bold (today's row), so the entries of all rows
+ * start at the same place. A wider label widens its own row's column.
+ */
+export const DAY_LABEL_MIN_WIDTH = "2.75em";
+
 const Root = styled("div", {
 	name: "CcScrollableScheduleDay",
 	slot: "root",
 })(({ theme }) => ({
 	margin: theme.spacing(0, -2),
-	paddingLeft: theme.spacing(1),
+	padding: theme.spacing(0, 1),
 	// today's row takes the focus; its ring is drawn inside the row, since the
 	// scroll container clips a ring outside it at its sides, and at its top
 	// once the date button has scrolled the row there
@@ -48,6 +56,11 @@ const Root = styled("div", {
 	},
 }));
 
+// the day of the month stands on the baseline of the first entry's title
+const Row = styled(Grid)({
+	alignItems: "baseline",
+});
+
 const Label = styled(Grid, {
 	name: "CcScrollableScheduleDay",
 	slot: "label",
@@ -56,6 +69,24 @@ const Label = styled(Grid, {
 	// top of the scroll container: a screen reader that brings the date into
 	// view then does not scroll the list away from the day
 	position: "relative",
+	// as wide as its wider line (size "auto"), at least as wide as any day's,
+	// so the label never runs into the entries, on a phone or with larger text
+	minWidth: DAY_LABEL_MIN_WIDTH,
+	textAlign: "center",
+});
+
+const DayNumber = styled("span", {
+	name: "CcScrollableScheduleDay",
+	slot: "dayNumber",
+})({
+	display: "block",
+});
+
+const Weekday = styled("span", {
+	name: "CcScrollableScheduleDay",
+	slot: "weekday",
+})({
+	display: "block",
 });
 
 const FullDate = styled("span", {
@@ -65,16 +96,23 @@ const FullDate = styled("span", {
 
 /**
  * Slots of CcScrollableScheduleDay: `root` is the day row, `label` the cell
- * with its date label and `fullDate` the full date inside it, which is
- * visually hidden and names the row for assistive technology. Today's row also
- * has the class `CcScrollableScheduleDay-today`, for a theme to style it with
+ * with its date label, `dayNumber` the label's first line (the day of the
+ * month) and `weekday` its second line (the short weekday), and `fullDate` the
+ * full date inside the label, which is visually hidden and names the row for
+ * assistive technology. Today's row also has the class
+ * `CcScrollableScheduleDay-today`, for a theme to style it with
  * `root: { "&.CcScrollableScheduleDay-today": { … } }`.
  */
-export type ScrollableScheduleDayClassKey = "root" | "label" | "fullDate";
+export type ScrollableScheduleDayClassKey =
+	"root" | "label" | "dayNumber" | "weekday" | "fullDate";
 
 /**
- * One day row of ScrollableSchedule: the date label ("DD ddd") and the day's
- * entries. The row is a group named by the full date, so a screen reader names
+ * One day row of ScrollableSchedule: the date label and the day's entries.
+ * The label is two lines in a column at least DAY_LABEL_MIN_WIDTH wide, the
+ * day of the month ("DD") over the weekday ("ddd"), both centered, at every
+ * width; the day of the month stands on the baseline of the first entry's
+ * title. The entries of all rows start at the same place and take the rest of
+ * the row. The row is a group named by the full date, so a screen reader names
  * the day and its date when focus moves into it. The short label is hidden
  * from assistive technology, which reads the visually hidden full date in its
  * place. The forwarded ref is the row (the group).
@@ -98,15 +136,18 @@ const ScrollableScheduleDay = React.forwardRef(function ScrollableScheduleDay(
 				aria-current={props.today ? "date" : undefined}
 				tabIndex={props.today ? -1 : undefined}
 			>
-				<Grid container spacing={2}>
-					<Label size={1} id={labelId}>
-						<span aria-hidden>{props.moment.format("DD ddd")}</span>
+				<Row container spacing={2}>
+					<Label size="auto" id={labelId}>
+						<span aria-hidden>
+							<DayNumber>{props.moment.format("DD")}</DayNumber>
+							<Weekday>{props.moment.format("ddd")}</Weekday>
+						</span>
 						<FullDate>{props.moment.format("dddd, LL")}</FullDate>
 					</Label>
-					<Grid size={11}>
+					<Grid size="grow">
 						<DayContents data={props.data} />
 					</Grid>
-				</Grid>
+				</Row>
 			</Root>
 		</Grid>
 	);

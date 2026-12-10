@@ -7,8 +7,11 @@ import {
 	Divider,
 	Grid,
 	styled,
+	Theme,
 } from "@mui/material";
-import ScrollableScheduleDay from "./ScrollableScheduleDay";
+import ScrollableScheduleDay, {
+	DAY_LABEL_MIN_WIDTH,
+} from "./ScrollableScheduleDay";
 import moment, { Moment } from "moment";
 import { IDayData } from "../Common/DayContents";
 import { WithTranslation } from "react-i18next";
@@ -69,12 +72,25 @@ const RetryButton = styled(Button)(({ theme }) => ({
 	"&.Mui-focusVisible": focusRing(theme, 2),
 }));
 
+/**
+ * Indents the week line and a failed week's alert to where the entries of the
+ * day rows start: a day row spans the list's margin (spacing 2) and has a
+ * padding of spacing 1, then its date label (at least DAY_LABEL_MIN_WIDTH) and
+ * the gap of spacing 2 before the entries
+ */
+const entriesIndent = (theme: Theme) => ({
+	paddingLeft: `calc(${DAY_LABEL_MIN_WIDTH} + ${theme.spacing(1)})`,
+});
+
 // the week line is a heading for assistive technology and looks like the text
 // around it; typeof Grid keeps the `component` prop, which styled() drops
-const WeekHeading = styled(Grid)({
+const WeekHeading = styled(Grid)(({ theme }) => ({
 	margin: 0,
 	font: "inherit",
-}) as typeof Grid;
+	...entriesIndent(theme),
+})) as typeof Grid;
+
+const ErrorRow = styled(Grid)(({ theme }) => entriesIndent(theme));
 
 /**
  * The text a failed load shows below the error's title "Week N could not be
@@ -286,8 +302,7 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 				<Grid size={12}>
 					<Divider />
 				</Grid>
-				<Grid size={1} />
-				<WeekHeading size={11} component="h3" ref={this.weekLine} tabIndex={-1}>
+				<WeekHeading size={12} component="h3" ref={this.weekLine} tabIndex={-1}>
 					{t("standalone.schedule.week")} {firstDay.week()},{" "}
 					{firstDay.format(startFormat)} - {endOfWeek.format("DD MMM YYYY")}
 				</WeekHeading>
@@ -296,7 +311,7 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 				) : retrying ? (
 					this.renderProgress()
 				) : (
-					<Grid size={11} offset={1}>
+					<ErrorRow size={12}>
 						<Alert
 							severity="error"
 							slotProps={{ message: { id: errorId } }}
@@ -318,7 +333,7 @@ class ScrollableScheduleWeek extends PureComponent<IProps, IState> {
 							</AlertTitle>
 							{loadError}
 						</Alert>
-					</Grid>
+					</ErrorRow>
 				)}
 			</>
 		);

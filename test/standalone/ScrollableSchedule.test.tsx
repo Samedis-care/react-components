@@ -18,6 +18,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { computeAccessibleName } from "dom-accessibility-api";
+import { createTheme, ThemeProvider } from "@mui/material";
 import moment from "moment";
 import ccI18n from "../../src/i18n";
 import ScrollableSchedule from "../../src/standalone/Schedule/Scrollable";
@@ -1244,6 +1245,51 @@ describe("accessibility", () => {
 			(parseFloat(getComputedStyle(r).borderLeftWidth) || 0) +
 			parseFloat(getComputedStyle(r).paddingLeft);
 		expect(rows.map(inset)).toEqual(rows.map(() => 8));
+	});
+});
+
+describe("[ISSUE-3478-ITEM-23] day label", () => {
+	it("[ISSUE-3478-ITEM-23] the label is the day of the month over the short weekday, in the theme slots dayNumber and weekday", async () => {
+		const theme = createTheme({
+			components: {
+				CcScrollableScheduleDay: {
+					styleOverrides: {
+						dayNumber: { fontSize: "21px" },
+						weekday: { fontSize: "11px" },
+					},
+				},
+			},
+		});
+		render(
+			<ThemeProvider theme={theme}>
+				<ScrollableSchedule
+					wrapperClass={SCROLLER}
+					loadWeekCallback={(o) => week("w" + o)}
+				/>
+			</ThemeProvider>,
+		);
+		await advance(400);
+		const wednesday = screen.getByRole("group", {
+			name: "Wednesday, October 14, 2026",
+		});
+		const dayNumber = wednesday.querySelector(
+			"[class*=CcScrollableScheduleDay-dayNumber]",
+		)!;
+		const weekday = wednesday.querySelector(
+			"[class*=CcScrollableScheduleDay-weekday]",
+		)!;
+		expect(dayNumber).toHaveTextContent(/^14$/);
+		expect(weekday).toHaveTextContent(/^Wed$/);
+		expect(
+			dayNumber.compareDocumentPosition(weekday) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		// both lines are the short label, which assistive technology skips
+		const shown = dayNumber.closest("[aria-hidden]");
+		expect(shown).not.toBeNull();
+		expect(weekday.closest("[aria-hidden]")).toBe(shown);
+		expect(getComputedStyle(dayNumber).fontSize).toBe("21px");
+		expect(getComputedStyle(weekday).fontSize).toBe("11px");
 	});
 });
 
