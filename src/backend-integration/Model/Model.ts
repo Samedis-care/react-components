@@ -60,6 +60,31 @@ const reportUnexpectedError = (
 };
 
 /**
+ * Logs and reports through captureError (see configureErrorReporting) what an app's code
+ * threw after a record was saved, which leaves the save a success
+ * @param err What the app's code threw
+ * @param source Where it was called from: "Model.hooks.onCreateOrUpdate" for the model's
+ *               hook, "Model.triggerMutationEvent" for a "mutate" listener
+ * @param culprit What threw, for the log, e.g. "A mutate listener"
+ * @param modelId The id of the model, reported as extra.model
+ * @param id The id of the saved record, reported as extra.id
+ */
+const reportAfterSaveError = (
+	err: unknown,
+	source: string,
+	culprit: string,
+	modelId: string,
+	id: string,
+) => {
+	// eslint-disable-next-line no-console
+	console.error(
+		`[Components-Care] [${source}] ${culprit} threw after record ${id} of model ${modelId} was saved:`,
+		err,
+	);
+	captureError(err, { source, extra: { model: modelId, id } });
+};
+
+/**
  * The message a validate function threw or rejected with: an Error's message or the string
  * itself
  * @param thrown What the validate function threw or rejected with
@@ -556,6 +581,11 @@ export const useModelIndex2 = <M extends ModelUnknown>(
  * record the connector returned is what the model's cache holds for its id (what getCached
  * and useModelGet return), hooks.onCreateOrUpdate is called with it, and the "mutate" event
  * fires (addEventHandler).
+ * An exception that hooks.onCreateOrUpdate or a "mutate" listener throws doesn't make the
+ * save fail: it is logged and reported through captureError (see configureErrorReporting,
+ * source "Model.hooks.onCreateOrUpdate" or "Model.triggerMutationEvent", with the model and
+ * the record's id as extra.model and extra.id), the cache is still updated, the other
+ * listeners still hear of the record, and the mutation succeeds with the saved record.
  * @param model The model
  * @param visibility The page the values were edited on: they are serialized with its field
  *                   visibilities, so a field disabled there is not sent. Defaults to "edit"
@@ -583,7 +613,18 @@ export const useModelMutation = <M extends ModelUnknown, TContext = unknown>(
 				throw new Error("Can't update null ID");
 			}
 			if (model.hooks.onCreateOrUpdate) {
-				model.hooks.onCreateOrUpdate(responseData);
+				try {
+					model.hooks.onCreateOrUpdate(responseData);
+				} catch (e) {
+					// the record is saved, so the mutation still succeeds with it
+					reportAfterSaveError(
+						e,
+						"Model.hooks.onCreateOrUpdate",
+						"The onCreateOrUpdate hook",
+						model.modelId,
+						id,
+					);
+				}
 			}
 			const updateForId = (id: string) => {
 				ModelDataStore.setQueryData(
@@ -682,6 +723,8 @@ export const useModelDeleteAdvanced = <TContext = unknown>(
 /**
  * Mutation event handler
  * @param data The response data
+ * @remarks An exception it throws is logged and reported, and doesn't fail the save (see
+ *          Model.triggerMutationEvent)
  */
 export type ModelEventMutation<M extends ModelLike> = (
 	data: ModelGetResponse<M>,
@@ -689,8 +732,12 @@ export type ModelEventMutation<M extends ModelLike> = (
 
 export interface ModelHooks {
 	/**
-	 * Hook fired on useModelMutation success
-	 * @param data The updated record
+	 * Hook fired on useModelMutation success, before the model's cache is updated and the
+	 * "mutate" event fires
+	 * @param data The saved record, as the connector returned it
+	 * @remarks An exception it throws doesn't make the save fail: it is logged and reported
+	 *          through captureError (see configureErrorReporting, source
+	 *          "Model.hooks.onCreateOrUpdate"), and the mutation succeeds with the saved record.
 	 */
 	onCreateOrUpdate?: (data: ModelGetResponse<ModelUnknown>) => void;
 }
@@ -1898,6 +1945,10 @@ class Model<
 	 * @param isCreate Is the record just created
 	 * @param data The response data
 	 * @remarks used internally, usually not called by library using code
+	 * @remarks Doesn't throw: an exception a listener throws is logged and reported through
+	 *          captureError (see configureErrorReporting, source "Model.triggerMutationEvent",
+	 *          with the model and the record's id as extra.model and extra.id), and the other
+	 *          listeners are still called.
 	 */
 	public triggerMutationEvent(isCreate: boolean, data: ModelGetResponse<this>) {
 		const handlers = Model.eventHandlers.mutate;
@@ -1909,7 +1960,21 @@ class Model<
 		keys.forEach((key) => {
 			const handlerKey = JSON.stringify(this.getReactQueryKey(key, false));
 			if (handlerKey in handlers) {
-				handlers[handlerKey].forEach((handler) => handler(data));
+				handlers[handlerKey].forEach((handler) => {
+					try {
+						handler(data);
+					} catch (e) {
+						// the record is saved: the other listeners still hear of it, and the
+						// save still succeeds
+						reportAfterSaveError(
+							e,
+							"Model.triggerMutationEvent",
+							"A mutate listener",
+							this.modelId,
+							id,
+						);
+					}
+				});
 			}
 		});
 	}
