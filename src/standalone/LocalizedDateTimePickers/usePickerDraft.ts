@@ -5,6 +5,7 @@ import type {
 	PickerChangeHandlerContext,
 	PickerValidDate,
 } from "@mui/x-date-pickers";
+import useCommitOnUnmount from "../../utils/internal/useCommitOnUnmount";
 
 /**
  * A change the picker accepted, held back until the user is done with the
@@ -81,8 +82,9 @@ export interface PickerDraftResult<TError> {
 	/**
 	 * The user is done with the field: the date held back is reported, if it
 	 * differs from the one reported last. To be called once focus leaves the
-	 * field and on Enter in it. Does nothing while `publishIntermediateValues` is
-	 * set.
+	 * field and on Enter in it; the hook calls it itself when the picker
+	 * unmounts, which fires no blur. Does nothing while
+	 * `publishIntermediateValues` is set.
 	 */
 	finish: () => void;
 	/**
@@ -122,7 +124,11 @@ export interface PickerDraftResult<TError> {
  * follows every keystroke and never reverts, while `onChange` only fires once
  * the user is done with the field (`finish`: focus leaves it, Enter in it) or
  * the calendar accepts a date (`accept`), with the last value the picker
- * accepted, and only if that differs from the value reported last. A value the
+ * accepted, and only if that differs from the value reported last. A picker
+ * that unmounts with a date held back reports it as focus leaving would: React
+ * fires no blur when it removes a focused field (a dialog closed by a keyboard
+ * shortcut, a navigation), so the date would be lost without notice. The
+ * `onChange` and `onAccept` of the last render get it. A value the
  * picker accepts passes its own validation, which a half-typed year fails, the
  * picker's default `minDate` being 1900-01-01; an empty field is valid and
  * reported as `null`. A day picked in the mobile dialog waits for OK, and Cancel,
@@ -244,6 +250,8 @@ const usePickerDraft = <TError>(
 		if (holdsDraft && held.value !== draft) return;
 		report(held.value, held.context);
 	}, [holdsDraft, draft, report]);
+	// unmounting fires no blur, see the hook's description
+	useCommitOnUnmount(finish);
 
 	const accept = useCallback(
 		(

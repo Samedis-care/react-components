@@ -33,6 +33,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [A CRUD select's field lists the entries of its selection](2026-12-10-crud-select-field-lists-selection-entries.md) | behavior |
 | 2026-12-10 | [A Matrix entry's secondary label and a tile's placeholder of false, true or "" draw nothing](2026-12-10-matrix-secondary-label-and-placeholder-false-or-empty-draw-nothing.md) | behavior |
 | 2026-12-10 | [CollapsibleMenu's collapse button focus ring follows a CSS-variables theme's color scheme](2026-12-10-collapsible-menu-focus-ring-follows-color-scheme.md) | behavior |
+| 2026-12-10 | [The date pickers report a typed date when they unmount](2026-12-10-pickers-report-typed-date-on-unmount.md) | behavior |
 | 2026-12-10 | [ScrollableSchedule's day label is two lines, the day of the month over the weekday](2026-12-10-scrollable-schedule-day-label-two-lines.md) | behavior, theme |
 | 2026-12-10 | [The enum multi select marks a held invisible value `isDisabled`](2026-12-10-enum-multi-select-held-invisible-value-is-disabled.md) | behavior |
 | 2026-12-10 | [The MUI enum select leaves invisible values out of its menu, unless the field holds one](2026-12-10-enum-simple-select-leaves-out-invisible-values.md) | behavior |

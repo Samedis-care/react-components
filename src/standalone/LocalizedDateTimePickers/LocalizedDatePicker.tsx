@@ -126,7 +126,9 @@ export interface LocalizedDatePickerProps extends DatePickerProps {
 	 * picker getting disabled or read-only, which keeps the date picked in it,
 	 * as in MUI). It gets the date the field shows, if the picker accepts it,
 	 * or `null` for an empty field, and only if that differs from the date
-	 * reported last or handed in as `value` since.
+	 * reported last or handed in as `value` since. A picker that unmounts
+	 * before the user is done (a dialog closed by a keyboard shortcut, a
+	 * navigation), which fires no blur, reports that date as it unmounts.
 	 * Not reported are the dates the field passes through while the user types
 	 * (a half-typed year, the dates on the way while a day, month or year is
 	 * retyped, the `null` of a section deleted to retype it), an entry the

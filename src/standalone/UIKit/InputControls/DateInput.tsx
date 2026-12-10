@@ -25,8 +25,9 @@ export interface DateInputProps extends Omit<
 	value: Date | null;
 	/**
 	 * Called with the new day once the user is done with it: when focus leaves
-	 * the field (before `onBlur`), on Enter in the field, and when the calendar
-	 * accepts a day (see `LocalizedKeyboardDatePickerProps.onChange`); and with
+	 * the field (before `onBlur`), on Enter in the field, when the calendar
+	 * accepts a day, and as the input unmounts before any of those (see
+	 * `LocalizedKeyboardDatePickerProps.onChange`); and with
 	 * `null` at once when the touch Clear button is pressed. Only a day the
 	 * picker accepts, or `null` for an empty field, is reported, and only when
 	 * it differs from the day reported last or handed in as `value` since; the

@@ -326,6 +326,179 @@ describe.each(PICKERS)("%s", (_name, Picker) => {
 			inAll: ["2026-08-02"],
 		});
 	});
+
+	/**
+	 * A consumer that keeps its value while it shows the picker and while it
+	 * does not, as a form whose dialog closes
+	 */
+	const Hidable = (props: {
+		shown: boolean;
+		onChange: (value: Moment | null) => void;
+		onBlur?: () => void;
+	}) => {
+		const [value, setValue] = useState<Moment | null>(() => moment(STORED));
+		return (
+			<ThemeProvider theme={theme}>
+				<LocalizationProvider dateAdapter={AdapterMoment}>
+					{props.shown && (
+						<Picker
+							label="Due"
+							value={value}
+							onChange={(newValue) => {
+								setValue(newValue);
+								props.onChange(newValue);
+							}}
+							slotProps={{ textField: { onBlur: props.onBlur } }}
+						/>
+					)}
+				</LocalizationProvider>
+			</ThemeProvider>
+		);
+	};
+
+	it("[ISSUE-3474-ITEM-44] reports a typed date once when it unmounts with the focus, without a blur, and the parent keeps it", () => {
+		const onChange = vi.fn<(value: Moment | null) => void>();
+		const onBlur = vi.fn();
+		const host = (shown: boolean) => (
+			<Hidable shown={shown} onChange={onChange} onBlur={onBlur} />
+		);
+		const { rerender } = render(host(true));
+		typeDigits(2, "2030");
+		const whileInField = reportedDays(onChange);
+		rerender(host(false));
+		const onUnmount = reportedDays(onChange);
+		rerender(host(true));
+		expect({
+			whileInField,
+			onUnmount,
+			blurs: onBlur.mock.calls.length,
+			shown: shownDate(),
+		}).toEqual({
+			whileInField: [],
+			onUnmount: ["2030-08-01"],
+			blurs: 0,
+			shown: "08|01|2030",
+		});
+	});
+
+	it("[ISSUE-3474-ITEM-44] reports on unmount to the onChange and onAccept of its last render, also in StrictMode", () => {
+		const log: string[] = [];
+		const stored = moment(STORED);
+		const day = (value: Moment | null) => value?.format("YYYY-MM-DD") ?? "null";
+		// StrictMode unmounts and mounts the picker once more at mount, before an edit
+		const view = (tag: string) => (
+			<React.StrictMode>
+				<ThemeProvider theme={theme}>
+					<LocalizationProvider dateAdapter={AdapterMoment}>
+						<Picker
+							label="Due"
+							value={stored}
+							onChange={(value) => log.push(`${tag} onChange ${day(value)}`)}
+							onAccept={(value) => log.push(`${tag} onAccept ${day(value)}`)}
+						/>
+					</LocalizationProvider>
+				</ThemeProvider>
+			</React.StrictMode>
+		);
+		const { rerender, unmount } = render(view("first"));
+		typeDigits(2, "2030");
+		rerender(view("last"));
+		unmount();
+		expect(log).toEqual([
+			"last onChange 2030-08-01",
+			"last onAccept 2030-08-01",
+		]);
+	});
+
+	it("[ISSUE-3474-ITEM-44] reports nothing on unmount without an edit, after a report on leave or Enter, back on the date it holds, or for an entry the picker rejects", () => {
+		/** Renders a stored picker, runs the steps, unmounts it, and returns what it reported */
+		const reportsOf = (steps: () => void, maxDate?: Moment) => {
+			const onChange = vi.fn<(value: Moment | null) => void>();
+			const { unmount } = render(
+				<Stored onChange={onChange} maxDate={maxDate} />,
+			);
+			steps();
+			unmount();
+			return reportedDays(onChange);
+		};
+		expect({
+			noEdit: reportsOf(focusDay),
+			afterLeave: reportsOf(() => {
+				focusDay();
+				press("ArrowUp");
+				leaveField();
+			}),
+			afterEnter: reportsOf(() => {
+				focusDay();
+				press("ArrowUp");
+				press("Enter");
+			}),
+			backOnHeldDate: reportsOf(() => {
+				focusDay();
+				press("ArrowUp");
+				press("ArrowDown");
+			}),
+			// Aug 2 passes maxDate, Aug 3 does not
+			rejected: reportsOf(() => {
+				focusDay();
+				press("ArrowUp");
+				press("ArrowUp");
+			}, moment(STORED).add(1, "day").endOf("day")),
+		}).toEqual({
+			noEdit: [],
+			afterLeave: ["2026-08-02"],
+			afterEnter: ["2026-08-02"],
+			backOnHeldDate: [],
+			rejected: [],
+		});
+	});
+
+	it("[ISSUE-3474-ITEM-44] reports a typed date to an uncontrolled picker's onChange when it unmounts", () => {
+		const onChange = vi.fn<(value: Moment | null) => void>();
+		const { unmount } = render(
+			<ThemeProvider theme={theme}>
+				<LocalizationProvider dateAdapter={AdapterMoment}>
+					<Picker
+						label="Due"
+						defaultValue={moment(STORED)}
+						onChange={onChange}
+					/>
+				</LocalizationProvider>
+			</ThemeProvider>,
+		);
+		typeDigits(2, "2030");
+		const whileInField = reportedDays(onChange);
+		unmount();
+		expect({ whileInField, inAll: reportedDays(onChange) }).toEqual({
+			whileInField: [],
+			inAll: ["2030-08-01"],
+		});
+	});
+
+	it("[ISSUE-3474-ITEM-44] reports a day picked in the mobile dialog when the picker unmounts with the dialog open, as Escape does", async () => {
+		stubMobile();
+		const onChange = vi.fn<(value: Moment | null) => void>();
+		const host = (shown: boolean) => (
+			<Hidable shown={shown} onChange={onChange} />
+		);
+		const { rerender } = render(host(true));
+		act(() => {
+			fireEvent.click(openButton());
+		});
+		const dialog = await screen.findByRole("dialog");
+		act(() => {
+			fireEvent.click(within(dialog).getByRole("gridcell", { name: "5" }));
+		});
+		const beforeUnmount = reportedDays(onChange);
+		rerender(host(false));
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+		expect({ beforeUnmount, inAll: reportedDays(onChange) }).toEqual({
+			beforeUnmount: [],
+			inAll: ["2026-08-05"],
+		});
+	});
 	/**
 	 * Renders a stored picker and returns what reached its `onChange` and its
 	 * `onAccept`, in order: "onAccept <day> <context.validationError>"

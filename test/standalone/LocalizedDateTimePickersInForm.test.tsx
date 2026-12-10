@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
 	act,
 	cleanup,
@@ -218,7 +218,29 @@ const createDateModel = () => {
 	);
 };
 
-const renderDateForm = () => {
+/**
+ * Its children, until Escape is pressed anywhere on the page while it is
+ * `enabled`, as a part of a form that a keyboard shortcut closes at once (a
+ * dialog taken off the page, a navigation)
+ */
+const ClosedByShortcut = (props: {
+	enabled?: boolean;
+	children: React.ReactNode;
+}) => {
+	const { enabled } = props;
+	const [open, setOpen] = useState(true);
+	useEffect(() => {
+		if (!enabled) return;
+		const close = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setOpen(false);
+		};
+		document.addEventListener("keydown", close);
+		return () => document.removeEventListener("keydown", close);
+	}, [enabled]);
+	return open ? props.children : null;
+};
+
+const renderDateForm = (options: { closedByShortcut?: boolean } = {}) => {
 	const sink: { ctx?: ReturnType<typeof useFormContext<ModelUnknown>> } = {};
 	const Content = () => {
 		sink.ctx = useFormContext<ModelUnknown>();
@@ -229,7 +251,9 @@ const renderDateForm = () => {
 				</div>
 				{DATE_FIELDS.map(([, name]) => (
 					<div key={name} data-field={name}>
-						<FormField name={name} />
+						<ClosedByShortcut enabled={options.closedByShortcut}>
+							<FormField name={name} />
+						</ClosedByShortcut>
 					</div>
 				))}
 				<button type="button">outside</button>
@@ -383,6 +407,34 @@ describe.each(DATE_FIELDS)("%s in a Form", (_name, field, label) => {
 			dirty: sink.ctx?.dirty,
 			focusInField: fieldOf(container).contains(document.activeElement),
 		}).toEqual({ hasValue: true, dirty: true, focusInField: true });
+	});
+
+	it("[ISSUE-3474-ITEM-44] keeps a typed date in the form's values when a keyboard shortcut closes the part of the form it is in", async () => {
+		const { container, sink } = renderDateForm({ closedByShortcut: true });
+		await loaded(container);
+
+		const sections = fillSections(container);
+		await act(async () => {});
+		const whileInField = sink.ctx?.values[field];
+		act(() => {
+			fireEvent.keyDown(sections[sections.length - 1], {
+				key: "Escape",
+			});
+		});
+		await act(async () => {});
+
+		expect({
+			whileInField,
+			shownSections: within(fieldOf(container)).queryAllByRole("spinbutton")
+				.length,
+			hasValue: sink.ctx?.values[field] != null,
+			dirty: sink.ctx?.dirty,
+		}).toEqual({
+			whileInField: null,
+			shownSections: 0,
+			hasValue: true,
+			dirty: true,
+		});
 	});
 });
 

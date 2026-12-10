@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 // eslint-disable-next-line import/no-unresolved
-import { expect, fn, type Mock } from "storybook/test";
+import { expect, fn, type Mock, waitFor } from "storybook/test";
 import i18next from "i18next";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterMoment } from "@mui/x-date-pickers/AdapterMoment";
@@ -569,5 +569,64 @@ export const Issue3474Item12RetypedMinutesReportedOnEnter: StoryObj<TypedEntryAr
 			await expect(reported(args.onChange, "YYYY-MM-DD HH:mm")).toEqual([
 				"2026-08-01 22:45",
 			]);
+		},
+	};
+
+/**
+ * A controlled picker in a panel that Escape closes at once, as a dialog that
+ * a keyboard shortcut takes off the page, and the date the consumer holds
+ */
+const ClosedByShortcut = (args: TypedEntryArgs) => {
+	const consumer = useConsumerState(args);
+	const [open, setOpen] = useState(true);
+	useEffect(() => {
+		const close = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setOpen(false);
+		};
+		document.addEventListener("keydown", close);
+		return () => document.removeEventListener("keydown", close);
+	}, []);
+	return (
+		<>
+			{open && (
+				<section aria-label="Edit">
+					<LocalizedKeyboardDatePicker label="Date" {...consumer} />
+				</section>
+			)}
+			<output>Stored: {consumer.value?.format("YYYY-MM-DD") ?? "none"}</output>
+		</>
+	);
+};
+
+export const Issue3474Item44TypedDateReportedWhenShortcutClosesIt: StoryObj<TypedEntryArgs> =
+	{
+		name: "ISSUE-3474-ITEM-44: a typed date is reported when a keyboard shortcut closes the panel it is in",
+		args: { onChange: fn(), initialValue: "2026-08-01" },
+		parameters: {
+			a11y: { test: "error" },
+			docs: {
+				description: {
+					story:
+						"ISSUE-3474-ITEM-44: Over a stored 2026-08-01 the user types the year 2030 and presses Escape, which takes the panel with the picker off the page at once, as a dialog closed by a keyboard shortcut. React reports no blur for a focused element it removes, so the picker reports 2030-08-01 as it unmounts, and the consumer keeps it.",
+				},
+			},
+		},
+		render: (args) => <ClosedByShortcut {...args} />,
+		play: async ({ args, canvas, userEvent }) => {
+			await userEvent.click(sections(canvas).year);
+			await typeSlowly(userEvent, "2030");
+			await expect(fieldText(canvas)).toBe("08|01|2030");
+			await expect(args.onChange).not.toHaveBeenCalled();
+
+			await userEvent.keyboard("{Escape}");
+			await waitFor(() =>
+				expect(canvas.queryByRole("region", { name: "Edit" })).toBeNull(),
+			);
+			await expect(reported(args.onChange, "YYYY-MM-DD")).toEqual([
+				"2030-08-01",
+			]);
+			await expect(canvas.getByRole("status")).toHaveTextContent(
+				"Stored: 2030-08-01",
+			);
 		},
 	};
