@@ -179,7 +179,9 @@ const SummaryRoot = styled("span", { name: "CcInfoBox", slot: "summaryRoot" })(
 	({ theme }) => ({
 		display: "block",
 		margin: 0,
-		paddingLeft: theme.spacing(5),
+		// room for the icon column at the header's start: the left, the right
+		// in right-to-left text
+		paddingInlineStart: theme.spacing(5),
 		// never wider than the header, see the summary's content wrapper
 		minWidth: 0,
 	}),
@@ -232,7 +234,8 @@ const SpanIconButton = styled("span", {
 	position: "absolute",
 	// below the header's focus ring (the header isolates it)
 	zIndex: -1,
-	left: 0,
+	// at the header's start: the left, the right in right-to-left text
+	insetInlineStart: 0,
 	top: 0,
 	bottom: 0,
 	alignItems: "center",
@@ -271,7 +274,9 @@ const DetailsText = styled("div", { name: "CcInfoBox", slot: "detailsText" })(
  * - `summaryRoot`: the header content, the icon column and the heading, a
  *   `<span>` with `display: block`. It has `min-width: 0`, as has MUI's
  *   content wrapper around it, so it never grows wider than the header
- * - `iconButton`: the column with the status icon at the header's left edge
+ * - `iconButton`: the column with the status icon at the header's start edge:
+ *   the left, the right in right-to-left text (`dir="rtl"`), where the
+ *   heading starts left of it
  * - `heading`: the heading `Typography`, a `<span>` with `display: block` in
  *   every `headingVariant`. It sets `overflow-wrap: anywhere`, so a word
  *   wider than the header breaks inside it

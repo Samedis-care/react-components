@@ -1307,3 +1307,113 @@ export const Issue3464Item15HeadingOnlyNoticeHasNoPanel: Story = {
 		);
 	},
 };
+
+/**
+ * Where the icon column and the heading of a header sit: the distances of
+ * their start and end edges from the header's start edge (the left, the right
+ * in right-to-left text) and end edge, so a right-to-left header can be
+ * compared with its left-to-right mirror image
+ */
+const inlineLayoutOf = (header: HTMLElement) => {
+	const rtl = getComputedStyle(header).direction === "rtl";
+	const box = header.getBoundingClientRect();
+	const fromStartAndEnd = (el: Element | null) => {
+		const rect = elementOf(el).getBoundingClientRect();
+		return rtl
+			? [box.right - rect.right, rect.left - box.left]
+			: [rect.left - box.left, box.right - rect.right];
+	};
+	return {
+		icon: fromStartAndEnd(
+			header.querySelector("[class*=CcInfoBox-iconButton]"),
+		),
+		heading: fromStartAndEnd(
+			header.querySelector("[class*=CcInfoBox-heading]"),
+		),
+	};
+};
+
+// "The device could not be saved: the serial number is already used by
+// another device" and "The import failed: the file has no header row in the
+// first sheet", in Arabic, long enough to wrap at 320px
+const RTL_HEADING = "تعذّر حفظ الجهاز: الرقم التسلسلي مستخدم بالفعل لجهاز آخر";
+const RTL_FORCED_HEADING =
+	"فشل الاستيراد: لا يحتوي الملف على صف عناوين في الورقة الأولى";
+const LTR_HEADING =
+	"The device could not be saved: the serial number is already used by another device";
+const LTR_FORCED_HEADING =
+	"The import failed: the file has no header row in the first sheet";
+
+export const Issue3464Item20IconColumnOnTheStartSideInRtl: Story = {
+	globals: MOBILE,
+	parameters: {
+		layout: "fullscreen",
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3464-ITEM-20: at 320px, in right-to-left text (top two, Arabic), the icon column sits at the header's start, its right edge, and the heading starts left of it: the mirror image of a left-to-right box (bottom two), for a box the user toggles and for a forced one.",
+			},
+		},
+	},
+	render: () => (
+		<Stack spacing={1} style={{ padding: "0 16px" }}>
+			<Stack spacing={1} dir="rtl" lang="ar">
+				<InfoBox status={"error"} heading={RTL_HEADING} message={"الرسالة"} />
+				<InfoBox
+					status={"error"}
+					heading={RTL_FORCED_HEADING}
+					message={"الرسالة"}
+					alwaysExpanded
+				/>
+			</Stack>
+			<InfoBox status={"error"} heading={LTR_HEADING} message={"Message"} />
+			<InfoBox
+				status={"error"}
+				heading={LTR_FORCED_HEADING}
+				message={"Message"}
+				alwaysExpanded
+			/>
+		</Stack>
+	),
+	play: async ({ canvas }) => {
+		const rtlToggle = canvas.getByRole("button", {
+			name: `Error: ${RTL_HEADING}`,
+		});
+		const rtlForced = elementOf(
+			canvas.getByRole("heading", { name: `Error: ${RTL_FORCED_HEADING}` })
+				.firstElementChild,
+		);
+		for (const header of [rtlToggle, rtlForced]) {
+			const box = header.getBoundingClientRect();
+			const icon = elementOf(
+				header.querySelector("[class*=CcInfoBox-iconButton]"),
+			).getBoundingClientRect();
+			const text = textRectOf(
+				elementOf(header.querySelector("[class*=CcInfoBox-heading]")),
+			);
+			// a heading of two lines or more, so it fills the space it has
+			await expect(text.height).toBeGreaterThan(20);
+			// the icon column at the header's right edge, its start
+			await expect(icon.right).toBe(box.right);
+			// the heading starts left of it
+			await expect(text.right).toBeLessThanOrEqual(icon.left);
+		}
+		// the mirror image of the left-to-right box: the same distances from the
+		// header's start and end
+		await expect(inlineLayoutOf(rtlToggle)).toEqual(
+			inlineLayoutOf(
+				canvas.getByRole("button", { name: `Error: ${LTR_HEADING}` }),
+			),
+		);
+		await expect(inlineLayoutOf(rtlForced)).toEqual(
+			inlineLayoutOf(
+				elementOf(
+					canvas.getByRole("heading", {
+						name: `Error: ${LTR_FORCED_HEADING}`,
+					}).firstElementChild,
+				),
+			),
+		);
+	},
+};
