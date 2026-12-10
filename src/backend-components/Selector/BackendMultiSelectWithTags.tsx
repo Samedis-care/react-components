@@ -85,7 +85,9 @@ export type BackendMultiSelectWithTagsProps<
 	BackendMultiSelectWithTagsSwitchProps & {
 		/**
 		 * The selected data record IDs, resolved as BackendMultiSelect's `selected` (through
-		 * `dataModelFetch`, see `disableRequestBatching`)
+		 * `dataModelFetch`, see `disableRequestBatching`): a new `refreshToken` loads their
+		 * records again, so an app that changed a record invalidates the model's queries
+		 * before it changes `refreshToken`. They stay listed meanwhile.
 		 */
 		selected: string[];
 		/**
@@ -307,6 +309,8 @@ const BackendMultiSelectWithTags = <
 			model: dataModel,
 			modelFetch: dataModelFetch,
 			disableRequestBatching,
+			// also passed on to MultiSelectWithTags with the selectorProps
+			refreshToken: props.refreshToken,
 			modelToSelectorData: convData,
 			initialData,
 			onSelect: onChange,

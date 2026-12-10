@@ -907,6 +907,57 @@ describe("BackendMultiSelect: the listed entries follow modelToSelectorData, mod
 		);
 	});
 
+	it("[ISSUE-3510-ITEM-29] BackendMultiSelectWithTags: a new refreshToken after a rename loads the listed records again, and they stay listed until they have loaded", async () => {
+		const group = peopleModel([{ id: "A", name: "Team A" }]);
+		const data = peopleModel();
+		const selected = ["1", "2"];
+		const noEntries = () => [];
+		const withTags = (refreshToken?: string) => (
+			<Framework>
+				<BackendMultiSelectWithTags<
+					ModelUnknown,
+					ModelUnknown,
+					MultiSelectorData,
+					MultiSelectorData
+				>
+					title={"Members"}
+					searchInputLabel={"Add a person"}
+					groupModel={group.model}
+					dataModel={data.model}
+					convGroup={conv}
+					convData={conv}
+					getGroupDataEntries={noEntries}
+					groupSearchDebounceTime={0}
+					dataSearchDebounceTime={0}
+					selected={selected}
+					refreshToken={refreshToken}
+				/>
+			</Framework>
+		);
+		const { rerender } = render(withTags());
+		await waitFor(() =>
+			expect(removeButtons()).toEqual(["Remove Alice", "Remove Bob"]),
+		);
+		// renamed in a dialog: the app invalidates the model's queries and refreshes
+		data.connector.rows[1].name = "Bobby";
+		await act(() => data.model.invalidateQueries());
+		const release = data.connector.hold("2");
+		rerender(withTags("renamed"));
+		// the batch goes out after its debounce
+		await waitFor(() =>
+			expect(lookups(data.connector)).toEqual([
+				"index::ids=1,2",
+				"index::ids=1,2",
+			]),
+		);
+		await flush();
+		expect(removeButtons()).toEqual(["Remove Alice", "Remove Bob"]);
+		await release();
+		await waitFor(() =>
+			expect(removeButtons()).toEqual(["Remove Alice", "Remove Bobby"]),
+		);
+	});
+
 	it("[ISSUE-3510-ITEM-9] a record that is gone when the field loads it again is dropped like one that cannot be loaded", async () => {
 		const { model, connector } = peopleModel();
 		const onSelect = vi.fn();
