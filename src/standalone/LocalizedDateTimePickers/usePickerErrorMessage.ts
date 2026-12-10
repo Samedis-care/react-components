@@ -71,8 +71,7 @@ export interface PickerErrorMessageLimits {
 }
 
 /**
- * Also the message of a time limit the picker's props do not show, such as one
- * set in the theme's default props
+ * Also the message of a time error whose limit the message is not given
  */
 const UNAVAILABLE_TIME_KEY = "standalone.date-picker.error.unavailable-time";
 

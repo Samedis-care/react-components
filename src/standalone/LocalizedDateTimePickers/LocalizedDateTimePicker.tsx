@@ -35,6 +35,7 @@ import mobileDialogFitSlotProps from "./mobileDialogFitSlotProps";
 import OpenPickerButton from "./OpenPickerButton";
 import usePickerOpen from "./usePickerOpen";
 import useDateTimeOpenPickerName from "./useDateTimeOpenPickerName";
+import useMuiDateTimePickerProps from "./useMuiDateTimePickerProps";
 
 /**
  * When the picker opens its desktop popup rather than MUI's mobile dialog: with
@@ -72,7 +73,11 @@ const DESKTOP_MODE_MEDIA_QUERY =
  * in a message under it, in the components-care language: "Enter a time at or
  * after 09:00 AM", "Enter a date and time on or after 08/01/2026 10:00 AM". A
  * limit is written as the field writes it, a limit with a date in the
- * timezone the field shows. The message takes the place of
+ * timezone the field shows. A limit, `ampm`, `views`, `format` or `timezone`
+ * the theme sets in the default props of MUI's pickers (`MuiDateTimePicker`,
+ * and `MuiDesktopDateTimePicker` or `MuiMobileDateTimePicker` for the variant
+ * it renders) counts for the message as for the field, under the picker's
+ * own props (see `useMuiDateTimePickerProps`). The message takes the place of
  * `slotProps.textField.helperText` and is the field's description. A
  * rejection that comes up while the user is in the field shows once focus
  * leaves it, so a year typed through 0002 does not flash it; one that comes up
@@ -295,6 +300,11 @@ const LocalizedDateTimePicker = (
 	} = props;
 	// the language's texts, under the app's, see usePickerLocaleText
 	const localeText = usePickerLocaleText();
+	const desktopModeMediaQuery =
+		otherProps.desktopModeMediaQuery ?? DESKTOP_MODE_MEDIA_QUERY;
+	// the props with the theme's defaults for MUI's pickers, which decide how
+	// the field writes the date and what the validation checks
+	const muiProps = useMuiDateTimePickerProps(otherProps, desktopModeMediaQuery);
 	const draft = usePickerDraft(
 		otherProps.value,
 		otherProps.onChange,
@@ -304,26 +314,26 @@ const LocalizedDateTimePicker = (
 	);
 	// the timezone the field shows the date in, as MUI picks it
 	const fieldTimezone = usePickerTimezone({
-		timezone: otherProps.timezone,
+		timezone: muiProps.timezone,
 		value: draft.value,
 		defaultValue: otherProps.defaultValue,
 		referenceDate: otherProps.referenceDate,
 	});
 	const validation = usePickerValidationError(otherProps.onError);
 	const errorMessage = usePickerErrorMessage(validation.shownError, {
-		minDate: otherProps.minDate,
-		maxDate: otherProps.maxDate,
-		minDateTime: otherProps.minDateTime,
-		maxDateTime: otherProps.maxDateTime,
-		minTime: otherProps.minTime,
-		maxTime: otherProps.maxTime,
-		minutesStep: otherProps.minutesStep,
-		disablePast: otherProps.disablePast,
-		disableFuture: otherProps.disableFuture,
+		minDate: muiProps.minDate,
+		maxDate: muiProps.maxDate,
+		minDateTime: muiProps.minDateTime,
+		maxDateTime: muiProps.maxDateTime,
+		minTime: muiProps.minTime,
+		maxTime: muiProps.maxTime,
+		minutesStep: muiProps.minutesStep,
+		disablePast: muiProps.disablePast,
+		disableFuture: muiProps.disableFuture,
 		withTime: true,
-		format: otherProps.format,
-		ampm: otherProps.ampm,
-		views: otherProps.views,
+		format: muiProps.format,
+		ampm: muiProps.ampm,
+		views: muiProps.views,
 		timezone: fieldTimezone.timezone,
 	});
 	const { withFieldBlur, withMobileDialogMark } = useFieldBlur();
@@ -403,9 +413,7 @@ const LocalizedDateTimePicker = (
 				// reported to the caller's onAccept, see onAccept
 				onAccept={draft.accept}
 				onError={validation.onError}
-				desktopModeMediaQuery={
-					otherProps.desktopModeMediaQuery ?? DESKTOP_MODE_MEDIA_QUERY
-				}
+				desktopModeMediaQuery={desktopModeMediaQuery}
 				// undefined unless hidden or given, so MUI's theme default applies
 				disableOpenPicker={hideOpenPicker || otherProps.disableOpenPicker}
 				slots={slots}

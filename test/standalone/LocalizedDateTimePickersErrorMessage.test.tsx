@@ -1180,3 +1180,202 @@ describe("limits in the timezone the field shows", () => {
 		);
 	});
 });
+
+describe("limits as the field writes them with the theme's defaults", () => {
+	// computed keys: the MUI X theme augmentation is not loaded here
+	const [picker, desktopPicker, mobilePicker] = [
+		"MuiDateTimePicker",
+		"MuiDesktopDateTimePicker",
+		"MuiMobileDateTimePicker",
+	];
+	const SECONDS_VIEWS = ["year", "day", "hours", "minutes", "seconds"] as const;
+	/**
+	 * A matchMedia under which no media query matches, as on a phone: the
+	 * pickers render MUI's mobile variant
+	 */
+	const matchNothing = (query: string): MediaQueryList => ({
+		matches: false,
+		media: query,
+		onchange: null,
+		addEventListener: () => {},
+		removeEventListener: () => {},
+		addListener: () => {},
+		removeListener: () => {},
+		dispatchEvent: () => false,
+	});
+	const ON_A_PHONE = {
+		MuiUseMediaQuery: { defaultProps: { matchMedia: matchNothing } },
+	};
+
+	const ThemedWrap = (props: {
+		components: Record<string, object>;
+		children: React.ReactNode;
+	}) => (
+		<ThemeProvider theme={createTheme({ components: props.components })}>
+			<LocalizationProvider dateAdapter={AdapterMoment}>
+				{props.children}
+			</LocalizationProvider>
+		</ThemeProvider>
+	);
+
+	it.each([
+		[
+			"the 24-hour clock of MuiDateTimePicker's ampm",
+			{ [picker]: { defaultProps: { ampm: false } } },
+			{},
+			"08/01/2026 18:00",
+		],
+		[
+			"the seconds of MuiDateTimePicker's views",
+			{ [picker]: { defaultProps: { views: SECONDS_VIEWS } } },
+			{},
+			"08/01/2026 06:00:30 PM",
+		],
+		[
+			"MuiDateTimePicker's format",
+			{ [picker]: { defaultProps: { format: "YYYY-MM-DD HH:mm:ss" } } },
+			{},
+			"2026-08-01 18:00:30",
+		],
+		[
+			"the 24-hour clock of MuiDesktopDateTimePicker's ampm, on the desktop",
+			{ [desktopPicker]: { defaultProps: { ampm: false } } },
+			{},
+			"08/01/2026 18:00",
+		],
+		[
+			"the 24-hour clock of MuiMobileDateTimePicker's ampm, on a phone",
+			{ ...ON_A_PHONE, [mobilePicker]: { defaultProps: { ampm: false } } },
+			{},
+			"08/01/2026 18:00",
+		],
+		[
+			"the 12-hour clock of English, as the field, on the desktop with MuiMobileDateTimePicker's ampm",
+			{ [mobilePicker]: { defaultProps: { ampm: false } } },
+			{},
+			"08/01/2026 06:00 PM",
+		],
+		[
+			"the 12-hour clock of English, as the field, on a phone with MuiDesktopDateTimePicker's ampm",
+			{ ...ON_A_PHONE, [desktopPicker]: { defaultProps: { ampm: false } } },
+			{},
+			"08/01/2026 06:00 PM",
+		],
+		[
+			"the 12-hour clock of the picker's ampm, over MuiDateTimePicker's",
+			{ [picker]: { defaultProps: { ampm: false } } },
+			{ ampm: true },
+			"08/01/2026 06:00 PM",
+		],
+	])(
+		"[ISSUE-3474-ITEM-43] writes a limit as the field writes the same date and time, with %s",
+		(_case, components, props, shownLimit) => {
+			const limit = at("18:00:30");
+			const { container } = render(
+				<ThemedWrap components={components}>
+					<LocalizedDateTimePicker
+						label="Ends"
+						value={limit}
+						onChange={vi.fn()}
+						{...props}
+					/>
+				</ThemedWrap>,
+			);
+			// the value the field shows, in its sections
+			const shown = (
+				container.querySelector("input[aria-hidden]") as HTMLInputElement
+			).value;
+			expect(shown).toBe(shownLimit);
+			cleanup();
+			render(
+				<ThemedWrap components={components}>
+					<LocalizedDateTimePicker
+						label="Ends"
+						value={at("19:00")}
+						maxDateTime={limit}
+						onChange={vi.fn()}
+						{...props}
+					/>
+				</ThemedWrap>,
+			);
+			expect(helperText()).toBe(`Enter a date and time on or before ${shown}`);
+		},
+	);
+
+	it("[ISSUE-3474-ITEM-43] writes a time limit on the 24-hour clock of MuiDateTimePicker's ampm", () => {
+		render(
+			<ThemedWrap components={{ [picker]: { defaultProps: { ampm: false } } }}>
+				<LocalizedDateTimePicker
+					label="Starts"
+					value={at("08:00")}
+					minTime={at("09:00")}
+					onChange={vi.fn()}
+				/>
+			</ThemedWrap>,
+		);
+		expect(helperText()).toBe("Enter a time at or after 09:00");
+	});
+
+	it.each([
+		[
+			"maxDateTime",
+			{ maxDateTime: at("18:00") },
+			at("19:00"),
+			"Enter a date and time on or before 08/01/2026 06:00 PM",
+		],
+		[
+			"minDate",
+			{ minDate: moment("2020-01-01") },
+			moment("2019-12-31T12:00"),
+			"Enter a date on or after 01/01/2020",
+		],
+		[
+			"minTime",
+			{ minTime: at("09:00") },
+			at("08:00"),
+			"Enter a time at or after 09:00 AM",
+		],
+		[
+			"minutesStep",
+			{ minutesStep: 15 },
+			at("10:05"),
+			"Enter minutes in steps of 15",
+		],
+	])(
+		"[ISSUE-3474-ITEM-43] names the %s set in MuiDateTimePicker's default props",
+		(_limit, defaultProps, value, message) => {
+			render(
+				<ThemedWrap components={{ [picker]: { defaultProps } }}>
+					<LocalizedDateTimePicker
+						label="Starts"
+						value={value}
+						onChange={vi.fn()}
+					/>
+				</ThemedWrap>,
+			);
+			expect(helperText()).toBe(message);
+		},
+	);
+
+	it('[ISSUE-3474-ITEM-43] writes a date limit in the timezone "UTC" of MuiDateTimePicker\'s default props', () => {
+		// east of UTC: local midnight of Aug 1 is 22:00 UTC on Jul 31
+		vi.stubEnv("TZ", "Europe/Berlin");
+		try {
+			render(
+				<ThemedWrap
+					components={{ [picker]: { defaultProps: { timezone: "UTC" } } }}
+				>
+					<LocalizedDateTimePicker
+						label="Valid from"
+						value={moment("2026-07-30T12:00")}
+						minDate={moment("2026-08-01")}
+						onChange={vi.fn()}
+					/>
+				</ThemedWrap>,
+			);
+			expect(helperText()).toBe("Enter a date on or after 07/31/2026");
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+});
