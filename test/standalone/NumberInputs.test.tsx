@@ -3033,6 +3033,172 @@ describe("all three number inputs", () => {
 	});
 });
 
+describe("text a number input flags", () => {
+	const MAX = Number.MAX_SAFE_INTEGER;
+	type ErrorSpy = Mock<(message: string | null) => void>;
+	/**
+	 * each input, text it flags (it keeps the text and the previous value, is
+	 * marked invalid and says why) and the message it shows for that text, in en
+	 */
+	const FLAGGED: [
+		string,
+		(props: CommonProps) => React.ReactElement,
+		string,
+		string,
+	][] = [
+		[
+			"CurrencyInput",
+			INPUTS[0][1],
+			"5a3",
+			`Enter a number, such as ${fmt("en", 1234.56, EUR)}`,
+		],
+		[
+			"DecimalInputField",
+			INPUTS[1][1],
+			"5a3",
+			`Enter a number, such as ${fmt("en", 1234.56)}`,
+		],
+		[
+			"IntegerInputField",
+			INPUTS[2][1],
+			"99999999999999999",
+			`Enter a number from ${fmt("en", -MAX)} to ${fmt("en", MAX)}`,
+		],
+	];
+
+	/** types the text into the field labelled "Qty" and leaves it */
+	const enter = (text: string) => {
+		const input = field("Qty");
+		fireEvent.focus(input);
+		fireEvent.change(input, { target: { value: text } });
+		fireEvent.blur(input);
+	};
+
+	const messages = (onError: ErrorSpy) =>
+		onError.mock.calls.map(([message]) => message);
+
+	it.each(FLAGGED)(
+		"[ISSUE-3484-ITEM-42] %s reports the message it shows to onError, and null once a valid edit is committed",
+		(_name, make, text, message) => {
+			const onValue: ValueSpy = vi.fn();
+			const onError: ErrorSpy = vi.fn();
+			render(
+				<Controlled initial={5} onValue={onValue}>
+					{(value, onChange) =>
+						make({ label: "Qty", value, onChange, onError })
+					}
+				</Controlled>,
+			);
+			enter(text);
+			expect(field("Qty")).toHaveAccessibleDescription(message);
+			expect(messages(onError)).toEqual([message]);
+			// a Tab through the field and more text it flags leave the message as it is
+			tabThrough(field("Qty"));
+			enter(text + "1");
+			expect(messages(onError)).toEqual([message]);
+			enter("7");
+			expect(reported(onValue)).toEqual([7]);
+			expect(messages(onError)).toEqual([message, null]);
+		},
+	);
+
+	it.each(FLAGGED)(
+		"[ISSUE-3484-ITEM-42] %s reports nothing for text it reads",
+		(_name, make) => {
+			const onError: ErrorSpy = vi.fn();
+			const { unmount } = render(
+				make({ label: "Qty", value: 5, onChange: noop, onError }),
+			);
+			enter("7");
+			tabThrough(field("Qty"));
+			unmount();
+			expect(onError).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(FLAGGED)(
+		"[ISSUE-3484-ITEM-42] %s reports null when a new value replaces the flagged text, and when it unmounts with it",
+		(_name, make, text, message) => {
+			const onError: ErrorSpy = vi.fn();
+			const qty = (value: number) =>
+				make({ label: "Qty", value, onChange: noop, onError });
+			const { rerender, unmount } = render(qty(5));
+			enter(text);
+			rerender(qty(6));
+			expect(field("Qty")).toHaveAttribute("aria-invalid", "false");
+			expect(messages(onError)).toEqual([message, null]);
+			enter(text);
+			// the text goes with the field, and the parent keeps the value it has
+			unmount();
+			expect(messages(onError)).toEqual([message, null, message, null]);
+		},
+	);
+
+	it.each(FLAGGED)(
+		"[ISSUE-3484-ITEM-42] %s calls the onError of its last render, once per change also in StrictMode",
+		(_name, make, text, message) => {
+			const first: ErrorSpy = vi.fn();
+			const last: ErrorSpy = vi.fn();
+			const qty = (value: number, onError: ErrorSpy) => (
+				<React.StrictMode>
+					{make({ label: "Qty", value, onChange: noop, onError })}
+				</React.StrictMode>
+			);
+			const { rerender, unmount } = render(qty(5, first));
+			enter(text);
+			// a new onError alone reports nothing; the next change goes to it
+			rerender(qty(5, last));
+			expect(messages(last)).toEqual([]);
+			unmount();
+			expect(messages(first)).toEqual([message]);
+			expect(messages(last)).toEqual([null]);
+		},
+	);
+
+	it.each([
+		// a new language ends the edit of a CurrencyInput, which then shows the amount
+		[...FLAGGED[0], null],
+		[...FLAGGED[1], `Gib eine Zahl ein, z. B. ${fmt("de", 1234.56)}`],
+		[
+			...FLAGGED[2],
+			`Gib eine Zahl von ${fmt("de", -MAX)} bis ${fmt("de", MAX)} ein`,
+		],
+	] as const)(
+		"[ISSUE-3484-ITEM-42] %s reports the message it shows in a new language",
+		async (_name, make, text, message, next) => {
+			const onError: ErrorSpy = vi.fn();
+			render(make({ label: "Qty", value: 5, onChange: noop, onError }));
+			enter(text);
+			await setLanguage("de");
+			expect(messages(onError)).toEqual([message, next]);
+		},
+	);
+
+	it.each(FLAGGED)(
+		"[ISSUE-3484-ITEM-42] %s shows the caller's helperText in place of its own message while the caller marks it invalid",
+		(_name, make, text, message) => {
+			const qty = (error: boolean) =>
+				make({
+					label: "Qty",
+					value: 5,
+					onChange: noop,
+					error,
+					helperText: "Not in stock",
+				});
+			const { rerender } = render(qty(false));
+			enter(text);
+			expect(field("Qty")).toHaveAccessibleDescription(message);
+			rerender(qty(true));
+			expect(field("Qty")).toHaveAttribute("aria-invalid", "true");
+			expect(field("Qty")).toHaveAccessibleDescription("Not in stock");
+			expect(screen.queryByText(message)).toBeNull();
+			// the field still keeps the text, and shows its message once the caller's error goes
+			rerender(qty(false));
+			expect(field("Qty")).toHaveAccessibleDescription(message);
+		},
+	);
+});
+
 describe("a unit beside a number input", () => {
 	it.each([
 		[

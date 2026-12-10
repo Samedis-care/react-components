@@ -367,7 +367,7 @@ describe("Form accessibility: bugs", () => {
 			"Enter a number from -9,007,199,254,740,991 to 9,007,199,254,740,991",
 		],
 	] as const)(
-		"[ISSUE-3484-ITEM-33] %s: its own message about the typed text and the form's message both describe it",
+		"[ISSUE-3484-ITEM-33] %s: its own message about the typed text describes it, once, as the form's message",
 		async (_, type, text, ownMessage, currency: string = "") => {
 			const control = await submitProbe(type);
 			expect(control).toHaveAccessibleDescription(`${currency}Probe is wrong`);
@@ -376,9 +376,9 @@ describe("Form accessibility: bugs", () => {
 			fireEvent.blur(control);
 			await settle();
 			expect(control).toHaveAttribute("aria-invalid", "true");
-			expect(control).toHaveAccessibleDescription(
-				`${ownMessage} ${currency}Probe is wrong`,
-			);
+			// the form refuses the typed text with the field's message, in place of the
+			// model's message about the value it holds (ISSUE-3484-ITEM-42)
+			expect(control).toHaveAccessibleDescription(`${currency}${ownMessage}`);
 		},
 	);
 

@@ -11,7 +11,10 @@ import addSlotAttributes from "../../../../../utils/internal/addSlotAttributes";
 
 export interface ModelDataTypeDecimalCurrencyRendererCCParams
 	extends
-		Omit<CurrencyInputProps, "currency" | "value" | "onChange" | "warning">,
+		Omit<
+			CurrencyInputProps,
+			"currency" | "value" | "onChange" | "onError" | "warning"
+		>,
 		Omit<
 			TextFieldProps,
 			| "name"
@@ -26,6 +29,7 @@ export interface ModelDataTypeDecimalCurrencyRendererCCParams
 			| "multiline"
 			| "type"
 			| "select"
+			| "onError"
 		> {
 	/**
 	 * The currency or callback to derive currency from other record values
@@ -74,6 +78,7 @@ class RendererDecimalCurrency extends TypeNumber {
 			id,
 			messageId,
 			describedBy,
+			setEntryError,
 		} = params;
 
 		if (visibility.disabled) return <></>;
@@ -111,6 +116,10 @@ class RendererDecimalCurrency extends TypeNumber {
 							handleChange(evt.target.name, value);
 						}}
 						onBlur={handleBlur}
+						// text the field flags is an error of this form's field: the form
+						// refuses the save with it, and shows it as errorMsg once the field is
+						// touched, in place of the field's own message (error is set then)
+						onError={setEntryError}
 						error={!!errorMsg}
 						warning={!!warningMsg}
 						dirty={dirty}

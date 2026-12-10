@@ -49,6 +49,7 @@ const meta: Meta<typeof CurrencyInput> = {
 		variant: "standard",
 		onChange: fn(),
 		onBlur: fn(),
+		onError: fn(),
 	},
 	argTypes: {
 		currency: {
@@ -65,6 +66,10 @@ const meta: Meta<typeof CurrencyInput> = {
 				"(event, amount) on blur after an edit, rounded to the currency's minor units; null at once when emptied",
 		},
 		onBlur: { description: "Called on blur, before onChange" },
+		onError: {
+			description:
+				"(message) once the field flags its text as no amount, with the message it shows; null once the message goes",
+		},
 	},
 	render: (args) => (
 		<StatefulCurrencyInput key={`${args.currency}:${args.value}`} {...args} />

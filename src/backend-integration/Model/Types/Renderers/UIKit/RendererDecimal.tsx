@@ -30,8 +30,9 @@ export type ModelDataTypeDecimalRendererCCParams = Omit<
 	| "multiline"
 	| "type"
 	| "select"
+	| "onError"
 > &
-	Omit<DecimalInputFieldProps, "warning" | "value" | "onChange">;
+	Omit<DecimalInputFieldProps, "warning" | "value" | "onChange" | "onError">;
 
 /**
  * Renders a decimal number: a DecimalInputField while the field is editable,
@@ -64,6 +65,7 @@ class RendererDecimal extends TypeNumber {
 			id,
 			messageId,
 			describedBy,
+			setEntryError,
 		} = params;
 
 		if (visibility.disabled) return <></>;
@@ -98,6 +100,10 @@ class RendererDecimal extends TypeNumber {
 							handleChange(evt.target.name, value);
 						}}
 						onBlur={handleBlur}
+						// text the field flags is an error of this form's field: the form
+						// refuses the save with it, and shows it as errorMsg once the field is
+						// touched, in place of the field's own message (error is set then)
+						onError={setEntryError}
 						error={!!errorMsg}
 						warning={!!warningMsg}
 						dirty={dirty}

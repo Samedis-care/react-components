@@ -9,6 +9,7 @@ import useCCTranslations from "../../../utils/useCCTranslations";
 import useCommitOnEnter from "../../../utils/internal/useCommitOnEnter";
 import useCommitOnUnmount from "../../../utils/internal/useCommitOnUnmount";
 import addSlotAttributes from "../../../utils/internal/addSlotAttributes";
+import useReportError from "../../../utils/internal/useReportError";
 
 /**
  * The props of DecimalInputField, which also takes MUI's `TextFieldProps` except
@@ -62,10 +63,10 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * such as `"."`, or letters and marks that are no part of `format`'s
 	 * symbols, such as `"5a3"`, `"5 kg"` without a unit format or `"75%"`
 	 * without a percent format): the field keeps the text and
-	 * the previous value, and shows a message in place of `helperText` until a
-	 * valid edit or a new `value`. An unmount drops such text, and the parent
-	 * keeps the previous value. IntegerInputField and CurrencyInput report at
-	 * the same moments.
+	 * the previous value, is marked invalid and shows a message in place of
+	 * `helperText` until a valid edit or a new `value` (see `onError`). An
+	 * unmount drops such text, and the parent keeps the previous value.
+	 * IntegerInputField and CurrencyInput report at the same moments.
 	 *
 	 * Without `onChange` the field is read-only: its input has `readonly`,
 	 * takes no typing and shows no touch Clear button.
@@ -78,19 +79,37 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 		evt: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>,
 		value: number | null,
 	) => void;
+	/**
+	 * Called with the message the field shows once it flags its text as no
+	 * number (on the blur or Enter after the edit, see `onChange`), such as
+	 * "Enter a number, such as 1,234.56", and again with the message in a new
+	 * language. Called with `null` once the message goes: on the commit of a
+	 * valid edit, on a new `value`, on the loss of `onChange`, and when the field
+	 * unmounts with the flagged text, which goes with it. Use it to refuse what
+	 * the parent would do with the previous value, such as saving it. Called
+	 * from an effect after the render, the one passed in the last render.
+	 *
+	 * The field shows the message in place of `helperText` while `error` is not
+	 * `true`. A parent that marks the field invalid (`error`) shows its own
+	 * `helperText` in its place, e.g. this message or one it shows beside the
+	 * field; the field is marked invalid either way.
+	 * @param message The message, in the components-care language, or `null`
+	 */
+	onError?: (message: string | null) => void;
 }
 
 const DecimalInputField = (
 	props: DecimalInputFieldProps &
 		Omit<
 			TextFieldProps,
-			"onChange" | "value" | "type" | "multiline" | "select"
+			"onChange" | "onError" | "value" | "type" | "multiline" | "select"
 		>,
 	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const {
 		value: valueProp,
 		onChange,
+		onError,
 		onBlur,
 		onKeyDown,
 		format,
@@ -123,6 +142,12 @@ const DecimalInputField = (
 	}
 	const text =
 		draft ?? (value !== null ? value.toLocaleString(locale, format) : "");
+	const errorMessage = parseError
+		? t("standalone.uikit.number-input.invalid", {
+				EXAMPLE: (1234.56).toLocaleString(locale, format),
+			})
+		: null;
+	useReportError(errorMessage, onError);
 	// the change event of the last keystroke, which the edit is committed with
 	const lastChangeRef = useRef<React.ChangeEvent<
 		HTMLTextAreaElement | HTMLInputElement
@@ -177,12 +202,9 @@ const DecimalInputField = (
 			onBlur={handleBlur}
 			onKeyDown={handleKeyDown}
 			error={parseError || muiProps.error}
+			// a parent that marks the field invalid shows its own text, see onError
 			helperText={
-				parseError
-					? t("standalone.uikit.number-input.invalid", {
-							EXAMPLE: (1234.56).toLocaleString(locale, format),
-						})
-					: muiProps.helperText
+				errorMessage && !muiProps.error ? errorMessage : muiProps.helperText
 			}
 			slotProps={addSlotAttributes(
 				addSlotAttributes(muiProps.slotProps, "htmlInput", {

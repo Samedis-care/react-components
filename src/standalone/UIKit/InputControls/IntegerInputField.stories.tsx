@@ -48,6 +48,7 @@ const meta: Meta<typeof IntegerInputField> = {
 		value: 1234,
 		variant: "standard",
 		onChange: fn(),
+		onError: fn(),
 	},
 	argTypes: {
 		value: { description: "The whole number, or null", control: "number" },
@@ -58,6 +59,10 @@ const meta: Meta<typeof IntegerInputField> = {
 		onChange: {
 			description:
 				"(event, number) once an edit is done (blur, Enter, unmount) with the digits of the text; null when there are none. Without it the field is read-only",
+		},
+		onError: {
+			description:
+				"(message) as soon as the typed number is out of range, with the message the field shows; null once the message goes",
 		},
 	},
 	render: (args) => (

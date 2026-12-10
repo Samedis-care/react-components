@@ -30,8 +30,9 @@ export type ModelDataTypeIntegerRendererCCParams = Omit<
 	| "multiline"
 	| "type"
 	| "select"
+	| "onError"
 > &
-	Omit<IntegerInputFieldProps, "warning" | "onChange" | "value">;
+	Omit<IntegerInputFieldProps, "warning" | "onChange" | "onError" | "value">;
 
 /**
  * `noFormat`: the locale's digits, minus sign and decimal separator without
@@ -71,6 +72,7 @@ class RendererInteger extends TypeNumber {
 			id,
 			messageId,
 			describedBy,
+			setEntryError,
 		} = params;
 
 		if (visibility.disabled) return <></>;
@@ -105,6 +107,10 @@ class RendererInteger extends TypeNumber {
 							handleChange(evt.target.name, value);
 						}}
 						onBlur={handleBlur}
+						// text the field flags is an error of this form's field: the form
+						// refuses the save with it, and shows it as errorMsg once the field is
+						// touched, in place of the field's own message (error is set then)
+						onError={setEntryError}
 						error={!!errorMsg}
 						warning={!!warningMsg}
 						dirty={dirty}

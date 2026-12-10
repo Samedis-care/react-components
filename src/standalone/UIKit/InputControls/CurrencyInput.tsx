@@ -31,6 +31,7 @@ import formatLocalizedNumber, {
 	removeCurrencyText,
 } from "../../../utils/internal/formatLocalizedNumber";
 import useCurrencyErrorReport from "../useCurrencyErrorReport";
+import useReportError from "../../../utils/internal/useReportError";
 
 /**
  * The props of CurrencyInput, which also takes MUI's `TextFieldProps` except
@@ -91,9 +92,10 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	 * currency the field shows (`"5a3"`, `"kr. 5"`, or `"$5"` and `"EUR 5"`
 	 * where it shows "€5.00"; the symbol or code it shows, as in "CHF 5.00",
 	 * and a plus sign may be typed): the field
-	 * keeps the previous amount and shows a message in place of `helperText`
-	 * until a valid edit or a new `value`, `currency` or language. An unmount
-	 * drops such text, and the parent keeps the previous amount.
+	 * keeps the previous amount, is marked invalid and shows a message in place
+	 * of `helperText` until a valid edit or a new `value`, `currency` or
+	 * language (see `onError`). An unmount drops such text, and the parent
+	 * keeps the previous amount.
 	 * IntegerInputField and DecimalInputField report at the same moments.
 	 *
 	 * Without `onChange` the field is read-only: its input has `readonly`,
@@ -106,6 +108,23 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 		evt: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>,
 		value: number | null,
 	) => void;
+	/**
+	 * Called with the message the field shows once it flags its text as no
+	 * amount (on the blur or Enter after the edit, see `onChange`), such as
+	 * "Enter a number, such as €1,234.56". Called with `null` once the message
+	 * goes: on the commit of a valid edit, on a new `value`, `currency` or
+	 * language, on the loss of `onChange`, and when the field unmounts with the
+	 * flagged text, which goes with it. Use it to refuse what the parent would
+	 * do with the previous amount, such as saving it. Called from an effect
+	 * after the render, the one passed in the last render.
+	 *
+	 * The field shows the message in place of `helperText` while `error` is not
+	 * `true`. A parent that marks the field invalid (`error`) shows its own
+	 * `helperText` in its place, e.g. this message or one it shows beside the
+	 * field; the field is marked invalid either way.
+	 * @param message The message, in the components-care language, or `null`
+	 */
+	onError?: (message: string | null) => void;
 	/**
 	 * Don't report a currency that `Intl` rejects (see `currency`), for an
 	 * amount whose currency may be missing on purpose.
@@ -197,13 +216,14 @@ const CurrencyInput = (
 	props: CurrencyInputProps &
 		Omit<
 			TextFieldProps,
-			"onChange" | "value" | "type" | "multiline" | "select"
+			"onChange" | "onError" | "value" | "type" | "multiline" | "select"
 		>,
 	ref: ForwardedRef<HTMLDivElement>,
 ) => {
 	const {
 		value,
 		onChange,
+		onError,
 		onBlur,
 		onKeyDown,
 		currency,
@@ -297,6 +317,12 @@ const CurrencyInput = (
 		setLastChangeEvent(null);
 		setParseError(false);
 	}
+	const errorMessage = parseError
+		? t("standalone.uikit.number-input.invalid", {
+				EXAMPLE: formatNumber(1234.56),
+			})
+		: null;
+	useReportError(errorMessage, onError);
 
 	// on change handling
 	const handleChange = useCallback(
@@ -346,12 +372,9 @@ const CurrencyInput = (
 			onBlur={handleBlur}
 			onKeyDown={handleKeyDown}
 			error={parseError || muiProps.error}
+			// a parent that marks the field invalid shows its own text, see onError
 			helperText={
-				parseError
-					? t("standalone.uikit.number-input.invalid", {
-							EXAMPLE: formatNumber(1234.56),
-						})
-					: muiProps.helperText
+				errorMessage && !muiProps.error ? errorMessage : muiProps.helperText
 			}
 			slotProps={addSlotAttributes(
 				addSlotAttributes(slotProps, "htmlInput", {

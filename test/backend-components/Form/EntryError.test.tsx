@@ -10,8 +10,12 @@ import ValidationError from "../../../src/backend-components/Form/ValidationErro
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import {
 	ModelDataTypeDateNullableRendererCC,
+	ModelDataTypeDecimalCurrencyRendererCC,
+	ModelDataTypeDecimalRendererCC,
+	ModelDataTypeIntegerRendererCC,
 	ModelFieldDefinitionUnknown,
 	ModelUnknown,
+	ModelVisibilityHidden,
 } from "../../../src/backend-integration";
 import validatePresence from "../../../src/utils/validations/validatePresence";
 import {
@@ -289,4 +293,174 @@ describe("a date the picker rejects", () => {
 			saved: update.mock.calls.length,
 		}).toEqual({ error: null, errors: {}, saved: 1 });
 	});
+});
+
+describe("text a number field flags as no number", () => {
+	const MAX = Number.MAX_SAFE_INTEGER;
+	/** the number types, text each flags, and the message it shows for it (en) */
+	const NUMBER_FIELDS: [
+		string,
+		() => ModelFieldDefinitionUnknown["type"],
+		string,
+		string,
+	][] = [
+		[
+			"a decimal field",
+			() => new ModelDataTypeDecimalRendererCC(),
+			"5a3",
+			`Enter a number, such as ${(1234.56).toLocaleString("en")}`,
+		],
+		[
+			"a currency field",
+			() => new ModelDataTypeDecimalCurrencyRendererCC({ currency: "EUR" }),
+			"5a3",
+			`Enter a number, such as ${(1234.56).toLocaleString("en", { style: "currency", currency: "EUR" })}`,
+		],
+		[
+			"an integer field",
+			() => new ModelDataTypeIntegerRendererCC(),
+			"99999999999999999",
+			`Enter a number from ${(-MAX).toLocaleString("en")} to ${MAX.toLocaleString("en")}`,
+		],
+	];
+
+	/**
+	 * The model of the fixture with a number field `amount` that holds 5
+	 * @param type The type of `amount`
+	 * @param connector The connector, by default one holding the fixture's records
+	 */
+	const numberModel = (
+		type: ModelFieldDefinitionUnknown["type"],
+		connector: MockConnector,
+	): ModelUnknown =>
+		makeModel({}, connector, {
+			amount: {
+				type,
+				getLabel: () => "Amount",
+				visibility: editRequired,
+				customData: null,
+			},
+		});
+
+	/** a connector holding the fixture's records, each with the amount 5 */
+	const numberConnector = () =>
+		new MockConnector(recordData().map((record) => ({ ...record, amount: 5 })));
+
+	const amountInput = () => screen.getByRole("textbox", { name: /^Amount/ });
+
+	/** types the text into the field "Amount" and leaves it */
+	const enter = async (text: string) => {
+		const input = amountInput();
+		focus(input);
+		fireEvent.change(input, { target: { value: text } });
+		focus(screen.getByRole("button", { name: "outside" }));
+		await settle();
+	};
+
+	it.each(NUMBER_FIELDS)(
+		"[ISSUE-3484-ITEM-42] in %s, refuses the save with the field's message, which shows once, under the field",
+		async (_case, type, text, message) => {
+			const connector = numberConnector();
+			const update = vi.spyOn(connector, "update");
+			const sink: Sink = {};
+			mountForm(
+				numberModel(type(), connector),
+				page(sink, () => <FormField name="amount" />),
+			);
+			await loaded(sink);
+
+			await enter(text);
+			await changeTitle(sink);
+
+			// read before the submit, whose error dialog hides the page
+			const input = amountInput();
+			const shown = {
+				invalid: input.getAttribute("aria-invalid"),
+				description: computeAccessibleDescription(input),
+				times: screen.getAllByText(message).length,
+				text: (input as HTMLInputElement).value,
+			};
+			const error = await trySubmit(sink);
+			expect({
+				shown,
+				refusedWith: (error as ValidationError | null)?.result,
+				saved: update.mock.calls.length,
+			}).toEqual({
+				shown: { invalid: "true", description: message, times: 1, text },
+				refusedWith: { amount: message },
+				saved: 0,
+			});
+		},
+	);
+
+	it.each(NUMBER_FIELDS)(
+		"[ISSUE-3484-ITEM-42] in %s, a valid edit after it lets the form save the typed number",
+		async (_case, type, text) => {
+			const connector = numberConnector();
+			const update = vi.spyOn(connector, "update");
+			const sink: Sink = {};
+			mountForm(
+				numberModel(type(), connector),
+				page(sink, () => <FormField name="amount" />),
+			);
+			await loaded(sink);
+
+			await enter(text);
+			await enter("7");
+
+			expect({
+				error: await trySubmit(sink),
+				errors: sink.ctx?.errors,
+				saved: update.mock.calls.map(([record]) => record.amount),
+			}).toEqual({ error: null, errors: {}, saved: [7] });
+		},
+	);
+
+	it.each(NUMBER_FIELDS)(
+		"[ISSUE-3484-ITEM-42] in %s, goes with the text once the field stops showing its input",
+		async (_case, type, text, message) => {
+			const connector = numberConnector();
+			const update = vi.spyOn(connector, "update");
+			const sink: Sink = {};
+			let hideInput: () => void = () => {};
+			const Amount = () => {
+				const [hidden, setHidden] = useState(false);
+				hideInput = () => setHidden(true);
+				return (
+					<FormField
+						name="amount"
+						overrides={
+							hidden
+								? {
+										visibility: {
+											overview: ModelVisibilityHidden,
+											edit: ModelVisibilityHidden,
+											create: ModelVisibilityHidden,
+										},
+									}
+								: undefined
+						}
+					/>
+				);
+			};
+			mountForm(
+				numberModel(type(), connector),
+				page(sink, () => <Amount />),
+			);
+			await loaded(sink);
+			await enter(text);
+			await changeTitle(sink);
+			expect(
+				((await trySubmit(sink)) as ValidationError | null)?.result,
+			).toEqual({ amount: message });
+
+			act(() => hideInput());
+			await settle();
+
+			expect({
+				error: await trySubmit(sink),
+				saved: update.mock.calls.length,
+			}).toEqual({ error: null, saved: 1 });
+		},
+	);
 });

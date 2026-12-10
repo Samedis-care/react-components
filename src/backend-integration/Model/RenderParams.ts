@@ -136,7 +136,7 @@ export interface RenderParams<T> {
 	setFieldValue: FormContextData<ModelUnknown>["setFieldValue"];
 	/**
 	 * Sets or clears the error of an entry the control shows but does not report as the
-	 * value, such as a date its picker rejects
+	 * value, such as a date its picker rejects or text a number field flags as no number
 	 * @param error What is wrong with the entry, e.g. "Please enter a valid date"; null once
 	 *              the control shows a valid entry or has reported it with `handleChange`
 	 * @remarks Set by `FormField`, for this field and form: the form refuses its save with

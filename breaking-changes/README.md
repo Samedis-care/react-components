@@ -47,6 +47,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [On phones the DataGrid's filter panel button shows only its icon](2026-12-10-data-grid-filter-panel-button-icon-on-phones.md) | behavior |
 | 2026-12-10 | [The import reads a number shown with zeros in front, and a time without a date, as the cell shows them](2026-12-10-import-reads-codes-and-times-as-shown.md) | behavior |
 | 2026-12-10 | [WeeklySchedule announces a failed week in an alert](2026-12-10-weekly-schedule-load-error-alert.md) | behavior |
+| 2026-12-10 | [Text a number field flags as no number refuses the form's save, and the inputs report it through `onError`](2026-12-10-number-field-flagged-text-refuses-save.md) | behavior, type |
 | 2026-12-09 | [The Matrix marks today's column header with a bar, and keeps today's and the accent day's marks in forced colors](2026-12-09-matrix-current-and-accent-headers-have-bars.md) | behavior |
 | 2026-12-09 | [A file upload's restore holds to maxFiles and maxTotalFileSize, and undoes the pick that replaced the file](2026-12-09-file-upload-restore-holds-to-limits.md) | behavior |
 | 2026-12-09 | [filterSortPaginate compares number filters as decimal numbers](2026-12-09-filter-sort-paginate-number-filters-compare-decimals.md) | behavior |

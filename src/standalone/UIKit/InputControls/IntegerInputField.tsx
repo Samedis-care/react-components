@@ -12,6 +12,7 @@ import isNegativeNumberText from "../../../utils/internal/isNegativeNumberText";
 import useCommitOnEnter from "../../../utils/internal/useCommitOnEnter";
 import useCommitOnUnmount from "../../../utils/internal/useCommitOnUnmount";
 import addSlotAttributes from "../../../utils/internal/addSlotAttributes";
+import useReportError from "../../../utils/internal/useReportError";
 
 /**
  * The props of IntegerInputField, which also takes MUI's `TextFieldProps` except
@@ -53,8 +54,8 @@ export interface IntegerInputFieldProps extends TextFieldWithHelpProps {
 	 * every digit: the parent keeps the value it has, and the field keeps the text as
 	 * typed, is marked invalid and shows "Enter a number from -9,007,199,254,740,991 to
 	 * 9,007,199,254,740,991" in place of `helperText`, also after it loses focus, until an
-	 * edit brings the number back into range or a new `value` arrives. An unmount drops
-	 * such text.
+	 * edit brings the number back into range or a new `value` arrives (see `onError`). An
+	 * unmount drops such text.
 	 *
 	 * Without `onChange` the field is read-only: its input has `readonly`, takes no
 	 * typing and shows no touch Clear button.
@@ -66,6 +67,23 @@ export interface IntegerInputFieldProps extends TextFieldWithHelpProps {
 		evt: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>,
 		value: number | null,
 	) => void;
+	/**
+	 * Called with the message the field shows as soon as the typed whole number is out of
+	 * range (see `onChange`), "Enter a number from -9,007,199,254,740,991 to
+	 * 9,007,199,254,740,991", and again with the message in a new language. Called with
+	 * `null` once the message goes: on an edit that brings the number back into range, on a
+	 * new `value`, on the loss of `onChange`, and when the field unmounts with the text,
+	 * which goes with it. Use it to refuse what the parent would do with the previous value,
+	 * such as saving it. Called from an effect after the render, the one passed in the last
+	 * render.
+	 *
+	 * The field shows the message in place of `helperText` while `error` is not `true`. A
+	 * parent that marks the field invalid (`error`) shows its own `helperText` in its place,
+	 * e.g. this message or one it shows beside the field; the field is marked invalid
+	 * either way.
+	 * @param message The message, in the components-care language, or `null`
+	 */
+	onError?: (message: string | null) => void;
 	/**
 	 * Shows the value without digit grouping (2026, not 2,026), e.g. for years
 	 * or numeric identifiers, and the range in the message for a number out of
@@ -134,11 +152,12 @@ const IntegerInputField = (
 	props: IntegerInputFieldProps &
 		Omit<
 			TextFieldProps,
-			"onChange" | "value" | "type" | "multiline" | "select"
+			"onChange" | "onError" | "value" | "type" | "multiline" | "select"
 		>,
 	ref: ForwardedRef<HTMLDivElement>,
 ) => {
-	const { value, onChange, onBlur, onKeyDown, noFormat, ...muiProps } = props;
+	const { value, onChange, onError, onBlur, onKeyDown, noFormat, ...muiProps } =
+		props;
 	const { t } = useCCTranslations();
 	const locale = useCurrentLocale();
 	// toLocaleString, as toString switches to exponent form from 1e21 on
@@ -167,6 +186,13 @@ const IntegerInputField = (
 					? format(parsed.value)
 					: "";
 	}
+	const errorMessage = outOfRange
+		? t("standalone.uikit.number-input.out-of-range", {
+				MIN: format(Number.MIN_SAFE_INTEGER),
+				MAX: format(Number.MAX_SAFE_INTEGER),
+			})
+		: null;
+	useReportError(errorMessage, onError);
 	const { handleCursorChange, cursorInputRef } = useInputCursorFix(
 		shownText,
 		isDigit,
@@ -228,13 +254,9 @@ const IntegerInputField = (
 			onBlur={handleBlur}
 			onKeyDown={handleKeyDown}
 			error={outOfRange || muiProps.error}
+			// a parent that marks the field invalid shows its own text, see onError
 			helperText={
-				outOfRange
-					? t("standalone.uikit.number-input.out-of-range", {
-							MIN: format(Number.MIN_SAFE_INTEGER),
-							MAX: format(Number.MAX_SAFE_INTEGER),
-						})
-					: muiProps.helperText
+				errorMessage && !muiProps.error ? errorMessage : muiProps.helperText
 			}
 			slotProps={addSlotAttributes(
 				addSlotAttributes(muiProps.slotProps, "htmlInput", {
