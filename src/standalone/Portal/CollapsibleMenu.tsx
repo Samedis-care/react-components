@@ -124,7 +124,7 @@ const IconClose = styled(DoubleArrow, {
 const StyledButton = styled(IconButton, {
 	name: "CcCollapsibleMenu",
 	slot: "button",
-})(({ theme }) => focusRing(theme.palette.primary.main));
+})(({ theme }) => focusRing((theme.vars || theme).palette.primary.main));
 
 export type CollapsibleMenuClassKey =
 	"root" | "content" | "bar" | "iconOpen" | "iconClose" | "button";

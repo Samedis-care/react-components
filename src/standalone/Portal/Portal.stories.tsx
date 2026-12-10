@@ -2264,6 +2264,80 @@ export const Issue3479Item38JumboPillUsesThemeContrastText: Story = {
 	},
 };
 
+const schemeMenuSurface = { display: "flex", height: 240 };
+
+// the entries of a menu whose <nav> is around the CollapsibleMenu
+const DivWrapper = ({ children }: { children: React.ReactNode }) => (
+	<List component="div">{children}</List>
+);
+
+/** a desktop CollapsibleMenu in a <nav> named `name`, on a paper */
+const SchemeMenu = ({
+	name,
+	className,
+}: {
+	name: string;
+	className?: string;
+}) => (
+	<Paper
+		component="nav"
+		aria-label={name}
+		className={className}
+		sx={schemeMenuSurface}
+	>
+		<MockPortalLayoutProvider mobile={false}>
+			<CollapsibleMenu width={240}>
+				<MenuBase
+					definition={menuDefinition}
+					wrapper={DivWrapper}
+					menuItem={MaterialMenuItem}
+				/>
+			</CollapsibleMenu>
+		</MockPortalLayoutProvider>
+	</Paper>
+);
+
+export const Issue3479Item43CollapseButtonRingFollowsTheColorScheme: Story = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					"ISSUE-3479-ITEM-43: with a theme of CSS variables, the keyboard focus ring of CollapsibleMenu's collapse button follows the active color scheme, as the menu entries' rings do: in the dark scheme (right) it has the dark primary, as with MUI's dark palette (left), not the light scheme's blue.",
+			},
+		},
+	},
+	render: () => (
+		<div style={{ display: "flex", gap: 16, padding: 16 }}>
+			<ThemeProvider theme={darkPaletteTheme}>
+				<SchemeMenu name="Dark palette" />
+			</ThemeProvider>
+			<ThemeProvider theme={cssVarsTheme} {...SCHEME_IN_STORY_ONLY}>
+				<SchemeMenu name="Dark scheme" className="scheme-dark" />
+			</ThemeProvider>
+		</div>
+	),
+	play: async ({ canvas }) => {
+		const rings: Record<string, string> = {};
+		for (const name of ["Dark palette", "Dark scheme"]) {
+			const area = within(canvas.getByRole("navigation", { name }));
+			// the button follows the menu: tab to it from the last entry
+			area.getByRole("button", { name: "Settings" }).focus();
+			await userEvent.tab();
+			const collapse = area.getByRole("button", { name: "Collapse menu" });
+			await expect(document.activeElement).toBe(collapse);
+			await waitFor(() => expect(collapse).toHaveClass("Mui-focusVisible"));
+			rings[name] = getComputedStyle(collapse).outlineColor;
+		}
+		// the dark palette's primary, not the light one's rgb(25, 118, 210)
+		const darkPrimary = "rgb(144, 202, 249)";
+		await expect(rings).toEqual({
+			"Dark palette": darkPrimary,
+			"Dark scheme": darkPrimary,
+		});
+	},
+};
+
 type RendererArgs = {
 	onClick: React.MouseEventHandler;
 	onAuxClick: React.MouseEventHandler;
