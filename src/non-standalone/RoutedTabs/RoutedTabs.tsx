@@ -5,6 +5,7 @@ import {
 	tabClasses,
 	Tabs,
 	tabsClasses,
+	TabsClasses,
 	TabsProps,
 	useThemeProps,
 } from "@mui/material";
@@ -14,6 +15,7 @@ import { useUnroutedScope } from "../../standalone/Routes/UnroutedScope";
 import useNavigate from "../../standalone/Routes/useNavigate";
 import { decodeSegment } from "../../standalone/Routes/matchPath";
 import focusRing from "../../utils/internal/focusRing";
+import wrapperRootShouldForwardProp from "../../utils/internal/wrapperRootShouldForwardProp";
 import combineClassNames from "../../utils/combineClassNames";
 import { getTabId, getTabPanelId } from "./tabPanelIds";
 import { getTabsRoute } from "./tabsRoute";
@@ -154,6 +156,19 @@ export interface RoutedTabsBaseProps extends Omit<
 	 * do not fit; `scrollButtons={false}` hides them at every width.
 	 */
 	allowScrollButtonsMobile?: boolean;
+	/**
+	 * Class names that MUI's `Tabs` adds to its elements, as on MUI's `Tabs`:
+	 * `root` to the root, `scroller`, `list` (the tablist), `indicator` and
+	 * `scrollButtons` to theirs, and the state keys (`vertical`, `fixed`,
+	 * `scrollableX`, …) where MUI adds its own state classes. A `"fullWidth"`
+	 * bar scrolls (see `variant`), so its scroller gets `scrollableX`, not
+	 * `fixed`. There is no `centered` key: the bar centers its tabs with the
+	 * `CcRoutedTabs-centered` class on its root (see `centered`).
+	 * A theme sets default classes under `CcRoutedTabs.defaultProps`. As on
+	 * MUI's `Tabs`, classes from either replace the theme's
+	 * `MuiTabs.defaultProps.classes`. Default: none, so those apply.
+	 */
+	classes?: Partial<Omit<TabsClasses, "centered">>;
 }
 
 /**
@@ -188,35 +203,37 @@ export type RoutedTabsClassKey = "root";
  * paint its background in the canvas color and give every label the same
  * text color, so nothing would show which tab is open.
  */
-const RoutedTabsRoot = styled(Tabs, { name: "CcRoutedTabs", slot: "root" })(
-	({ theme }) => ({
-		[`& .${tabClasses.root}.${buttonBaseClasses.focusVisible}`]: focusRing(
-			theme,
-			-6,
-		),
-		...(!theme.focusVisible && {
-			[`& .${tabClasses.textColorInherit}.${buttonBaseClasses.focusVisible}`]: {
-				outlineColor: "currentColor",
-				opacity: 1,
-			},
-		}),
-		[`&.CcRoutedTabs-centered .${tabsClasses.list}`]: {
-			justifyContent: "safe center",
-		},
-		[`&.CcRoutedTabs-fullWidth .${tabClasses.root}`]: {
-			flexGrow: 1,
-			flexBasis: 0,
-			maxWidth: "none",
-			minWidth: "min-content",
-		},
-		"@media (forced-colors: active)": {
-			[`& .${tabsClasses.indicator}`]: {
-				forcedColorAdjust: "none",
-				backgroundColor: "Highlight",
-			},
+const RoutedTabsRoot = styled(Tabs, {
+	name: "CcRoutedTabs",
+	slot: "root",
+	shouldForwardProp: wrapperRootShouldForwardProp,
+})(({ theme }) => ({
+	[`& .${tabClasses.root}.${buttonBaseClasses.focusVisible}`]: focusRing(
+		theme,
+		-6,
+	),
+	...(!theme.focusVisible && {
+		[`& .${tabClasses.textColorInherit}.${buttonBaseClasses.focusVisible}`]: {
+			outlineColor: "currentColor",
+			opacity: 1,
 		},
 	}),
-);
+	[`&.CcRoutedTabs-centered .${tabsClasses.list}`]: {
+		justifyContent: "safe center",
+	},
+	[`&.CcRoutedTabs-fullWidth .${tabClasses.root}`]: {
+		flexGrow: 1,
+		flexBasis: 0,
+		maxWidth: "none",
+		minWidth: "min-content",
+	},
+	"@media (forced-colors: active)": {
+		[`& .${tabsClasses.indicator}`]: {
+			forcedColorAdjust: "none",
+			backgroundColor: "Highlight",
+		},
+	},
+}));
 
 /**
  * The props of a Tab that this component reads, and the `id` and

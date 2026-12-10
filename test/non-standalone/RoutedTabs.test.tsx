@@ -1445,3 +1445,66 @@ describe("RoutedTabs: scroll position", () => {
 		},
 	);
 });
+
+describe("RoutedTabs: classes", () => {
+	it("[ISSUE-3500-ITEM-25] puts each key of its classes prop on the element of MUI's Tabs", () => {
+		renderAt(
+			mem("/settings"),
+			<Demo
+				tabsProps={{
+					classes: {
+						root: "x-root",
+						scroller: "x-scroller",
+						list: "x-list",
+						indicator: "x-indicator",
+					},
+				}}
+			/>,
+		);
+		const root = document.querySelector(".MuiTabs-root")!;
+		expect({
+			root: root.classList.contains("x-root"),
+			scroller: root
+				.querySelector(".MuiTabs-scroller")!
+				.classList.contains("x-scroller"),
+			list: screen.getByRole("tablist").classList.contains("x-list"),
+			indicator: root
+				.querySelector(".MuiTabs-indicator")!
+				.classList.contains("x-indicator"),
+		}).toEqual({ root: true, scroller: true, list: true, indicator: true });
+	});
+
+	it("[ISSUE-3500-ITEM-25] puts the classes of the theme's CcRoutedTabs default props on MUI's Tabs", () => {
+		const theme = createTheme({
+			components: {
+				CcRoutedTabs: {
+					defaultProps: { classes: { indicator: "x-theme-indicator" } },
+				},
+			},
+		});
+		render(
+			<ThemeProvider theme={theme}>
+				{routed(mem("/settings"), <Demo />)}
+			</ThemeProvider>,
+		);
+		expect(document.querySelector(".MuiTabs-indicator")).toHaveClass(
+			"x-theme-indicator",
+		);
+	});
+
+	it("[ISSUE-3500-ITEM-25] classes has no centered key, as the bar centers its tabs with CcRoutedTabs-centered (checked by tsc -p tsconfig-test.json)", () => {
+		const classes: RoutedTabsProps["classes"] = {
+			indicator: "x-indicator",
+			// @ts-expect-error MUI's centered class never applies to the bar
+			centered: "x-centered",
+		};
+		renderAt(
+			mem("/settings"),
+			<Demo tabsProps={{ classes, centered: true }} />,
+		);
+		expect(document.querySelector(".MuiTabs-root")).toHaveClass(
+			"CcRoutedTabs-centered",
+		);
+		expect(document.querySelector(".x-centered")).toBeNull();
+	});
+});
