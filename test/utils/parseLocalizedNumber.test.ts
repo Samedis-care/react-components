@@ -388,6 +388,38 @@ describe("parseLocalizedNumber", () => {
 			}
 		},
 	);
+
+	it.each<[string, string, number | null, Intl.NumberFormatOptions?]>([
+		// a sign between digits
+		["en", "5-3", NaN],
+		["en", "5 - 3", NaN],
+		["en", "5+3", NaN],
+		["en", "5−3", NaN],
+		["en", "12.5-3", NaN],
+		["en", "1,234-5", NaN],
+		["en", "5-.3", NaN],
+		["en", "-5-3", NaN],
+		["en", "+5+3", NaN],
+		["de", "5-3 €", NaN, EUR],
+		["de", "5 € - 3", NaN, EUR],
+		// a sign before the first digit, also after the format's symbol
+		["en", "-5", -5],
+		["en", "+5", 5],
+		["en", "- 5", -5],
+		["nl", "€ -5,00", -5, EUR],
+		["de-CH", "CHF-5.00", -5, CHF],
+		// a sign after the last digit is left out
+		["en", "5-", 5],
+		["en", "5 +", 5],
+		["en", "12.5-", 12.5],
+		["de", "5,00 €-", 5, EUR],
+	])(
+		"[ISSUE-3484-ITEM-41] reads %s text %j as %s",
+		async (locale, text, expected, options) => {
+			await ccI18n.changeLanguage(locale);
+			expect(parseLocalizedNumber(text, options)).toBe(expected);
+		},
+	);
 	const PERCENT: Intl.NumberFormatOptions = {
 		style: "percent",
 		maximumFractionDigits: 1,

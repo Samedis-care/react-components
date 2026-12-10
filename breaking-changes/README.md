@@ -27,6 +27,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [ScrollableSchedule writes its dates in the locale's format](2026-12-10-scrollable-schedule-localized-dates.md) | behavior, i18n |
 | 2026-12-10 | [MultiSelect tells screen readers that an entry flagged `ignore` is inactive](2026-12-10-multi-select-says-ignored-entries-inactive.md) | behavior |
 | 2026-12-10 | [FileUpload's modern drop zone highlights while files are dragged, and takes the theme's `dropzone` slot](2026-12-10-file-upload-modern-drop-zone-highlights.md) | behavior, theme |
+| 2026-12-10 | [Text with a sign between digits is no number: "5-3" and "5 + 3" are flagged in the number inputs](2026-12-10-number-inputs-sign-between-digits-is-no-number.md) | behavior |
 | 2026-12-10 | [ScrollableSchedule's day label is two lines, the day of the month over the weekday](2026-12-10-scrollable-schedule-day-label-two-lines.md) | behavior, theme |
 | 2026-12-10 | [The enum multi select marks a held invisible value `isDisabled`](2026-12-10-enum-multi-select-held-invisible-value-is-disabled.md) | behavior |
 | 2026-12-10 | [The MUI enum select leaves invisible values out of its menu, unless the field holds one](2026-12-10-enum-simple-select-leaves-out-invisible-values.md) | behavior |

@@ -87,7 +87,7 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
 	 * Typing does not call it, emptying the field and the touch Clear button
 	 * included, and neither does a blur, Enter or unmount without an edit.
 	 * `onBlur`, if given, runs first on a blur. Not called when the text is no
-	 * number (`"abc"`, `"-"`, `"."`), or has letters or marks other than the
+	 * number (`"abc"`, `"-"`, `"."`, `"5-3"`), or has letters or marks other than the
 	 * currency the field shows (`"5a3"`, `"kr. 5"`, or `"$5"` and `"EUR 5"`
 	 * where it shows "€5.00"; the symbol or code it shows, as in "CHF 5.00",
 	 * and a plus sign may be typed): the field

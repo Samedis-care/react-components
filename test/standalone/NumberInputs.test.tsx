@@ -169,6 +169,15 @@ const TEXT_WITH_FOREIGN_MARK: [string, string][] = [
 	["en", "\u20135"],
 ];
 
+/** text with a minus or plus sign between the digits */
+const TEXT_WITH_SIGN_BETWEEN_DIGITS: [string, string][] = [
+	["en", "5-3"],
+	["en", "5 - 3"],
+	["en", "5+3"],
+	["en", "12.5-3"],
+	["de", "5\u22123"],
+];
+
 describe("IntegerInputField", () => {
 	it("[ISSUE-3484-ITEM-8] does not join the digits on both sides of a decimal separator", () => {
 		const onValue: ValueSpy = vi.fn();
@@ -1540,6 +1549,14 @@ describe("CurrencyInput", () => {
 			"[ISSUE-3484-ITEM-39] keeps the amount and says why for %s text %j with a mark it doesn't show",
 			expectAmountKept,
 		);
+
+		it.each<[string, string]>([
+			...TEXT_WITH_SIGN_BETWEEN_DIGITS,
+			["de", "5-3 \u20ac"],
+		])(
+			"[ISSUE-3484-ITEM-41] keeps the amount and says why for %s text %j with a sign between the digits",
+			expectAmountKept,
+		);
 	});
 });
 
@@ -2348,6 +2365,38 @@ describe("DecimalInputField", () => {
 		it.each(TEXT_WITH_FOREIGN_MARK)(
 			"[ISSUE-3484-ITEM-39] keeps the value and says why for %s text %j with a mark its format doesn't write",
 			expectValueKept,
+		);
+
+		it.each(TEXT_WITH_SIGN_BETWEEN_DIGITS)(
+			"[ISSUE-3484-ITEM-41] keeps the value and says why for %s text %j with a sign between the digits",
+			expectValueKept,
+		);
+
+		it.each([
+			["en", "5-", 5],
+			["en", "12.5 +", 12.5],
+			["de", "-7,5-", -7.5],
+		])(
+			"[ISSUE-3484-ITEM-41] commits %s text %j with a sign after the last digit as %j",
+			async (lng, text, expected) => {
+				await setLanguage(lng);
+				const onValue: ValueSpy = vi.fn();
+				render(
+					<Controlled initial={3} onValue={onValue}>
+						{(value, onChange) => (
+							<DecimalInputField
+								label="Hours"
+								value={value}
+								onChange={onChange}
+							/>
+						)}
+					</Controlled>,
+				);
+				fireEvent.change(field("Hours"), { target: { value: text } });
+				fireEvent.blur(field("Hours"));
+				expect(reported(onValue)).toEqual([expected]);
+				expect(field("Hours")).toHaveAttribute("aria-invalid", "false");
+			},
 		);
 	});
 });

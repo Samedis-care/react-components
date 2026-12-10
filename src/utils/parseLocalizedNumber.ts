@@ -3,7 +3,8 @@ import delocalizeNumber from "./delocalizeNumber";
 /**
  * Parses a localized number string (see delocalizeNumber), such as
  * `num.toLocaleString(locale, options)` or what the user typed in its place. A minus sign before
- * the first digit makes the number negative; "-0" is 0.
+ * the first digit makes the number negative; "-0" is 0. A sign after the last digit is left out
+ * ("5-" is 5).
  * @param value The number string
  * @param options The number formatting options used to format the number. With
  * `style: "percent"` the text is a percentage: "75%" and "75" are 0.75. The text of a
@@ -12,8 +13,9 @@ import delocalizeNumber from "./delocalizeNumber";
  * @returns The number; null for an empty text: blank, or only the symbols of the format ("€" for
  * a currency, "%" for a percentage); NaN for a text that is no number: without a digit ("abc",
  * ".", "-"), with a letter or mark that is no part of the format's symbols ("kr. 5", or "$5" and
- * "EUR 5" where the format writes "€", "75%" where it writes no percent sign, "5a3"), or with
- * . and , that don't fit the locale's format ("1.234.5" in de)
+ * "EUR 5" where the format writes "€", "75%" where it writes no percent sign, "5a3"), with a
+ * sign between digits ("5-3"), or with . and , that don't fit the locale's format ("1.234.5" in
+ * de)
  */
 const parseLocalizedNumber = (
 	value: string,

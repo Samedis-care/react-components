@@ -180,6 +180,15 @@ const hasForeignCharacter = (
 };
 
 /**
+ * Whether a sign (see SIGNS) comes between two digits, with or without blanks and separators next
+ * to it: "5-3", "5 + 3", "12.5−3", "5-.3". No format writes one there. A sign before the first
+ * digit is the number's sign, and one after the last digit ("5-") is left out.
+ * @param value The value, without the format's own symbols (see removeFormatSymbols)
+ */
+const hasSignBetweenDigits = (value: string): boolean =>
+	/[0-9].*[-\u2212+].*[0-9]/s.test(value);
+
+/**
  * Removes group separators from the given value and replaces the decimal separator with a dot for
  * usage with parseFloat(...). The symbols the format writes around a number ("€" of a currency
  * format, "Cg." of XCG) are no part of it (see removeFormatSymbols). Returns an empty string if
@@ -189,12 +198,14 @@ const hasForeignCharacter = (
  * - text with a letter or mark that is no part of the format's own symbols (see
  *   hasForeignCharacter): a symbol the format doesn't write ("kr. 5", or "$5" and "EUR 5" where
  *   the format writes "€5.00", "75%" where it writes no percent sign), or a typo ("5a3", "#5")
+ * - text with a sign between digits ("5-3", "5 + 3", "12.5-3"; see hasSignBetweenDigits)
  * - a value whose . and , don't fit the locale's format (see fitsLocaleFormat), so that a typo
  *   such as "1.234.5" in de is not read as another number.
  *
  * The decimal separator is the locale's one, or a single . or , that can't be a group separator
  * (see getDecimalSeparator). A minus sign before the first digit ("-" or "−", also after a
- * currency symbol: "€ -5,00") becomes a leading "-"; a plus sign ("+5") is left out.
+ * currency symbol: "€ -5,00") becomes a leading "-"; a plus sign ("+5") is left out, and so is a
+ * sign after the last digit ("5-" is 5).
  * @param value The value to "delocalize"
  * @param options The number formatting options used to format the number
  */
@@ -206,6 +217,7 @@ const delocalizeNumber = (
 	const number = removeFormatSymbols(value, options);
 	if (!/[0-9]/.test(number)) return number.trim() === "" ? "" : "NaN";
 	if (hasForeignCharacter(number, options)) return "NaN";
+	if (hasSignBetweenDigits(number)) return "NaN";
 	if (!fitsLocaleFormat(number, options)) return "NaN";
 	const decimal = getDecimalSeparator(number, options);
 	const unsigned = number

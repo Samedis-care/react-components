@@ -39,7 +39,8 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * ("1 kilogram", "5 kilograms"). Other letters and marks make the text no
 	 * number (see `onChange`), such as a "%" or "$" that `format` doesn't
 	 * write: a unit shown beside the input, not in `format`, can't be typed.
-	 * A plus sign may be typed (`"+5"`). Takes no `notation`, `compactDisplay` or
+	 * A plus sign may be typed (`"+5"`), but no sign between digits (`"5-3"`
+	 * is no number). Takes no `notation`, `compactDisplay` or
 	 * `currencySign`: their text ("1.2K", "($5.00)") does not read back as the
 	 * number.
 	 * @default undefined (at most 3 fraction digits, grouped)
