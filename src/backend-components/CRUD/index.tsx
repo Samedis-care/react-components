@@ -39,6 +39,7 @@ import { useHistoryRouterContext } from "../../standalone/Routes/HistoryRouter";
 import Route, { RouteContext, RouteProps } from "../../standalone/Routes/Route";
 import useLocation from "../../standalone/Routes/useLocation";
 import useParams from "../../standalone/Routes/useParams";
+import { decodeSegment } from "../../standalone/Routes/matchPath";
 import Routes from "../../standalone/Routes/Routes";
 import { styled } from "@mui/material";
 import { Visibility as ViewIcon } from "@mui/icons-material";
@@ -236,6 +237,7 @@ export interface CrudProps<M extends ModelUnknown> {
 	disableBackgroundGrid?: boolean;
 	/**
 	 * If routing is disabled: set the initial view (id, "new", "import", "devimport" or null), defaults to null
+	 * @see CrudSpecialIds
 	 */
 	initialView?: string | null;
 	/**
@@ -397,7 +399,26 @@ export const useCrudDispatchContext = (): CrudDispatch => {
 	return ctx;
 };
 
+/**
+ * The view ids a CRUD reserves next to record ids: "import" (the guided importer),
+ * "devimport" (the unguided importer) and "new" (the create form). An id names one of them
+ * in any case, as routes compare their literal segments: `<url>/NEW` is the create form as
+ * `<url>/IMPORT` is the importer, and `openView("NEW")`, `open("NEW")` and (with
+ * disableRouting) `initialView="NEW"` open the create form too. A record whose id is one of
+ * them, in any case, cannot be opened in a CRUD, routed or with disableRouting. To tell one
+ * from a record id as CRUD does: `CrudSpecialIds.includes(id.toLowerCase())`.
+ */
 export const CrudSpecialIds = ["import", "devimport", "new"];
+
+/**
+ * The view an id opens in a CRUD
+ * @param id A record id, or a special id in any case
+ * @returns The special id in lower case (see CrudSpecialIds), else the record id as it is
+ */
+const toViewId = (id: string): string => {
+	const special = id.toLowerCase();
+	return CrudSpecialIds.includes(special) ? special : id;
+};
 
 interface FormPageWrapperProps<M extends ModelUnknown> {
 	children: CrudProps<M>["children"];
@@ -413,7 +434,7 @@ const FormPageWrapper = <M extends ModelUnknown>(
 	if (!props.children) return <></>;
 	return (
 		<Suspense fallback={<Loader />}>
-			{props.form(params.id ?? "", props.children)}
+			{props.form(toViewId(params.id ?? ""), props.children)}
 		</Suspense>
 	);
 };
@@ -459,18 +480,21 @@ const toRouteUrl = (pathname: string) =>
  * The view a routed CRUD shows
  * @param pathname The location pathname
  * @param routeUrl The url of the CRUD's route
- * @returns null for the list, else the first segment below the CRUD's url: a record id,
- *          "new", "import" or "devimport" (the record page's own sub-routes, e.g. tabs,
- *          are part of that view)
+ * @returns null for the list, else the view of the first segment below the CRUD's url,
+ *          percent-decoded as its route's `:id` param (see toViewId): a record id, "new",
+ *          "import" or "devimport" (the record page's own sub-routes, e.g. tabs, are part
+ *          of that view)
  */
 const toRoutedView = (pathname: string, routeUrl: string): string | null => {
 	const path = toRouteUrl(pathname);
 	if (path === routeUrl) return null;
-	return (
-		path
-			.substring(routeUrl.length)
-			.split("/")
-			.find((segment) => segment) ?? ""
+	return toViewId(
+		decodeSegment(
+			path
+				.substring(routeUrl.length)
+				.split("/")
+				.find((segment) => segment) ?? "",
+		),
 	);
 };
 
@@ -533,7 +557,10 @@ const CRUD = <M extends ModelUnknown>(
 	const RouteComponent = props.routeComponent ?? Route;
 	const ImportUI = props.importUI ?? CrudImport;
 	const { history } = useHistoryRouterContext();
-	const [id, setId] = useState<string | null>(props.initialView ?? null);
+	// with disableRouting: the view initialView names, read at mount
+	const initialView =
+		props.initialView == null ? null : toViewId(props.initialView);
+	const [id, setId] = useState<string | null>(initialView);
 	// a count, not the time, so that every call reloads, also two within one millisecond
 	const [gridRefreshToken, setGridRefreshToken] = useState(0);
 
@@ -546,7 +573,7 @@ const CRUD = <M extends ModelUnknown>(
 	// a save that resolves later reads from it whether its create form is still shown.
 	const latestView = useRef<CrudView>({
 		id: disableRouting
-			? (props.initialView ?? null)
+			? initialView
 			: toRoutedView(location.pathname, routeUrl),
 		switches: 0,
 	});
@@ -588,7 +615,8 @@ const CRUD = <M extends ModelUnknown>(
 	// switch happens after Yes.
 	// onSwitch runs right before the view switches (routed: before the navigation)
 	const showView = useCallback(
-		(view: string | null, onSwitch?: () => void) => {
+		(target: string | null, onSwitch?: () => void) => {
+			const view = target === null ? null : toViewId(target);
 			if (!disableRouting) {
 				onSwitch?.();
 				navigate(view === null ? routeUrl : `${routeUrl}/${view}`);

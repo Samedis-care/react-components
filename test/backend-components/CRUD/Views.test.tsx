@@ -84,6 +84,34 @@ describe("routed CRUD", () => {
 		expect(screen.getByText("FORBIDDEN")).toBeInTheDocument();
 		expect(screen.queryByTestId("importer")).toBeNull();
 	});
+
+	it("[ISSUE-3507-ITEM-10] shows the create form at <url>/NEW, as the importer at <url>/IMPORT", async () => {
+		const { model, read } = modelWithReadSpy();
+		const h = createMemoryHistory({ initialEntries: ["/rec/NEW"] });
+		renderRouted(h, crudEl(model, { enableUserImport: true }));
+		expect(
+			await screen.findByTestId("form-id", undefined, LOAD),
+		).toHaveTextContent("null");
+		act(() => h.push("/rec/IMPORT"));
+		expect(
+			await screen.findByTestId("importer", undefined, LOAD),
+		).toHaveTextContent("IMPORT guided=true");
+		// not record ids: no record page loads them
+		expect(read).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3507-ITEM-10] shows the forbidden page at <url>/NEW to a user who may not create", async () => {
+		const { model, read } = modelWithReadSpy();
+		const h = createMemoryHistory({ initialEntries: ["/rec/NEW"] });
+		renderRouted(h, crudEl(model, { forbiddenPage: Forbidden }), [
+			"crud.read",
+			"crud.edit",
+		]);
+		expect(
+			await screen.findByText("FORBIDDEN", undefined, LOAD),
+		).toBeInTheDocument();
+		expect(read).not.toHaveBeenCalled();
+	});
 });
 
 describe("disableRouting CRUD", () => {
@@ -176,5 +204,37 @@ describe("disableRouting CRUD", () => {
 		act(() => ref.current!.openView("devimport"));
 		expect(screen.getByText("FORBIDDEN")).toBeInTheDocument();
 		expect(screen.queryByTestId("importer")).toBeNull();
+	});
+
+	it("[ISSUE-3507-ITEM-10] takes the view ids in any case, as a routed CRUD does", async () => {
+		const ref = React.createRef<CrudDispatch>();
+		const { model, read } = modelWithReadSpy();
+		renderPlain(
+			crudEl(
+				model,
+				{
+					disableRouting: true,
+					enableUserImport: true,
+					enableDevImport: true,
+					initialView: "Import",
+				},
+				ref,
+			),
+		);
+		expect(
+			await screen.findByTestId("importer", undefined, LOAD),
+		).toHaveTextContent("IMPORT guided=true");
+		act(() => ref.current!.openView("DEVIMPORT"));
+		await waitFor(() =>
+			expect(screen.getByTestId("importer")).toHaveTextContent(
+				"IMPORT guided=false",
+			),
+		);
+		act(() => ref.current!.openView("NEW"));
+		expect(
+			await screen.findByTestId("form-id", undefined, LOAD),
+		).toHaveTextContent("null");
+		// not record ids: no record page loads them
+		expect(read).not.toHaveBeenCalled();
 	});
 });

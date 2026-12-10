@@ -23,6 +23,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [BackendSingleSelect shows a selected initialData record whose conversion fails as a failed load](2026-12-10-backend-single-select-initial-data-conversion-error.md) | behavior |
 | 2026-12-10 | [BackendMultiSelectWithTags loads the listed records again for a new `refreshToken`](2026-12-10-backend-multi-select-with-tags-refresh-token-reloads-selection.md) | behavior |
 | 2026-12-10 | [Apps name their languages, and ComponentsCareI18n detects only those](2026-12-10-components-care-i18n-detects-the-apps-languages.md) | API |
+| 2026-12-10 | [A CRUD takes "new", "import" and "devimport" in any case](2026-12-10-crud-special-view-ids-any-case.md) | behavior |
 | 2026-12-10 | [RoutedTabs applies its `classes`](2026-12-10-routed-tabs-classes.md) | behavior, type, theme |
 | 2026-12-10 | [Data URIs are decoded as RFC 2397 defines them, and a file entry reports a rejected onClick](2026-12-10-data-uri-decoding-and-file-on-click-errors.md) | behavior |
 | 2026-12-10 | [ImageSelector's profile_picture variant uses name, onBlur and dirty](2026-12-10-image-selector-profile-picture-name-blur-dirty.md) | behavior |

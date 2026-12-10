@@ -21,7 +21,8 @@ import { PageProps } from "../../../src/backend-components/Form/Form";
 import FormField from "../../../src/backend-components/Form/Field";
 import DefaultFormPage from "../../../src/backend-components/Form/DefaultFormPage";
 import DefaultErrorComponent from "../../../src/backend-components/Form/DefaultErrorComponent";
-import { ModelUnknown } from "../../../src/backend-integration";
+import { Model, ModelUnknown } from "../../../src/backend-integration";
+import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import { Framework } from "../../../src/framework";
 import {
 	ALL,
@@ -98,6 +99,26 @@ const confirmLeave = async () => {
 		within(await findLeavePrompt()).getByRole("button", { name: "Yes" }),
 	);
 };
+
+let newtonModels = 0;
+/**
+ * A people model of its own whose one record, Isaac Newton, has the id "newton", which
+ * starts with "new"
+ */
+const newtonModel = () =>
+	new Model(
+		"u49-newton-own-" + String(newtonModels++),
+		peopleModel().fields,
+		new MockConnector([
+			{
+				id: "newton",
+				first_name: "Isaac",
+				last_name: "Newton",
+				email: "isaac@example.com",
+				department: "Physics",
+			},
+		]),
+	);
 
 describe("after a save", () => {
 	it("routed: saving a new record replaces <url>/new with <url>/<id> and keeps the same Form", async () => {
@@ -453,6 +474,101 @@ describe("after a save", () => {
 		expect(screen.getByTestId("form-id")).toHaveTextContent("null");
 		expect(screen.getAllByRole("textbox")[0]).toBe(input);
 		expect(input).toHaveValue("typed");
+	});
+
+	it("[ISSUE-3507-ITEM-10] saving a record whose id starts with 'new' keeps its sub-route", async () => {
+		const base = peopleModel();
+		const model = new Model(
+			"u49-newton",
+			base.fields,
+			new MockConnector([
+				{
+					id: "newton",
+					first_name: "Isaac",
+					last_name: "Newton",
+					email: "isaac@example.com",
+					department: "Physics",
+				},
+			]),
+		);
+		const onSubmit = vi.fn();
+		const h = createMemoryHistory({ initialEntries: ["/rec/newton/history"] });
+		renderRouted(
+			h,
+			crudEl(model, {
+				formProps: { errorComponent: DefaultErrorComponent, onSubmit },
+			}),
+		);
+		fireEvent.change(
+			await screen.findByDisplayValue("Isaac", undefined, LOAD),
+			{
+				target: { value: "Isaac2" },
+			},
+		);
+		await waitFor(() => expect(saveButton()).toBeEnabled());
+		fireEvent.click(saveButton());
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+		expect(h.location.pathname).toBe("/rec/newton/history");
+	});
+
+	it("[ISSUE-3507-ITEM-10] routed: saving a record whose id starts with 'new' does not navigate", async () => {
+		const onSubmit = vi.fn();
+		const h = createMemoryHistory({ initialEntries: ["/rec/newton/history"] });
+		renderRouted(
+			h,
+			crudEl(newtonModel(), {
+				formProps: { errorComponent: DefaultErrorComponent, onSubmit },
+			}),
+		);
+		fireEvent.change(
+			await screen.findByDisplayValue("Isaac", undefined, LOAD),
+			{ target: { value: "Isaac2" } },
+		);
+		await waitFor(() => expect(saveButton()).toBeEnabled());
+		const navigations = vi.fn();
+		const unlisten = h.listen(navigations);
+		try {
+			fireEvent.click(saveButton());
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+			// no replace of the location by itself, which would reset the page's scroll position
+			expect(navigations).not.toHaveBeenCalled();
+		} finally {
+			unlisten();
+		}
+	});
+
+	it.each(["NEW", "%6Eew"])(
+		"[ISSUE-3507-ITEM-10] routed: the create form at <url>/%s moves on to the record it saves, on the same tab",
+		async (segment) => {
+			const h = createMemoryHistory({
+				initialEntries: [`/rec/${segment}/more`],
+			});
+			renderRouted(h, crudEl(peopleModel()));
+			const inputs = await fillCreateForm();
+			expect(screen.getByTestId("form-id")).toHaveTextContent("null");
+			fireEvent.click(saveButton());
+			await waitFor(() => expect(h.location.pathname).toBe("/rec/9/more"));
+			expect(h.index).toBe(0);
+			await waitFor(() =>
+				expect(screen.getByTestId("form-id")).toHaveTextContent("9"),
+			);
+			// the same Form
+			expect(screen.getAllByRole("textbox")[0]).toBe(inputs[0]);
+		},
+	);
+
+	it('[ISSUE-3507-ITEM-10] disableRouting: the create form openView("NEW") opens moves on to the record it saves', async () => {
+		const ref = React.createRef<CrudDispatch>();
+		renderPlain(crudEl(peopleModel(), { disableRouting: true }, ref));
+		await screen.findByTestId("grid", undefined, LOAD);
+		act(() => ref.current!.openView("NEW"));
+		const inputs = await fillCreateForm();
+		expect(screen.getByTestId("form-id")).toHaveTextContent("null");
+		fireEvent.click(saveButton());
+		await waitFor(() =>
+			expect(screen.getByTestId("form-id")).toHaveTextContent("9"),
+		);
+		expect(screen.getAllByRole("textbox")[0]).toBe(inputs[0]);
 	});
 });
 
