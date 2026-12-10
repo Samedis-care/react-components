@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef } from "react";
 import { styled, Tooltip, useTheme } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
+import drawsNode from "./drawsNode";
 import { cssVar, matrixClasses, matrixVars } from "./matrixClasses";
 import { tileColors } from "./matrixTileDim";
 import { useMatrixCellTileProps } from "./MatrixCellTileContext";
@@ -135,6 +136,8 @@ const MatrixTileItem = (props: MatrixTileItemProps) => {
 	// reaches the consumer's renderItem and renderCellWrapper wrappers.
 	const activation = useMatrixActivation(onItemClick ? activate : undefined);
 	const horizontal = stacked || (item.flow ?? "vertical") === "horizontal";
+	// no arrow pointing at nothing: `isAssigned && target` gives false
+	const hasSecondaryLabel = drawsNode(item.secondaryLabel);
 	const fontSize = labelFontSize(item.label);
 	// never above the primary label: the arrow points AT this, it is not the
 	// headline (see MatrixTileItem.secondaryLabel)
@@ -148,7 +151,7 @@ const MatrixTileItem = (props: MatrixTileItemProps) => {
 		rootRef,
 		contentRef,
 		MATRIX_TILE_MIN_FONT_SIZE /
-			(item.secondaryLabel != null ? secondaryFontSize : fontSize),
+			(hasSecondaryLabel ? secondaryFontSize : fontSize),
 		item.corners,
 		marker,
 	);
@@ -193,7 +196,7 @@ const MatrixTileItem = (props: MatrixTileItemProps) => {
 				])}
 			>
 				<span>{item.label}</span>
-				{item.secondaryLabel != null && (
+				{hasSecondaryLabel && (
 					<>
 						<MatrixTileFlowArrow horizontal={horizontal} />
 						<span className={"CcMatrixCellTile-secondaryLabel"}>

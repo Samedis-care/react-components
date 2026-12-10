@@ -207,6 +207,10 @@ export interface MatrixTileItem {
 	 * readers say the arrow as a word, in the page's language: "A to B". An
 	 * icon as secondaryLabel is said only if it has a name of its own
 	 * (titleAccess on a MUI icon).
+	 *
+	 * It and its arrow are drawn for any value but null, undefined, a boolean
+	 * and an empty string, so 0 shows, and `isAssigned && target` leaves an
+	 * entry that is not assigned without an arrow.
 	 * @remarks Not rendered in a diagonal pair, see MatrixCellTileProps.pairLayout.
 	 */
 	secondaryLabel?: React.ReactNode;

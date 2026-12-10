@@ -1,8 +1,8 @@
 import React, { useLayoutEffect } from "react";
+import drawsNode from "./drawsNode";
 import { matrixVars } from "./matrixClasses";
 import {
 	ALL_CORNERS,
-	drawsCorner,
 	MATRIX_TILE_CORNER_CLASS,
 	MATRIX_TILE_CORNER_INSET,
 } from "./MatrixTileCorners";
@@ -151,7 +151,7 @@ const useMatrixTileFit = (
 	// which corners are drawn, as a string, so new corner nodes in the same
 	// corners keep the observer
 	const drawn = ALL_CORNERS.filter((corner) =>
-		drawsCorner(corners?.[corner]),
+		drawsNode(corners?.[corner]),
 	).join(" ");
 	// before the browser paints, so the first frame already shows the scale
 	useLayoutEffect(() => {

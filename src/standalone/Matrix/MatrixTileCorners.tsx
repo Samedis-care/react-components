@@ -1,6 +1,7 @@
 import React from "react";
 import { styled } from "@mui/material";
 import combineClassNames from "../../utils/combineClassNames";
+import drawsNode from "./drawsNode";
 import { matrixClasses } from "./matrixClasses";
 import { sameTileCorners } from "./sameTileItem";
 import { MatrixTileCorner, MatrixTileItem } from "./types";
@@ -42,16 +43,6 @@ export const ALL_CORNERS: MatrixTileCorner[] = [
 	"bottomRight",
 ];
 
-/**
- * Whether a corner value draws anything. 0 does, as it does as a label,
- * secondary label or placeholder. null, undefined, a boolean (`flag && <Icon />`)
- * and an empty string draw nothing, so they get no corner element either.
- * @param value The corner's adornment
- * @returns true if the corner is to be drawn
- */
-export const drawsCorner = (value: React.ReactNode): boolean =>
-	value != null && typeof value !== "boolean" && value !== "";
-
 export interface MatrixTileCornersProps {
 	/**
 	 * The entry whose corners are drawn
@@ -74,7 +65,7 @@ const MatrixTileCorners = (props: MatrixTileCornersProps) => {
 	return (
 		<>
 			{(props.only ?? ALL_CORNERS).map((corner) =>
-				drawsCorner(corners[corner]) ? (
+				drawsNode(corners[corner]) ? (
 					<MatrixTileCornerRoot
 						key={corner}
 						className={combineClassNames([

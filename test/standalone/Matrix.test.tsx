@@ -2700,6 +2700,47 @@ describe("MatrixCellTile entries", () => {
 			);
 			expect(slotsOf(container, "corner")).toHaveLength(0);
 		});
+
+		it("[ISSUE-3481-ITEM-31] draws no arrow for a secondary label of a boolean or an empty string", () => {
+			// isAssigned && target, the usual JSX idiom, gives false
+			for (const secondaryLabel of [false, true, ""]) {
+				const { container } = render(
+					tile({ items: [entry({ secondaryLabel })], onItemClick: vi.fn() }),
+				);
+				const what = JSON.stringify(secondaryLabel);
+				const [content] = slotsOf(container, "itemContent");
+				expect(content.querySelector("svg"), what).toBeNull();
+				// nor the arrow in words: "F to" points at nothing
+				expect(computeAccessibleName(screen.getByRole("button")), what).toBe(
+					"F",
+				);
+				cleanup();
+			}
+		});
+
+		it("[ISSUE-3481-ITEM-31] draws the arrow for a secondary label of zero", () => {
+			const { container } = render(
+				tile({ items: [entry({ secondaryLabel: 0 })], onItemClick: vi.fn() }),
+			);
+			const [content] = slotsOf(container, "itemContent");
+			expect(content.querySelector("svg")).not.toBeNull();
+			expect(computeAccessibleName(screen.getByRole("button"))).toBe("F to 0");
+		});
+
+		it("[ISSUE-3481-ITEM-31] draws no placeholder panel for a boolean or an empty string, and one for zero", () => {
+			// absent && <Icon />, the usual JSX idiom, gives false
+			for (const placeholder of [false, true, ""]) {
+				const { container } = render(tile({ items: [], placeholder }));
+				expect(
+					slotsOf(container, "placeholder"),
+					JSON.stringify(placeholder),
+				).toHaveLength(0);
+				cleanup();
+			}
+			const { container } = render(tile({ items: [], placeholder: 0 }));
+			const [panel] = slotsOf(container, "placeholder");
+			expect(panel).toHaveTextContent("0");
+		});
 	});
 
 	describe("colors and dimming", () => {

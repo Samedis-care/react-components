@@ -17,6 +17,7 @@ import {
 import MatrixTileItem from "./MatrixTileItem";
 import MatrixTileDiagonalPair from "./MatrixTileDiagonalPair";
 import MatrixTileOverflow from "./MatrixTileOverflow";
+import drawsNode from "./drawsNode";
 import { MatrixTileItem as MatrixTileItemData } from "./types";
 
 export const MatrixCellTileRoot = styled("div", {
@@ -101,13 +102,13 @@ const MatrixCellTile = <TItem extends MatrixTileItemData = MatrixTileItemData>(
 
 	let content: React.ReactNode;
 	if (items.length === 0) {
-		// != null, not truthiness: 0 is a placeholder a consumer may well pass
-		content =
-			placeholder != null ? (
-				<MatrixTilePlaceholder className={classes?.placeholder}>
-					{placeholder}
-				</MatrixTilePlaceholder>
-			) : null;
+		// no empty panel for `absent && <Icon />` on a present day, but one
+		// for 0, a placeholder a consumer may well pass
+		content = drawsNode(placeholder) ? (
+			<MatrixTilePlaceholder className={classes?.placeholder}>
+				{placeholder}
+			</MatrixTilePlaceholder>
+		) : null;
 	} else if (items.length === 1 || pairLayout === "split") {
 		const stacked = items.length > 1 && splitDirection === "column";
 		// the entry at the tile's top right: the upper one of a stacked pair,

@@ -88,6 +88,9 @@ export interface MatrixCellTileProps<
 	/**
 	 * Rendered when there are no entries at all. Use it to say something about
 	 * the cell itself (an absence, a closed day) — it sits on a muted panel.
+	 * It and its panel are drawn for any value but null, undefined, a boolean
+	 * and an empty string, so 0 shows, and `absent && <Icon />` leaves the
+	 * tile of a day without an absence blank.
 	 */
 	placeholder?: React.ReactNode;
 	/**
