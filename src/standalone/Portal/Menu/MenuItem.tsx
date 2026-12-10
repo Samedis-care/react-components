@@ -9,6 +9,7 @@ import React, {
 import type { IMenuItemDefinition, MenuItemProps, MenuProps } from "./index";
 import { Collapse } from "@mui/material";
 import MaterialMenuItem from "../MenuItem/Material";
+import getMenuItemIds from "./getMenuItemIds";
 
 interface MenuItemControllerProps extends Omit<
 	MenuItemProps,
@@ -28,7 +29,8 @@ interface MenuItemControllerProps extends Omit<
 	 */
 	menuProps: MenuProps;
 	/**
-	 * The id of the menu item (used for marking active item)
+	 * The menu item id of the entry (getMenuItemIds), its React key: the active
+	 * entry is the one whose id the menu state holds
 	 */
 	menuItemId: string;
 	/**
@@ -109,7 +111,8 @@ const MenuItem = (props: MenuItemControllerProps) => {
 			elementRef.current = element;
 			if (!entries) return;
 			if (element) entries.set(menuItemId, element);
-			// siblings with the same title share an id: only remove this entry's own
+			// an entry at another depth can have the same id (a title with "@" in
+			// it): only remove this entry's own
 			else if (previous && entries.get(menuItemId) === previous)
 				entries.delete(menuItemId);
 		},
@@ -160,9 +163,13 @@ const MenuItem = (props: MenuItemControllerProps) => {
 			/>
 			{expandable && (
 				<Collapse in={expanded} className={props.childWrapperClassName}>
-					{props.childDefs?.map((child) =>
-						toMenuItemComponent(props.menuProps, child, depth + 1, menuItemId),
-					)}
+					{props.childDefs &&
+						toMenuItemComponents(
+							props.menuProps,
+							props.childDefs,
+							depth + 1,
+							menuItemId,
+						)}
 				</Collapse>
 			)}
 		</>
@@ -171,25 +178,38 @@ const MenuItem = (props: MenuItemControllerProps) => {
 
 export default React.memo(MenuItem);
 
-export const toMenuItemComponent = (
+/**
+ * The entries of sibling definitions, hidden ones left out
+ * @param menuProps The menu's properties
+ * @param definitions The definitions of the sibling entries
+ * @param depth Their depth in the menu tree
+ * @param parentId The menu item id of the group above them, null on the top
+ * level
+ */
+export const toMenuItemComponents = (
 	menuProps: MenuProps,
-	def: IMenuItemDefinition,
+	definitions: IMenuItemDefinition[],
 	depth: number,
-	menuItemId: string | null,
-): React.ReactNode =>
-	def.shouldRender && (
-		<MenuItem
-			key={menuItemId ? `${menuItemId}@${def.title}` : def.title}
-			menuItemId={menuItemId ? `${menuItemId}@${def.title}` : def.title}
-			icon={def.icon}
-			title={def.title}
-			expandable={!!(def.children && def.children.length > 0)}
-			onClick={def.onClick}
-			onAuxClick={def.onAuxClick}
-			menuProps={menuProps}
-			childDefs={def.children}
-			forceExpand={!!def.forceExpand}
-			depth={depth}
-			childWrapperClassName={menuProps.childWrapperClassName}
-		/>
+	parentId: string | null,
+): React.ReactNode[] => {
+	const ids = getMenuItemIds(definitions, parentId);
+	return definitions.map(
+		(def, index) =>
+			def.shouldRender && (
+				<MenuItem
+					key={ids[index]}
+					menuItemId={ids[index]}
+					icon={def.icon}
+					title={def.title}
+					expandable={!!(def.children && def.children.length > 0)}
+					onClick={def.onClick}
+					onAuxClick={def.onAuxClick}
+					menuProps={menuProps}
+					childDefs={def.children}
+					forceExpand={!!def.forceExpand}
+					depth={depth}
+					childWrapperClassName={menuProps.childWrapperClassName}
+				/>
+			),
 	);
+};

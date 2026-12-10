@@ -1695,3 +1695,85 @@ describe("useRoutedMenuLogic: inert entries stay inert", () => {
 		expect(history.location.pathname).toBe("/users");
 	});
 });
+
+describe("RoutedMenu: entry ids", () => {
+	/** Every entry whose text is `title`, in DOM order */
+	const entries = (title: string) =>
+		screen
+			.getAllByRole("button", { hidden: true })
+			.filter((b) => b.textContent === title);
+	/** Each entry as `menuItemId current`, depth first */
+	const ids = (items: UseRoutedMenuLogicResult["definition"]): string[] =>
+		items.flatMap((item) => [
+			`${item.menuItemId} ${item.current}`,
+			...ids(item.children ?? []),
+		]);
+	const inRouter = (history: History) =>
+		function InRouter({ children }: { children: React.ReactNode }) {
+			return <HistoryRouter history={history}>{children}</HistoryRouter>;
+		};
+
+	it("[ISSUE-3479-ITEM-8] of two sibling entries with the same title only the one of the current URL is highlighted", () => {
+		const err = vi.spyOn(console, "error");
+		mount([leaf("Same", "/a"), leaf("Same", "/b")], "/b");
+		const [first, second] = entries("Same");
+		expect(second).toHaveClass("Mui-selected");
+		expect(first).not.toHaveClass("Mui-selected");
+		fireEvent.click(first);
+		expect(first).toHaveClass("Mui-selected");
+		expect(second).not.toHaveClass("Mui-selected");
+		expect(err).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3479-ITEM-8] siblings with the same title have menu item ids of their own, and an entry's id stands for its title", () => {
+		const history = createMemoryHistory({
+			initialEntries: ["/settings/profile"],
+		});
+		const { result } = renderHook(
+			() =>
+				useRoutedMenuLogic({
+					definition: [
+						leaf("Same", "/a"),
+						leaf("Same", "/b"),
+						group(
+							"Settings",
+							[
+								leaf("Profile", "/settings/profile", { id: "profile" }),
+								leaf("Same", "/settings/a"),
+								leaf("Same", "/settings/b"),
+							],
+							{ id: "settings" },
+						),
+					],
+				}),
+			{ wrapper: inRouter(history) },
+		);
+		expect(ids(result.current.definition)).toEqual([
+			"Same false",
+			"Same#2 false",
+			"settings false",
+			"settings@profile true",
+			"settings@Same false",
+			"settings@Same#2 false",
+		]);
+		expect(result.current.controlledState[0]).toBe("settings@profile");
+		act(() => history.push("/settings/b"));
+		expect(result.current.controlledState[0]).toBe("settings@Same#2");
+	});
+
+	it("[ISSUE-3479-ITEM-8] with ids, the group of the current page is expanded and its entry highlighted", () => {
+		mount(
+			[
+				leaf("Home", "/"),
+				group(
+					"Settings",
+					[leaf("Profile", "/settings/profile", { id: "profile" })],
+					{ id: "settings" },
+				),
+			],
+			"/settings/profile",
+		);
+		expect(entry("Settings")).toHaveAttribute("aria-expanded", "true");
+		expect(selected()).toEqual(["Profile"]);
+	});
+});

@@ -25,6 +25,7 @@ import MenuBase, {
 	IMenuItemDefinition,
 	MenuProps,
 } from "../../../standalone/Portal/Menu";
+import getMenuItemIds from "../../../standalone/Portal/Menu/getMenuItemIds";
 import useLocation from "../../../standalone/Routes/useLocation";
 import useNavigate, {
 	NavigateFunction,
@@ -265,10 +266,12 @@ export interface IRoutedMenuEntry extends Omit<
 	 */
 	containsCurrent: boolean;
 	/**
-	 * The entry's menu item id: its title and the titles of the groups above
-	 * it, from the top level, joined by `@` ("Settings@Profile"), as MenuBase
-	 * builds it and as `controlledState` holds the id of the current entry.
-	 * Sibling entries with the same title share one. A stable React `key`.
+	 * The entry's menu item id: its `id` (its title without one) and those of
+	 * the groups above it, from the top level, joined by `@`
+	 * ("Settings@Profile"), as MenuBase builds it and as `controlledState`
+	 * holds the id of the current entry. Every entry has its own: a sibling
+	 * whose id an earlier sibling already has gets `#` and a number appended
+	 * ("Same#2", see IMenuItemDefinition's `id`). A stable React `key`.
 	 */
 	menuItemId: string;
 	/**
@@ -310,7 +313,7 @@ export interface IRoutedMenuProps extends Omit<
  */
 interface MenuRouteMatch {
 	/**
-	 * The entry's menu item id: the titles from the top level, joined by `@`
+	 * The entry's menu item id (getMenuItemIds)
 	 */
 	id: string;
 	/**
@@ -406,15 +409,6 @@ const resolveRoute = (route: string, base: RouteBase): ResolvedRoute => {
 };
 
 /**
- * The menu item id of an entry, as MenuBase builds it
- * @param parent The menu item id of the group above the entry, null on the
- * top level
- * @param title The entry's title
- */
-const getItemId = (parent: string | null, title: string): string =>
-	parent ? `${parent}@${title}` : title;
-
-/**
  * The route of an entry's page: its `route`, or none for a group (an entry
  * with children, which MenuBase renders expandable), which only shows and
  * hides its entries
@@ -470,9 +464,10 @@ const flattenRoutes = (
 	groups: string[],
 	rendered: boolean,
 	base: RouteBase,
-): RoutedEntry[] =>
-	definitions.flatMap((def) => {
-		const id = getItemId(groups[groups.length - 1] ?? null, def.title);
+): RoutedEntry[] => {
+	const ids = getMenuItemIds(definitions, groups[groups.length - 1] ?? null);
+	return definitions.flatMap((def, index) => {
+		const id = ids[index];
 		const route = getPageRoute(def);
 		const entryRendered = rendered && def.shouldRender;
 		return [
@@ -492,6 +487,7 @@ const flattenRoutes = (
 				: []),
 		];
 	});
+};
 
 /**
  * Percent-encodes route params for a path, so a value with "/", "?", "#" or
@@ -764,6 +760,7 @@ const convertDefinition = (
 	const containsCurrent =
 		!!definition.children && !!current?.groups.includes(id);
 	const isGroup = !!definition.children && definition.children.length > 0;
+	const childIds = getMenuItemIds(definition.children ?? [], id);
 	const handleClick = (evt: React.MouseEvent) => {
 		if (definition.onClick) {
 			definition.onClick(evt);
@@ -810,8 +807,8 @@ const convertDefinition = (
 		current: current?.id === id,
 		containsCurrent,
 		menuItemId: id,
-		children: definition.children?.map((child) =>
-			convertDefinition(context, child, getItemId(id, child.title)),
+		children: definition.children?.map((child, index) =>
+			convertDefinition(context, child, childIds[index]),
 		),
 		// none for an entry a click does nothing on, so that a menu the app
 		// renders can tell it from an actionable one
@@ -931,8 +928,9 @@ export const useRoutedMenuLogic = (
 			history,
 			onSelect,
 		};
-		return rawDef.map((entry) =>
-			convertDefinition(context, entry, getItemId(null, entry.title)),
+		const ids = getMenuItemIds(rawDef, null);
+		return rawDef.map((entry, index) =>
+			convertDefinition(context, entry, ids[index]),
 		);
 	}, [rawDef, params, current, base, navigate, history]);
 

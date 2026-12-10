@@ -200,6 +200,30 @@ describe("MenuBase: accessibility", () => {
 	});
 });
 
+describe("MenuBase: bugs", () => {
+	it("[ISSUE-3479-ITEM-8] of two sibling entries with the same title only the clicked one becomes active", () => {
+		const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		try {
+			renderUi(
+				<MenuBase
+					definition={[
+						{ title: "Same", onClick: vi.fn(), shouldRender: true },
+						{ title: "Same", onClick: vi.fn(), shouldRender: true },
+					]}
+					wrapper={Wrap}
+					menuItem={MaterialMenuItem}
+				/>,
+			);
+			const [first, second] = screen.getAllByRole("button", { name: "Same" });
+			fireEvent.click(first);
+			expect(first).toHaveClass("Mui-selected");
+			expect(second).not.toHaveClass("Mui-selected");
+		} finally {
+			err.mockRestore();
+		}
+	});
+});
+
 describe("renderers", () => {
 	const base = {
 		title: "T",
@@ -524,5 +548,151 @@ describe("MenuBase: entries without onClick, and the default renderer", () => {
 		);
 		expect(entry("Dashboard")).toHaveClass("MuiListItemButton-root");
 		expect(screen.queryByTestId("theme-wrapper")).not.toBeInTheDocument();
+	});
+});
+
+describe("MenuBase: entry ids", () => {
+	/** Every entry whose text is `title`, in DOM order (also in a collapsed group) */
+	const entries = (title: string) =>
+		screen
+			.getAllByRole("button", { hidden: true })
+			.filter((b) => b.textContent === title);
+	/** The ids MenuBase sets as the active one on a click on each entry */
+	const idsOnClick = (
+		buttons: HTMLElement[],
+		setActive: ReturnType<typeof vi.fn>,
+	) =>
+		buttons.map((button) => {
+			setActive.mockClear();
+			fireEvent.click(button);
+			return setActive.mock.calls[0]?.[0] as unknown;
+		});
+
+	it("[ISSUE-3479-ITEM-8] siblings with the same title each have an id of their own, and React sees no duplicate key", () => {
+		const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		onTestFinished(() => err.mockRestore());
+		const setActive = vi.fn();
+		renderUi(
+			<MenuBase
+				definition={[
+					{ title: "Same", shouldRender: true },
+					{ title: "Same", shouldRender: true },
+					{
+						title: "Group",
+						shouldRender: true,
+						children: [
+							{ title: "Same", shouldRender: true },
+							{ title: "Same", shouldRender: true },
+						],
+					},
+				]}
+				wrapper={Wrap}
+				menuItem={MaterialMenuItem}
+				customState={["", setActive]}
+			/>,
+		);
+		expect(idsOnClick(entries("Same"), setActive)).toEqual([
+			"Same",
+			"Same#2",
+			"Group@Same",
+			"Group@Same#2",
+		]);
+		expect(err).not.toHaveBeenCalled();
+	});
+
+	it("[ISSUE-3479-ITEM-8] a numbered id is never the id of another sibling, and a hidden sibling keeps its number", () => {
+		const setActive = vi.fn();
+		renderUi(
+			<MenuBase
+				definition={[
+					{ title: "Same", shouldRender: false },
+					{ title: "Same", shouldRender: true },
+					{ title: "Same", shouldRender: true },
+					{ title: "Same#3", shouldRender: true },
+					{ title: "Other", id: "Same", shouldRender: true },
+				]}
+				wrapper={Wrap}
+				menuItem={MaterialMenuItem}
+				customState={["", setActive]}
+			/>,
+		);
+		expect(
+			idsOnClick(
+				[...entries("Same"), ...entries("Same#3"), ...entries("Other")],
+				setActive,
+			),
+		).toEqual(["Same#2", "Same#4", "Same#3", "Same#5"]);
+	});
+
+	it("[ISSUE-3479-ITEM-8] an entry's id stands for its title in the active id", () => {
+		const setActive = vi.fn();
+		renderUi(
+			<MenuBase
+				definition={[
+					{
+						id: "reports",
+						title: "Reports",
+						shouldRender: true,
+						forceExpand: true,
+						children: [
+							{ id: "monthly", title: "Monthly", shouldRender: true },
+							{ title: "Annual", shouldRender: true },
+						],
+					},
+				]}
+				wrapper={Wrap}
+				menuItem={MaterialMenuItem}
+				customState={["reports@monthly", setActive]}
+			/>,
+		);
+		expect(entry("Monthly")).toHaveAttribute("aria-current", "page");
+		expect(idsOnClick([entry("Annual")], setActive)).toEqual([
+			"reports@Annual",
+		]);
+	});
+
+	it("[ISSUE-3479-ITEM-8] with ids, a translated title keeps the active entry, the expanded groups and the focus", () => {
+		const translated = (de: boolean): IMenuItemDefinition[] => [
+			{
+				id: "reports",
+				title: de ? "Berichte" : "Reports",
+				shouldRender: true,
+				children: [
+					{
+						id: "monthly",
+						title: de ? "Monatlich" : "Monthly",
+						shouldRender: true,
+					},
+					{
+						id: "annual",
+						title: de ? "Jährlich" : "Annual",
+						shouldRender: true,
+						children: [
+							{ id: "q1", title: de ? "Q1 (DE)" : "Q1", shouldRender: true },
+						],
+					},
+				],
+			},
+			{ id: "users", title: de ? "Benutzer" : "Users", shouldRender: true },
+		];
+		const ui = (de: boolean) => (
+			<ThemeProvider theme={theme}>
+				<MenuBase
+					definition={translated(de)}
+					wrapper={Wrap}
+					menuItem={MaterialMenuItem}
+				/>
+			</ThemeProvider>
+		);
+		const { rerender } = render(ui(false));
+		fireEvent.click(entry("Reports"));
+		fireEvent.click(entry("Annual"));
+		fireEvent.click(entry("Q1"));
+		entry("Users").focus();
+		rerender(ui(true));
+		expect(entry("Berichte")).toHaveAttribute("aria-expanded", "true");
+		expect(entry("Jährlich")).toHaveAttribute("aria-expanded", "true");
+		expect(entry("Q1 (DE)")).toHaveAttribute("aria-current", "page");
+		expect(document.activeElement).toBe(entry("Benutzer"));
 	});
 });

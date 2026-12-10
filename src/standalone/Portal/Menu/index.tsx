@@ -2,7 +2,7 @@ import React, { Dispatch, SetStateAction, useRef, useState } from "react";
 import {
 	MenuContext,
 	MenuEntryElementsContext,
-	toMenuItemComponent,
+	toMenuItemComponents,
 } from "./MenuItem";
 import useMenuFocusRestore from "./useMenuFocusRestore";
 import { SvgIconComponent } from "@mui/icons-material";
@@ -101,7 +101,24 @@ export interface IMenuItemDefinition {
 	 */
 	icon?: SvgIconComponent | React.ComponentType<Omit<SvgIconProps, "ref">>;
 	/**
+	 * The id of the entry among its siblings, without `@`
+	 *
+	 * Default: the `title`. The entry's menu item id, its identity in the menu,
+	 * is this id after the menu item id of the group above it and `@`, e.g.
+	 * "settings@profile": the entry is the active one while the menu's active
+	 * id (see `customState`) is its menu item id, and RoutedMenu builds the
+	 * same ids (IRoutedMenuEntry's `menuItemId`). A sibling whose id an earlier
+	 * sibling already has gets `#` and a number appended ("Same#2"), so that
+	 * every entry has an id of its own. Set an id when the title can change
+	 * while the menu is shown (a translated title, a renamed record): an entry
+	 * whose menu item id changes is a new entry, which loses the active mark
+	 * and, for a group, whether it is expanded.
+	 */
+	id?: string;
+	/**
 	 * The text of the menu item
+	 *
+	 * Also the entry's id when it has no `id`.
 	 */
 	title: string;
 	/**
@@ -180,8 +197,14 @@ export interface MenuProps {
 	 */
 	childWrapperClassName?: string;
 	/**
-	 * Custom state which can be used to control the active menu entry
-	 * Contains a string concatenated from menu item depth (zero based) and the menu item title
+	 * The active entry, controlled: the menu item id of the active entry (`""`
+	 * for none) and a setter that MenuBase calls with the menu item id of an
+	 * entry (not a group) when it is clicked
+	 *
+	 * A menu item id is the entry's `id`, or its `title` without one, after the
+	 * menu item id of the group above it and `@`, e.g. "Settings@Profile" (see
+	 * IMenuItemDefinition's `id`). Default: MenuBase keeps the active entry
+	 * itself, starting with none.
 	 */
 	customState?: [string, Dispatch<SetStateAction<string>>];
 	/**
@@ -248,9 +271,7 @@ const PortalMenu = (inProps: MenuProps) => {
 			<Wrapper>
 				<MenuEntryElementsContext.Provider value={entries}>
 					<MenuContext.Provider value={menuState}>
-						{definition.map((child) =>
-							toMenuItemComponent(props, child, 0, null),
-						)}
+						{toMenuItemComponents(props, definition, 0, null)}
 					</MenuContext.Provider>
 				</MenuEntryElementsContext.Provider>
 			</Wrapper>
