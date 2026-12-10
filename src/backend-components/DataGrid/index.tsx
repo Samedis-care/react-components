@@ -593,10 +593,12 @@ const BackendDataGrid = <M extends ModelUnknown>(
 	ref: React.Ref<DataGridDispatch>,
 ) => {
 	const { model } = props;
-	const [refreshToken, setRefreshToken] = useState("");
+	// a count, not the time, so that every call changes the token: the time stays the
+	// same within a millisecond, and while the clock stands still
+	const [refreshCount, setRefreshCount] = useState(0);
 
 	const refreshGrid = useCallback(
-		() => setRefreshToken(new Date().getTime().toString()),
+		() => setRefreshCount((count) => count + 1),
 		[],
 	);
 
@@ -630,9 +632,12 @@ const BackendDataGrid = <M extends ModelUnknown>(
 			deleting={deleting}
 			loadData={loadData}
 			columns={useMemo(() => model.toDataGridColumnDefinition(), [model])}
-			forceRefreshToken={`${
-				props.forceRefreshToken || "undefined"
-			}${refreshToken}`}
+			// both parts as a JSON array, so that a change of either one changes the
+			// token: no "1" + "23" that equals "12" + "3", no "" that equals unset
+			forceRefreshToken={JSON.stringify([
+				props.forceRefreshToken ?? null,
+				refreshCount,
+			])}
 			exporters={
 				props.disableExport ? undefined : model.connector.dataGridExporters
 			}
