@@ -78,11 +78,11 @@ export const useRowHovered = (store: RowHoverStore, row: number): boolean => {
 const CELL_SELECTOR = ".CcDataGrid-dataCell, .CcDataGrid-headerCell";
 
 /**
- * Whether an element is in one of the cells of a grid. When the mouse leaves a
- * cell for such an element, the mouseenter of that element's cell follows in
- * the same event and sets the hovered row, so the leave doesn't clear it first.
+ * Whether an element is in one of the cells of a grid. When the mouse moves
+ * from a cell's element to such an element, the mouseover of that element
+ * follows and sets the hovered row, so the mouseout doesn't clear it first.
  * @param gridRoot The grid's root element (DataGridRootRefContext)
- * @param target The element the mouse moves to (the leave event's
+ * @param target The element the mouse moves to (the mouseout's
  *        relatedTarget), or null when it leaves the window
  * @returns true if `target` is in a cell inside `gridRoot`
  * @internal

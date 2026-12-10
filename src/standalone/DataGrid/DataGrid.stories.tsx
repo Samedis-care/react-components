@@ -1,13 +1,24 @@
 import React, { useCallback, useContext, useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-// eslint-disable-next-line import/no-unresolved
-import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
+/* eslint-disable import/no-unresolved */
+import {
+	expect,
+	fireEvent,
+	fn,
+	mocked,
+	userEvent,
+	waitFor,
+	within,
+} from "storybook/test";
+/* eslint-enable import/no-unresolved */
 import {
 	Box,
 	Button,
 	createTheme,
 	Dialog,
 	DialogContent,
+	Menu,
+	MenuItem,
 	TextField,
 	ThemeProvider,
 	Typography,
@@ -1965,5 +1976,105 @@ export const Issue3493Item14HeaderSortsByKeyboard: Story = {
 				{ timeout: 3000 },
 			),
 		).toBeVisible();
+	},
+};
+
+const stopPropagation = (evt: React.SyntheticEvent) => evt.stopPropagation();
+
+/**
+ * A control in a cell that opens a menu of the row's files, as a files cell's
+ * count does. Neither its clicks nor the menu's reach the cell, which would
+ * select the row.
+ */
+const FilesMenuButton = () => {
+	const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+	const openMenu = useCallback((evt: React.MouseEvent<HTMLElement>) => {
+		evt.stopPropagation();
+		setAnchorEl(evt.currentTarget);
+	}, []);
+	const closeMenu = useCallback(() => setAnchorEl(null), []);
+	return (
+		<>
+			<Button
+				size={"small"}
+				aria-haspopup={"menu"}
+				aria-expanded={anchorEl != null}
+				onClick={openMenu}
+				onDoubleClick={stopPropagation}
+			>
+				Files
+			</Button>
+			<Menu
+				anchorEl={anchorEl}
+				open={anchorEl != null}
+				onClose={closeMenu}
+				onClick={stopPropagation}
+				onDoubleClick={stopPropagation}
+			>
+				<MenuItem onClick={closeMenu}>contract.pdf</MenuItem>
+				<MenuItem onClick={closeMenu}>annex.pdf</MenuItem>
+			</Menu>
+		</>
+	);
+};
+
+const FILES_COLUMNS: IDataGridColumnDef[] = [
+	COLUMNS[0],
+	{ field: "files", headerName: "Files", type: "string" },
+];
+const loadFilesRows = (): DataGridData => ({
+	rowsTotal: 5,
+	rows: PEOPLE.slice(0, 5).map((person) => ({
+		id: person.id,
+		name: person.name,
+		files: <FilesMenuButton />,
+	})),
+});
+
+/**
+ * ISSUE-3493-ITEM-29: with the mouse resting off the rows, Enter on a cell's
+ * button opens its menu under the mouse. The rows are drawn as the mouse is
+ * over none of them: the menu's row is not drawn as hovered, neither while the
+ * menu is open nor after Escape.
+ */
+export const Issue3493Item29MenuByKeyboardLeavesNoRowHovered: Story = {
+	args: {
+		columns: FILES_COLUMNS,
+		loadData: loadFilesRows,
+		// names the search field, so axe checks the grid without its finding there
+		searchPlaceholder: "Search people",
+	},
+	parameters: { a11y: { test: "error" } },
+	play: async ({ canvas, canvasElement }) => {
+		const page = canvasElement.ownerDocument;
+		await expect(await canvas.findByText("Bob Smith")).toBeVisible();
+		/** the cells drawn as hovered (or selected) */
+		const markedCells = () =>
+			canvasElement.querySelectorAll(".CcDataGrid-dataCellSelected");
+		// an element appearing under the resting mouse, as Chromium reports it:
+		// a move of the mouse from the element under it onto the new one
+		const moveMouse = async (from: Element, to: Element) => {
+			await fireEvent.mouseOut(from, { relatedTarget: to });
+			await fireEvent.mouseOver(to, { relatedTarget: from });
+		};
+
+		// the mouse rests on the footer, off the rows
+		const footer = canvas.getByText("Total: 5");
+		await fireEvent.mouseOver(footer);
+		const button = canvas.getAllByRole("button", { name: "Files" })[1];
+		button.focus();
+		await userEvent.keyboard("{Enter}");
+		const menu = await within(page.body).findByRole("menu");
+		const backdrop = menu
+			.closest(".MuiModal-root")!
+			.querySelector(".MuiBackdrop-root")!;
+		await moveMouse(footer, backdrop);
+		await expect(markedCells(), "while the menu is open").toHaveLength(0);
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(backdrop).not.toBeInTheDocument());
+		// the backdrop is gone: Chromium reports the footer under the mouse again
+		await fireEvent.mouseOver(footer, { relatedTarget: page.body });
+		await expect(markedCells(), "after Escape").toHaveLength(0);
 	},
 };

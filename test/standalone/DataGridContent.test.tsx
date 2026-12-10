@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import React, { useCallback, useContext, useEffect } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
 	act,
@@ -11,7 +12,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { createTheme, ThemeProvider } from "@mui/material";
+import { createTheme, Menu, MenuItem, ThemeProvider } from "@mui/material";
 import {
 	computeAccessibleDescription,
 	computeAccessibleName,
@@ -1479,6 +1480,170 @@ describe("Cell: what a hover or a state change re-renders", () => {
 		expect(markedRows(container)).toEqual(["Row 3"]);
 		fireEvent.click(rowCheckbox(container, "Row 3")!);
 		expect(rowCheckbox(container, "Row 3")).not.toBeChecked();
+		expect(markedRows(container)).toEqual([]);
+	});
+
+	const stopPropagation = (evt: React.SyntheticEvent) => evt.stopPropagation();
+	/**
+	 * A control in a cell that opens a menu, as a files cell's "2 files" does:
+	 * the menu is portaled out of the grid, and neither the button's clicks nor
+	 * the menu's reach the cell (which would select the row)
+	 */
+	const MenuControl = (props: { label: string }) => {
+		const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+		const open = useCallback((evt: React.MouseEvent<HTMLElement>) => {
+			evt.stopPropagation();
+			setAnchor(evt.currentTarget);
+		}, []);
+		const close = useCallback(() => setAnchor(null), []);
+		return (
+			<>
+				<button type="button" onClick={open}>
+					{props.label}
+				</button>
+				<Menu
+					anchorEl={anchor}
+					open={anchor != null}
+					onClose={close}
+					onClick={stopPropagation}
+				>
+					<MenuItem onClick={close}>Open file</MenuItem>
+				</Menu>
+			</>
+		);
+	};
+	const MENU_ROWS = EIGHT_ROWS.map((row) => ({
+		...row,
+		note: <MenuControl label={`Menu ${row.id}`} />,
+	}));
+	/** the grid of MENU_ROWS, and an element of the page next to it */
+	const renderMenuGrid = () =>
+		render(
+			<>
+				<Grid
+					loadData={() => ({ rowsTotal: MENU_ROWS.length, rows: MENU_ROWS })}
+				/>
+				<p>Page</p>
+			</>,
+		);
+	/**
+	 * the invisible backdrop of the open menu, which covers the page (not the
+	 * first backdrop in the page: the grid keeps its own menus mounted)
+	 */
+	const backdrop = () =>
+		screen
+			.getByRole("menu")
+			.closest(".MuiModal-root")!
+			.querySelector<HTMLElement>(".MuiBackdrop-root")!;
+	/** Escape in the open menu, until the menu and its backdrop are gone */
+	const closeMenu = async () => {
+		const gone = backdrop();
+		fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+		await waitFor(() => expect(gone).not.toBeInTheDocument());
+	};
+	// What Chromium reports, measured with the real mouse: the menu's backdrop
+	// appearing under the mouse is a move from the element under it onto the
+	// backdrop (moveMouse). Once the menu has closed, the backdrop is gone, and
+	// the element under the mouse gets a mouseover from the body.
+	const backdropGone = (under: Element) =>
+		fireEvent.mouseOver(under, { relatedTarget: document.body });
+
+	it("[ISSUE-3493-ITEM-29] a menu that a cell's control opens by keyboard under the resting mouse marks no row, neither while open nor after Escape", async () => {
+		const { container } = renderMenuGrid();
+		await screen.findByText("Row 8");
+		await idle();
+		const page = screen.getByText("Page");
+		moveMouse(null, page);
+
+		// Enter on the focused button: a click without the mouse
+		screen.getByRole("button", { name: "Menu 2" }).focus();
+		fireEvent.click(screen.getByRole("button", { name: "Menu 2" }));
+		await screen.findByRole("menu");
+		moveMouse(page, backdrop());
+		expect(markedRows(container), "while the menu is open").toEqual([]);
+
+		await closeMenu();
+		backdropGone(page);
+		expect(markedRows(container), "after Escape").toEqual([]);
+	});
+
+	it("[ISSUE-3493-ITEM-29] with the mouse resting on another row, that row is marked again once the menu has closed, and the menu's row never is", async () => {
+		const { container } = renderMenuGrid();
+		await screen.findByText("Row 8");
+		await idle();
+		moveMouse(null, cellOf(container, "r5"));
+		expect(markedRows(container)).toEqual(["Row 5"]);
+
+		fireEvent.click(screen.getByRole("button", { name: "Menu 2" }));
+		await screen.findByRole("menu");
+		moveMouse(cellOf(container, "r5"), backdrop());
+		expect(markedRows(container), "while the menu is open").toEqual([]);
+
+		await closeMenu();
+		backdropGone(cellOf(container, "r5"));
+		expect(markedRows(container), "after Escape").toEqual(["Row 5"]);
+	});
+
+	it("[ISSUE-3493-ITEM-29] a menu opened by mouse unmarks its row once the mouse is over the menu, and the row stays unmarked when the menu closes with the mouse off the grid", async () => {
+		const { container } = renderMenuGrid();
+		await screen.findByText("Row 8");
+		await idle();
+		const button = screen.getByRole("button", { name: "Menu 2" });
+		moveMouse(null, button);
+		expect(markedRows(container)).toEqual(["Row 2"]);
+
+		fireEvent.click(button);
+		await screen.findByRole("menu");
+		moveMouse(button, backdrop());
+		expect(markedRows(container), "while the menu is open").toEqual([]);
+		// over the menu, which sits on the rows below
+		moveMouse(backdrop(), screen.getByRole("menuitem"));
+		moveMouse(screen.getByRole("menuitem"), backdrop());
+		expect(markedRows(container), "while the menu is open").toEqual([]);
+
+		await closeMenu();
+		backdropGone(screen.getByText("Page"));
+		expect(markedRows(container), "after the menu closed").toEqual([]);
+	});
+
+	/**
+	 * A control in a cell with a popup that the mouse can enter, as an
+	 * interactive tooltip: portaled out of the grid, without a backdrop
+	 */
+	const TipControl = (props: { label: string }) => (
+		<>
+			<button type="button">{props.label}</button>
+			{createPortal(<div>{`Tip of ${props.label}`}</div>, document.body)}
+		</>
+	);
+
+	it("[ISSUE-3493-ITEM-29] the mouse on a popup that a cell's control portals out of the grid is on no row; back on the control, it marks the row again", async () => {
+		const rows = EIGHT_ROWS.map((row) => ({
+			...row,
+			note: <TipControl label={`Control ${row.id}`} />,
+		}));
+		const { container } = render(
+			<Grid loadData={() => ({ rowsTotal: rows.length, rows })} />,
+		);
+		await screen.findByText("Row 8");
+		await idle();
+		const control = screen.getByRole("button", { name: "Control 2" });
+		const tip = screen.getByText("Tip of Control 2");
+
+		moveMouse(null, control);
+		expect(markedRows(container)).toEqual(["Row 2"]);
+		moveMouse(control, tip);
+		expect(markedRows(container), "from the control onto its tip").toEqual([]);
+		moveMouse(tip, control);
+		expect(markedRows(container), "back on the control").toEqual(["Row 2"]);
+		moveMouse(control, tip);
+		moveMouse(tip, cellOf(container, "r5"));
+		expect(markedRows(container), "from the tip onto another row").toEqual([
+			"Row 5",
+		]);
+		moveMouse(cellOf(container, "r5"), tip);
+		expect(markedRows(container), "from another row onto the tip").toEqual([]);
+		moveMouse(tip, null);
 		expect(markedRows(container)).toEqual([]);
 	});
 });

@@ -164,15 +164,27 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 		}
 	}
 
-	const startHover = useCallback(() => {
-		// the header row is never drawn as hovered
-		hoverStore.set(rowIndex === 0 ? null : rowIndex);
-	}, [hoverStore, rowIndex]);
+	// The row is hovered while the mouse is over one of its cells' elements in
+	// the page. React passes on the mouse events of a popup that a control in
+	// the cell portals out of the grid (a menu, a tooltip) as if the popup were
+	// in the cell, and its mouseenter and mouseleave go by that tree too: a menu
+	// opened by keyboard under the resting mouse would mark the row and leave it
+	// marked. So the cell goes by mouseover and mouseout, and only by those of
+	// its own elements.
+	const startHover = useCallback(
+		(evt: React.MouseEvent<HTMLElement>) => {
+			if (!evt.currentTarget.contains(evt.target as Node)) return;
+			// the header row is never drawn as hovered
+			hoverStore.set(rowIndex === 0 ? null : rowIndex);
+		},
+		[hoverStore, rowIndex],
+	);
 
 	const endHover = useCallback(
-		(evt: React.MouseEvent) => {
-			// the mouse moves on to another cell, whose mouseenter follows and sets
-			// its row: a move along a row changes nothing
+		(evt: React.MouseEvent<HTMLElement>) => {
+			if (!evt.currentTarget.contains(evt.target as Node)) return;
+			// the mouse moves on within the cell or to another cell, whose
+			// mouseover follows and sets its row: a move along a row changes nothing
 			if (isInCellOfGrid(gridRoot.current, evt.relatedTarget)) return;
 			hoverStore.set(null);
 		},
@@ -185,8 +197,8 @@ const Cell = (props: CellComponentProps): React.ReactElement => {
 			// the column of a data cell, as it is: a field may contain any character,
 			// so the class below is no reliable way to find a column's cells
 			data-field={props.rowIndex !== 0 && column ? column.field : undefined}
-			onMouseEnter={startHover}
-			onMouseLeave={endHover}
+			onMouseOver={startHover}
+			onMouseOut={endHover}
 			onClick={
 				disableSelection || !record || (canSelectRow && !canSelectRow(record))
 					? undefined
