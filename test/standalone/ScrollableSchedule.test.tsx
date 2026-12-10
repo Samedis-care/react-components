@@ -78,6 +78,7 @@ const listHeight = (scroller: Element) => {
 
 // a side-effect import of a moment locale has no type declarations (TS2882)
 const MOMENT_DE = "moment/locale/de";
+
 const MOMENT_UZ = "moment/locale/uz";
 
 beforeAll(async () => {
@@ -235,6 +236,7 @@ const todayButton = (container: HTMLElement) =>
 	container.querySelector<HTMLElement>(
 		"[class*=CcScrollableSchedule-todayBtn]",
 	)!;
+
 const todayRow = (container: HTMLElement) =>
 	container.querySelector<HTMLElement>(".CcScrollableScheduleDay-today");
 
@@ -242,6 +244,7 @@ const todayRow = (container: HTMLElement) =>
 const ONE_CHECKBOX: Record<string, ScheduleFilterDefinition> = {
 	f: { type: "checkbox", label: "F", defaultValue: true },
 };
+
 /** status select + "my own" checkbox + subscribe action, as a dashboard passes them */
 const DASHBOARD_FILTERS: Record<string, ScheduleFilterDefinition> = {
 	status: {
@@ -252,6 +255,7 @@ const DASHBOARD_FILTERS: Record<string, ScheduleFilterDefinition> = {
 	},
 	my_own: { type: "checkbox", label: "Only my events", defaultValue: true },
 };
+
 const dashboardActions = (): ScheduleAction[] => [
 	{ id: "subscribe", label: "Subscribe", onClick: vi.fn() },
 ];
@@ -548,7 +552,6 @@ describe("language change", () => {
 		]);
 		expect(scrollerOf(container).scrollTop).toBe(scrollTopOnMount);
 	});
-
 	it("[ISSUE-3478-ITEM-2] when a language change starts the list over, focus on the list stays on it", async () => {
 		const { container } = render(
 			<ScrollableSchedule
@@ -564,7 +567,6 @@ describe("language change", () => {
 		await advance(400);
 		expect(scrollerOf(container)).toHaveFocus();
 	});
-
 	it("[ISSUE-3478-ITEM-2] when a language change starts the list over, focus on an entry moves to the list instead of the page", async () => {
 		const { container } = render(
 			<ScrollableSchedule
@@ -842,7 +844,6 @@ describe("accessibility", () => {
 		expect(screen.getByRole("button", { name: "Subscribe" })).toBeVisible();
 		expect(gear).toHaveAttribute("aria-expanded", "true");
 	});
-
 	it("[ISSUE-3478-ITEM-11] Tab inside the settings popup moves on instead of closing it", async () => {
 		render(
 			<ScrollableSchedule
@@ -865,7 +866,6 @@ describe("accessibility", () => {
 		expect(gear).not.toHaveFocus();
 		expect(popup.contains(document.activeElement)).toBe(true);
 	});
-
 	it("[ISSUE-3478-ITEM-11] the settings popup is a dialog named by the gear, which points to it while it is open", async () => {
 		render(
 			<ScrollableSchedule
@@ -892,7 +892,6 @@ describe("accessibility", () => {
 			within(dialog).getByRole("button", { name: "Subscribe" }),
 		).toBeInTheDocument();
 	});
-
 	it("[ISSUE-3478-ITEM-11] the settings popup puts the focus on its first control", async () => {
 		render(
 			<ScrollableSchedule
@@ -910,7 +909,6 @@ describe("accessibility", () => {
 		const dialog = screen.getByRole("dialog", { name: "Filter settings" });
 		expect(within(dialog).getByRole("combobox")).toHaveFocus();
 	});
-
 	it("[ISSUE-3478-ITEM-11] without filters, the first enabled action of the settings popup takes the focus", async () => {
 		render(
 			<ScrollableSchedule
@@ -932,7 +930,6 @@ describe("accessibility", () => {
 			within(dialog).getByRole("button", { name: "Subscribe" }),
 		).toHaveFocus();
 	});
-
 	it("[ISSUE-3478-ITEM-11] Escape closes the settings popup and returns focus to the gear", async () => {
 		render(
 			<ScrollableSchedule
@@ -954,7 +951,6 @@ describe("accessibility", () => {
 		expect(gear).toHaveAttribute("aria-expanded", "false");
 		expect(gear).not.toHaveAttribute("aria-controls");
 	});
-
 	it("[ISSUE-3478-ITEM-16] a failed week keeps its week label and announces the error", async () => {
 		const { container } = render(
 			<ScrollableSchedule
@@ -1667,4 +1663,23 @@ describe("date formats", () => {
 			).toBeInTheDocument();
 		},
 	);
+});
+
+describe("entries with href", () => {
+	it("[ISSUE-3477-ITEM-30] an entry with href is a link to it, not a button", async () => {
+		const withLinks = (o: number) =>
+			week(`w${o}`).map((day) =>
+				day.map((entry) => ({ ...entry, href: `/entries/${entry.id}` })),
+			);
+		render(
+			<ScrollableSchedule
+				wrapperClass={SCROLLER}
+				loadWeekCallback={withLinks}
+			/>,
+		);
+		await advance(400);
+		const link = screen.getByRole("link", { name: "w0-idx3" });
+		expect(link).toHaveAttribute("href", "/entries/w0-3");
+		expect(screen.queryByRole("button", { name: "w0-idx3" })).toBeNull();
+	});
 });

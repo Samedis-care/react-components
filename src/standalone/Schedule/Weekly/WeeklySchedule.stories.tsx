@@ -1072,3 +1072,140 @@ export const Issue3477Item21WeekIsBusyWhileLoading: Story = {
 		// axe runs after play, on the loading week
 	},
 };
+
+// ─── Entries with href ───────────────────────────────────────────────────────
+
+/**
+ * The onClick of the story's link entries, as an app that routes within
+ * itself writes it: a plain click (or Enter) is routed instead of loading the
+ * href (here it goes nowhere), a click with a modifier key is left to the
+ * browser, which opens the href in a new tab or window.
+ * @param evt the click
+ */
+const routeInApp = (evt: React.MouseEvent) => {
+	if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
+	evt.preventDefault();
+};
+
+/** every day: a button ("Visit"), a link ("Report") and plain content ("Holiday") */
+const loadVisitsReportsAndHolidays = (weekOffset: number): IDayData[][] =>
+	Array.from({ length: 7 }, (_, day) => [
+		{ id: `${weekOffset}-${day}-visit`, title: "Visit", onClick: openVisit },
+		{
+			id: `${weekOffset}-${day}-report`,
+			title: "Report",
+			href: `#report-${weekOffset}-${day}`,
+			onClick: routeInApp,
+		},
+		{ id: `${weekOffset}-${day}-holiday`, title: "Holiday" },
+	]);
+
+/**
+ * What shows an entry's keyboard focus: its outline (whose offset only counts
+ * when one is drawn: browsers give a link an offset of their own), its shadow
+ * and MUI's pulsating focus ripple, the ring of the default theme.
+ * @param el the entry
+ */
+const focusRingOf = (el: Element) => {
+	const style = getComputedStyle(el);
+	return {
+		outline:
+			style.outlineStyle === "none"
+				? "none"
+				: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}, offset ${style.outlineOffset}`,
+		boxShadow: style.boxShadow,
+		ripple: !!el.querySelector(".MuiTouchRipple-ripplePulsate"),
+	};
+};
+
+export const Issue3477Item30EntriesWithHrefAreLinks: Story = {
+	args: {
+		loadData: fn(loadVisitsReportsAndHolidays),
+		onEntryClick: undefined,
+	},
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3477-ITEM-30: an entry with `href` ("Report") is a link in the look of the entry buttons ("Visit"): screen readers announce a link, the browser shows its URL and its link context menu, and a middle click, Ctrl-click or Ctrl+Enter opens it in a new tab. Its `onClick` still gets every click: here it routes a plain click or Enter within the app instead of loading the href, and leaves a click with a modifier key to the browser. Tab stops at it between the day\'s Visit and the next day\'s; it shows the focus ring of the buttons.',
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		const visits = await canvas.findAllByRole("button", { name: "Visit" });
+		const reports = canvas.getAllByRole("link", { name: "Report" });
+		await expect(reports).toHaveLength(7);
+		await expect(
+			canvas.queryAllByRole("button", { name: "Report" }),
+		).toHaveLength(0);
+		for (const report of reports)
+			await expect(report.getAttribute("href")).toMatch(/^#report-0-[0-6]$/);
+
+		// Tab goes from a day's Visit to its Report and on to the next day's Visit
+		visits[0].focus();
+		await userEvent.tab();
+		await expect(reports[0]).toHaveFocus();
+		await userEvent.tab();
+		await expect(visits[1]).toHaveFocus();
+
+		// keyboard focus shows on the link as on the button
+		await userEvent.tab({ shift: true });
+		await expect(reports[0]).toHaveFocus();
+		await expect(reports[0]).toHaveClass("Mui-focusVisible");
+		await waitFor(() => expect(focusRingOf(reports[0]).ripple).toBe(true));
+		const ringOnLink = focusRingOf(reports[0]);
+		await userEvent.tab({ shift: true });
+		await expect(visits[0]).toHaveFocus();
+		await expect(visits[0]).toHaveClass("Mui-focusVisible");
+		await waitFor(() => expect(focusRingOf(visits[0]).ripple).toBe(true));
+		await expect(ringOnLink).toEqual(focusRingOf(visits[0]));
+
+		// Enter opens the link (its onClick routes it), Space does not
+		const clicks: { href: string | null; routed: boolean }[] = [];
+		const record = (evt: MouseEvent) => {
+			const link = (evt.target as Element).closest("a");
+			clicks.push({
+				href: link?.getAttribute("href") ?? null,
+				routed: evt.defaultPrevented,
+			});
+			// the story never leaves the page
+			evt.preventDefault();
+		};
+		document.addEventListener("click", record);
+		try {
+			await userEvent.tab();
+			await expect(reports[0]).toHaveFocus();
+			await userEvent.keyboard("{Enter}");
+			await expect(clicks).toEqual([
+				{ href: reports[0].getAttribute("href"), routed: true },
+			]);
+			await userEvent.keyboard(" ");
+			await expect(clicks).toHaveLength(1);
+		} finally {
+			document.removeEventListener("click", record);
+		}
+		reports[0].blur();
+
+		// each Report has the look of the Visit button above it
+		for (const [day, report] of reports.entries()) {
+			const own = getComputedStyle(report);
+			const button = getComputedStyle(visits[day]);
+			for (const prop of [
+				...ENTRY_BOX,
+				"color",
+				"textDecorationLine",
+				"cursor",
+			] as const)
+				await expect(`${prop}: ${own[prop]}`).toBe(`${prop}: ${button[prop]}`);
+			await expect(rectOf(report).width).toBeCloseTo(
+				rectOf(visits[day]).width,
+				0,
+			);
+			await expect(rectOf(report).height).toBeCloseTo(
+				rectOf(visits[day]).height,
+				0,
+			);
+		}
+	},
+};

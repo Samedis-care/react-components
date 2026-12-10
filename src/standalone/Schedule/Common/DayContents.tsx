@@ -5,9 +5,10 @@ import useCCThemeProps from "../../../utils/internal/useCCThemeProps";
 import combineColors from "../../../utils/combineColors";
 
 /**
- * One entry of a schedule day. An entry with `onClick` or `onAuxClick` is a
- * button. An entry with neither is plain content in the same box: it has no
- * button role, is no tab stop and has no hover effect.
+ * One entry of a schedule day. An entry with `href` is a link; one with
+ * `onClick` or `onAuxClick` and no `href` is a button; both look the same. An
+ * entry with none of them is plain content in the same box: it has no button
+ * role, is no tab stop and has no hover effect.
  */
 export interface IDayData {
 	/**
@@ -15,15 +16,37 @@ export interface IDayData {
 	 */
 	id: string;
 	/**
-	 * The content of the entry. In an entry with `onClick` or `onAuxClick` it
-	 * is the content of a `<button>`, so use phrasing content only there: text
-	 * and inline elements such as `<span>`, `<strong>` or `<br>`; no
-	 * paragraphs, dividers, links or buttons.
+	 * The content of the entry. In an entry with `onClick` or `onAuxClick` and
+	 * no `href` it is the content of a `<button>`, so use phrasing content
+	 * only there: text and inline elements such as `<span>`, `<strong>` or
+	 * `<br>`; no paragraphs, dividers, links or buttons.
+	 * In an entry with `href` it is the content of an `<a>`, which may hold
+	 * paragraphs and dividers too, but no links, buttons or other controls.
 	 */
 	title: React.ReactNode;
 	/**
+	 * Makes the entry a link to this URL, e.g. the page of the entry's record:
+	 * an `<a href>` that looks like the entry buttons. Screen readers announce
+	 * a link, and the browser shows its URL and its link context menu. The
+	 * browser opens the URL on a click and on Enter, and in a new tab or window
+	 * on a middle click, a click or Enter with Ctrl, Meta or Shift, and from
+	 * the context menu. To route within the app instead of loading the page,
+	 * call `evt.preventDefault()` in `onClick` for a click without a modifier
+	 * key (Ctrl, Meta, Shift, Alt), as with MUI's `Button` and `href`.
+	 * It renders as the `LinkComponent` of the theme's `MuiButtonBase` default
+	 * props, a plain `<a>` unless the theme sets one.
+	 * Format: a URL as in an `<a href>`, absolute or relative to the page; an
+	 * empty string is none, as for MUI's `Button`.
+	 * Default: none (a button with `onClick` or `onAuxClick`, else plain
+	 * content)
+	 */
+	href?: string;
+	/**
 	 * Optional left click handler: called on a primary click, and on Enter or
-	 * Space while the entry has the focus
+	 * Space while the entry has the focus.
+	 * With `href`, called on a primary click and on Enter (a link does not
+	 * react to Space), also with Ctrl, Meta, Shift or Alt, before the browser
+	 * opens the link; see `href` for routing within the app.
 	 */
 	onClick?: React.MouseEventHandler;
 	/**
@@ -31,6 +54,9 @@ export interface IDayData {
 	 * entry is clicked with the middle button (`event.button === 1`), not for
 	 * the right, back or forward button, for which browsers fire `auxclick`
 	 * too. There is no keyboard equivalent.
+	 * With `href`, the browser opens the link in a new tab on a middle click
+	 * by itself, so an `onAuxClick` that opens the entry's URL would open it
+	 * twice.
 	 */
 	onAuxClick?: React.MouseEventHandler;
 }
@@ -136,8 +162,8 @@ export interface DayContentsButtonOwnerState {
 	 */
 	altBorder: boolean;
 	/**
-	 * The entry has neither onClick nor onAuxClick: it is plain content in a
-	 * `<div>`, not a button
+	 * The entry has neither href, onClick nor onAuxClick: it is plain content
+	 * in a `<div>`, not a link or button
 	 */
 	unClickable: boolean;
 }
@@ -158,7 +184,7 @@ const ENTRY_TEXT = {
 	overflowWrap: "anywhere",
 } as const;
 
-/** an entry with a handler: MUI's small outlined Button */
+/** an entry with href or a handler: MUI's small outlined Button (an `<a>` with href) */
 const StyledButton = styled(Button, { name: "CcDayContents", slot: "button" })<{
 	ownerState: DayContentsButtonOwnerState;
 }>(({ theme, ownerState: { altBorder } }) => ({
@@ -196,9 +222,9 @@ const StyledPlainEntry = styled("div", {
 }));
 
 /**
- * Slots of CcDayContents: `button` is every entry, a `<button>` for an entry
- * with `onClick` or `onAuxClick` and a `<div>` for one without (its
- * ownerState has `unClickable: true`)
+ * Slots of CcDayContents: `button` is every entry, an `<a>` for an entry with
+ * `href`, a `<button>` for one with `onClick` or `onAuxClick` and a `<div>`
+ * for one without (its ownerState has `unClickable: true`)
  */
 export type DayContentsClassKey = "button";
 
@@ -239,13 +265,14 @@ const DayContents = (inProps: DayContentsProps) => {
 		<Grid container spacing={2} className={className}>
 			{data.map((entry, idx) => (
 				<Grid key={entry.id} size={12}>
-					{entry.onClick || entry.onAuxClick ? (
+					{entry.href || entry.onClick || entry.onAuxClick ? (
 						<StyledButton
 							variant={"outlined"}
 							size={"small"}
 							fullWidth
 							ownerState={buttonOwnerState}
 							className={classes?.button}
+							href={entry.href}
 							onClick={entry.onClick}
 							onAuxClick={auxClickHandlers[idx]}
 						>

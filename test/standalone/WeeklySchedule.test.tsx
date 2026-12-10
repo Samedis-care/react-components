@@ -1135,3 +1135,155 @@ describe("load errors", () => {
 		expect(first).not.toBeInTheDocument();
 	});
 });
+
+describe("entries with href", () => {
+	/** week("w") with Tuesday's (index 2) entry replaced by "Report" with the given fields */
+	const withReport = (fields: Partial<IDayData>): IDayData[][] => {
+		const data = week("w");
+		data[2] = [{ id: "x", title: "Report", ...fields }];
+		return data;
+	};
+
+	/**
+	 * Clicks el and says whether the browser would follow the link: the click's
+	 * default is not prevented once the page's handlers have run. Prevents it
+	 * itself afterwards, as jsdom cannot navigate.
+	 */
+	const clickFollowsLink = (el: HTMLElement, init?: MouseEventInit) => {
+		let follows = false;
+		const record = (evt: Event) => {
+			follows = !evt.defaultPrevented;
+			evt.preventDefault();
+		};
+		document.addEventListener("click", record);
+		try {
+			fireEvent.click(el, init);
+		} finally {
+			document.removeEventListener("click", record);
+		}
+		return follows;
+	};
+
+	it("[ISSUE-3477-ITEM-30] an entry with href is a link to it, not a button", async () => {
+		render(<WeekView loadData={() => withReport({ href: "/reports/7" })} />);
+		await flush();
+		const link = screen.getByRole("link", { name: "Report" });
+		expect(link.tagName).toBe("A");
+		expect(link).toHaveAttribute("href", "/reports/7");
+		expect(link).not.toHaveAttribute("role");
+		expect(screen.queryByRole("button", { name: "Report" })).toBeNull();
+	});
+
+	it("[ISSUE-3477-ITEM-30] an entry with href is a tab stop", async () => {
+		render(<WeekView loadData={() => withReport({ href: "/reports/7" })} />);
+		await flush();
+		const link = screen.getByRole("link", { name: "Report" });
+		expect(link.tabIndex).toBe(0);
+		act(() => link.focus());
+		expect(link).toHaveFocus();
+	});
+
+	it("[ISSUE-3477-ITEM-30] a click on an entry with href and no onClick is left to the browser", async () => {
+		render(<WeekView loadData={() => withReport({ href: "/reports/7" })} />);
+		await flush();
+		const link = screen.getByRole("link", { name: "Report" });
+		expect(clickFollowsLink(link)).toBe(true);
+	});
+
+	it("[ISSUE-3477-ITEM-30] onClick of an entry with href gets the click and can route within the app instead", async () => {
+		const route = vi.fn();
+		const onClick = vi.fn((evt: React.MouseEvent) => {
+			if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
+			evt.preventDefault();
+			route((evt.currentTarget as HTMLAnchorElement).getAttribute("href"));
+		});
+		render(
+			<WeekView loadData={() => withReport({ href: "/reports/7", onClick })} />,
+		);
+		await flush();
+		const link = screen.getByRole("link", { name: "Report" });
+		// a plain click is routed, the browser does not load the href
+		expect(clickFollowsLink(link)).toBe(false);
+		expect(onClick).toHaveBeenCalledTimes(1);
+		expect(route).toHaveBeenCalledWith("/reports/7");
+		// a Ctrl-click reaches onClick too, which leaves it to the browser (new tab)
+		expect(clickFollowsLink(link, { ctrlKey: true })).toBe(true);
+		expect(onClick).toHaveBeenCalledTimes(2);
+		expect(onClick.mock.calls[1][0].ctrlKey).toBe(true);
+		expect(route).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3477-ITEM-30] a click that onClick does not prevent follows the href", async () => {
+		const onClick = vi.fn();
+		render(
+			<WeekView loadData={() => withReport({ href: "/reports/7", onClick })} />,
+		);
+		await flush();
+		const link = screen.getByRole("link", { name: "Report" });
+		expect(clickFollowsLink(link)).toBe(true);
+		expect(onClick).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3477-ITEM-30] a middle click on an entry with href calls onAuxClick and is left to the browser, a right click is not reported", async () => {
+		const onAuxClick = vi.fn();
+		render(
+			<WeekView
+				loadData={() => withReport({ href: "/reports/7", onAuxClick })}
+			/>,
+		);
+		await flush();
+		const link = screen.getByRole("link", { name: "Report" });
+		const middle = new MouseEvent("auxclick", {
+			bubbles: true,
+			cancelable: true,
+			button: 1,
+		});
+		expect(fireEvent(link, middle)).toBe(true);
+		expect(onAuxClick).toHaveBeenCalledTimes(1);
+		fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
+		expect(onAuxClick).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3477-ITEM-30] an empty href is none: the entry is a button with onClick, else plain content", async () => {
+		const { rerender } = render(
+			<WeekView loadData={() => withReport({ href: "", onClick: vi.fn() })} />,
+		);
+		await flush();
+		expect(screen.getByRole("button", { name: "Report" })).toBeInTheDocument();
+		expect(screen.queryByRole("link", { name: "Report" })).toBeNull();
+		rerender(<WeekView loadData={() => withReport({ href: "" })} />);
+		await flush();
+		expect(screen.queryByRole("button", { name: "Report" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "Report" })).toBeNull();
+		expect(screen.getByText("Report")).not.toHaveAttribute("href");
+	});
+
+	it("[ISSUE-3477-ITEM-30] an entry that gets href on the next load becomes a link, and without it a button or plain content again", async () => {
+		const onClick = vi.fn();
+		const { rerender } = render(
+			<WeekView loadData={() => withReport({ onClick })} />,
+		);
+		await flush();
+		expect(screen.getByRole("button", { name: "Report" })).toBeInTheDocument();
+		rerender(
+			<WeekView loadData={() => withReport({ href: "/reports/7", onClick })} />,
+		);
+		await flush();
+		expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
+			"href",
+			"/reports/7",
+		);
+		expect(screen.queryByRole("button", { name: "Report" })).toBeNull();
+		rerender(<WeekView loadData={() => withReport({ href: "/reports/8" })} />);
+		await flush();
+		expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
+			"href",
+			"/reports/8",
+		);
+		rerender(<WeekView loadData={() => withReport({})} />);
+		await flush();
+		expect(screen.queryByRole("link", { name: "Report" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Report" })).toBeNull();
+		expect(screen.getByText("Report")).toBeInTheDocument();
+	});
+});
