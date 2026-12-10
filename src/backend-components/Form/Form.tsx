@@ -387,6 +387,10 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
 	 *          that unmounts keeps its edits in the parent and gets them back when it mounts
 	 *          again; they keep the parent dirty and are saved by the parent's save, unless
 	 *          the parent has onlySubmitMounted or this form has onlySubmitNestedIfMounted.
+	 * @remarks The parent validates, warns about and saves this form once its record has
+	 *          loaded. While the record loads, or when its load failed (deleted meanwhile, no
+	 *          permission), the parent's save leaves it out; only the edits an earlier mount
+	 *          kept in the parent are saved meanwhile.
 	 * @remarks In a flow form (the parent's flowEngine), a submit that only stages
 	 *          (goToStage without submitToServer) stages the nested form's edits along with
 	 *          the values of the shown stage and sends nothing. A nested form that unmounts
@@ -2822,8 +2826,28 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 	}, [nestedFormName, parentFormContext, submittingBlocked]);
 
 	// nested forms - validation and submit hook
+	// a nested form takes part in the parent's validation, warnings and save once its record
+	// has loaded. Before that (still loading, or the load failed) it has nothing to validate
+	// or save, and its handlers would fail the parent's save for want of a record
+	const nestedRecordLoaded = !!serverData && !!defaultRecord;
+	// whether the handlers in the parent are this form's, registered for a loaded record
+	const nestedRegisteredRef = useRef(false);
 	useEffect(() => {
 		if (!parentFormContext || !nestedFormName) return;
+		if (!nestedRecordLoaded) {
+			// this form's handlers belong to the record it showed before switching to one that
+			// has not loaded. Handlers an earlier mount of the form left (its edits, which the
+			// parent saves) stay until this one has loaded and replaces them
+			if (nestedRegisteredRef.current) {
+				nestedRegisteredRef.current = false;
+				parentFormContext.removeCustomValidationHandler(nestedFormName);
+				parentFormContext.removeCustomWarningHandler(nestedFormName);
+				parentFormContext.removePreSubmitHandler(nestedFormName);
+				parentFormContext.removePostSubmitHandler(nestedFormName);
+			}
+			return;
+		}
+		nestedRegisteredRef.current = true;
 		const validateNestedForm = () => {
 			touchedRef.current = setAllTouched(touchedRef.current, true);
 			setTouched(touchedRef.current);
@@ -2921,6 +2945,7 @@ const Form = <M extends ModelUnknown, CustomPropsT>(
 		parentFormContext?.onlySubmitMounted,
 		parentFormContext?.flowEngine,
 		parentFormContext?.setCustomFieldDirty,
+		nestedRecordLoaded,
 		validateForm,
 		disableValidation,
 		nestedFormPreSubmitHandler,
