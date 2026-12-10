@@ -110,7 +110,10 @@ export interface ImageBoxProps {
 	 */
 	classes?: Partial<Record<ImageBoxClassKey, string>>;
 	/**
-	 * Image dots props (set to enable image props)
+	 * The dots (ImageDots) centred under the image in the fullscreen preview, one per image.
+	 * With two or more images (total > 1) the preview leaves 48px below the image for them;
+	 * unset, or with fewer than two images, it shows no dots and the image takes the full
+	 * height.
 	 */
 	imageDots?: ImageDotsProps;
 }
@@ -304,6 +307,10 @@ const SwipeListener = styled("div", {
 export interface ImageBoxStyledImageOwnerState {
 	swipeLeft: boolean;
 	swipeRight: boolean;
+	/**
+	 * The image leaves 48px below it for the dots: set in the fullscreen preview while it
+	 * shows them (imageDots with two or more images)
+	 */
 	imageDots: boolean;
 }
 const StyledImage = styled("img", { name: "CcImageBox", slot: "image" })<{
@@ -330,6 +337,8 @@ const StyledImage = styled("img", { name: "CcImageBox", slot: "image" })<{
 			marginLeft: 0,
 			marginRight: 0,
 		}),
+	// the dots' row (imageDotsWrapper) is 16px high and 16px above the bottom, with 16px
+	// between it and the image
 	...(imageDots && {
 		height: "calc(100% - 48px)",
 	}),
@@ -735,7 +744,8 @@ const ImageBox = (inProps: ImageBoxProps) => {
 										ownerState={{
 											swipeLeft: !!onPrevImage,
 											swipeRight: !!onNextImage,
-											imageDots: !imageDots,
+											// ImageDots shows nothing for fewer than two images
+											imageDots: !!imageDots && imageDots.total > 1,
 										}}
 										className={classes?.image}
 									/>

@@ -23,6 +23,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [RoutedTabs applies its `classes`](2026-12-10-routed-tabs-classes.md) | behavior, type, theme |
 | 2026-12-10 | [Data URIs are decoded as RFC 2397 defines them, and a file entry reports a rejected onClick](2026-12-10-data-uri-decoding-and-file-on-click-errors.md) | behavior |
 | 2026-12-10 | [ImageSelector's profile_picture variant uses name, onBlur and dirty](2026-12-10-image-selector-profile-picture-name-blur-dirty.md) | behavior |
+| 2026-12-10 | [ImageBox's full-screen image leaves room for the dots only when it shows them](2026-12-10-image-box-full-screen-room-for-dots.md) | behavior, theme |
 | 2026-12-10 | [ScrollableSchedule's day label is two lines, the day of the month over the weekday](2026-12-10-scrollable-schedule-day-label-two-lines.md) | behavior, theme |
 | 2026-12-10 | [The enum multi select marks a held invisible value `isDisabled`](2026-12-10-enum-multi-select-held-invisible-value-is-disabled.md) | behavior |
 | 2026-12-10 | [The MUI enum select leaves invisible values out of its menu, unless the field holds one](2026-12-10-enum-simple-select-leaves-out-invisible-values.md) | behavior |
