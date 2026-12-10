@@ -113,10 +113,12 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		/**
 		 * Callback that converts the model data to the actual data displayed in the selector
 		 * @param modelData The model data
-		 * @remarks A new function converts the shown entry again from its record, without a
-		 *          request (labels built with `t` follow a language switch). Pass a stable
-		 *          one (module level, or useCallback/useMemo on what it reads): a new one on
-		 *          every render converts the shown entry on every render.
+		 * @remarks One that throws or rejects for the selected record, loaded or from
+		 *          `initialData`, shows it like a record that failed to load (see
+		 *          `onLoadError`). A new function converts the shown entry again from its
+		 *          record, without a request (labels built with `t` follow a language
+		 *          switch). Pass a stable one (module level, or useCallback/useMemo on what it
+		 *          reads): a new one on every render converts the shown entry on every render.
 		 */
 		modelToSelectorData: (
 			modelData: ModelRecord<M>,
@@ -160,7 +162,10 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		 */
 		sort?: DataGridSortSetting[];
 		/**
-		 * Initial data (model format) used for selected cache
+		 * Records (model format) of selected ids, which are then shown without a request: a
+		 * selected id with a record here is converted from it by `modelToSelectorData` once it
+		 * is selected, not loaded through `modelFetch`. A conversion that fails shows the id
+		 * like a record that failed to load (see `onLoadError`), without a lookup.
 		 */
 		initialData?: ModelRecord<M>[];
 		/**
@@ -171,7 +176,8 @@ export type BackendSingleSelectProps<M extends ModelUnknown> = DistributiveOmit<
 		/**
 		 * Load error event: what the field shows for the selected id when its record fails
 		 * to load
-		 * @param error The error that has been raised while loading.
+		 * @param error The error that has been raised while loading, or by `modelToSelectorData`
+		 *        while converting the loaded or `initialData` record.
 		 *        `isRecordNotFoundError(error)` tells whether the backend has no such record,
 		 *        with and without request batching.
 		 * @param id The selected id whose record failed to load
@@ -460,55 +466,50 @@ const BackendSingleSelect = <M extends ModelUnknown>(
 		let discarded = false;
 		void (async () => {
 			let record: ModelRecord<M> | undefined;
-			let newEntry: BaseSelectorData | null = null;
-			if (cached) {
-				// converted again from its record, unless it is loaded again
-				if (!reload) record = recordsById.current.get(selected);
-			} else if (initialData) {
-				// process initial data
-				record = initialData.find(
-					(record) => record["id" as keyof typeof record] === selected,
-				);
-				if (record) {
-					newEntry = await modelToSelectorData(record);
-				}
-			}
-
-			if (!newEntry || !record) {
-				try {
-					record ??= (
-						await modelFetch.getCached(selected, {
-							batch: !disableRequestBatching,
-							// a record the backend did not return is labelled or dropped here
-							dontReportNotFoundInBatch: true,
-						})
-					)[0];
-					newEntry = await modelToSelectorData(record);
-				} catch (e) {
-					if (discarded) return;
-					const label = getSelectedLoadErrorLabel(
-						selected,
-						e as Error,
-						onLoadError,
-						t,
+			let newEntry: BaseSelectorData;
+			try {
+				if (cached) {
+					// converted again from its record, unless it is loaded again
+					if (!reload) record = recordsById.current.get(selected);
+				} else {
+					// an id with an initialData record is converted from it, not loaded; a
+					// conversion that fails is a failed load either way
+					record = initialData?.find(
+						(record) => record["id" as keyof typeof record] === selected,
 					);
-					// if we should drop the record...
-					if (label === null) {
-						// unselect it, and stop showing the entry it had
-						setDroppedIds((oldDropped) =>
-							new Map(oldDropped).set(selected, loadKey),
-						);
-						if (cached) setSelectedCache(null);
-						if (onSelect) onSelect(null);
-						return;
-					}
-					setSelectedCache({
-						entry: makeSelectedLoadErrorEntry(selected, label),
-						convertedBy: null,
-						loadKey,
-					});
+				}
+				record ??= (
+					await modelFetch.getCached(selected, {
+						batch: !disableRequestBatching,
+						// a record the backend did not return is labelled or dropped here
+						dontReportNotFoundInBatch: true,
+					})
+				)[0];
+				newEntry = await modelToSelectorData(record);
+			} catch (e) {
+				if (discarded) return;
+				const label = getSelectedLoadErrorLabel(
+					selected,
+					e as Error,
+					onLoadError,
+					t,
+				);
+				// if we should drop the record...
+				if (label === null) {
+					// unselect it, and stop showing the entry it had
+					setDroppedIds((oldDropped) =>
+						new Map(oldDropped).set(selected, loadKey),
+					);
+					if (cached) setSelectedCache(null);
+					if (onSelect) onSelect(null);
 					return;
 				}
+				setSelectedCache({
+					entry: makeSelectedLoadErrorEntry(selected, label),
+					convertedBy: null,
+					loadKey,
+				});
+				return;
 			}
 			if (discarded) return;
 			recordsById.current.set(selected, record);

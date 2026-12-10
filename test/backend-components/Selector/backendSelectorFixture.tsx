@@ -52,6 +52,13 @@ export const conv = (record: Row): BaseSelectorData => ({
 	label: record.name as string,
 });
 
+/** conv, but throws for a record without a name, as a modelToSelectorData can for a record it cannot read */
+export const convNamed = (record: Row) => {
+	if (typeof record.name !== "string")
+		throw new Error(`Record ${record.id as string} has no name`);
+	return conv(record);
+};
+
 type IndexParams = Partial<IDataGridLoadDataParameters>;
 
 export class SelectorTestConnector extends Connector {
@@ -262,3 +269,39 @@ export const pickOption = async (name: RegExp | string) => {
 
 export const optionNames = () =>
 	screen.queryAllByRole("option").map((option) => option.textContent ?? "");
+
+/** The part of Node's process collectUnhandled uses (the test config has no Node types) */
+interface RejectionEvents {
+	listeners(event: "unhandledRejection"): ((reason: unknown) => void)[];
+	removeAllListeners(event: "unhandledRejection"): void;
+	on(event: "unhandledRejection", listener: (reason: unknown) => void): void;
+	off(event: "unhandledRejection", listener: (reason: unknown) => void): void;
+}
+
+const nodeProcess = (globalThis as unknown as { process: RejectionEvents })
+	.process;
+
+/**
+ * Runs `body` and returns the rejections it left unhandled, collected instead of failing
+ * the whole run
+ */
+export const collectUnhandled = async (
+	body: () => Promise<void>,
+): Promise<unknown[]> => {
+	const vitestHandlers = nodeProcess.listeners("unhandledRejection");
+	nodeProcess.removeAllListeners("unhandledRejection");
+	const unhandled: unknown[] = [];
+	const collect = (reason: unknown) => void unhandled.push(reason);
+	nodeProcess.on("unhandledRejection", collect);
+	try {
+		await body();
+		// unhandled rejections are reported on a later macrotask
+		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+	} finally {
+		nodeProcess.off("unhandledRejection", collect);
+		vitestHandlers.forEach((handler) =>
+			nodeProcess.on("unhandledRejection", handler),
+		);
+	}
+	return unhandled;
+};

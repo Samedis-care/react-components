@@ -37,8 +37,10 @@ import {
 	trySubmit,
 } from "../Form/formFixture";
 import {
+	collectUnhandled,
 	combobox,
 	conv,
+	convNamed,
 	flush,
 	makeSelectorModel,
 	openList,
@@ -472,6 +474,127 @@ describe("BackendSingleSelect bugs", () => {
 		render(ui({ model, selected: "9" }));
 		await waitFor(() => expect(combobox().value).toBe("Unknown entry"));
 		expect(combobox()).not.toHaveAttribute("aria-busy");
+	});
+
+	it("[ISSUE-3510-ITEM-25] an initialData record whose modelToSelectorData rejects gets the load-error label, without a lookup, and nothing is left unhandled", async () => {
+		const { model, connector } = peopleModel();
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const unhandled = await collectUnhandled(async () => {
+			render(
+				ui({
+					model,
+					selected: "2",
+					// Bob without his name: convNamed fails for this record, not for the backend's
+					initialData: [{ id: "2" }],
+					modelToSelectorData: (record) =>
+						Promise.resolve().then(() => convNamed(record)),
+				}),
+			);
+			await flush();
+		});
+		expect({
+			unhandled: unhandled.map(String),
+			value: combobox().value,
+			invalid: combobox().getAttribute("aria-invalid"),
+			busy: combobox().closest("[aria-busy='true']") !== null,
+			lookups: lookups(connector),
+		}).toEqual({
+			unhandled: [],
+			value: "Error while fetching data",
+			invalid: "true",
+			busy: false,
+			lookups: [],
+		});
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringContaining("record 2"),
+			expect.objectContaining({ message: "Record 2 has no name" }),
+		);
+	});
+
+	it("[ISSUE-3510-ITEM-25] onLoadError gets the conversion error of an initialData record and its id, and its label is shown", async () => {
+		const { model, connector } = peopleModel();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const onLoadError = vi.fn<(error: Error, id: string) => string | null>(
+			() => "Bob is unreadable",
+		);
+		render(
+			ui({
+				model,
+				selected: "2",
+				initialData: [{ id: "2" }],
+				modelToSelectorData: convNamed,
+				onLoadError,
+			}),
+		);
+		await flush();
+		expect({
+			value: combobox().value,
+			lookups: lookups(connector),
+			errors: onLoadError.mock.calls.map(([error, id]) => [error.message, id]),
+		}).toEqual({
+			value: "Bob is unreadable",
+			lookups: [],
+			errors: [["Record 2 has no name", "2"]],
+		});
+	});
+
+	it("[ISSUE-3510-ITEM-25] onLoadError's null drops an initialData record that cannot be converted: onSelect(null) and an empty field, without a lookup", async () => {
+		const { model, connector } = peopleModel();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const onSelect = vi.fn();
+		render(
+			<Framework>
+				<Parent
+					model={model}
+					initial={"2"}
+					initialData={[{ id: "2" }]}
+					modelToSelectorData={convNamed}
+					onLoadError={() => null}
+					onSelect={onSelect}
+				/>
+			</Framework>,
+		);
+		await flush();
+		expect({
+			selects: onSelect.mock.calls,
+			value: combobox().value,
+			lookups: lookups(connector),
+		}).toEqual({ selects: [[null]], value: "", lookups: [] });
+	});
+
+	it("[ISSUE-3510-ITEM-25] a conversion of an initialData record that fails after selected moved on is discarded: no onLoadError, nothing unhandled", async () => {
+		const { model } = peopleModel();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const onLoadError = vi.fn(() => "Bob is unreadable");
+		let failBob!: (error: Error) => void;
+		// holds the conversion of Bob's initialData record (without his name), not of the
+		// backend's Bob the field's search lists
+		const modelToSelectorData = (record: Row) =>
+			typeof record.name !== "string"
+				? new Promise<BaseSelectorData>((_resolve, reject) => {
+						failBob = reject;
+					})
+				: conv(record);
+		const props = {
+			model,
+			initialData: [{ id: "2" }],
+			modelToSelectorData,
+			onLoadError,
+			disableRequestBatching: true,
+		};
+		const unhandled = await collectUnhandled(async () => {
+			const { rerender } = render(ui({ ...props, selected: "2" }));
+			await flush();
+			rerender(ui({ ...props, selected: "3" }));
+			await waitFor(() => expect(combobox().value).toBe("Carol"));
+			act(() => failBob(new Error("Record 2 has no name")));
+			await flush();
+		});
+		expect({
+			unhandled: unhandled.map(String),
+			value: combobox().value,
+			errors: onLoadError.mock.calls.length,
+		}).toEqual({ unhandled: [], value: "Carol", errors: 0 });
 	});
 });
 
