@@ -70,6 +70,9 @@ const loadFruits = selectorLocalLoadHandler(FRUITS);
 const byLabel = (a: MultiSelectorData, b: MultiSelectorData) =>
 	getStringLabel(a).localeCompare(getStringLabel(b));
 
+const optionTexts = () =>
+	screen.queryAllByRole("option").map((option) => option.textContent ?? "");
+
 /** the values of every array onSelect was called with */
 const values = (spy: { mock: { calls: unknown[][] } }) =>
 	spy.mock.calls.map((call) =>
@@ -91,6 +94,11 @@ const combobox = () => screen.getByRole<HTMLInputElement>("combobox");
 const open = async (input: HTMLElement = combobox()) => {
 	act(() => input.focus());
 	fireEvent.mouseDown(input);
+	await flush();
+};
+
+const type = async (input: HTMLElement, text: string) => {
+	fireEvent.change(input, { target: { value: text } });
 	await flush();
 };
 
@@ -326,6 +334,45 @@ describe("MultiSelect bugs", () => {
 		expect(entryLabels()).toEqual(["Kiwi", "Pear"]);
 	});
 
+	it("[ISSUE-3488-ITEM-8] applies autoFocus once, at mount, and not after a selection change", async () => {
+		let setOther: (value: string) => void = () => {};
+		const Parent = () => {
+			const [selected, setSelected] = useState<MultiSelectorData[]>([]);
+			const [text, setText] = useState("");
+			setOther = (value: string) => {
+				setText(value);
+				// a dependent field: the other input changes the selection
+				if (value.includes("a")) setSelected([BANANA]);
+			};
+			return (
+				<>
+					<MultiSelect
+						label="Fruits"
+						autoFocus
+						selected={selected}
+						onSelect={setSelected}
+						onLoad={loadFruits}
+					/>
+					<input
+						aria-label="other"
+						value={text}
+						onChange={(evt) => {
+							setOther(evt.target.value);
+						}}
+					/>
+				</>
+			);
+		};
+		renderUi(<Parent />);
+		await flush();
+		expect(combobox()).toHaveFocus();
+		const other = screen.getByRole("textbox", { name: "other" });
+		act(() => other.focus());
+		fireEvent.change(other, { target: { value: "xa" } });
+		await flush();
+		expect(other).toHaveFocus();
+	});
+
 	it("[ISSUE-3488-ITEM-9] removes an entry through a selectedEntryRenderer built on Chip", async () => {
 		const ChipEntry = (props: MultiSelectEntryProps<MultiSelectorData>) => (
 			<Chip label={props.data.label as string} onDelete={props.handleDelete} />
@@ -406,6 +453,133 @@ describe("MultiSelect bugs", () => {
 		await flush();
 		expect(values(onSel)).toEqual([["apple", "cherry"]]);
 	});
+
+	it("[ISSUE-3488-ITEM-10] leaves no open list without a focused input when the selection changes from outside", async () => {
+		let setFromOutside: (value: MultiSelectorData[]) => void = () => {};
+		const Parent = () => {
+			const [selected, setSelected] = useState<MultiSelectorData[]>([]);
+			setFromOutside = setSelected;
+			return (
+				<MultiSelect
+					label="Fruits"
+					selected={selected}
+					onSelect={setSelected}
+					onLoad={loadFruits}
+				/>
+			);
+		};
+		renderUi(<Parent />);
+		await flush();
+		await open();
+		await type(combobox(), "Ba");
+		// e.g. a CRUD select's write finishing while the user searches
+		act(() => setFromOutside([CHERRY]));
+		await flush();
+		// either the field keeps focus with its list, or the list closes: an open
+		// list whose input lost focus cannot be closed with Escape or a click outside
+		const listOpen = screen.queryByRole("listbox") !== null;
+		const inputFocused = document.activeElement === combobox();
+		expect({ listOpen, inputFocused }).not.toEqual({
+			listOpen: true,
+			inputFocused: false,
+		});
+	});
+
+	describe("[ISSUE-3488-ITEM-10] a selection change while the user searches", () => {
+		let setFromOutside: (value: MultiSelectorData[]) => void = () => {};
+		/** a MultiSelect whose selection its parent can change */
+		const Parent = ({
+			initial = [],
+			removed,
+		}: {
+			initial?: MultiSelectorData[];
+			removed?: MultiSelectorData[];
+		}) => {
+			const [selected, setSelected] = useState<MultiSelectorData[]>(initial);
+			setFromOutside = setSelected;
+			return (
+				<MultiSelect
+					label="Fruits"
+					selected={selected}
+					onSelect={setSelected}
+					onLoad={loadFruits}
+					removed={removed}
+				/>
+			);
+		};
+
+		it("[ISSUE-3488-ITEM-10] keeps the search field, its focus and the search when an entry is selected from outside, and lists the matches without it", async () => {
+			renderUi(<Parent />);
+			await flush();
+			await open();
+			const input = combobox();
+			await type(input, "a");
+			expect(optionTexts()).toEqual(["Apple", "Banana", "Zeta"]);
+
+			act(() => setFromOutside([BANANA]));
+			await flush();
+
+			expect(combobox()).toBe(input);
+			expect(input).toHaveFocus();
+			expect(input).toHaveValue("a");
+			expect(optionTexts()).toEqual(["Apple", "Zeta"]);
+			// the list belongs to the focused field: Escape closes it
+			fireEvent.keyDown(input, { key: "Escape" });
+			await flush();
+			expect(screen.queryByRole("listbox")).toBeNull();
+		});
+
+		it("[ISSUE-3488-ITEM-10] keeps the search field, its focus and the search when an entry leaves the selection from outside, and offers it again", async () => {
+			renderUi(<Parent initial={[APPLE, BANANA]} />);
+			await flush();
+			await open();
+			const input = combobox();
+			await type(input, "a");
+			expect(optionTexts()).toEqual(["Zeta"]);
+
+			// e.g. a BackendMultiSelect dropping an id it cannot resolve
+			act(() => setFromOutside([BANANA]));
+			await flush();
+
+			expect(combobox()).toBe(input);
+			expect(input).toHaveFocus();
+			expect(input).toHaveValue("a");
+			expect(optionTexts()).toEqual(["Apple", "Zeta"]);
+		});
+
+		it("[ISSUE-3488-ITEM-10] keeps the search field, its focus and the search when a removal is saved, and offers the entry again", async () => {
+			const { rerender } = renderUi(
+				<Parent initial={[BANANA]} removed={[APPLE]} />,
+			);
+			await flush();
+			await open();
+			const input = combobox();
+			await type(input, "a");
+			expect(optionTexts()).toEqual(["Zeta"]);
+
+			rerenderUi(rerender, <Parent initial={[BANANA]} removed={[]} />);
+			await flush();
+
+			expect(combobox()).toBe(input);
+			expect(input).toHaveFocus();
+			expect(input).toHaveValue("a");
+			expect(optionTexts()).toEqual(["Apple", "Zeta"]);
+		});
+
+		it("[ISSUE-3488-ITEM-10] no longer offers a picked entry, in the same search field", async () => {
+			renderUi(<Parent />);
+			await flush();
+			await open();
+			const input = combobox();
+			fireEvent.click(screen.getByRole("option", { name: "Banana" }));
+			await flush();
+			await open();
+
+			expect(combobox()).toBe(input);
+			expect(optionTexts()).toEqual(["Apple", "Cherry", "Zeta"]);
+		});
+	});
+
 	it("[ISSUE-3488-ITEM-22] exposes the selected entries as one list with an item per entry", async () => {
 		renderUi(
 			<Host

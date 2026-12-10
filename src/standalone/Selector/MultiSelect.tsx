@@ -236,7 +236,6 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 		className,
 		classes,
 		filterIds,
-		refreshToken,
 		autocompleteId,
 	} = props;
 	const { t } = useCCTranslations();
@@ -534,9 +533,8 @@ const MultiSelect = <DataT extends MultiSelectorData>(
 					onLoad={multiSelectLoadHandler}
 					selected={null}
 					onSelect={multiSelectHandler}
-					// not by the removed entries: the token remounts the search field, and a save
-					// that sends a removal must leave the focus and the typed text in it
-					refreshToken={(refreshToken ?? "") + selectedIds.join(",")}
+					// a new selection reloads the options through these ids, without replacing
+					// the search field: it keeps the focus and the typed text
 					filterIds={combinedFilterIds}
 				/>
 			</Grid>

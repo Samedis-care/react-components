@@ -588,7 +588,9 @@ export type BaseSelectorProps<
 		 */
 		getIdOfData?: (data: DataT) => string;
 		/**
-		 * Ids to filter from options
+		 * Ids (`getIdOfData`) to leave out of the options. When the ids change, the options
+		 * are loaded again for the search the field shows, and the field keeps its focus
+		 * and text.
 		 */
 		filterIds?: string[] | undefined;
 	};
@@ -1461,6 +1463,21 @@ const BaseSelector = <
 		void onSearchHandler(query);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [query, switchValue]);
+
+	// new filterIds: load the options again for the search shown, without remounting the
+	// field. A single select shows its selection when nothing is typed, which is no search.
+	// Declared before the selection's reload, which wins when both run (it loads "" in a
+	// single select, whose query may still be the previous selection's text then).
+	const filterIdsKey = JSON.stringify(filterIds ?? []);
+	const prevFilterIdsKey = useRef(filterIdsKey);
+	useEffect(() => {
+		if (prevFilterIdsKey.current === filterIdsKey) return;
+		prevFilterIdsKey.current = filterIdsKey;
+		const shownSelection =
+			!multiple && selected ? getStringLabel(selected) : "";
+		void onSearchHandler(query === shownSelection ? "" : query);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [filterIdsKey]);
 
 	// initial option load and reset options upon selection
 	useEffect(() => {
