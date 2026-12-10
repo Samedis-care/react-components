@@ -303,6 +303,17 @@ const Form = (props) => {
     const submitting = (submittingForm || submittingOther.length > 0) &&
         !submittingBlocked &&
         submittingBlocker.length === 0;
+    // the nested forms that are still loading (FormContextData.nestedFormsLoading), by name:
+    // the ref for submit, which checks them as they are at the call, the state for rendering
+    const nestedLoadingRef = useRef(new Set());
+    const [nestedFormsLoading, setNestedFormsLoading] = useState(false);
+    const setNestedFormLoading = useCallback((name, loading) => {
+        if (loading)
+            nestedLoadingRef.current.add(name);
+        else
+            nestedLoadingRef.current.delete(name);
+        setNestedFormsLoading(nestedLoadingRef.current.size > 0);
+    }, []);
     // main form handling - read-only
     const readOnlyReasons = useMemo(() => {
         const legacy = readOnlyProp
@@ -764,18 +775,13 @@ const Form = (props) => {
             prevServerDataRef.current = serverRecord;
             return;
         }
-        const updateUnmodified = (data, modifiedValues) => {
-            const newValues = deepClone(data);
-            const untouchedFields = Object.entries(modifiedValues)
-                .filter(([, modified]) => !modified)
-                .map(([field]) => field);
-            untouchedFields
-                .filter((field) => dotInObject(field, serverRecord))
-                .forEach((field) => {
-                deepAssign(newValues, dotToObject(field, getValueByDot(field, serverRecord)));
-            });
-            return newValues;
-        };
+        // a field the user has not changed takes the server's value as it is: an object value
+        // is replaced, not merged into the old one, which would keep the keys the server
+        // removed. dotSet copies the objects on a dotted field's path, so the fields next to
+        // it keep their values
+        const updateUnmodified = (data, modifiedValues) => Object.entries(modifiedValues)
+            .filter(([field, modified]) => !modified && dotInObject(field, serverRecord))
+            .reduce((newValues, [field]) => dotSet(field, newValues, deepClone(getValueByDot(field, serverRecord))), data);
         const combineModified = (...modified) => {
             const arrays = modified
                 .map((t) => Object.entries(t))
@@ -818,6 +824,13 @@ const Form = (props) => {
             !flowEngine &&
             !params.ignoreDirtyCheck)
             return false; // when form isn't dirty we don't have to submit unless it's flow engine and nothing has changed yet (to trigger validations)
+        // a nested form that has not loaded yet would be left out of the save, and the
+        // user may be about to fill it in: the form saves once every nested form has loaded
+        if (nestedLoadingRef.current.size > 0) {
+            const refusal = new Error(t("backend-components.form.nested-loading"));
+            setUpdateError(refusal);
+            throw refusal;
+        }
         if (preSubmit) {
             let cancelSubmit;
             try {
@@ -1144,9 +1157,47 @@ const Form = (props) => {
         };
     }, [nestedFormName, parentFormContext, submittingBlocked]);
     // nested forms - validation and submit hook
+    // a nested form takes part in the parent's validation, warnings and save once its record
+    // has loaded. Before that (still loading, or the load failed) it has nothing to validate
+    // or save, and its handlers would fail the parent's save for want of a record
+    const nestedRecordLoaded = !!serverData && !!defaultRecord;
+    // until then the parent does not save (FormContextData.nestedFormsLoading), nor while a
+    // form nested in this one loads, whose save this one's runs. A load that failed holds
+    // nothing up: the form shows the error and has nothing to save
+    const nestedLoading = !error &&
+        !defaultRecordError &&
+        (!nestedRecordLoaded || nestedFormsLoading);
     useEffect(() => {
         if (!parentFormContext || !nestedFormName)
             return;
+        if (disableNestedSubmit || !nestedLoading)
+            return;
+        const { setNestedFormLoading } = parentFormContext;
+        setNestedFormLoading(nestedFormName, true);
+        return () => setNestedFormLoading(nestedFormName, false);
+        // parentFormContext omitted from deps: its identity changes often, but
+        // setNestedFormLoading is stable
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [nestedLoading, disableNestedSubmit, nestedFormName]);
+    // whether the handlers in the parent are this form's, registered for a loaded record
+    const nestedRegisteredRef = useRef(false);
+    useEffect(() => {
+        if (!parentFormContext || !nestedFormName)
+            return;
+        if (!nestedRecordLoaded) {
+            // this form's handlers belong to the record it showed before switching to one that
+            // has not loaded. Handlers an earlier mount of the form left (its edits, which the
+            // parent saves) stay until this one has loaded and replaces them
+            if (nestedRegisteredRef.current) {
+                nestedRegisteredRef.current = false;
+                parentFormContext.removeCustomValidationHandler(nestedFormName);
+                parentFormContext.removeCustomWarningHandler(nestedFormName);
+                parentFormContext.removePreSubmitHandler(nestedFormName);
+                parentFormContext.removePostSubmitHandler(nestedFormName);
+            }
+            return;
+        }
+        nestedRegisteredRef.current = true;
         const validateNestedForm = () => {
             touchedRef.current = setAllTouched(touchedRef.current, true);
             setTouched(touchedRef.current);
@@ -1218,6 +1269,7 @@ const Form = (props) => {
         parentFormContext?.onlySubmitMounted,
         parentFormContext?.flowEngine,
         parentFormContext?.setCustomFieldDirty,
+        nestedRecordLoaded,
         validateForm,
         disableValidation,
         nestedFormPreSubmitHandler,
@@ -1327,6 +1379,8 @@ const Form = (props) => {
         removeBusyReason,
         addSubmittingBlocker,
         removeSubmittingBlocker,
+        nestedFormsLoading,
+        setNestedFormLoading,
         submit: submitFormReferenced,
         safeSubmit: safeSubmitForm,
         deleteOnSubmit: !!deleteOnSubmit,
@@ -1388,6 +1442,8 @@ const Form = (props) => {
         removeBusyReason,
         addSubmittingBlocker,
         removeSubmittingBlocker,
+        nestedFormsLoading,
+        setNestedFormLoading,
         submitFormReferenced,
         safeSubmitForm,
         deleteOnSubmit,
@@ -1450,6 +1506,7 @@ const Form = (props) => {
         submit: submitFormReferenced,
         safeSubmit: safeSubmitForm,
         submitting,
+        nestedFormsLoading,
         dirty,
         stagedDirty,
         showDirtyState: !!showDirtyState,
@@ -1490,6 +1547,7 @@ const Form = (props) => {
         submitFormReferenced,
         safeSubmitForm,
         submitting,
+        nestedFormsLoading,
         dirty,
         stagedDirty,
         showDirtyState,

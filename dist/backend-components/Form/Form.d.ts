@@ -298,6 +298,11 @@ export interface FormProps<M extends ModelUnknown, CustomPropsT> {
      *          that unmounts keeps its edits in the parent and gets them back when it mounts
      *          again; they keep the parent dirty and are saved by the parent's save, unless
      *          the parent has onlySubmitMounted or this form has onlySubmitNestedIfMounted.
+     * @remarks The parent validates, warns about and saves this form once its record has
+     *          loaded. While the record loads, the parent does not save at all (see
+     *          FormContextData.nestedFormsLoading). When its load failed (deleted meanwhile,
+     *          no permission), the parent saves without it; only the edits an earlier mount
+     *          kept in the parent are saved then.
      * @remarks In a flow form (the parent's flowEngine), a submit that only stages
      *          (goToStage without submitToServer) stages the nested form's edits along with
      *          the values of the shown stage and sends nothing. A nested form that unmounts
@@ -692,6 +697,30 @@ export interface FormContextData<M extends ModelUnknown, CustomPropsT = unknown>
      */
     removeSubmittingBlocker: (name: string) => void;
     /**
+     * Is a nested form of this form (FormProps.nestedFormName), or a form nested in one,
+     * still loading its record? The form does not save meanwhile, so that a save never
+     * leaves out a nested form the user is about to fill in: submit rejects (see submit),
+     * the library's Save buttons (DefaultFormPage's, FlowEngineSaveButton) are disabled and
+     * say why (FormPageSaveButton), and FormAutoSave waits. A Save button of your own should
+     * be disabled while it is true too.
+     *
+     * A nested form whose record failed to load (deleted meanwhile, no permission) does not
+     * count: it shows the error and has nothing to save, so the form saves without it. Nor
+     * does one with disableNestedSubmit, which the form's save does not save.
+     * @remarks This is rendered state, so it lags behind by a render; submit checks the
+     *          nested forms as they are at the call.
+     */
+    nestedFormsLoading: boolean;
+    /**
+     * Tells the form whether one of its nested forms is still loading (nestedFormsLoading).
+     * Each nested form (FormProps.nestedFormName) calls it for itself.
+     * @param name The nested form's name (FormProps.nestedFormName)
+     * @param loading true while the nested form, or a form nested in it, has not loaded its
+     *                record; false once it has, once its load failed, or when it unmounts
+     * @remarks The same function for the life of the Form.
+     */
+    setNestedFormLoading: (name: string, loading: boolean) => void;
+    /**
      * Submit the form
      * @param params The submit options; an event (the form element's submit) counts as none
      * @returns true once the form submitted: the record was saved (deleted with
@@ -701,6 +730,10 @@ export interface FormContextData<M extends ModelUnknown, CustomPropsT = unknown>
      *          FormSubmitOptions.ignoreDirtyCheck is set), or FormProps.preSubmit cancelled
      *          the submit (returned true or threw).
      * @remarks Rejects when submitting fails, e.g. with a ValidationError
+     * @remarks Rejects without saving while a nested form loads (nestedFormsLoading), with
+     *          an Error whose message is the translated "The form can be saved once it has
+     *          fully loaded", which the errorComponent shows like other submit errors. A
+     *          form that is not dirty (outside flow mode) resolves false then, as always.
      */
     submit: (params?: FormSubmitOptions | React.SyntheticEvent) => Promise<boolean>;
     /**
@@ -844,12 +877,13 @@ export declare const useFormContext: <M extends ModelUnknown = never, CustomProp
  * @typeParam M The model of the form, ModelUnknown for code that works with any form
  * @typeParam CustomPropsT The custom props of the form
  * @remarks Its value changes with id, model, customProps, the read-only reasons, submitting,
- *          dirty and stagedDirty, but not with a value, an error, a warning or a touched flag,
- *          so a control that reads only this context (useFormContextLite) does not render
- *          again while the user types into another field. getFieldValue and getFieldValues
+ *          nestedFormsLoading, dirty and stagedDirty, but not with a value, an error, a
+ *          warning or a touched flag, so a control that reads only this context
+ *          (useFormContextLite) does not render again while the user types into another
+ *          field. getFieldValue and getFieldValues
  *          read the latest values without subscribing to them.
  */
-export type FormContextDataLite<M extends ModelUnknown, CustomPropsT = unknown> = Pick<FormContextData<M, CustomPropsT>, "id" | "model" | "customProps" | "onlySubmitMounted" | "onlyValidateMounted" | "onlyWarnMounted" | "onlyWarnChanged" | "readOnly" | "readOnlyReason" | "readOnlyReasons" | "errorComponent" | "initialValues" | "getFieldValue" | "getFieldValues" | "setFieldValueLite" | "setFieldTouchedLite" | "setCustomReadOnly" | "removeCustomReadOnly" | "setCustomValidationHandler" | "removeCustomValidationHandler" | "setCustomWarningHandler" | "removeCustomWarningHandler" | "setPreSubmitHandler" | "removePreSubmitHandler" | "setPostSubmitHandler" | "removePostSubmitHandler" | "getCustomState" | "setCustomState" | "hasCustomState" | "setCustomFieldDirty" | "addEventListener" | "removeEventListener" | "flowEngine" | "submit" | "safeSubmit" | "submitting" | "dirty" | "stagedDirty" | "showDirtyState" | "flowEngineConfig" | "refetchForm">;
+export type FormContextDataLite<M extends ModelUnknown, CustomPropsT = unknown> = Pick<FormContextData<M, CustomPropsT>, "id" | "model" | "customProps" | "onlySubmitMounted" | "onlyValidateMounted" | "onlyWarnMounted" | "onlyWarnChanged" | "readOnly" | "readOnlyReason" | "readOnlyReasons" | "errorComponent" | "initialValues" | "getFieldValue" | "getFieldValues" | "setFieldValueLite" | "setFieldTouchedLite" | "setCustomReadOnly" | "removeCustomReadOnly" | "setCustomValidationHandler" | "removeCustomValidationHandler" | "setCustomWarningHandler" | "removeCustomWarningHandler" | "setPreSubmitHandler" | "removePreSubmitHandler" | "setPostSubmitHandler" | "removePostSubmitHandler" | "getCustomState" | "setCustomState" | "hasCustomState" | "setCustomFieldDirty" | "addEventListener" | "removeEventListener" | "flowEngine" | "submit" | "safeSubmit" | "submitting" | "nestedFormsLoading" | "dirty" | "stagedDirty" | "showDirtyState" | "flowEngineConfig" | "refetchForm">;
 export declare const FormContextLite: React.Context<FormContextDataLite<ModelUnknown, unknown> | null>;
 /**
  * The lite context of the form this component is rendered in

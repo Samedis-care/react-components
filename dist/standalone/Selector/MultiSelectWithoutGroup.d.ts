@@ -5,10 +5,11 @@ import { DistributiveOmit } from "../../utils/distributiveOmit";
 export type MultiSelectWithoutGroupProps<DataT extends MultiSelectorData> = DistributiveOmit<BaseSelectorProps<DataT, false>, "onSelect" | "selected" | "classes" | "onLoad"> & {
     /**
      * Extended selection change handler. A pick reports `selected` with the picked
-     * entry appended. An entry whose id (`getIdOfData`) is already selected is not
-     * added again and reports nothing, e.g. one picked again from a list that has not
-     * reloaded since its first pick. Free text that is the `value` of a selected entry
-     * is not added again either.
+     * entry appended: an option of the list, or with `freeSolo` the typed text as
+     * `{ value, label, freeSolo: true }`. An entry whose id (`getIdOfData`) is already
+     * selected is not added again and reports nothing, e.g. one picked again from a list
+     * that has not reloaded since its first pick. Free text that is the `value` of a
+     * selected entry is not added again either.
      * @param data The selected data entry/entries
      */
     onSelect?: (value: DataT[]) => void;

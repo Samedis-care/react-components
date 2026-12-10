@@ -133,6 +133,18 @@ const TreeItem = styled("div")(({ theme }) => ({
         outlineOffset: -2,
     },
 }));
+/**
+ * Wraps an entry's `onAuxClick` so it runs for the middle button only:
+ * browsers fire `auxclick` for every non-primary button, the right one (which
+ * opens the context menu), back and forward included.
+ * @param handler the entry's `onAuxClick`
+ * @returns the handler for the entry's `auxclick` event
+ */
+const middleButtonOnly = (handler) => (event) => {
+    if (event.button !== 1)
+        return;
+    handler(event);
+};
 const RendererWrapper = (props) => {
     const { index, style, renderer: Renderer, rendererProps, data: itemData, activeIndex, registerRow, } = props;
     const entry = itemData[index];
@@ -154,11 +166,16 @@ const RendererWrapper = (props) => {
             return;
         onToggleExpanded(entry.id);
     }, [entry, checkable, onToggleExpanded]);
+    // the renderer gets the entry's onAuxClick for the middle button only, the
+    // same function while the entry's stays, so that a memoized renderer is not
+    // rendered again for it
+    const entryAuxClick = entry.onAuxClick;
+    const handleAuxClick = useMemo(() => entryAuxClick && middleButtonOnly(entryAuxClick), [entryAuxClick]);
     // a treeitem instead of react-window's listitem (its `ariaAttributes`), whose
     // position and set size count all visible rows instead of the siblings
     return (_jsx(TreeItem, { ref: ref, style: style, role: "treeitem", "data-id": entry.id, 
         // a roving tabindex: the tree is one tab stop
-        tabIndex: index === activeIndex ? 0 : -1, onClick: handleClick, "aria-level": entry.depth + 1, "aria-posinset": entry.siblingIndex + 1, "aria-setsize": entry.siblingCount, "aria-expanded": entry.hasChildren ? entry.expanded : undefined, "aria-checked": checkable ? entry.expanded : undefined, "aria-selected": checkableTree ? undefined : entry.selected, "aria-current": checkableTree && entry.selected ? true : undefined, "aria-busy": entry.childrenLoading || undefined, children: _jsx(Renderer, { ...rendererProps, ...entry }) }));
+        tabIndex: index === activeIndex ? 0 : -1, onClick: handleClick, "aria-level": entry.depth + 1, "aria-posinset": entry.siblingIndex + 1, "aria-setsize": entry.siblingCount, "aria-expanded": entry.hasChildren ? entry.expanded : undefined, "aria-checked": checkable ? entry.expanded : undefined, "aria-selected": checkableTree ? undefined : entry.selected, "aria-current": checkableTree && entry.selected ? true : undefined, "aria-busy": entry.childrenLoading || undefined, children: _jsx(Renderer, { ...rendererProps, ...entry, onAuxClick: handleAuxClick }) }));
 };
 /**
  * Whether the element uses keys TreeView would otherwise handle: a text field,

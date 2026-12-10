@@ -21,7 +21,9 @@ const FAILED_CLASS = "CcFormAutoSave-failed";
  * @returns The status to show: the outcome of the last save started here while it holds
  */
 const useFormAutoSave = (debounceTime = 5000) => {
-    const { safeSubmit, submitting, dirty, values } = useFormContext();
+    const { safeSubmit, submitting, nestedFormsLoading, dirty, values } = useFormContext();
+    // busy: saving, or a nested form is still loading, until which the form does not save
+    const busy = submitting || nestedFormsLoading;
     const dataStr = toComparisonJson(values);
     // the values of the last save started here, kept until the form is clean and idle again:
     // a save that failed is not started again for the same values (looking again on idle
@@ -29,8 +31,8 @@ const useFormAutoSave = (debounceTime = 5000) => {
     const triedRef = useRef(null);
     // a save that comes due while the form is busy waits: the effect below starts it again
     // once the form is idle
-    const submittingRef = useRef(submitting);
-    submittingRef.current = submitting;
+    const busyRef = useRef(busy);
+    busyRef.current = busy;
     // the outcome of the last save started here
     const [outcome, setOutcome] = useState();
     // the outcome of a save that ends after the form has unmounted is dropped
@@ -44,7 +46,7 @@ const useFormAutoSave = (debounceTime = 5000) => {
     // counts the saves started here: only the last one's outcome is shown
     const saveCountRef = useRef(0);
     const save = useCallback((data) => {
-        if (submittingRef.current)
+        if (busyRef.current)
             return;
         triedRef.current = data;
         const saveNumber = ++saveCountRef.current;
@@ -63,9 +65,9 @@ const useFormAutoSave = (debounceTime = 5000) => {
     // looks again whenever the values change, and when the form turns dirty (a custom field,
     // whose values are not the form's) or idle (a change made while it was busy)
     useEffect(() => {
-        if (!dirty && !submitting)
+        if (!dirty && !busy)
             triedRef.current = null;
-        if (!dirty || submitting || dataStr === triedRef.current) {
+        if (!dirty || busy || dataStr === triedRef.current) {
             debouncedSave?.cancel();
             return;
         }
@@ -73,7 +75,7 @@ const useFormAutoSave = (debounceTime = 5000) => {
             debouncedSave(dataStr);
         else
             save(dataStr);
-    }, [dataStr, dirty, submitting, debouncedSave, save]);
+    }, [dataStr, dirty, busy, debouncedSave, save]);
     // an outcome is told while it holds: "Saved" while the form has no changes, and "Could
     // not save" while it has (those it failed on or later ones). A submit that succeeds
     // without saving, as one the form's preSubmit cancels, leaves the form dirty: it tells
@@ -125,8 +127,9 @@ const FormAutoSaveRoot = styled("span", {
  *
  * Theme: `components.CcFormAutoSave` takes `defaultProps` (such as `showStatus` for every
  * form) and `styleOverrides` of the `root` slot.
- * @remarks A change made while the form is busy (a busy reason, or a save in progress) is
- *          saved once the form is idle again. A form that turns dirty without a change of
+ * @remarks A change made while the form is busy (a busy reason, a save in progress, or a
+ *          nested form that is still loading: FormContextData.nestedFormsLoading) is saved
+ *          once the form is idle again. A form that turns dirty without a change of
  *          its values (setCustomFieldDirty, e.g. a nested form or a queued upload) is saved
  *          too.
  * @remarks A save that failed is not started again for the same values: the next change is

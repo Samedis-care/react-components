@@ -22,6 +22,21 @@ export const loadImage = (src, mimeType) => new Promise((resolve, reject) => {
     image.src = src;
 });
 /**
+ * Checks that the browser can decode an image, by loading it as processImage does
+ * @param file The image
+ * @throws ImageLoadError if the browser cannot decode the image: a format it does not
+ *         support (HEIC outside Safari), a file that is no image, or a corrupt one
+ */
+export const assertImageDecodes = async (file) => {
+    const url = URL.createObjectURL(file);
+    try {
+        await loadImage(url, file.type || null);
+    }
+    finally {
+        URL.revokeObjectURL(url);
+    }
+};
+/**
  * Draws an image on a canvas of its own, down-scaled if it is too large
  * @param image The loaded image
  * @param downscale Settings to downscale the image

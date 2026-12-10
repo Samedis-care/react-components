@@ -3,9 +3,14 @@ import { IDownscaleProps } from "../../../utils/processImage";
 import { ImageErrorHandler } from "../useImageError";
 /**
  * Edits an image the user picked, before it is processed
- * @param image The picked image
+ * @param image The file as it was picked or dropped: full size, not yet converted or
+ *              down-scaled. The browser has loaded it once, so it is an image the browser
+ *              can decode; a file it cannot decode (HEIC outside Safari, a dropped PDF, a
+ *              corrupt file) goes to onError, or the error dialog, and the callback is not
+ *              called.
  * @returns The edited image (resolve to continue the change, reject to cancel it). A Blob
- *          that is not a File gets the picked file's name.
+ *          that is not a File gets the picked file's name. convertImagesTo and downscale
+ *          are applied to the result.
  */
 export type PostImageEditCallback = (image: File) => Promise<Blob>;
 export interface ImageSelectorProps {
@@ -22,12 +27,13 @@ export interface ImageSelectorProps {
     /**
      * An image that stands in for the missing one while `value` is empty: its URL or data URI.
      * It is drawn where the picture would be (modern: framed, with the upload and camera
-     * buttons in its corner; normal: below the buttons; profile_picture: in place of the person
-     * icon), but it is not the field's image: its alt is empty, so assistive technology skips
-     * it, and in modern a click on it opens the file dialog (read-only: nothing), never the
-     * preview.
-     * @default none: modern shows its call to action, normal an empty image area and
-     *          profile_picture a person icon
+     * buttons in its corner, none in read-only; normal: below the buttons; profile_picture: in
+     * place of the person icon), but it is not the field's image: its alt is empty, so
+     * assistive technology skips it, and in modern a click on it opens the file dialog
+     * (read-only: nothing), never the preview.
+     * @remarks modern: its `previewModern` element has the class `CcImageSelector-placeholder`.
+     * @default none: modern shows its call to action (read-only: "No image present"), normal
+     *          an empty image area and profile_picture a person icon
      */
     placeholder?: string;
     /**
@@ -101,7 +107,7 @@ export interface ImageSelectorProps {
      * Label overwrite for Upload label
      * @remarks normal: the Upload button's text. modern: the empty field's call to action,
      *          which is the text and accessible name of its button, and the tooltip of the
-     *          shown image or placeholder.
+     *          shown image or placeholder. Not shown in read-only.
      */
     uploadLabel?: string;
     /**
@@ -110,11 +116,18 @@ export interface ImageSelectorProps {
     uploadLabelCapture?: string;
     /**
      * Label overwrite for Allowed file formats label
-     * Modern variant only
+     * Modern variant only, not shown in read-only
      */
     formatsLabel?: string;
     /**
      * Is the control read-only?
+     * @remarks Drops are ignored, and nothing offers an upload. normal: no Upload and Take
+     *          photo buttons. modern: no call to action, no upload and camera buttons, no drag
+     *          and drop hint and no pointer, but a click on the picture still opens the
+     *          preview; an empty field without a placeholder says "No image present"
+     *          (`standalone.file-upload.no-image`, the `modernNoImageLabel` slot), and the
+     *          root (`rootModern`) has the class `CcImageSelector-readOnly`. profile_picture:
+     *          the button is disabled.
      */
     readOnly: boolean;
     /**
@@ -144,15 +157,19 @@ export interface ImageSelectorProps {
      */
     disableRotation?: boolean;
     /**
-     * Post upload image editing callback
+     * Edits each picked or dropped image before it is processed, e.g. in a crop dialog.
+     * Called only with an image the browser can decode; see PostImageEditCallback.
+     * @default none: the picked image is processed as it is
      */
     postEditCallback?: PostImageEditCallback;
     /**
      * Called if the selected image couldn't be processed (e.g. an image format the browser can't
      * decode, like HEIC). If unset an error dialog is shown instead.
+     * @remarks With a postEditCallback, an image the browser can't decode is reported before
+     *          the callback would get it, and the callback is not called.
      */
     onError?: ImageErrorHandler;
 }
-export type ImageSelectorClassKey = "rootClassic" | "rootModern" | "imgWrapper" | "previewClassic" | "previewModern" | "changeEventHelper" | "modernUploadLabel" | "modernUploadButton" | "modernFullHeightBox" | "modernFullHeightGrid" | "modernFormatsLabel" | "modernFormatIcon" | "modernUploadControlsWrapper" | "modernUploadControlUpload" | "pfpRoot" | "pfpIconBtn" | "pfpImg" | "pfpImgPlaceholder";
+export type ImageSelectorClassKey = "rootClassic" | "rootModern" | "imgWrapper" | "previewClassic" | "previewModern" | "changeEventHelper" | "modernUploadLabel" | "modernUploadButton" | "modernNoImageLabel" | "modernFullHeightBox" | "modernFullHeightGrid" | "modernFormatsLabel" | "modernFormatIcon" | "modernUploadControlsWrapper" | "modernUploadControlUpload" | "pfpRoot" | "pfpIconBtn" | "pfpImg" | "pfpImgPlaceholder";
 declare const _default: React.MemoExoticComponent<(inProps: ImageSelectorProps) => React.JSX.Element>;
 export default _default;

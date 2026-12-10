@@ -186,6 +186,8 @@ const StyledImage = styled("img", { name: "CcImageBox", slot: "image" })(({ them
         marginLeft: 0,
         marginRight: 0,
     }),
+    // the dots' row (imageDotsWrapper) is 16px high and 16px above the bottom, with 16px
+    // between it and the image
     ...(imageDots && {
         height: "calc(100% - 48px)",
     }),
@@ -386,7 +388,8 @@ const ImageBox = (inProps) => {
                                     ]), children: _jsx(StyledImage, { ref: zoomImgRef, src: src, alt: "", draggable: false, ownerState: {
                                             swipeLeft: !!onPrevImage,
                                             swipeRight: !!onNextImage,
-                                            imageDots: !imageDots,
+                                            // ImageDots shows nothing for fewer than two images
+                                            imageDots: !!imageDots && imageDots.total > 1,
                                         }, className: classes?.image }) }) }), _jsx(RemoveButton, { ref: closeButtonRef, onClick: closeDialog, className: classes?.removeBtn, size: "large", "aria-label": t("standalone.file-upload.close"), children: _jsx(CloseIcon, {}) }), _jsxs(FullScreenToolbar, { className: classes?.fullScreenToolbar, children: [!disableRotation && (_jsxs(FullScreenRotateButtons, { className: classes?.fullScreenRotateButtons, children: [_jsx(RotateLeftButton, { onClick: rotateLeft, className: classes?.rotateLeftBtn, size: "large", "aria-label": t("standalone.file-upload.rotate-left"), children: _jsx(RotateLeftIcon, {}) }), _jsx(RotateRightButton, { onClick: rotateRight, className: classes?.rotateRightBtn, size: "large", "aria-label": t("standalone.file-upload.rotate-right"), children: _jsx(RotateRightIcon, {}) })] })), _jsxs(FullScreenZoomButtons, { className: classes?.fullScreenZoomButtons, children: [_jsx(ZoomInButton, { onClick: zoomIn, className: classes?.zoomInBtn, size: "large", "aria-label": t("standalone.file-upload.zoom-in"), children: _jsx(ZoomInIcon, {}) }), _jsx(ZoomOutButton, { onClick: zoomOut, className: classes?.zoomOutBtn, size: "large", "aria-label": t("standalone.file-upload.zoom-out"), children: _jsx(ZoomOutIcon, {}) }), _jsx(ResetZoomButton, { onClick: resetZoom, className: classes?.resetZoomBtn, size: "large", "aria-label": t("standalone.file-upload.reset-zoom"), children: _jsx(ResetZoomIcon, {}) })] })] }), onPrevImage && (_jsx(PrevButton, { ref: getFullScreenNavButtonRef(0), onClick: handlePrevImage, className: classes?.prevBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.prev-image"), children: _jsx(PrevIcon, {}) })), onNextImage && (_jsx(NextButton, { ref: getFullScreenNavButtonRef(1), onClick: handleNextImage, className: classes?.nextBtn, size: "large", "aria-label": t("standalone.file-upload.multi-image.next-image"), children: _jsx(NextIcon, {}) })), imageDots && (_jsx(ImageDotsWrapper, { className: classes?.imageDotsWrapper, children: _jsx(StyledImageDots, { ...imageDots, className: combineClassNames([
                                         classes?.imageDots,
                                         imageDots.className,

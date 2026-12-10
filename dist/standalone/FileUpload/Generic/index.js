@@ -386,18 +386,50 @@ const FileUpload = (inProps, ref) => {
             });
         })();
     }, [getFiles, onChange, onDelete, setFiles]);
+    // A restore brings a file back as a pick adds one: it replaces the files of its name,
+    // which undoes the pick that replaced it, and it is refused where the list it makes
+    // would break maxFiles or maxTotalFileSize.
     const restoreFile = useCallback((file) => {
-        if (onRestoreFile) {
-            onRestoreFile(file);
+        const prev = getFiles();
+        const isNamesake = (f) => !allowDuplicates &&
+            f !== file &&
+            !f.delete &&
+            !f.preventDelete &&
+            f.file.name === file.file.name;
+        const withoutNamesakes = prev.some(isNamesake)
+            ? removeFiles(prev, isNamesake)
+            : prev;
+        const restored = withoutNamesakes.map((f) => f === file ? { ...f, delete: false } : f);
+        if (maxFiles && countLimitedFiles(restored) > maxFiles) {
+            handleError("files.selector.limit-reached", t("standalone.file-upload.error.limit-reached"));
             return;
         }
-        setFiles((prev) => {
-            const newValue = prev.map((f) => f === file ? { ...f, delete: false } : f);
-            if (onChange)
-                onChange(newValue);
-            return newValue;
-        });
-    }, [onChange, onRestoreFile, setFiles]);
+        if (maxTotalFileSize !== undefined &&
+            getTotalSize(restored) > maxTotalFileSize) {
+            handleError("files.selector.too-large", t("standalone.file-upload.error.total-too-large", {
+                SIZE: formatFileSize(maxTotalFileSize, locale),
+            }));
+            return;
+        }
+        // the owner restores the file itself, after the change that drops its namesakes
+        const newValue = onRestoreFile ? withoutNamesakes : restored;
+        if (newValue !== prev) {
+            setFiles(newValue);
+            onChange?.(newValue);
+        }
+        onRestoreFile?.(file);
+    }, [
+        allowDuplicates,
+        getFiles,
+        handleError,
+        locale,
+        maxFiles,
+        maxTotalFileSize,
+        onChange,
+        onRestoreFile,
+        setFiles,
+        t,
+    ]);
     // Keyboard focus on a file's remove or restore button that goes away, as it does when a
     // removed pick leaves the list, moves on to another file's button, or else to the
     // upload control, instead of falling to the page. Unused by a custom variant, which

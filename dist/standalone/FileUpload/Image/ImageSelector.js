@@ -5,6 +5,7 @@ import { AttachFile, FileUpload as UploadIcon, Person, CameraAlt as CameraIcon, 
 import ImagePreviewDialog from "./ImagePreviewDialog";
 import combineClassNames from "../../../utils/combineClassNames";
 import processImage from "../../../utils/processImage";
+import { assertImageDecodes } from "../../../utils/imageCanvas";
 import GroupBox from "../../GroupBox";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import { ImageFileIcon } from "../FileIcons";
@@ -38,12 +39,19 @@ const RootClassic = styled(Grid, {
     height: `calc(100% - ${theme.spacing(2)})`,
     marginTop: theme.spacing(2),
 }));
+/**
+ * The modern variant's root. `CcImageSelector-readOnly` while it is read-only: nothing in it
+ * uploads, so it shows no pointer.
+ */
 const RootModern = styled(Grid, {
     name: "CcImageSelector",
     slot: "rootModern",
 })({
     cursor: "pointer",
     height: "100%",
+    "&.CcImageSelector-readOnly": {
+        cursor: "auto",
+    },
 });
 const ImageWrapper = styled(Grid, {
     name: "CcImageSelector",
@@ -60,6 +68,11 @@ const PreviewClassic = styled("img", {
     width: `calc(100% - ${theme.spacing(2)})`,
     height: `calc(100% - ${theme.spacing(2)})`,
 }));
+/**
+ * The modern variant's picture, whose click opens the preview, or its placeholder
+ * (`CcImageSelector-placeholder`), whose click is the field's: it opens the file dialog, and
+ * in read-only does nothing, so it takes the field's cursor.
+ */
 const PreviewModern = styled("img", {
     name: "CcImageSelector",
     slot: "previewModern",
@@ -69,6 +82,9 @@ const PreviewModern = styled("img", {
     width: "100%",
     height: "100%",
     cursor: "pointer",
+    "&.CcImageSelector-placeholder": {
+        cursor: "inherit",
+    },
 });
 const ChangeEventHelper = styled("input", {
     name: "CcImageSelector",
@@ -108,6 +124,13 @@ const ModernUploadButton = styled("button", {
         outlineOffset: 2,
     },
 }));
+/**
+ * What the empty read-only modern field says instead of its call to action
+ */
+const ModernNoImageLabel = styled(Typography, {
+    name: "CcImageSelector",
+    slot: "modernNoImageLabel",
+})({});
 const ModernFullHeightBox = styled(Box, {
     name: "CcImageSelector",
     slot: "modernFullHeightBox",
@@ -195,6 +218,9 @@ const ImageSelector = (inProps) => {
         try {
             let image = file;
             if (postEditCallback) {
+                // the callback (often a dialog that shows the image) gets only an image the
+                // browser can decode: anything else is reported below, as a failed processing
+                await assertImageDecodes(file);
                 let edited;
                 try {
                     edited = await postEditCallback(file);
@@ -320,17 +346,26 @@ const ImageSelector = (inProps) => {
     }
     else if (variant === "modern") {
         const modernUploadLabel = (_jsx(ModernUploadLabel, { component: "span", variant: "h5", className: classes?.modernUploadLabel, align: "center", children: props.uploadLabel ?? t("standalone.file-upload.upload-modern") ?? "" }));
+        const modernPicture = value ? (_jsx(PreviewModern, { src: src, alt: props.alt, onClick: handlePreviewDialog, className: classes?.previewModern })) : (_jsx(PreviewModern, { src: placeholder, alt: "", "aria-label": undefined, onClick: readOnly ? undefined : handleUpload, className: combineClassNames([
+                classes?.previewModern,
+                "CcImageSelector-placeholder",
+            ]) }));
         return (_jsxs(_Fragment, { children: [previewDialog, _jsx(Frame, { label: props.label, smallLabel: props.smallLabel, required: props.required, dirty: props.dirty, error: props.error, warning: props.warning, className: className, children: _jsxs(RootModern, { container: true, spacing: 0, sx: {
                             flexDirection: "column",
                             alignContent: "flex-start",
                             alignItems: "stretch",
                             justifyContent: "center",
-                        }, wrap: "nowrap", className: classes?.rootModern, onDrop: handleDrop, onDragOver: handleDragOver, children: [!props.readOnly && (_jsx(ChangeEventHelper, { type: "file", accept: "image/*", ref: fileRef, onChange: handleFileChange, className: classes?.changeEventHelper })), _jsx(ImageWrapper, { size: "grow", className: classes?.imgWrapper, onBlur: props.onBlur, "data-name": props.name, children: value || placeholder ? (_jsxs(_Fragment, { children: [_jsx(Tooltip, { title: props.uploadLabel ??
+                        }, wrap: "nowrap", className: combineClassNames([
+                            classes?.rootModern,
+                            readOnly && "CcImageSelector-readOnly",
+                        ]), onDrop: handleDrop, onDragOver: handleDragOver, children: [!props.readOnly && (_jsx(ChangeEventHelper, { type: "file", accept: "image/*", ref: fileRef, onChange: handleFileChange, className: classes?.changeEventHelper })), _jsx(ImageWrapper, { size: "grow", className: classes?.imgWrapper, onBlur: props.onBlur, "data-name": props.name, children: value || placeholder ? (readOnly ? (
+                                // nothing uploads: no drag and drop hint and no upload buttons
+                                modernPicture) : (_jsxs(_Fragment, { children: [_jsx(Tooltip, { title: props.uploadLabel ??
                                                 t("standalone.file-upload.upload-modern-dnd") ??
-                                                "", children: value ? (_jsx(PreviewModern, { src: src, alt: props.alt, onClick: handlePreviewDialog, className: classes?.previewModern })) : (_jsx(PreviewModern, { src: placeholder, alt: "", "aria-label": undefined, onClick: handleUpload, className: classes?.previewModern })) }), _jsxs(ModernUploadControlsWrapper, { container: true, spacing: 1, children: [_jsx(Grid, { children: _jsx(Tooltip, { title: t("standalone.file-upload.upload-modern-btn"), children: _jsx(ModernUploadControlUpload, { ref: modernImageUploadRef, onClick: handleUpload, children: _jsx(UploadIcon, {}) }) }) }), captureEnabled && (_jsx(Grid, { children: _jsx(Tooltip, { title: t("standalone.file-upload.upload-modern-btn-capture.image"), children: _jsx(ModernUploadControlUpload, { onClick: handleUploadCapture, children: _jsx(CameraIcon, {}) }) }) }))] })] })) : (_jsx(ModernFullHeightBox, { sx: { px: 2 }, className: classes?.modernFullHeightBox, children: _jsxs(ModernFullHeightGrid, { container: true, onClick: handleUpload, sx: { flexDirection: "column" }, spacing: 0, className: classes?.modernFullHeightGrid, children: [_jsx(Grid, { container: true, sx: {
+                                                "", children: modernPicture }), _jsxs(ModernUploadControlsWrapper, { container: true, spacing: 1, children: [_jsx(Grid, { children: _jsx(Tooltip, { title: t("standalone.file-upload.upload-modern-btn"), children: _jsx(ModernUploadControlUpload, { ref: modernImageUploadRef, onClick: handleUpload, children: _jsx(UploadIcon, {}) }) }) }), captureEnabled && (_jsx(Grid, { children: _jsx(Tooltip, { title: t("standalone.file-upload.upload-modern-btn-capture.image"), children: _jsx(ModernUploadControlUpload, { onClick: handleUploadCapture, children: _jsx(CameraIcon, {}) }) }) }))] })] }))) : readOnly ? (_jsx(ModernNoImageLabel, { className: classes?.modernNoImageLabel, children: t("standalone.file-upload.no-image") })) : (_jsx(ModernFullHeightBox, { sx: { px: 2 }, className: classes?.modernFullHeightBox, children: _jsxs(ModernFullHeightGrid, { container: true, onClick: handleUpload, sx: { flexDirection: "column" }, spacing: 0, className: classes?.modernFullHeightGrid, children: [_jsx(Grid, { container: true, sx: {
                                                     flexDirection: "column",
                                                     justifyContent: "space-around",
-                                                }, wrap: "nowrap", size: "grow", children: _jsx(Grid, { children: readOnly ? (modernUploadLabel) : (_jsx(ModernUploadButton, { ref: setModernUploadButton, type: "button", name: props.name, className: classes?.modernUploadButton, children: modernUploadLabel })) }) }), _jsx(Grid, { children: _jsxs(Grid, { container: true, wrap: "nowrap", spacing: 0, sx: { justifyContent: "space-between" }, children: [_jsx(Grid, { children: _jsx(ModernFormatsLabel, { className: classes?.modernFormatsLabel, children: props.formatsLabel ??
+                                                }, wrap: "nowrap", size: "grow", children: _jsx(Grid, { children: _jsx(ModernUploadButton, { ref: setModernUploadButton, type: "button", name: props.name, className: classes?.modernUploadButton, children: modernUploadLabel }) }) }), _jsx(Grid, { children: _jsxs(Grid, { container: true, wrap: "nowrap", spacing: 0, sx: { justifyContent: "space-between" }, children: [_jsx(Grid, { children: _jsx(ModernFormatsLabel, { className: classes?.modernFormatsLabel, children: props.formatsLabel ??
                                                                     t("standalone.file-upload.formats-modern") ??
                                                                     "" }) }), _jsx(Grid, { children: _jsx(ModernFormatIcon, { className: classes?.modernFormatIcon }) })] }) })] }) })) }, "image")] }) })] }));
     }

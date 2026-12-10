@@ -115,7 +115,8 @@ const useFormPageGuard = (params) => {
     // applies or releases the guards; null while the form takes none
     const applyGuardsRef = useRef(null);
     // how many runs of leave are in progress: the user has confirmed leaving the form then,
-    // so the form lets the FullFormDialog it is in close without asking about it
+    // so the form lets the FullFormDialog it is in close without asking about it, and a
+    // confirmLeave called meanwhile does not ask again
     const leaving = useRef(0);
     // holds the FullFormDialog from closing without asking while the form is guarded, and
     // lets it go while leave runs; null while the form takes no guard
@@ -264,7 +265,9 @@ const useFormPageGuard = (params) => {
             if (enabled.current &&
                 dirtyRef.current &&
                 !state.readOnlyBesidesSaving &&
-                !force) {
+                !force &&
+                // not while go of a confirmed leave runs: the user has confirmed leaving
+                leaving.current === 0) {
                 const question = showConfirmDialogBool(state.pushDialog, {
                     title: state.t("backend-components.form.back-on-dirty.title"),
                     message: state.t("backend-components.form.back-on-dirty.message"),

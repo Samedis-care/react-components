@@ -140,7 +140,7 @@
 				"search": "Rechercher",
 				"more-options": "Plus d'options",
 				"custom-filter-button": "Filtre",
-				"custom-filter-button-label": "Filtre : sélection de filtres",
+				"custom-filter-button-label": "Filtre : sélection de filtres",
 				"reset-options": {
 					"refresh": "Recharger",
 					"filter": "Réinitialiser le filtre",
@@ -220,6 +220,7 @@
 			},
 			"upload-modern": "Déposer le fichier par glisser-déposer ou cliquer ici",
 			"no-files": "Aucune pièce jointe disponible",
+			"no-image": "Image non présente",
 			"formats": "Formats de fichiers",
 			"formats-modern": "Formats de fichiers autorisés :",
 			"error": {
@@ -461,6 +462,7 @@
 			"read-only": {
 				"submitting": "Le formulaire est en cours d'enregistrement"
 			},
+			"nested-loading": "Le formulaire pourra être enregistré une fois entièrement chargé",
 			"auto-save": {
 				"saving": "Enregistrement…",
 				"saved": "Enregistré",

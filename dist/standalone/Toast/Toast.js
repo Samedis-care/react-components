@@ -122,6 +122,15 @@ const ToastRaw = (inProps) => {
         : autoHideDurations?.[severity] !== undefined
             ? autoHideDurations[severity]
             : DEFAULT_AUTO_HIDE_DURATIONS[severity];
+    // a closing toast has been closed already: its close button, Escape and
+    // timer do nothing until it opens again. Through the ToastContext, a second
+    // close would drop the toast waiting to replace this one. The Snackbar
+    // starts its timer again when focus or the pointer leaves it, also after it
+    // has closed (focus in the toast leaves it as it closes, see returnFocus)
+    const close = useCallback(() => {
+        if (open)
+            onClose();
+    }, [onClose, open]);
     const handleSnackbarClose = useCallback((_evt, reason) => {
         // a click elsewhere belongs to the page. Escape anywhere closes the
         // toast, as MUI's Snackbar does: its document listener skips an
@@ -129,21 +138,17 @@ const ToastRaw = (inProps) => {
         // the Escape that closes it before it gets there
         if (reason === "clickaway")
             return;
-        // the Snackbar starts its timer again when focus or the pointer
-        // leaves it, also after it has closed (focus in the toast leaves it
-        // as it closes, see returnFocus): a closed toast does not time out
-        if (reason === "timeout" && !open)
-            return;
-        onClose();
-    }, [onClose, open]);
+        close();
+    }, [close]);
     const handleKeyDown = useCallback((evt) => {
-        if (evt.key !== "Escape")
+        // a closing toast leaves Escape to the page (see close)
+        if (evt.key !== "Escape" || !open)
             return;
         // handled: the Snackbar's document listener skips it, so onClose is
         // called once
         evt.preventDefault();
         onClose();
-    }, [onClose]);
+    }, [onClose, open]);
     const alertRef = useRef(null);
     const handleAlertRef = useForkRef(alertRef, regionRef);
     // the element that had focus before focus moved into the toast
@@ -202,7 +207,7 @@ const ToastRaw = (inProps) => {
     // both handlers are functions: an onExited key, even undefined, replaces
     // the Snackbar's own exit handler, so the closed toast would stay in the page
     const slotProps = useMemo(() => ({ transition: { onEnter: handleEnter, onExited: handleExited } }), [handleEnter, handleExited]);
-    return (_jsx(Portal, { children: _jsx(Root, { open: open, autoHideDuration: duration, anchorOrigin: placement, onClose: handleSnackbarClose, slotProps: slotProps, className: combineClassNames([className, classes?.root]), children: _jsxs(ToastAlert, { ref: handleAlertRef, severity: severity, variant: variant, role: role, closeText: t("standalone.toast.close"), onClose: onClose, onFocus: handleFocus, onKeyDown: handleKeyDown, className: classes?.alert, children: [textShown && (_jsxs(_Fragment, { children: [_jsx(SeverityName, { className: classes?.severityName, children: t(SEVERITY_NAME_KEYS[severity]) }), " "] })), textShown && title && _jsx(AlertTitle, { children: title }), textShown && message] }) }) }));
+    return (_jsx(Portal, { children: _jsx(Root, { open: open, autoHideDuration: duration, anchorOrigin: placement, onClose: handleSnackbarClose, slotProps: slotProps, className: combineClassNames([className, classes?.root]), children: _jsxs(ToastAlert, { ref: handleAlertRef, severity: severity, variant: variant, role: role, closeText: t("standalone.toast.close"), onClose: close, onFocus: handleFocus, onKeyDown: handleKeyDown, className: classes?.alert, children: [textShown && (_jsxs(_Fragment, { children: [_jsx(SeverityName, { className: classes?.severityName, children: t(SEVERITY_NAME_KEYS[severity]) }), " "] })), textShown && title && _jsx(AlertTitle, { children: title }), textShown && message] }) }) }));
 };
 /**
  * A short, non-blocking notice: a MUI Alert in a Snackbar, rendered in a portal

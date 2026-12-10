@@ -12,6 +12,7 @@ import { IsInFormDialogContext } from "./FormDialog";
 import useCCTranslations from "../../utils/useCCTranslations";
 import { styled, useThemeProps, } from "@mui/material";
 import FormPageSaveButton from "./FormPageSaveButton";
+import { useFormContextLite } from "./Form";
 /**
  * Class BackActionButton sets when it gets no `color`. While the button is enabled, it paints it
  * in MUI's grey for a contained button without a palette color (`grey[300]` in the light palette,
@@ -92,6 +93,8 @@ const DefaultFormPageButtons = (inProps) => {
     const goBack = customProps?.goBack;
     const hasCustomCloseHandler = customProps?.hasCustomSubmitHandler;
     const { t } = useCCTranslations();
+    // the form does not save while a nested form loads (FormContextData.nestedFormsLoading)
+    const { nestedFormsLoading } = useFormContextLite();
     const isInDialog = useContext(IsInFormDialogContext);
     const [pushDialog] = useDialogContext();
     const displayConfirmDialog = !!confirmDialogMessage;
@@ -123,6 +126,6 @@ const DefaultFormPageButtons = (inProps) => {
             return;
         void handleBack();
     }, [autoBackTrigger, handleBack]);
-    return (_jsxs(FormButtons, { children: [!showBackButtonOnly && (_jsx(FormPageSaveButton, { disabled: !dirty || isSubmitting || readOnly, onClick: displayConfirmDialog ? submitWithConfirmDialog : submitAndAutoBack, children: textButtonSave })), extraButtons, goBack && !(isInDialog && hasCustomCloseHandler) && (_jsx(BackActionButton, { disabled: isSubmitting, onClick: handleBack, children: textButtonBack ?? t("common.buttons.back") }))] }));
+    return (_jsxs(FormButtons, { children: [!showBackButtonOnly && (_jsx(FormPageSaveButton, { disabled: !dirty || isSubmitting || readOnly || nestedFormsLoading, onClick: displayConfirmDialog ? submitWithConfirmDialog : submitAndAutoBack, children: textButtonSave })), extraButtons, goBack && !(isInDialog && hasCustomCloseHandler) && (_jsx(BackActionButton, { disabled: isSubmitting, onClick: handleBack, children: textButtonBack ?? t("common.buttons.back") }))] }));
 };
 export default React.memo(DefaultFormPageButtons);

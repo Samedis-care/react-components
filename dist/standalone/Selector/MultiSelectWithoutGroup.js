@@ -149,7 +149,7 @@ const MultiSelectWithoutGroup = (inProps) => {
                 // the ids of combinedFilterIds, and the ones the LRU stores
                 getIdOfData: getId, selected: null, onSelect: multiSelectHandler, refreshToken: (refreshToken ?? "") +
                     selectedIds.join(",") +
-                    (switchValue ?? false).toString(), variant: "standard", startAdornment: _jsx(SearchIcon, { color: disabled ? "disabled" : "primary" }), freeSolo: true, displaySwitch: false, filterIds: combinedFilterIds }), _jsx(StyledInlineSwitch, { visible: !!props.displaySwitch, value: !!switchValue, onChange: props.setSwitchValue ?? ignoreSwitchToggle, label: props.switchLabel, "aria-describedby": otherProps.label ? `${fieldId}-label` : undefined, disabled: disabled, className: classes?.switch, children: listed.map(({ data, changeState }, index) => {
+                    (switchValue ?? false).toString(), variant: "standard", startAdornment: _jsx(SearchIcon, { color: disabled ? "disabled" : "primary" }), displaySwitch: false, filterIds: combinedFilterIds }), _jsx(StyledInlineSwitch, { visible: !!props.displaySwitch, value: !!switchValue, onChange: props.setSwitchValue ?? ignoreSwitchToggle, label: props.switchLabel, "aria-describedby": otherProps.label ? `${fieldId}-label` : undefined, disabled: disabled, className: classes?.switch, children: listed.map(({ data, changeState }, index) => {
                     // a removed entry is restored where it would be removed
                     const restorable = changeState === "removed";
                     return (_jsxs(Outlined, { className: combineClassNames([

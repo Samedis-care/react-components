@@ -218,6 +218,7 @@
 			},
 			"upload-modern": "Faylni bu yerga sudrab olib tashlang yoki yuklash oynasi uchun bosing",
 			"no-files": "Qo'shimchalar mavjud emas",
+			"no-image": "Hech qanday rasm mavjud emas",
 			"formats": "Fayl formatlari",
 			"formats-modern": "Ruxsat etilgan fayl formatlari:",
 			"error": {
@@ -454,6 +455,7 @@
 			"read-only": {
 				"submitting": "Shakl hozir saqlanmoqda"
 			},
+			"nested-loading": "Shakl toʻliq yuklangach, uni saqlash mumkin",
 			"auto-save": {
 				"saving": "Saqlanmoqda…",
 				"saved": "Saqlandi",

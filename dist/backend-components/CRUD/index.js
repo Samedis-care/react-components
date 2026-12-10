@@ -2,7 +2,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
 import React, { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import BackendDataGrid from "../DataGrid";
 import { Form } from "../Form";
-import { FORM_PAGE_MOVE_STATE } from "../Form/FormPageGuard";
+import { FORM_PAGE_MOVE_STATE, FormPageGuardContext, } from "../Form/FormPageGuard";
 import { hasPermission, usePermissionContext, } from "../../framework";
 import Loader from "../../standalone/Loader";
 import throwError from "../../utils/throwError";
@@ -54,6 +54,29 @@ const FormPageWrapper = (props) => {
     if (!props.children)
         return _jsx(_Fragment, {});
     return (_jsx(Suspense, { fallback: _jsx(Loader, {}), children: props.form(params.id ?? "", props.children) }));
+};
+/**
+ * The record page as CRUD hands it to the Form: the page component of the app, which also
+ * tells CRUD the leave guard of the Form it is shown in, for the view switches of a
+ * disableRouting CRUD (see showView)
+ * @param Page The page component (CrudProps.children)
+ * @param guardRef Holds the guard while the page is mounted
+ * @returns The page component to pass to the Form; create it once per Page
+ */
+const withRecordPageGuard = (Page, guardRef) => {
+    const CrudRecordPage = (props) => {
+        const guard = useContext(FormPageGuardContext);
+        // a layout effect: set before the passive effects of the page run, which may switch
+        useLayoutEffect(() => {
+            guardRef.current = guard;
+            return () => {
+                if (guardRef.current === guard)
+                    guardRef.current = null;
+            };
+        }, [guard]);
+        return _jsx(Page, { ...props });
+    };
+    return CrudRecordPage;
 };
 /**
  * A location pathname in the form of a route's url, which has no trailing or repeated slashes
@@ -140,16 +163,63 @@ const CRUD = (props, ref) => {
         latestView.current = { id: view, switches: latest.switches + 1 };
         setViewSwitches(latest.switches + 1);
     }, []);
+    // the leave guard of the Form of the record page shown, while its page is mounted (see
+    // withRecordPageGuard); null once a switch leaves it
+    const recordPageGuard = useRef(null);
+    const recordPage = useMemo(() => props.children
+        ? withRecordPageGuard(props.children, recordPageGuard)
+        : undefined, [props.children]);
+    // with disableRouting, the switch that the open "Leave form page?" question of a record
+    // page (its guard) decides about: a switch made while it is open takes its place, as a
+    // navigation does routed
+    const pendingSwitch = useRef(null);
     // shows a view: with disableRouting in state, routed by a navigation, which the location
-    // listener below counts
-    const showView = useCallback((view) => {
-        if (disableRouting) {
+    // listener below counts. A record page with unsaved changes asks first: routed, its leave
+    // guard holds back the navigation; with disableRouting, the guard is asked here, and the
+    // switch happens after Yes.
+    // onSwitch runs right before the view switches (routed: before the navigation)
+    const showView = useCallback((view, onSwitch) => {
+        if (!disableRouting) {
+            onSwitch?.();
+            navigate(view === null ? routeUrl : `${routeUrl}/${view}`);
+            return;
+        }
+        const go = () => {
+            onSwitch?.();
+            // the record page is left: it asks no more, also before it unmounts
+            if (latestView.current.id !== view)
+                recordPageGuard.current = null;
             countViewSwitch(view);
             setId(view);
+        };
+        const guard = recordPageGuard.current;
+        const pending = pendingSwitch.current;
+        if (pending && pending.guard === guard) {
+            pending.go = go;
+            return;
         }
-        else {
-            navigate(view === null ? routeUrl : `${routeUrl}/${view}`);
+        // the open question of a record page that is gone went with it: it decides nothing
+        pendingSwitch.current = null;
+        // no record page to leave (the list, an importer, a Form still loading or forbidden),
+        // or it stays
+        if (!guard || latestView.current.id === view) {
+            go();
+            return;
         }
+        const question = { guard, go };
+        pendingSwitch.current = question;
+        // never rejects; runs go at once when the page has no unsaved changes
+        void guard
+            .confirmLeave(() => {
+            if (pendingSwitch.current !== question)
+                return;
+            pendingSwitch.current = null;
+            question.go();
+        })
+            .then(() => {
+            if (pendingSwitch.current === question)
+                pendingSwitch.current = null;
+        });
     }, [countViewSwitch, disableRouting, navigate, routeUrl]);
     // routed: the view follows the location. The history reports every navigation, also each
     // of several in one go that render once
@@ -178,17 +248,20 @@ const CRUD = (props, ref) => {
     const gridRef = useRef(null);
     const getGridQuery = useCallback(() => gridRef.current?.getQuery(), []);
     const setGridCustomData = useCallback((update) => gridRef.current?.setCustomData(update), []);
+    // read when the list shows, which may wait for the user's answer (see showView)
+    const goBackCallbackRef = useRef(goBackCallback);
+    useLayoutEffect(() => {
+        goBackCallbackRef.current = goBackCallback;
+    }, [goBackCallback]);
     const showOverview = useCallback((forceRefresh) => {
-        if (goBackCallback)
-            goBackCallback();
-        showView(null);
-        if (forceRefresh)
-            refreshGrid();
-    }, [goBackCallback, showView, refreshGrid]);
+        showView(null, () => {
+            goBackCallbackRef.current?.();
+            if (forceRefresh)
+                refreshGrid();
+        });
+    }, [showView, refreshGrid]);
     const openView = useCallback((id, forceRefresh) => {
-        showView(id);
-        if (forceRefresh)
-            refreshGrid();
+        showView(id, forceRefresh ? refreshGrid : undefined);
     }, [showView, refreshGrid]);
     // a save resolves long after the render it started in: handleSubmit reads from
     // latestView where the user is then, as they may have left the create form while it saved
@@ -306,7 +379,7 @@ const CRUD = (props, ref) => {
     /**
      * The record page for a view, or forbiddenPage if the user may not open it
      * @param id "new" or a record id
-     * @param formComponent The page component of the Form
+     * @param formComponent The page component of the Form (recordPage)
      */
     const form = (id, formComponent) => {
         if (ForbiddenPage && !mayOpenRecordPage(id))
@@ -396,8 +469,8 @@ const CRUD = (props, ref) => {
     }, [shownView]);
     return (_jsx(CrudDispatchContext.Provider, { value: dispatch, children: disableRouting ? (_jsxs(_Fragment, { children: [(id === null || !disableBackgroundGrid) && (_jsx(GridVisibilityWrapper, { ref: gridWrapperRef, onFocus: handleGridFocus, className: !showGrid ? "Mui-hidden" : undefined, children: grid(id === null) })), id !== null && (_jsxs(ViewWrapper, { ref: viewWrapperRef, children: [id === "import" && importer(true), id === "devimport" && importer(false), id !== "import" &&
                             id !== "devimport" &&
-                            props.children &&
-                            form(id, props.children)] }))] })) : (_jsxs(_Fragment, { children: [(id === null || !disableBackgroundGrid) && (_jsx(GridVisibilityWrapper, { ref: gridWrapperRef, onFocus: handleGridFocus, className: !showGrid ? "Mui-hidden" : undefined, children: grid(showGrid) })), !showGrid && (_jsx(ViewWrapper, { ref: viewWrapperRef, children: props.children && (_jsxs(Routes, { children: [_jsx(RouteComponent, { path: `import/*`, element: importer(true) }), _jsx(RouteComponent, { path: `devimport/*`, element: importer(false) }), _jsx(RouteComponent, { path: `:id/*`, element: _jsx(FormPageWrapper, { form: form, children: props.children }) })] })) }))] })) }));
+                            recordPage &&
+                            form(id, recordPage)] }))] })) : (_jsxs(_Fragment, { children: [(id === null || !disableBackgroundGrid) && (_jsx(GridVisibilityWrapper, { ref: gridWrapperRef, onFocus: handleGridFocus, className: !showGrid ? "Mui-hidden" : undefined, children: grid(showGrid) })), !showGrid && (_jsx(ViewWrapper, { ref: viewWrapperRef, children: props.children && (_jsxs(Routes, { children: [_jsx(RouteComponent, { path: `import/*`, element: importer(true) }), _jsx(RouteComponent, { path: `devimport/*`, element: importer(false) }), _jsx(RouteComponent, { path: `:id/*`, element: _jsx(FormPageWrapper, { form: form, children: recordPage }) })] })) }))] })) }));
 };
 /**
  * A model's list (BackendDataGrid) with a record page (a Form whose page component is
@@ -408,6 +481,9 @@ const CRUD = (props, ref) => {
  * list or an importer, from code or by a navigation, also several in one go. The one
  * exception is the move of the create form to the record it has just saved, which keeps
  * the Form (see CrudProps.formProps).
+ *
+ * Leaving a record page with unsaved changes asks "Leave form page?" first, routed and with
+ * disableRouting, wherever the switch comes from (see CrudDispatch.openView).
  *
  * The keyboard focus follows a view switch. When a record page (also "new") or the
  * importer opens and the focus was in the list, which is hidden then, or fell to the page,

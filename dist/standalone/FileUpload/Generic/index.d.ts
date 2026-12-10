@@ -17,7 +17,9 @@ export interface FileUploadProps {
      *          than slots are free is refused as a whole (`files.selector.too-many`). The
      *          free slots are counted on the list as it is when the selection is added,
      *          after its images are processed, so selections added at the same time
-     *          cannot share a slot.
+     *          cannot share a slot. A restore that would list more files than this is
+     *          refused as well (`files.selector.limit-reached`), counted after the files
+     *          it replaces (see `allowDuplicates`).
      */
     maxFiles?: number;
     /**
@@ -42,7 +44,7 @@ export interface FileUploadProps {
      *          `excludeFromLimits`: a picked one at its upload size (see `minFileSize`),
      *          any other at its `FileMeta.size`, which counts as 0 bytes where it is
      *          unset. A selection that would go over the limit is refused as a whole
-     *          (`files.selector.too-large`). Unset means no maximum.
+     *          (`files.selector.too-large`), and so is a restore. Unset means no maximum.
      */
     maxTotalFileSize?: number;
     /**
@@ -82,6 +84,9 @@ export interface FileUploadProps {
      * @remarks The replaced file is removed as the remove button removes it: one that exists
      *          on the server stays listed with `delete` set. A file with `preventDelete` is
      *          not replaced, and the new one is listed next to it.
+     *
+     *          A restored file replaces the files of its name in the same way, so
+     *          restoring a file that a pick replaced takes that pick out of the list again.
      */
     allowDuplicates?: boolean;
     /**
@@ -117,6 +122,12 @@ export interface FileUploadProps {
      *          needed while the removal is only a flag on the file. Where it has already
      *          been handed to a connector queue, only the owner of that queue can undo
      *          it, so that owner takes the callback.
+     *
+     *          The control checks the restore first, as it does without the callback: a
+     *          restore it refuses (see `maxFiles`, `maxTotalFileSize`) is reported to
+     *          `handleError` and not passed on. Where the restored file replaces files of
+     *          its name (see `allowDuplicates`), `onChange` reports the list without them
+     *          before the callback is called.
      */
     onRestoreFile?: (file: FileData) => void;
     /**
@@ -267,6 +278,9 @@ export interface FileUploadRendererProps extends Omit<FileUploadProps, "variant"
     /**
      * Undo a pending removal
      * @param file The file to restore
+     * @remarks Replaces the files of its name unless `allowDuplicates` is set, and is
+     *          refused through `handleError` where the list would break `maxFiles` or
+     *          `maxTotalFileSize`, as a pick is.
      */
     restoreFile: (file: FileData) => void;
 }

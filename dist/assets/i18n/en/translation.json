@@ -238,6 +238,7 @@
 				"image": "Click to take a photo"
 			},
 			"no-files": "No attachments available",
+			"no-image": "No image present",
 			"formats": "File formats",
 			"formats-modern": "Allowed file formats:",
 			"error": {
@@ -454,6 +455,7 @@
 			"read-only": {
 				"submitting": "The form is currently being saved"
 			},
+			"nested-loading": "The form can be saved once it has fully loaded",
 			"auto-save": {
 				"saving": "Saving…",
 				"saved": "Saved",

@@ -20,6 +20,8 @@ export interface CrudFormProps {
      *          several switches happen in one go, e.g. `await submit();
      *          open("new")` on the create form gives an empty create form.
      *          Opening the view already shown keeps the page as it is.
+     *          A record page with unsaved changes asks "Leave form page?" first,
+     *          routed and with disableRouting, see CrudDispatch.openView.
      * @see CrudSpecialIds
      */
     open: (id: "import" | "devimport" | "new" | string, forceRefresh?: boolean) => void;
@@ -227,7 +229,11 @@ export interface CrudProps<M extends ModelUnknown> {
      */
     importUI?: React.ComponentType<CrudImportProps<M>>;
     /**
-     * Callback called when goBack is called in form (returning from form to data grid)
+     * Callback called when goBack is called in form (returning from form to data grid), or
+     * showOverview, before the list shows. With disableRouting it waits until the user has
+     * confirmed leaving a record page with unsaved changes (see CrudDispatch.showOverview),
+     * so a goBackCallback that closes a dialog keeps it open after "No". Routed, it is
+     * called before the navigation, which such a record page holds back to ask.
      */
     goBackCallback?: () => void;
 }
@@ -252,12 +258,23 @@ export interface CrudDispatch {
     /**
      * Go back to datagrid
      * @param forceRefresh refresh grid, default false
+     * @remarks Leaving a record page with unsaved changes asks "Leave form page?" first, as
+     *          openView does
      */
     showOverview: (forceRefresh?: boolean) => void;
     /**
      * Open view; a fresh record page for another view, see CrudFormProps.open
      * @param id ID to open
      * @param forceRefresh force refresh grid, default false
+     * @remarks Leaving a record page with unsaved changes (its form page's leave guard is on,
+     *          as DefaultFormPage switches it on) asks "Leave form page?" first, and the view
+     *          switches only after Yes. Routed, the navigation meets the guard. With
+     *          disableRouting, CRUD asks the guard itself, from wherever the switch is called
+     *          (the page's open or goBack, this dispatch, the ref), and the switch, with the
+     *          grid refresh and goBackCallback that go with it, waits for the answer; without
+     *          unsaved changes it happens at once. A switch made while the question is open
+     *          does not ask again: the open question answers for it, and Yes shows the view
+     *          of the latest switch.
      */
     openView: (id: "import" | "devimport" | "new" | string, forceRefresh?: boolean) => void;
     /**
@@ -292,6 +309,9 @@ export type CrudType = <M extends ModelUnknown>(props: CrudProps<M> & React.RefA
  * list or an importer, from code or by a navigation, also several in one go. The one
  * exception is the move of the create form to the record it has just saved, which keeps
  * the Form (see CrudProps.formProps).
+ *
+ * Leaving a record page with unsaved changes asks "Leave form page?" first, routed and with
+ * disableRouting, wherever the switch comes from (see CrudDispatch.openView).
  *
  * The keyboard focus follows a view switch. When a record page (also "new") or the
  * importer opens and the focus was in the list, which is hidden then, or fell to the page,

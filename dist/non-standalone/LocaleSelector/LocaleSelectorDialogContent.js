@@ -19,6 +19,9 @@ const LocaleList = styled(Grid, {
     name: "CcLocaleSelectorDialogContent",
     slot: "localeList",
 })(({ theme }) => ({
+    // the containing block of the loader's wash: it covers the list while a picked
+    // language loads, and leaves the title, the close button and the search box free
+    position: "relative",
     height: "calc(75vh - 128px)",
     width: "100%",
     // the dialog is full screen below sm: fill it

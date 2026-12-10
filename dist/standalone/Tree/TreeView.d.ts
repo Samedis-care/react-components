@@ -26,7 +26,19 @@ export interface TreeData {
      */
     onClick?: React.MouseEventHandler;
     /**
-     * Aux click handler
+     * Called with the `auxclick` event when the user clicks the entry with the
+     * middle mouse button (`event.button === 1`), for example to open the
+     * entry in a new tab. The built-in renderers call it for a middle click on
+     * the icon or the label.
+     *
+     * Browsers fire `auxclick` for the right button too (next to the context
+     * menu), and for the back and forward buttons of some mice: these do not
+     * call it. TreeView passes the renderer a handler that ignores them
+     * (`undefined` for an entry without `onAuxClick`), so a custom renderer
+     * that puts it on its element gets the same rule.
+     *
+     * It has no keyboard equivalent: Enter calls `onClick`, with the modifier
+     * keys of the key press.
      */
     onAuxClick?: React.MouseEventHandler;
     /**

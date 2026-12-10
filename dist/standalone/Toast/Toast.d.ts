@@ -93,8 +93,10 @@ export interface ToastProps {
      * Called when the toast times out or the user closes it: with its close
      * button, or with Escape, wherever focus is, unless something else used
      * that Escape (an open dialog, menu or autocomplete closes instead, as
-     * does anything that prevents the key's default). A click elsewhere does
-     * not call it
+     * does anything that prevents the key's default). Called without
+     * arguments. A click elsewhere does not call it, and nothing calls it while
+     * the toast is closing (open false): its close button and Escape then do
+     * nothing
      */
     onClose: () => void;
     /**

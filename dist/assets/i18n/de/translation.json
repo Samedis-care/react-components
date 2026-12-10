@@ -218,6 +218,7 @@
 			},
 			"upload-modern": "Datei per Drag & Drop ablegen oder hier klicken",
 			"no-files": "Keine Anhänge verfügbar",
+			"no-image": "Bild nicht vorhanden",
 			"formats": "Dateiformate",
 			"formats-modern": "Erlaubte Dateiformate:",
 			"error": {
@@ -454,6 +455,7 @@
 			"read-only": {
 				"submitting": "Das Formular wird gerade gespeichert"
 			},
+			"nested-loading": "Das Formular kann gespeichert werden, sobald es vollständig geladen ist",
 			"auto-save": {
 				"saving": "Wird gespeichert…",
 				"saved": "Gespeichert",
