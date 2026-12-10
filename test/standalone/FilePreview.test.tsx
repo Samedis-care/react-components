@@ -1,7 +1,15 @@
 import React from "react";
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+	type Mock,
+} from "vitest";
 import {
 	act,
 	cleanup,
@@ -14,6 +22,11 @@ import { ThemeProvider, createTheme } from "@mui/material";
 import FilePreview, {
 	FileProps,
 } from "../../src/standalone/FileUpload/Generic/File";
+import {
+	configureErrorReporting,
+	ErrorReporterCallback,
+	getErrorReportingConfig,
+} from "../../src/framework/ErrorReporting";
 
 const theme = createTheme();
 
@@ -115,6 +128,124 @@ describe("FilePreview — opening a file", () => {
 				"blob:d",
 				"_blank",
 				"noopener,noreferrer",
+			),
+		);
+	});
+});
+
+describe("FilePreview — opening a data link", () => {
+	let report: Mock<ErrorReporterCallback>;
+	let reporting: ReturnType<typeof getErrorReportingConfig>;
+	beforeEach(() => {
+		reporting = { ...getErrorReportingConfig() };
+		report = vi.fn();
+		configureErrorReporting({ report, shouldReport: () => true });
+	});
+	afterEach(() => {
+		configureErrorReporting(reporting);
+	});
+
+	/** Records the object URLs the file creates (all "blob:d") and revokes, and window.open */
+	const spyOnOpen = () => {
+		const created: Blob[] = [];
+		vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+			created.push(blob as Blob);
+			return "blob:d";
+		});
+		const revoke = vi
+			.spyOn(URL, "revokeObjectURL")
+			.mockImplementation(() => {});
+		const open = vi.spyOn(window, "open").mockImplementation(() => null);
+		return { created, revoke, open };
+	};
+
+	it.each([
+		["data:text/plain,hello%20world", "text/plain", "hello world"],
+		[
+			"data:text/plain;charset=utf-8,h%C3%A9llo%2C%20w%C3%B6rld",
+			"text/plain;charset=utf-8",
+			"h\u00e9llo, w\u00f6rld",
+		],
+		[
+			"data:text/plain;charset=utf-8;base64,aMOpbGxv",
+			"text/plain;charset=utf-8",
+			"h\u00e9llo",
+		],
+	])(
+		"[ISSUE-3489-ITEM-25] opens %j through an object URL of a %j Blob holding %j",
+		async (downloadLink, type, text) => {
+			const { created, revoke, open } = spyOnOpen();
+			renderFile({ downloadLink });
+			fireEvent.click(screen.getByText("notes.txt"));
+			await waitFor(() =>
+				expect(open).toHaveBeenCalledWith(
+					"blob:d",
+					"_blank",
+					"noopener,noreferrer",
+				),
+			);
+			expect(created).toHaveLength(1);
+			expect(created[0].type).toBe(type);
+			expect(await created[0].text()).toBe(text);
+			expect(revoke).toHaveBeenCalledWith("blob:d");
+			expect(report).not.toHaveBeenCalled();
+		},
+	);
+
+	it("[ISSUE-3489-ITEM-25] opens a data link that cannot be decoded as it is, and reports it", async () => {
+		const { created, open } = spyOnOpen();
+		const downloadLink = "data:text/plain;base64,not base64!";
+		renderFile({ downloadLink });
+		fireEvent.click(screen.getByText("notes.txt"));
+		await waitFor(() =>
+			expect(open).toHaveBeenCalledWith(
+				downloadLink,
+				"_blank",
+				"noopener,noreferrer",
+			),
+		);
+		expect(created).toHaveLength(0);
+		expect(report).toHaveBeenCalledTimes(1);
+		expect(report).toHaveBeenCalledWith(
+			expect.any(Error),
+			expect.objectContaining({ source: "File.downloadLink" }),
+		);
+		cleanup();
+		const onClick = vi.fn();
+		renderFile({ downloadLink, onClick });
+		fireEvent.click(screen.getByRole("button", { name: "notes.txt" }));
+		await waitFor(() =>
+			expect(onClick).toHaveBeenCalledWith("notes.txt", downloadLink),
+		);
+		expect(created).toHaveLength(0);
+	});
+
+	it("[ISSUE-3489-ITEM-25] revokes the object URL when onClick rejects, and reports the rejection", async () => {
+		const { revoke, open } = spyOnOpen();
+		const error = new Error("preview failed");
+		const onClick = vi.fn(() => Promise.reject(error));
+		renderFile({ downloadLink: "data:text/plain;base64,aGVsbG8=", onClick });
+		fireEvent.click(screen.getByRole("button", { name: "notes.txt" }));
+		await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:d"));
+		expect(onClick).toHaveBeenCalledWith("notes.txt", "blob:d");
+		expect(open).not.toHaveBeenCalled();
+		await waitFor(() =>
+			expect(report).toHaveBeenCalledWith(
+				error,
+				expect.objectContaining({ source: "File.onClick" }),
+			),
+		);
+	});
+
+	it("[ISSUE-3489-ITEM-25] reports the rejection of onClick for a link that is no data link", async () => {
+		const error = new Error("preview failed");
+		const onClick = vi.fn(() => Promise.reject(error));
+		renderFile({ downloadLink: "https://x/notes.txt", onClick });
+		fireEvent.click(screen.getByRole("button", { name: "notes.txt" }));
+		await waitFor(() =>
+			expect(report).toHaveBeenCalledWith(
+				error,
+				expect.objectContaining({ source: "File.onClick" }),
 			),
 		);
 	});

@@ -36,6 +36,7 @@ import getFileExt from "../../../utils/getFileExt";
 import useObjectUrl from "../../../utils/useObjectUrl";
 import useCCTranslations from "../../../utils/useCCTranslations";
 import focusRing from "../../../utils/internal/focusRing";
+import { captureError } from "../../../framework/ErrorReporting";
 
 /**
  * A file's pending change relative to the server side state
@@ -124,6 +125,13 @@ export interface FileProps {
 	 * @remarks A Blob is opened through an object URL, revoked once the link changes or
 	 *          the file unmounts
 	 *
+	 *          A data URI is opened through an object URL of the data it holds, base64 or
+	 *          percent-encoded (`data:text/plain;charset=utf-8,h%C3%A9llo`), see
+	 *          dataToFile; the URL is revoked once it has been opened (with onClick: once
+	 *          onClick has resolved or rejected). A data URI that cannot be decoded (no
+	 *          comma, invalid base64) is opened as it is, and reported through captureError
+	 *          (source `File.downloadLink`, see configureErrorReporting).
+	 *
 	 *          The link is opened in a new tab that gets no access to the app window
 	 *          (`noopener`) and no referrer. Only http(s), blob and data URLs, and URLs
 	 *          relative to the page, count as a link. A link with any other scheme (e.g.
@@ -158,9 +166,13 @@ export interface FileProps {
 	 * @remarks Called instead of opening the link, only for a downloadLink that counts as
 	 *          a link. The control that opens the file is then a button instead of a link
 	 *          (see downloadLink).
+	 *
+	 *          A rejection (or a throw) is reported through captureError (source
+	 *          `File.onClick`, see configureErrorReporting), not left unhandled.
 	 * @param name The file name including extension
 	 * @param url The file URL. For a Blob or data URI link an object URL, which stays
-	 *            valid at least until the handler has resolved
+	 *            valid at least until the handler has resolved or rejected. A data URI that
+	 *            cannot be decoded is passed as it is.
 	 */
 	onClick?: (name: string, url: string) => Promise<void> | void;
 }
@@ -745,16 +757,27 @@ const File = (inProps: FileProps) => {
 	);
 	const hasLink = linkProtocol != null;
 
+	// never rejects: what fails is reported
 	const openDownload = useCallback(async () => {
 		if (!downloadUrl || !linkProtocol) return;
+		// a data: link opens through an object URL: browsers open no data URL in a new tab
+		let file: Blob | null = null;
 		if (linkProtocol === "data:") {
-			const url = URL.createObjectURL(dataToFile(downloadUrl));
+			try {
+				file = dataToFile(downloadUrl);
+			} catch (err) {
+				// opened as it is
+				captureError(err, { source: "File.downloadLink" });
+			}
+		}
+		const url = file ? URL.createObjectURL(file) : downloadUrl;
+		try {
 			if (onClick) await onClick(name, url);
 			else openInNewTab(url);
-			URL.revokeObjectURL(url);
-		} else {
-			if (onClick) await onClick(name, downloadUrl);
-			else openInNewTab(downloadUrl);
+		} catch (err) {
+			captureError(err, { source: "File.onClick" });
+		} finally {
+			if (file) URL.revokeObjectURL(url);
 		}
 	}, [downloadUrl, linkProtocol, name, onClick]);
 
