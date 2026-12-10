@@ -37,6 +37,208 @@ const buttonNames = (root: HTMLElement = document.body) =>
 		.map((button) => computeAccessibleName(button));
 
 describe("TextFieldWithHelp", () => {
+	describe("label and MUI states", () => {
+		it("[ISSUE-3483-ITEM-18] names the input from aria-label instead of putting it on the root div", async () => {
+			wrap(<TextFieldWithHelp aria-label="Search" value="" onChange={noop} />);
+			await screen.findByRole("textbox");
+			// slotProps.htmlInput["aria-label"] works today; aria-label on the
+			// component is what an app reaches for first
+			expect(
+				document.querySelector(".MuiFormControl-root"),
+			).not.toHaveAttribute("aria-label");
+			expect(screen.getByRole("textbox", { name: "Search" })).toBeTruthy();
+		});
+	});
+
+	describe("the input's name from aria-label and aria-labelledby", () => {
+		const root = () => document.querySelector(".MuiFormControl-root");
+
+		it("[ISSUE-3483-ITEM-18] names the input from aria-labelledby instead of putting it on the root div", async () => {
+			wrap(
+				<>
+					<h2 id="serials">Serial numbers</h2>
+					<TextFieldWithHelp
+						aria-labelledby="serials"
+						value=""
+						onChange={noop}
+					/>
+				</>,
+			);
+			expect(
+				await screen.findByRole("textbox", { name: "Serial numbers" }),
+			).toHaveAttribute("aria-labelledby", "serials");
+			expect(root()).not.toHaveAttribute("aria-labelledby");
+		});
+
+		it("[ISSUE-3483-ITEM-18] keeps what slotProps.htmlInput sets, as an object or a function, and follows a new aria-label", async () => {
+			const { rerender } = wrap(
+				<TextFieldWithHelp
+					aria-label="Option 1"
+					value=""
+					onChange={noop}
+					slotProps={{ htmlInput: { maxLength: 10 } }}
+				/>,
+			);
+			expect(
+				await screen.findByRole("textbox", { name: "Option 1" }),
+			).toHaveAttribute("maxlength", "10");
+			rerender(
+				<ThemeProvider theme={theme}>
+					<TextFieldWithHelp
+						aria-label="Option 2"
+						value=""
+						onChange={noop}
+						slotProps={{ htmlInput: () => ({ maxLength: 20 }) }}
+					/>
+				</ThemeProvider>,
+			);
+			expect(screen.getByRole("textbox", { name: "Option 2" })).toHaveAttribute(
+				"maxlength",
+				"20",
+			);
+		});
+
+		it("[ISSUE-3483-ITEM-18] lets an aria-label in slotProps.htmlInput win over the component's", async () => {
+			wrap(
+				<TextFieldWithHelp
+					aria-label="Search"
+					value=""
+					onChange={noop}
+					slotProps={{ htmlInput: { "aria-label": "Find devices" } }}
+				/>,
+			);
+			expect(
+				await screen.findByRole("textbox", { name: "Find devices" }),
+			).toBeTruthy();
+			expect(root()).not.toHaveAttribute("aria-label");
+		});
+
+		it("[ISSUE-3483-ITEM-18] names a multiline field's textarea", async () => {
+			wrap(
+				<TextFieldWithHelp
+					aria-label="Notes"
+					multiline
+					value=""
+					onChange={noop}
+				/>,
+			);
+			const textarea = await screen.findByRole("textbox", { name: "Notes" });
+			expect(textarea.tagName).toBe("TEXTAREA");
+		});
+
+		it("[ISSUE-3483-ITEM-18] names a native select from aria-label and aria-labelledby", async () => {
+			const { rerender } = wrap(
+				<TextFieldWithHelp
+					aria-label="Status"
+					select
+					value="a"
+					onChange={noop}
+					disableClearable
+					slotProps={{ select: { native: true } }}
+				>
+					<option value="a">A</option>
+				</TextFieldWithHelp>,
+			);
+			expect(
+				(await screen.findByRole("combobox", { name: "Status" })).tagName,
+			).toBe("SELECT");
+			rerender(
+				<ThemeProvider theme={theme}>
+					<span id="status-heading">Device status</span>
+					<TextFieldWithHelp
+						aria-labelledby="status-heading"
+						select
+						value="a"
+						onChange={noop}
+						disableClearable
+						slotProps={{ select: { native: true } }}
+					>
+						<option value="a">A</option>
+					</TextFieldWithHelp>
+				</ThemeProvider>,
+			);
+			expect(
+				screen.getByRole("combobox", { name: "Device status" }).tagName,
+			).toBe("SELECT");
+			expect(root()).not.toHaveAttribute("aria-labelledby");
+		});
+
+		it("[ISSUE-3483-ITEM-18] names a select's combobox from aria-label", async () => {
+			wrap(
+				<TextFieldWithHelp
+					aria-label="Status"
+					select
+					value="active"
+					onChange={noop}
+				>
+					<MenuItem value="active">Active</MenuItem>
+				</TextFieldWithHelp>,
+			);
+			expect(
+				await screen.findByRole("combobox", { name: "Status" }),
+			).toBeTruthy();
+			expect(root()).not.toHaveAttribute("aria-label");
+		});
+
+		it("[ISSUE-3483-ITEM-18] names a select's combobox and its list from aria-labelledby, as MUI's labelId does", async () => {
+			wrap(
+				<>
+					<span id="status-heading">Device status</span>
+					<TextFieldWithHelp
+						aria-labelledby="status-heading"
+						select
+						value="active"
+						onChange={noop}
+					>
+						<MenuItem value="active">Active</MenuItem>
+					</TextFieldWithHelp>
+				</>,
+			);
+			const combobox = await screen.findByRole("combobox", {
+				name: "Device status",
+			});
+			expect(root()).not.toHaveAttribute("aria-labelledby");
+			fireEvent.mouseDown(combobox);
+			expect(
+				await screen.findByRole("listbox", { name: "Device status" }),
+			).toBeTruthy();
+		});
+
+		it("[ISSUE-3483-ITEM-18] lets slotProps.select.labelId win over aria-labelledby, and keeps a select's label without either", async () => {
+			const { rerender } = wrap(
+				<>
+					<span id="status-heading">Device status</span>
+					<span id="status-hint">Current status</span>
+					<TextFieldWithHelp
+						aria-labelledby="status-heading"
+						select
+						value="active"
+						onChange={noop}
+						slotProps={{ select: { labelId: "status-hint" } }}
+					>
+						<MenuItem value="active">Active</MenuItem>
+					</TextFieldWithHelp>
+				</>,
+			);
+			expect(
+				await screen.findByRole("combobox", { name: "Current status" }),
+			).toBeTruthy();
+			rerender(
+				<ThemeProvider theme={theme}>
+					<TextFieldWithHelp
+						label="Status"
+						select
+						value="active"
+						onChange={noop}
+					>
+						<MenuItem value="active">Active</MenuItem>
+					</TextFieldWithHelp>
+				</ThemeProvider>,
+			);
+			expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
+		});
+	});
+
 	describe("which fields show the Clear button", () => {
 		it("[ISSUE-3483-ITEM-1] shows none in a select without customHandleClear", async () => {
 			wrap(

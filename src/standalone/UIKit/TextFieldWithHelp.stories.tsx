@@ -923,3 +923,15 @@ export const Issue3483Item16FocusRingOnDateFieldButtons: Story = {
 		}
 	},
 };
+
+export const Issue3483Item18AriaLabelNamesTheInput: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3483-ITEM-18: `aria-label` on TextFieldWithHelp lands on the root div (axe aria-prohibited-attr) and leaves the input unnamed (axe label). Fails on axe.",
+			},
+		},
+	},
+	args: { label: undefined, "aria-label": "Search", value: "" },
+};

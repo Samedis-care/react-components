@@ -86,6 +86,12 @@ type ChangeHandlerArgs = [
  * An `aria-describedby` in `slotProps.htmlInput` describes the input after the helper text,
  * where MUI's `TextField` would let it replace the helper text's id.
  *
+ * `aria-label` and `aria-labelledby` name the input, e.g. a search box without a visible
+ * label, where MUI's `TextField` puts them on its root div. They go to `slotProps.htmlInput`,
+ * whose own `aria-label` or `aria-labelledby` wins. A `select` that is not native names its
+ * combobox from `aria-label` and from `slotProps.select.labelId`, which `aria-labelledby`
+ * sets unless that slot sets its own.
+ *
  * Keyboard focus on the Clear and info buttons shows a 2px outline in
  * `palette.primary.main` around the button, or the ring of the theme's `focusVisible`
  * option when the theme sets one.
@@ -101,6 +107,9 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 		warning,
 		dirty,
 		onChange,
+		// they name the input (see htmlInput and select below), not the root div
+		"aria-label": ariaLabel,
+		"aria-labelledby": ariaLabelledBy,
 		...muiProps
 	} = props;
 	const { t } = useCCTranslations();
@@ -273,6 +282,11 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 							?.split(/\s+/)
 							.filter(Boolean) ?? [];
 					return {
+						// the field's name, unless the slot sets its own
+						...(ariaLabel != null && { "aria-label": ariaLabel }),
+						...(ariaLabelledBy != null && {
+							"aria-labelledby": ariaLabelledBy,
+						}),
 						...htmlInputProps,
 						// the helper text first, as it is shown, then the given ids
 						...(helperTextId && {
@@ -289,6 +303,16 @@ const TextFieldWithHelp = React.forwardRef(function TextFieldWithHelpInner(
 						...InputLabelConfig,
 						...accessSlotProps(props, muiProps.slotProps?.inputLabel),
 					}) as InputLabelProps,
+				// a select that is not native names its combobox from labelId (htmlInput
+				// reaches only its hidden value input); MUI sets labelId to the label's
+				// id, so it is replaced only when aria-labelledby is given
+				...(muiProps.select &&
+					ariaLabelledBy != null && {
+						select: (props) => ({
+							labelId: ariaLabelledBy,
+							...accessSlotProps(props, muiProps.slotProps?.select),
+						}),
+					}),
 			}}
 		/>
 	);
