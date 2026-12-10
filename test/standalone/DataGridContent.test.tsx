@@ -1162,6 +1162,55 @@ describe("Content / ColumnHeader: widths", () => {
 		unmount();
 		expect(dragListeners(), "listening after the unmount").toBe(0);
 	});
+
+	/**
+	 * the click the browser fires after a release: on the innermost element
+	 * that holds both the press and the release target
+	 */
+	const clickAfterRelease = (press: Element, release: Element) => {
+		let target: Element | null = press;
+		while (target && !target.contains(release)) target = target.parentElement;
+		if (target) fireEvent.click(target);
+	};
+	// The header takes the click that ends a resize released over its label
+	// (see ITEM-2). From a release anywhere else that click does not reach the
+	// header, so the next click on it is a click on the header again, also one
+	// without a mouse press, as assistive technology may send it.
+	it.each<{ where: string; release: (c: HTMLElement) => Element | null }>([
+		{ where: "over the rows", release: (c) => cellOf(c, "Alice") },
+		{
+			// the edge follows the pointer, so the handle stays under it
+			where: "over the column's own resize handle",
+			release: (c) => resizer(c, "name"),
+		},
+		{
+			where: "over another column's header",
+			release: (c) => within(headerWrapper(c, "role")).getByText("Role"),
+		},
+		{ where: "outside the grid", release: () => document.body },
+		{ where: "where the page does not see it", release: () => null },
+	])(
+		"[ISSUE-3493-ITEM-32] after a resize released $where, a click on the header label without a mouse press sorts",
+		async ({ release }) => {
+			const { container } = render(<Grid />);
+			await screen.findByText("Alice");
+			await sized();
+			const handle = resizer(container, "name");
+			pressResizer(container, "name");
+			mouseMove(-20);
+			const target = release(container);
+			if (target) {
+				fireEvent.mouseUp(target);
+				clickAfterRelease(handle, target);
+			} else {
+				// released outside the window: the next move has no button pressed
+				mouseMove(10, 0);
+			}
+			expect(probe!.columnState.name.sort).toBe(0);
+			fireEvent.click(screen.getByRole("button", { name: "Name" }));
+			expect(probe!.columnState.name.sort).toBe(1);
+		},
+	);
 });
 
 describe("Cell: ARIA structure", () => {

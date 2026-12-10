@@ -81,17 +81,24 @@ const ColumnHeader = (props: IDataGridContentColumnHeaderProps) => {
 	useEffect(() => {
 		widthRef.current = width;
 	}, [width]);
-	// the pointer's x position and the column's width when the resize started;
-	// null while no resize runs
-	const dragStart = useRef<{ x: number; width: number } | null>(null);
+	// the pointer's x position, the column's width and the resize handle when
+	// the resize started; null while no resize runs
+	const dragStart = useRef<{
+		x: number;
+		width: number;
+		handle: Element;
+	} | null>(null);
 	// does a resize run? Only then the header listens to the document's mouse
 	// moves and releases. dragStart, set and cleared with it, is what the
 	// listeners read: it holds the current value already while this state
 	// waits for the next render
 	const [dragging, setDragging] = useState(false);
 	// did the press of the current click start a resize? Such a click is the
-	// end of the resize, not a click on the header
+	// end of the resize, not a click on the header. The press sets it, the
+	// click or, where no such click reaches the header, the release clears it
 	const pressedOnResizer = useRef(false);
+	// the element that takes the header's clicks
+	const headerRef = useRef<HTMLDivElement>(null);
 
 	const onFilterChange = useCallback(
 		(field: string, newFilter: IFilterDef) => {
@@ -184,12 +191,32 @@ const ColumnHeader = (props: IDataGridContentColumnHeaderProps) => {
 	const startDrag = useCallback((evt: React.MouseEvent) => {
 		if (evt.button !== 0) return;
 		pressedOnResizer.current = true;
-		dragStart.current = { x: evt.clientX, width: widthRef.current };
+		dragStart.current = {
+			x: evt.clientX,
+			width: widthRef.current,
+			handle: evt.currentTarget,
+		};
 		setDragging(true);
 	}, []);
-	const stopDrag = useCallback(() => {
+	// ends the resize: at the release of the left button (evt), or at a move
+	// without it when the page did not see the release. The browser's click
+	// after a release goes to the innermost element that holds both the press
+	// and the release target, so it reaches onColumnClick only from a release
+	// in the header off the handle (the handle's clicks stop there). After any
+	// other release the next click on the header is one again, also one
+	// without a mouse press, as assistive technology may send it
+	const stopDrag = useCallback((evt?: MouseEvent) => {
+		const start = dragStart.current;
+		if (!start) return;
 		dragStart.current = null;
 		setDragging(false);
+		const target = evt?.target;
+		if (
+			!(target instanceof Node) ||
+			!headerRef.current?.contains(target) ||
+			start.handle.contains(target)
+		)
+			pressedOnResizer.current = false;
 	}, []);
 	const onDrag = useCallback(
 		(evt: MouseEvent) => {
@@ -294,6 +321,7 @@ const ColumnHeader = (props: IDataGridContentColumnHeaderProps) => {
 
 	return (
 		<DataGridColumnHeaderContentWrapper
+			ref={headerRef}
 			onMouseDownCapture={resetPressedOnResizer}
 			onClick={onColumnClick}
 			className={combineClassNames([

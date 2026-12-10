@@ -1405,7 +1405,7 @@ export const DataGridColumnHeaderSortIcon = styled(Grid, {
 }) as typeof Grid;
 
 export const DataGridColumnHeaderContentWrapper: React.ComponentType<
-	React.HTMLAttributes<HTMLDivElement>
+	React.HTMLAttributes<HTMLDivElement> & React.RefAttributes<HTMLDivElement>
 > = styled("div", {
 	name: "CcDataGrid",
 	slot: "columnHeaderContentWrapper",
