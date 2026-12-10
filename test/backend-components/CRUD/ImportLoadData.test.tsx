@@ -21,6 +21,7 @@ import {
 	PEOPLE,
 	renderStep,
 	xlsxFile,
+	xlsxFromCells,
 } from "./importFixture";
 
 setupCrudTests();
@@ -56,6 +57,17 @@ const parse = async (sheets: Parameters<typeof xlsxFile>[0]) => {
 	await waitFor(() => expect(result.current.state.files).toHaveLength(1), LOAD);
 	return result.current.state.data;
 };
+
+/** Reads the file through step 1 and resolves with state.data */
+const readData = async (file: File) => {
+	const { result } = mountStep1();
+	act(() => result.current.result.onChange!(picked(file)));
+	await waitFor(() => expect(result.current.state.files).toHaveLength(1), LOAD);
+	return result.current.state.data;
+};
+
+/** An Excel time of day: the fraction of a day */
+const time = (hours: number, minutes: number) => (hours * 60 + minutes) / 1440;
 
 /**
  * Holds every FileReader read until the test ends it, by file name, so a test decides in
@@ -109,6 +121,143 @@ describe("Step 1: the rows a conversion reads", () => {
 			["2024", [["year"], [2024]]],
 		]);
 		expect(data).toEqual([{ first_name: "Alice" }]);
+	});
+
+	it("[ISSUE-3508-ITEM-12] keeps the leading zeros a number format shows (a postal code)", async () => {
+		const { result } = mountStep1();
+		const file = xlsxFromCells(
+			{
+				A1: { t: "s", v: "zip" },
+				A2: { t: "n", v: 1067, z: "00000" },
+			},
+			"A1:A2",
+		);
+		act(() => result.current.result.onChange!(picked(file)));
+		await waitFor(
+			() => expect(result.current.state.files).toHaveLength(1),
+			LOAD,
+		);
+		expect(result.current.state.data).toEqual([{ zip: "01067" }]);
+	});
+
+	it("[ISSUE-3508-ITEM-12] reads every number whose format writes zeros in front of it as the text it shows", async () => {
+		const data = await readData(
+			xlsxFromCells(
+				{
+					A1: { t: "s", v: "article" },
+					A2: { t: "n", v: 4711, z: "000000" },
+					B1: { t: "s", v: "ssn" },
+					B2: { t: "n", v: 12345678, z: "000-00-0000" },
+					C1: { t: "s", v: "zip" },
+					C2: { t: "n", v: 1067, z: '"D-"00000' },
+					D1: { t: "s", v: "local" },
+					D2: { t: "n", v: 1067, z: "[$-407]00000" },
+					E1: { t: "s", v: "long" },
+					E2: { t: "n", v: 12345, z: "000" },
+				},
+				"A1:E2",
+			),
+		);
+		expect(data).toEqual([
+			{
+				article: "004711",
+				ssn: "012-34-5678",
+				zip: "D-01067",
+				local: "01067",
+				long: "12345",
+			},
+		]);
+	});
+
+	it("[ISSUE-3508-ITEM-12] hands any other number over as JavaScript writes it, without its format", async () => {
+		const data = await readData(
+			xlsxFromCells(
+				{
+					A1: { t: "s", v: "price" },
+					A2: { t: "n", v: 1234.5, z: '#,##0.00 "€"' },
+					B1: { t: "s", v: "share" },
+					B2: { t: "n", v: 0.25, z: "0%" },
+					C1: { t: "s", v: "sum" },
+					C2: { t: "n", v: 0.1 + 0.2, z: "0.00" },
+					D1: { t: "s", v: "big" },
+					D2: { t: "n", v: 4.917012345678901e21, z: "0" },
+					E1: { t: "s", v: "padded" },
+					E2: { t: "n", v: 5.5, z: "00.00" },
+					F1: { t: "s", v: "plain" },
+					F2: { t: "n", v: 42 },
+				},
+				"A1:F2",
+			),
+		);
+		expect(data).toEqual([
+			{
+				price: "1234.5",
+				share: "0.25",
+				sum: "0.30000000000000004",
+				big: "4.917012345678901e+21",
+				padded: "5.5",
+				plain: "42",
+			},
+		]);
+	});
+
+	it.each(["Europe/Berlin", "America/New_York", "Asia/Tokyo"])(
+		"[ISSUE-3508-ITEM-12] reads a time without a date as hh:mm:ss, and a date as before, in %s",
+		async (tz) => {
+			const file = xlsxFromCells(
+				{
+					A1: { t: "s", v: "start" },
+					A2: { t: "n", v: time(8, 30), z: "hh:mm" },
+					B1: { t: "s", v: "end" },
+					B2: { t: "n", v: time(13, 15), z: "h:mm AM/PM" },
+					C1: { t: "s", v: "midnight" },
+					C2: { t: "n", v: 0, z: "hh:mm" },
+					D1: { t: "s", v: "born" },
+					D2: { t: "n", v: 45382, z: "dd.mm.yyyy" },
+					E1: { t: "s", v: "at" },
+					E2: { t: "n", v: 45382 + time(8, 30), z: "dd.mm.yyyy hh:mm" },
+				},
+				"A1:E2",
+			);
+			vi.stubEnv("TZ", tz);
+			try {
+				expect(await readData(file)).toEqual([
+					{
+						start: "08:30:00",
+						end: "13:15:00",
+						midnight: "00:00:00",
+						born: "2024-03-31T00:00:00",
+						at: "2024-03-31T08:30:00",
+					},
+				]);
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		},
+	);
+
+	it("[ISSUE-3508-ITEM-12] reads a time without a date as hh:mm:ss in a workbook that counts dates from 1904", async () => {
+		const book = XLSX.utils.book_new();
+		book.Workbook = { WBProps: { date1904: true } };
+		XLSX.utils.book_append_sheet(
+			book,
+			{
+				A1: { t: "s", v: "start" },
+				A2: { t: "n", v: time(8, 30), z: "hh:mm" },
+				B1: { t: "s", v: "born" },
+				// 2024-03-31, counted from 1904-01-01
+				B2: { t: "n", v: 43920, z: "dd.mm.yyyy" },
+				"!ref": "A1:B2",
+			},
+			"Data",
+		);
+		const file = new File(
+			[XLSX.write(book, { type: "array", bookType: "xlsx" }) as ArrayBuffer],
+			"mac.xlsx",
+		);
+		expect(await readData(file)).toEqual([
+			{ start: "08:30:00", born: "2024-03-31T00:00:00" },
+		]);
 	});
 
 	it("[ISSUE-3508-ITEM-11] a file removed while it is still being read does not come back", async () => {

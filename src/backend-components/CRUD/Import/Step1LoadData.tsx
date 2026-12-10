@@ -19,9 +19,62 @@ export type ImportStep1Props = CrudImporterStepProps & {
 };
 
 /**
+ * Whether a number format writes a whole number with zeros in front of it, as for a code:
+ * `00000` (a postal code), `000-00-0000`, `"D-"00000`
+ * @param format The cell's number format
+ * @returns true for two or more digit placeholders "0" without decimals, digit grouping,
+ *          percent, fraction or exponent
+ */
+const padsWithZeros = (format: string) => {
+	// the format of positive numbers, without quoted text, escaped characters, the
+	// characters of spacing (_x) and fill (*x), and brackets ([Red], [$-407], [<1000])
+	const positive = format
+		.replace(/"[^"]*"|\\.|[_*].|\[[^\]]*\]/g, "")
+		.split(";")[0];
+	return (positive.match(/0/g) ?? []).length >= 2 && !/[.,%/Ee]/.test(positive);
+};
+
+/** One day in milliseconds */
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Prepares the cells of a worksheet that SheetJS read with cellDates and cellNF for
+ * sheet_to_json: a number whose format writes zeros in front of it becomes the text it
+ * shows, a date drops the text of its own format so that dateNF writes it, and a time
+ * without a date gets hh:mm:ss instead
+ * @param sheet The worksheet; its cells are changed
+ * @param date1904 Whether the workbook counts its dates from 1904
+ */
+const prepareCells = (sheet: XLSX.WorkSheet, date1904: boolean) => {
+	// day 0 of the workbook's dates, as SheetJS reads it (UTC): a time without a date, such
+	// as 08:30 typed into a cell, falls on it
+	const day0 = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 31);
+	for (const ref in sheet) {
+		const cell = sheet[ref] as XLSX.CellObject;
+		if (cell.t === "d") {
+			delete cell.w;
+			const time = cell.v instanceof Date ? cell.v.getTime() - day0 : NaN;
+			if (time >= 0 && time < DAY) cell.z = "hh:mm:ss";
+			else delete cell.z;
+		} else if (
+			cell.t === "n" &&
+			typeof cell.z === "string" &&
+			padsWithZeros(cell.z)
+		) {
+			// written anew without locale tags: SheetJS writes a tag without a currency
+			// ([$-407]) as "$", where Excel shows nothing
+			cell.z = cell.z.replace(/\[\$-[^\]]*\]/g, "");
+			delete cell.w;
+			cell.v = XLSX.utils.format_cell(cell);
+			cell.t = "s";
+		}
+	}
+};
+
+/**
  * Reads the rows of an .xlsx file's first worksheet (the first in the workbook's tab order,
  * whatever the others are named): one record per row, keyed by the header row's text,
- * every value a string
+ * every value a string, as ConversionScriptFn describes
  * @param file The picked file
  * @returns The rows; rejects when the file cannot be read or SheetJS cannot open it as a
  *          workbook (damaged, password-protected, another format)
@@ -35,6 +88,8 @@ const readRows = (file: File): Promise<Record<string, unknown>[]> =>
 				const workbook = XLSX.read(data, {
 					type: "array",
 					cellDates: true,
+					// each cell's number format, for prepareCells
+					cellNF: true,
 				});
 
 				resolve(workbook);
@@ -53,20 +108,13 @@ const readRows = (file: File): Promise<Record<string, unknown>[]> =>
 		book.SheetNames.slice(0, 1)
 			.map((name) => book.Sheets[name])
 			.map((sheet) => {
-				//remove prerendered values, otherwise dateNF is ignored
-				for (const cellref in sheet) {
-					const c = sheet[cellref] as Record<string, unknown>;
-					if (c.t === "d") {
-						delete c.w;
-						delete c.z;
-					}
-				}
+				prepareCells(sheet, book.Workbook?.WBProps?.date1904 === true);
 				return (
 					XLSX.utils
 						.sheet_to_json<Record<string, unknown>>(sheet, {
 							dateNF: 'YYYY-MM-DD"T"hh:mm:ss',
 							raw: false,
-							rawNumbers: true, // output dates as numbers and numbers as raw numbers
+							rawNumbers: true, // numbers as their value, every other cell as its text
 							defval: undefined,
 							blankrows: false,
 						})

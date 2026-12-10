@@ -28,6 +28,16 @@ import { useCrudDispatchContext } from "../index";
  * Converts one row of the uploaded worksheet into the value of one model field: an entry
  * of CrudImportProps.importConfig, or the script typed in step 2 of the unguided importer.
  *
+ * `record` holds the row's cells by the text of the header row; an empty cell's key is
+ * absent. Every value is a string: a text cell as typed, a boolean as `"TRUE"` or
+ * `"FALSE"`, a date with its time and without an offset (`"2024-03-31T08:30:00"`, the same
+ * in every timezone), a time without a date (a cell that holds less than one day, such as
+ * 08:30) as `"08:30:00"`. A number arrives as JavaScript writes it, without its number
+ * format: `"1234.5"` for 1.234,50 €, `"0.25"` for 25 %, `"0.30000000000000004"` for a sum
+ * shown as 0,30, and from 10^21 on in exponent form (`"4.917012345678901e+21"`). A number
+ * whose format writes zeros in front of it, as for a code (`00000`, `000-00-0000`),
+ * arrives as the text it shows: `"01067"` for the postal code 01067.
+ *
  * For a date-only field (ModelDataTypeDate, ModelDataTypeDateNullable) return a Date: the
  * importer validates and writes the calendar day it names, at 12:00 UTC as the date
  * pickers do. A Date at exactly 00:00 or 12:00 UTC names its UTC date
