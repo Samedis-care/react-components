@@ -596,4 +596,54 @@ describe("GenericDataPreview", () => {
 		expect(screen.queryByText("Alice")).toBeNull();
 		expect(screen.getByText(/Filtered: 1/)).toBeInTheDocument();
 	});
+
+	it("[ISSUE-3508-ITEM-46] shows a column for each given field, also one no row has a value for, then the data's other keys", async () => {
+		setFrameworkHistory(createMemoryHistory({ initialEntries: ["/page"] }));
+		const data = [{ c: "C-one", b: "B-one" }];
+		const fields = ["a", "b"];
+		render(
+			<Framework>
+				<div style={{ height: 500, width: 1000 }}>
+					<GenericDataPreview data={data} fields={fields} />
+				</div>
+			</Framework>,
+		);
+		expect(await screen.findByText("B-one", undefined, LOAD)).toBeVisible();
+		expect(headerLabels()).toEqual(["a", "b", "c"]);
+	});
+});
+
+describe("Step3ValidateReview: the columns of the review", () => {
+	it("[ISSUE-3508-ITEM-46] shows a column for a field whose conversion finds no value in any row, which its error names", async () => {
+		// a renamed header ("Name " for "Name"): no row has a first name
+		renderStepComponent(
+			Step3ValidateReview,
+			fullModel(),
+			initState(
+				[
+					{ "Name ": "Alice", Count: "1" },
+					{ "Name ": "Bob", Count: "2" },
+				],
+				{
+					first_name: script((r) => r.Name),
+					count: script((r) => Number(r.Count)),
+				},
+			),
+		);
+		expect(
+			await screen.findAllByText(
+				"First Name: The First Name field is required",
+				undefined,
+				LOAD,
+			),
+		).toHaveLength(2);
+		// the error columns, then every field the import converts, in the model's order;
+		// none for a field without a conversion (Email)
+		expect(headerLabels()).toEqual([
+			"Validation errors",
+			"Data conversion errors",
+			"First Name",
+			"Count",
+		]);
+	});
 });

@@ -24,14 +24,33 @@ export interface ConvertedImportRow {
 }
 
 /**
+ * The fields the import converts: the importable fields (isFieldImportable) that have a
+ * conversion, in the model's order. convertImportRow runs their conversions, and the
+ * review (step 3) shows a column for each, also for one no row has a value for.
+ * @param model The model to import into
+ * @param conversionScripts The conversion per field name
+ * @returns The field names, dotted ones ("contact.email") as the model names them
+ */
+export const getImportFields = (
+	model: ModelUnknown,
+	conversionScripts: CrudImporterState["conversionScripts"],
+): string[] =>
+	Object.entries(model.fields)
+		.filter(
+			([name, field]) =>
+				isFieldImportable(name, field) && !!conversionScripts[name],
+		)
+		.map(([name]) => name);
+
+/**
  * Converts one row of the uploaded worksheet into the model record of the import: the
  * record step 3 validates and step 4 writes.
  *
- * Runs the conversion of every importable field (isFieldImportable) once and passes its
- * result through normalizeImportValue. A result of `undefined` is left out of the record
- * and its field listed in unset; a field without a conversion is left out too, but not
- * listed. Every other result is kept, `null`, `""`, `0` and `false` included. Dotted field
- * names ("contact.email") are written nested.
+ * Runs the conversion of every field getImportFields lists (the importable fields with a
+ * conversion) once and passes its result through normalizeImportValue. A result of
+ * `undefined` is left out of the record and its field listed in unset; a field without a
+ * conversion is left out too, but not listed. Every other result is kept, `null`, `""`,
+ * `0` and `false` included. Dotted field names ("contact.email") are written nested.
  * @param model The model to import into
  * @param conversionScripts The conversion per field name
  * @param row The row of the worksheet
@@ -45,18 +64,17 @@ const convertImportRow = (
 ): ConvertedImportRow => {
 	const record: ModelRecord<ModelUnknown> = {};
 	const unset: string[] = [];
-	Object.entries(model.fields)
-		.filter(([name, field]) => isFieldImportable(name, field))
-		.forEach(([name, field]) => {
-			const script = conversionScripts[name];
-			if (!script) return;
-			const value = normalizeImportValue(field, script.scriptFn(row));
-			if (value === undefined) {
-				unset.push(name);
-				return;
-			}
-			deepAssign(record, dotToObject(name, value));
-		});
+	getImportFields(model, conversionScripts).forEach((name) => {
+		const value = normalizeImportValue(
+			model.fields[name],
+			conversionScripts[name].scriptFn(row),
+		);
+		if (value === undefined) {
+			unset.push(name);
+			return;
+		}
+		deepAssign(record, dotToObject(name, value));
+	});
 	return { record, unset };
 };
 

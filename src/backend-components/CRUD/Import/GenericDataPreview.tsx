@@ -29,6 +29,15 @@ export interface GenericDataPreviewProps {
 	 */
 	data: Record<string, unknown>[];
 	/**
+	 * The fields (keys of the data) to show a column for, in this order, also one no row
+	 * has a value for: its cells stay empty. The other keys of the data follow, in the
+	 * order the rows have them.
+	 * @default A column for each key of the data, in the order the rows have them
+	 * @remarks Pass the same array while the fields stay the same (e.g. with useMemo):
+	 *          another one makes the grid recompute its columns
+	 */
+	fields?: string[];
+	/**
 	 * Existing (partial) column definition
 	 */
 	existingDefinition?: IDataGridColumnDef[];
@@ -39,7 +48,7 @@ export interface GenericDataPreviewProps {
 }
 
 const GenericDataPreview = (props: GenericDataPreviewProps) => {
-	const { model, data, existingDefinition, defaultFilter } = props;
+	const { model, data, fields, existingDefinition, defaultFilter } = props;
 
 	// loadData reads the rows of the latest render, but the grid asks it again only when
 	// its query or forceRefreshToken changes: count the data and models the preview got
@@ -49,8 +58,8 @@ const GenericDataPreview = (props: GenericDataPreviewProps) => {
 	}
 
 	const columns: string[] = useMemo(
-		() => uniqueArray(data.map(Object.keys).flat()),
-		[data],
+		() => uniqueArray([...(fields ?? []), ...data.map(Object.keys).flat()]),
+		[fields, data],
 	);
 
 	const columnDef: IDataGridColumnDef[] = useMemo(

@@ -3,6 +3,7 @@ import { CrudImporterStepProps } from "./index";
 import GenericDataPreview from "./GenericDataPreview";
 import convertImportRow, {
 	getImportCreateValues,
+	getImportFields,
 	isImportCreate,
 } from "./convertImportRow";
 import { getImportValueErrors } from "./checkImportValue";
@@ -160,11 +161,22 @@ export const useImportStep3Logic = (props: CrudImporterStepProps) => {
 };
 
 const Step3ValidateReview = (props: CrudImporterStepProps) => {
-	const { model } = props;
+	const { model, state } = props;
 	const { records, recordsNormalized, everythingOkay } =
 		useImportStep3Logic(props);
 
 	const { t } = useCCTranslations();
+
+	// the error columns, then a column for every field the import converts, also for one
+	// no row has a value for (its errors name it)
+	const fields = useMemo(
+		() => [
+			"validation_errors",
+			"conversion_errors",
+			...getImportFields(model, state.conversionScripts),
+		],
+		[model, state.conversionScripts],
+	);
 
 	if (!records) return <Loader />;
 
@@ -172,6 +184,7 @@ const Step3ValidateReview = (props: CrudImporterStepProps) => {
 		<GenericDataPreview
 			model={model}
 			data={recordsNormalized}
+			fields={fields}
 			existingDefinition={[
 				...model.toDataGridColumnDefinition().map((columnDef) => ({
 					...columnDef,

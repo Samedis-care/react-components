@@ -56,6 +56,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [WeeklySchedule announces a failed week in an alert](2026-12-10-weekly-schedule-load-error-alert.md) | behavior |
 | 2026-12-10 | [Text a number field flags as no number refuses the form's save, and the inputs report it through `onError`](2026-12-10-number-field-flagged-text-refuses-save.md) | behavior, type |
 | 2026-12-10 | [A text field's aria-label and aria-labelledby name its input](2026-12-10-text-field-aria-label-names-the-input.md) | behavior |
+| 2026-12-10 | [The import review shows a column for every field the import converts, also one no row has a value for](2026-12-10-import-review-column-per-converted-field.md) | behavior |
 | 2026-12-09 | [The Matrix marks today's column header with a bar, and keeps today's and the accent day's marks in forced colors](2026-12-09-matrix-current-and-accent-headers-have-bars.md) | behavior |
 | 2026-12-09 | [A file upload's restore holds to maxFiles and maxTotalFileSize, and undoes the pick that replaced the file](2026-12-09-file-upload-restore-holds-to-limits.md) | behavior |
 | 2026-12-09 | [filterSortPaginate compares number filters as decimal numbers](2026-12-09-filter-sort-paginate-number-filters-compare-decimals.md) | behavior |
