@@ -32,8 +32,10 @@ import {
 import {
 	Alert,
 	Button,
+	createTheme,
 	Grid,
 	type SvgIconProps,
+	ThemeProvider,
 	Typography,
 } from "@mui/material";
 import FilePreview, { getFileIconOrDefault, getFileType } from "./Generic/File";
@@ -1501,6 +1503,53 @@ export const Issue3489Item9ChangeStateIsText: StoryObj = {
 					box(within(row).getByRole("button", { name: button })).left,
 				);
 			}
+		}
+	},
+};
+
+const dropzoneSlotTheme = createTheme({
+	components: {
+		CcFileUpload: {
+			styleOverrides: { dropzone: { outline: "1px dashed rgb(0, 0, 255)" } },
+		},
+	},
+});
+
+export const Issue3489Item12ModernHighlightsWhileDragging: StoryObj = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"ISSUE-3489-ITEM-12: while a file is dragged over the page, the classic drop zone gets a 2px primary border. The modern drop zone gets the `Mui-active` class but no style, and the theme's `dropzone` slot does not reach it.",
+			},
+		},
+	},
+	render: () => (
+		<ThemeProvider theme={dropzoneSlotTheme}>
+			<div style={{ width: 480 }}>
+				<ControlledUpload label="Attachments" variant="modern" />
+			</div>
+		</ThemeProvider>
+	),
+	play: async ({ canvasElement }) => {
+		const zone = canvasElement.querySelector<HTMLElement>(
+			".components-care-dropzone",
+		)!;
+		// a drag that carries files, as one from the desktop: dragged text does not count
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(["x"], "report.pdf"));
+		document.dispatchEvent(
+			new DragEvent("dragenter", { bubbles: true, dataTransfer }),
+		);
+		try {
+			await waitFor(() => expect(zone).toHaveClass("Mui-active"));
+			const cs = getComputedStyle(zone);
+			await expect({
+				border: cs.borderTopWidth,
+				themeSlot: cs.outlineStyle,
+			}).toEqual({ border: "2px", themeSlot: "dashed" });
+		} finally {
+			document.dispatchEvent(new DragEvent("drop", { bubbles: true }));
 		}
 	},
 };

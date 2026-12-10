@@ -503,6 +503,10 @@ export interface FileCaptureConfig {
 const StyledGroupBox = styled(GroupBox, { name: "CcFileUpload", slot: "root" })(
 	{},
 );
+/**
+ * The drop zone of both built-in variants, with a border in the primary colour while
+ * files are dragged over the page (`Mui-active`)
+ */
 const Dropzone = styled(Grid, { name: "CcFileUpload", slot: "dropzone" })(
 	({ theme }) => ({
 		"&.Mui-active": {
@@ -1168,7 +1172,7 @@ const FileUpload = (
 				warning={warning}
 				className={combineClassNames([frameClassName, classes?.root])}
 			>
-				<Grid
+				<Dropzone
 					container
 					spacing={2}
 					sx={{ alignContent: "space-between" }}
@@ -1286,7 +1290,7 @@ const FileUpload = (
 							))}
 						</Grid>
 					)}
-				</Grid>
+				</Dropzone>
 			</StyledGroupBox>
 		);
 	} else {
