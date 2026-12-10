@@ -31,6 +31,7 @@ import replaceFileExt from "../../../utils/replaceFileExt";
 import useObjectUrl from "../../../utils/useObjectUrl";
 import getCanImageCapture from "../../../utils/getCanImageCapture";
 import useImageError, { ImageErrorHandler } from "../useImageError";
+import { DirtyMarker } from "../../UIKit/MuiFieldState";
 
 /**
  * Edits an image the user picked, before it is processed
@@ -48,8 +49,9 @@ export type PostImageEditCallback = (image: File) => Promise<Blob>;
 export interface ImageSelectorProps {
 	/**
 	 * The name of the input
-	 * @remarks Set as `name` on the normal variant's buttons and on the button of the empty
-	 *          modern field, and as `data-name` on the modern variant's image area
+	 * @remarks Set as `name` on the normal variant's buttons, on the button of the empty
+	 *          modern field and on profile_picture's button, and as `data-name` on the
+	 *          modern variant's image area
 	 */
 	name: string;
 	/**
@@ -82,7 +84,9 @@ export interface ImageSelectorProps {
 	 * @remarks normal and modern: marks the frame with GroupBox's `dirty`, a dot after the
 	 *          label (after the asterisk of a required field) and "(modified)" in the
 	 *          frame's name. Set by the form engine from `RenderParams.dirty`.
-	 *          profile_picture shows no label and ignores it.
+	 *          profile_picture: the same dot on the picture's rim at its top right (the
+	 *          `pfpDirtyMarker` slot), where MUI's Badge puts a dot on a round Avatar, and
+	 *          "(modified)" after the button's name ("Upload (modified)").
 	 */
 	dirty?: boolean;
 	/**
@@ -136,7 +140,7 @@ export interface ImageSelectorProps {
 	 * @remarks normal: blur of the Upload and Take photo buttons. modern: blur of any element
 	 *          in the image area (the empty field's button, the button around the picture,
 	 *          also when the preview opens from it, or the upload and camera buttons shown
-	 *          with an image or a placeholder).
+	 *          with an image or a placeholder). profile_picture: blur of its button.
 	 */
 	onBlur?: React.FocusEventHandler<HTMLElement>;
 	/**
@@ -422,6 +426,27 @@ const PfpImagePlaceholder = styled(Person, {
 	slot: "pfpImgPlaceholder",
 })(pfpImageStyles);
 
+/**
+ * profile_picture's dirty marker: the library's dot (`CcDirtyMarker`) where MUI's Badge puts a
+ * dot on a round Avatar (`overlap="circular"`), on the picture's rim at its top right. A ring in
+ * the paper colour keeps it apart from the picture behind it.
+ */
+const PfpDirtyMarker = styled(DirtyMarker, {
+	name: "CcImageSelector",
+	slot: "pfpDirtyMarker",
+})(({ theme }) => ({
+	position: "absolute",
+	// the point of the circle (or of the ellipse a non-square box makes) at 45 degrees
+	top: "14.6%",
+	right: "14.6%",
+	margin: 0,
+	transform: "translate(50%, -50%)",
+	boxShadow: `0 0 0 2px ${theme.palette.background.paper}`,
+	"@media (forced-colors: active)": {
+		boxShadow: "0 0 0 2px Canvas",
+	},
+}));
+
 const ModernUploadControlsWrapper = styled(Grid, {
 	name: "CcImageSelector",
 	slot: "modernUploadControlsWrapper",
@@ -460,7 +485,8 @@ export type ImageSelectorClassKey =
 	| "pfpRoot"
 	| "pfpIconBtn"
 	| "pfpImg"
-	| "pfpImgPlaceholder";
+	| "pfpImgPlaceholder"
+	| "pfpDirtyMarker";
 
 const ImageSelector = (inProps: ImageSelectorProps) => {
 	const props = useThemeProps({ props: inProps, name: "CcImageSelector" });
@@ -953,6 +979,10 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 			<PfpImagePlaceholder className={classes?.pfpImgPlaceholder} />
 		);
 
+		const pfpButtonLabel = captureEnabled
+			? t("standalone.file-upload.upload-capture.image")
+			: t("standalone.file-upload.upload");
+
 		return (
 			<PfpRoot
 				onDrop={handleDrop}
@@ -968,16 +998,22 @@ const ImageSelector = (inProps: ImageSelectorProps) => {
 				/>
 				<PfpIconButton
 					disabled={props.readOnly}
+					name={props.name}
 					onClick={captureEnabled ? handleUploadCapture : handleUpload}
+					onBlur={props.onBlur}
 					className={classes?.pfpIconBtn}
 					size="large"
 					aria-label={
-						captureEnabled
-							? t("standalone.file-upload.upload-capture.image")
-							: t("standalone.file-upload.upload")
+						props.dirty
+							? `${pfpButtonLabel} ${t("standalone.uikit.field-state.dirty")}`
+							: pfpButtonLabel
 					}
 				>
 					{image}
+					{props.dirty && (
+						// the button's name says it, so the dot comes without its own text
+						<PfpDirtyMarker text={false} className={classes?.pfpDirtyMarker} />
+					)}
 				</PfpIconButton>
 			</PfpRoot>
 		);

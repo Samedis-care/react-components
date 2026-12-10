@@ -538,6 +538,63 @@ export const Issue3490Item5ReadOnlyPreviewByKeyboard: Story = {
 	},
 };
 
+/**
+ * A modified profile picture: the library's dirty dot sits on the picture's rim at its top
+ * right, in `palette.info.main` with a ring in the paper colour, and the button's name says
+ * "(modified)". Tab onto the avatar and away from it calls onBlur.
+ */
+export const Issue3490Item14ProfilePictureDirty: Story = {
+	args: {
+		variant: "profile_picture",
+		value: PHOTO,
+		dirty: true,
+		classes: { pfpDirtyMarker: "dirty-dot" },
+	},
+	parameters: { a11y: { test: "error" } },
+	render: (args) => (
+		<div>
+			<button type={"button"}>before</button>
+			<Controlled {...args} box={{ width: 128, height: 128 }} />
+			<button type={"button"}>after</button>
+		</div>
+	),
+	play: async ({ canvas, canvasElement, args }) => {
+		const button = canvas.getByRole("button", { name: "Upload (modified)" });
+		await expect(button).toHaveAttribute("name", "photo");
+		const img = button.querySelector("img");
+		const dot = canvasElement.querySelector<HTMLElement>(".dirty-dot");
+		if (!img || !dot) throw new Error("no picture or no dot");
+		await img.decode();
+		// the dot's centre is the point of the picture's circle at 45 degrees, top right
+		const pic = img.getBoundingClientRect();
+		const box = dot.getBoundingClientRect();
+		const rimX = pic.left + (pic.width / 2) * (1 + Math.SQRT1_2);
+		const rimY = pic.top + (pic.height / 2) * (1 - Math.SQRT1_2);
+		await expect(Math.abs(box.left + box.width / 2 - rimX)).toBeLessThan(0.5);
+		await expect(Math.abs(box.top + box.height / 2 - rimY)).toBeLessThan(0.5);
+		// the library's dot, with its ring
+		const style = getComputedStyle(dot);
+		await expect(style.width).toBe("6px");
+		await expect(style.backgroundColor).toBe("rgb(2, 136, 209)");
+		await expect(style.boxShadow).toBe("rgb(255, 255, 255) 0px 0px 0px 2px");
+		// drawn over the picture, not hidden under it
+		await expect(
+			document.elementFromPoint(
+				box.left + box.width / 2,
+				box.top + box.height / 2,
+			),
+		).toBe(dot);
+
+		canvas.getByRole("button", { name: "before" }).focus();
+		await userEvent.tab();
+		await expect(button).toHaveFocus();
+		await expect(args.onBlur).not.toHaveBeenCalled();
+		await userEvent.tab();
+		await expect(canvas.getByRole("button", { name: "after" })).toHaveFocus();
+		await expect(args.onBlur).toHaveBeenCalledTimes(1);
+	},
+};
+
 /** a 300 × 600 picture: as wide as the fields below, three times as tall as their parents */
 const TALL_PICTURE =
 	"data:image/svg+xml," +

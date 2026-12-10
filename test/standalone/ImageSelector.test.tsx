@@ -369,6 +369,67 @@ describe("ImageSelector — read-only and drag and drop", () => {
 	});
 });
 
+describe("ImageSelector — labels, form wiring, theme and classes", () => {
+	it("[ISSUE-3490-ITEM-14] profile_picture: the button carries name and calls onBlur", () => {
+		const onBlur = vi.fn();
+		renderSel({ variant: "profile_picture", onBlur });
+		const btn = screen.getByRole("button");
+		expect(btn).toHaveAttribute("name", "photo");
+		fireEvent.blur(btn);
+		expect(onBlur).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3490-ITEM-14] profile_picture: dirty puts the dot on the picture and (modified) in the button's name, and follows the prop", () => {
+		canCapture.value = true;
+		const classes = { ...ZONES, pfpDirtyMarker: "dirty-dot" };
+		const ui = renderSel({ variant: "profile_picture", classes });
+		const dot = () => ui.container.querySelector(".dirty-dot");
+		expect(screen.getByRole("button")).toHaveAccessibleName("Upload");
+		expect(dot()).toBe(null);
+		ui.update({ dirty: true });
+		const btn = screen.getByRole("button");
+		expect(btn).toHaveAccessibleName("Upload (modified)");
+		// the dot is inside the button, hidden, and brings no text of its own: the name says it
+		expect(btn).toContainElement(dot() as HTMLElement | null);
+		expect(dot()).toHaveAttribute("aria-hidden", "true");
+		expect(btn).toHaveTextContent("");
+		// with capture, the camera's name gets it too
+		ui.update({ dirty: true, capture: "user" });
+		expect(screen.getByRole("button")).toHaveAccessibleName(
+			"Take photo (modified)",
+		);
+		// read-only and empty alike
+		ui.update({ dirty: true, capture: "user", readOnly: true, value: "" });
+		expect(screen.getByRole("button")).toHaveAccessibleName(
+			"Take photo (modified)",
+		);
+		expect(dot()).not.toBe(null);
+		ui.update({ dirty: false });
+		expect(screen.getByRole("button")).toHaveAccessibleName("Upload");
+		expect(dot()).toBe(null);
+	});
+
+	it("[ISSUE-3490-ITEM-14] profile_picture: the theme's pfpDirtyMarker styleOverrides reach the dot", () => {
+		const ui = renderSel(
+			{
+				variant: "profile_picture",
+				dirty: true,
+				classes: { ...ZONES, pfpDirtyMarker: "dirty-dot" },
+			},
+			createTheme({
+				components: {
+					CcImageSelector: {
+						styleOverrides: { pfpDirtyMarker: { top: "20%" } },
+					},
+				},
+			}),
+		);
+		expect(ui.container.querySelector(".dirty-dot")).toHaveStyle({
+			top: "20%",
+		});
+	});
+});
+
 describe("ImageSelector — error and warning", () => {
 	it.each(["normal", "modern"] as const)(
 		"[ISSUE-3462-ITEM-13] the %s variant draws its frame in the error or warning colour, with GroupBox's error and warning",

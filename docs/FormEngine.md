@@ -704,7 +704,8 @@ Two theme slots, depending on which half you want. `CcFieldState` is shared by e
 control wrapped in `withMuiFieldState` — which is where the label pseudo element lives, the
 selectors' own label included — and `CcDirtyMarker` styles the element version, rendered by
 the three controls whose label the pseudo element can't reach: `FileUploadGeneric` and
-`ImageSelector` (fieldset legend) and `MultiSelectWithTags` (a `Typography` title):
+`ImageSelector` (fieldset legend; `profile_picture` has no label and puts the dot on the
+picture's rim) and `MultiSelectWithTags` (a `Typography` title):
 
 <details>
 	<summary>TypeScript</summary>
