@@ -19,8 +19,8 @@ import {
  * The wrapButton of ModelDataTypeEnumRadioRendererMUI: returns what the radio
  * group shows for one value, the radio button with its label (btn) or an
  * element around it, e.g. to space or annotate it. Called on every render for
- * each value that is not invisible. The elements form a list: give the one
- * returned a key, e.g. `value.value`.
+ * each value that is not invisible. The renderer keys the element returned by
+ * the value, so it needs no key of its own.
  * @param btn The radio button with its label (a FormControlLabel)
  * @param value The enum value the button is for
  * @typeParam T The enum's values
@@ -121,18 +121,19 @@ class RendererEnumRadio<T extends string = string> extends TypeEnum<T> {
 					>
 						{this.values
 							.filter((value) => !value.invisible)
-							.map((entry) =>
-								this.wrapButton(
-									<FormControlLabel
-										key={entry.value}
-										value={entry.value}
-										control={<Radio autoFocus={entry.value === focusValue} />}
-										label={entry.getLabel()}
-										disabled={visibility.readOnly || entry.disabled}
-									/>,
-									entry,
-								),
-							)}
+							.map((entry) => (
+								<React.Fragment key={entry.value}>
+									{this.wrapButton(
+										<FormControlLabel
+											value={entry.value}
+											control={<Radio autoFocus={entry.value === focusValue} />}
+											label={entry.getLabel()}
+											disabled={visibility.readOnly || entry.disabled}
+										/>,
+										entry,
+									)}
+								</React.Fragment>
+							))}
 					</RadioGroup>
 					<FormHelperText id={messageId}>
 						{errorMsg || warningMsg}

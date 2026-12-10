@@ -20,8 +20,8 @@ import {
  * The wrapButton of ModelDataTypeEnumMultiCheckboxRendererMUI: returns what the
  * group shows for one value, the checkbox with its label (btn) or an element
  * around it, e.g. to space or annotate it. Called on every render for each
- * value that is not invisible. The elements form a list: give the one returned
- * a key, e.g. `value.value`.
+ * value that is not invisible. The renderer keys the element returned by the
+ * value, so it needs no key of its own.
  * @param btn The checkbox with its label (a FormControlLabel)
  * @param value The enum value the checkbox is for
  * @typeParam T The enum's values
@@ -110,35 +110,36 @@ class RendererEnumMultiCheckbox<
 					>
 						{this.values
 							.filter((entry) => !entry.invisible)
-							.map((entry) =>
-								this.wrapButton(
-									<FormControlLabel
-										key={entry.value}
-										value={entry.value}
-										control={
-											<FocusRingCheckbox
-												checked={value.includes(entry.value)}
-												autoFocus={entry.value === focusValue}
-												name={entry.value}
-												slotProps={{
-													input: { "aria-invalid": !!errorMsg },
-												}}
-												onChange={(evt) =>
-													handleChange(
-														field,
-														evt.target.checked
-															? value.concat([entry.value]) // add value
-															: value.filter((v) => v !== entry.value), // remove value
-													)
-												}
-											/>
-										}
-										label={entry.getLabel()}
-										disabled={visibility.readOnly || entry.disabled}
-									/>,
-									entry,
-								),
-							)}
+							.map((entry) => (
+								<React.Fragment key={entry.value}>
+									{this.wrapButton(
+										<FormControlLabel
+											value={entry.value}
+											control={
+												<FocusRingCheckbox
+													checked={value.includes(entry.value)}
+													autoFocus={entry.value === focusValue}
+													name={entry.value}
+													slotProps={{
+														input: { "aria-invalid": !!errorMsg },
+													}}
+													onChange={(evt) =>
+														handleChange(
+															field,
+															evt.target.checked
+																? value.concat([entry.value]) // add value
+																: value.filter((v) => v !== entry.value), // remove value
+														)
+													}
+												/>
+											}
+											label={entry.getLabel()}
+											disabled={visibility.readOnly || entry.disabled}
+										/>,
+										entry,
+									)}
+								</React.Fragment>
+							))}
 					</FormGroup>
 					<FormHelperText id={messageId}>
 						{errorMsg || warningMsg}
