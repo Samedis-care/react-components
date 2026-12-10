@@ -38,7 +38,19 @@ export interface TreeData {
 	 */
 	onClick?: React.MouseEventHandler;
 	/**
-	 * Aux click handler
+	 * Called with the `auxclick` event when the user clicks the entry with the
+	 * middle mouse button (`event.button === 1`), for example to open the
+	 * entry in a new tab. The built-in renderers call it for a middle click on
+	 * the icon or the label.
+	 *
+	 * Browsers fire `auxclick` for the right button too (next to the context
+	 * menu), and for the back and forward buttons of some mice: these do not
+	 * call it. TreeView passes the renderer a handler that ignores them
+	 * (`undefined` for an entry without `onAuxClick`), so a custom renderer
+	 * that puts it on its element gets the same rule.
+	 *
+	 * It has no keyboard equivalent: Enter calls `onClick`, with the modifier
+	 * keys of the key press.
 	 */
 	onAuxClick?: React.MouseEventHandler;
 	/**
@@ -503,6 +515,20 @@ const TreeItem = styled("div")(({ theme }) => ({
 	},
 }));
 
+/**
+ * Wraps an entry's `onAuxClick` so it runs for the middle button only:
+ * browsers fire `auxclick` for every non-primary button, the right one (which
+ * opens the context menu), back and forward included.
+ * @param handler the entry's `onAuxClick`
+ * @returns the handler for the entry's `auxclick` event
+ */
+const middleButtonOnly =
+	(handler: React.MouseEventHandler): React.MouseEventHandler =>
+	(event) => {
+		if (event.button !== 1) return;
+		handler(event);
+	};
+
 const RendererWrapper = (props: RowComponentProps<TreeViewContextType>) => {
 	const {
 		index,
@@ -539,6 +565,15 @@ const RendererWrapper = (props: RowComponentProps<TreeViewContextType>) => {
 		[entry, checkable, onToggleExpanded],
 	);
 
+	// the renderer gets the entry's onAuxClick for the middle button only, the
+	// same function while the entry's stays, so that a memoized renderer is not
+	// rendered again for it
+	const entryAuxClick = entry.onAuxClick;
+	const handleAuxClick = useMemo(
+		() => entryAuxClick && middleButtonOnly(entryAuxClick),
+		[entryAuxClick],
+	);
+
 	// a treeitem instead of react-window's listitem (its `ariaAttributes`), whose
 	// position and set size count all visible rows instead of the siblings
 	return (
@@ -564,7 +599,7 @@ const RendererWrapper = (props: RowComponentProps<TreeViewContextType>) => {
 			// hidden from assistive technology, which learns of the load from this
 			aria-busy={entry.childrenLoading || undefined}
 		>
-			<Renderer {...rendererProps} {...entry} />
+			<Renderer {...rendererProps} {...entry} onAuxClick={handleAuxClick} />
 		</TreeItem>
 	);
 };

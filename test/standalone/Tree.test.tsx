@@ -1876,3 +1876,102 @@ describe("TreeView keyboard", () => {
 		expect(tabStops()).toEqual(["folder"]);
 	});
 });
+
+// ─── Middle click ────────────────────────────────────────────────────────────
+
+/** Fires the auxclick that a press of the given mouse button makes */
+const auxClick = (element: Element, button: number) =>
+	fireEvent(element, new MouseEvent("auxclick", { bubbles: true, button }));
+
+describe("TreeView middle click", () => {
+	it.each([
+		["TreeViewDefaultRenderer", undefined],
+		["TreeViewCheckboxSelectionRenderer", TreeViewCheckboxSelectionRenderer],
+	])(
+		"[ISSUE-3476-ITEM-28] %s calls onAuxClick for a middle click on an entry's icon or label, not for a right click",
+		(_name, renderer) => {
+			const onClick = vi.fn();
+			const onAuxClick = vi.fn<(event: React.MouseEvent) => void>();
+			render(
+				<TreeView
+					data={node("root", {
+						hasChildren: true,
+						expanded: true,
+						children: [
+							node("a", {
+								icon: <span data-testid={"icon-a"} />,
+								onClick,
+								onAuxClick,
+							}),
+						],
+					})}
+					renderer={renderer}
+					onToggleExpanded={noop}
+					onLoadChildren={noopAsync}
+				/>,
+			);
+			const targets = [screen.getByText("a"), screen.getByTestId("icon-a")];
+			// browsers fire auxclick for every button but the primary one: the
+			// right button (2), next to the context menu, and back (3) and forward (4)
+			for (const target of targets)
+				for (const button of [2, 3, 4]) auxClick(target, button);
+			expect(onAuxClick).not.toHaveBeenCalled();
+			for (const target of targets) auxClick(target, 1);
+			expect(onAuxClick.mock.calls.map(([event]) => event.button)).toEqual([
+				1, 1,
+			]);
+			expect(onClick).not.toHaveBeenCalled();
+		},
+	);
+
+	it("[ISSUE-3476-ITEM-28] passes a custom renderer an onAuxClick that runs for the middle button only, with the renderer's element as currentTarget", () => {
+		const targets: (string | null)[] = [];
+		const onAuxClick = vi.fn((event: React.MouseEvent) => {
+			targets.push(event.currentTarget.getAttribute("data-entry"));
+		});
+		const LinkRenderer = (props: TreeViewRendererProps) => (
+			<div data-entry={props.id} onAuxClick={props.onAuxClick}>
+				{props.label}
+			</div>
+		);
+		render(
+			<TreeView
+				data={[node("a", { onAuxClick }), node("b")]}
+				renderer={LinkRenderer}
+				onToggleExpanded={noop}
+				onLoadChildren={noopAsync}
+			/>,
+		);
+		auxClick(screen.getByText("a"), 2);
+		expect(onAuxClick).not.toHaveBeenCalled();
+		auxClick(screen.getByText("a"), 1);
+		expect(targets).toEqual(["a"]);
+	});
+
+	it("[ISSUE-3476-ITEM-28] keeps the onAuxClick it passes a renderer while the entry's handler stays the same, and passes none for an entry without one", () => {
+		const handlersOf: Record<string, unknown[]> = { a: [], b: [] };
+		const RecordingRenderer = (props: TreeViewRendererProps) => {
+			handlersOf[props.id]?.push(props.onAuxClick);
+			return <div>{props.label}</div>;
+		};
+		const tree = node("root", {
+			hasChildren: true,
+			children: [node("a", { onAuxClick: vi.fn() }), node("b")],
+		});
+		render(
+			<ControlledTree
+				tree={tree}
+				initial={["root"]}
+				renderer={RecordingRenderer}
+			/>,
+		);
+		act(() => rowOf("root").focus());
+		// the tab stop moves: every row renders again
+		press("ArrowDown");
+		expect(handlersOf.a.length).toBeGreaterThan(1);
+		expect(new Set(handlersOf.a).size).toBe(1);
+		expect(handlersOf.a[0]).toBeInstanceOf(Function);
+		expect(handlersOf.b.length).toBeGreaterThan(1);
+		expect(handlersOf.b.every((handler) => handler === undefined)).toBe(true);
+	});
+});

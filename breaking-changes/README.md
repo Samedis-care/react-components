@@ -22,6 +22,7 @@ One file per change, so this never grows into a single unreadable log.
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | 2026-12-10 | [ImageBox's full-screen image leaves room for the dots only when it shows them](2026-12-10-image-box-full-screen-room-for-dots.md) | behavior, theme |
 | 2026-12-10 | [MultiSelectWithoutGroup adds typed text only with `freeSolo`](2026-12-10-multi-select-without-group-adds-typed-text-only-with-free-solo.md) | behavior |
+| 2026-12-10 | [Tree entries call onAuxClick for the middle button only](2026-12-10-tree-entry-aux-click-middle-button-only.md) | behavior |
 | 2026-12-09 | [A file upload's restore holds to maxFiles and maxTotalFileSize, and undoes the pick that replaced the file](2026-12-09-file-upload-restore-holds-to-limits.md) | behavior |
 | 2026-12-09 | [ImageSelector's read-only modern variant offers no upload](2026-12-09-image-selector-modern-read-only-offers-no-upload.md) | behavior |
 | 2026-12-09 | [ImageSelector calls postEditCallback only with images the browser can decode](2026-12-09-image-selector-post-edit-gets-decodable-images.md) | behavior |
