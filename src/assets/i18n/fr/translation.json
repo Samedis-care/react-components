@@ -486,6 +486,7 @@
 			"read-only": {
 				"submitting": "Le formulaire est en cours d'enregistrement"
 			},
+			"nested-loading": "Le formulaire pourra être enregistré une fois entièrement chargé",
 			"auto-save": {
 				"saving": "Enregistrement…",
 				"saved": "Enregistré",

@@ -479,6 +479,7 @@
 			"read-only": {
 				"submitting": "Shakl hozir saqlanmoqda"
 			},
+			"nested-loading": "Shakl toʻliq yuklangach, uni saqlash mumkin",
 			"auto-save": {
 				"saving": "Saqlanmoqda…",
 				"saved": "Saqlandi",

@@ -486,6 +486,7 @@
 			"read-only": {
 				"submitting": "Il modulo è in fase di salvataggio"
 			},
+			"nested-loading": "Il modulo potrà essere salvato una volta caricato completamente",
 			"auto-save": {
 				"saving": "Salvataggio…",
 				"saved": "Salvato",

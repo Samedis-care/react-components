@@ -43,6 +43,7 @@ One file per change, so this never grows into a single unreadable log.
 | 2026-12-10 | [Tree entries call onAuxClick for the middle button only](2026-12-10-tree-entry-aux-click-middle-button-only.md) | behavior |
 | 2026-12-10 | [A save succeeds when the model's onCreateOrUpdate hook or a mutate listener throws](2026-12-10-model-save-survives-hook-and-listener-errors.md) | behavior |
 | 2026-12-10 | [BackendDataGrid reloads after every delete and on every change of forceRefreshToken](2026-12-10-backend-data-grid-every-refresh-reloads.md) | behavior |
+| 2026-12-10 | [A form does not save while a nested form is loading](2026-12-10-form-does-not-save-while-nested-form-loads.md) | behavior, type |
 | 2026-12-10 | [ScrollableSchedule's day label is two lines, the day of the month over the weekday](2026-12-10-scrollable-schedule-day-label-two-lines.md) | behavior, theme |
 | 2026-12-10 | [The enum multi select marks a held invisible value `isDisabled`](2026-12-10-enum-multi-select-held-invisible-value-is-disabled.md) | behavior |
 | 2026-12-10 | [The MUI enum select leaves invisible values out of its menu, unless the field holds one](2026-12-10-enum-simple-select-leaves-out-invisible-values.md) | behavior |

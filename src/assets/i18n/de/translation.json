@@ -479,6 +479,7 @@
 			"read-only": {
 				"submitting": "Das Formular wird gerade gespeichert"
 			},
+			"nested-loading": "Das Formular kann gespeichert werden, sobald es vollständig geladen ist",
 			"auto-save": {
 				"saving": "Wird gespeichert…",
 				"saved": "Gespeichert",
