@@ -284,6 +284,33 @@ describe("CCI18nProvider's time format", () => {
 		},
 	);
 
+	it("[ISSUE-3474-ITEM-45] in es-AR, a renderer shows a 12-hour time with its p. m., and typing the date and time it shows into a date-time picker gives that date and time", async () => {
+		await act(async () => {
+			await ccI18n.changeLanguage("es-AR");
+		});
+		const handleChange = renderField();
+		await applied("es");
+		expect(shownDateTime().replace(/\s/gu, " ")).toBe(
+			"05/01/2026, 1:30:00 p. m.",
+		);
+
+		typeShownDateTime(shownDateTime());
+
+		expect(handleChange).toHaveBeenLastCalledWith("due_at", MOMENT);
+	});
+
+	it("[ISSUE-3474-ITEM-45] in es-AR, moment writes a time with seconds (LTS) on the 12-hour clock with AM/PM a renderer shows it on", async () => {
+		await act(async () => {
+			await ccI18n.changeLanguage("es-AR");
+		});
+		renderField();
+		await applied("es");
+		expect(shownDateTime().replace(/\s/gu, " ")).toContain("1:30:00 p. m.");
+
+		expect(moment.localeData().longDateFormat("LTS")).toBe("h:mm:ss A");
+		expect(moment.localeData().longDateFormat("LT")).toBe("h:mm A");
+	});
+
 	it.each([
 		// Intl writes a no-break space before PM, moment a plain one
 		["en-US", "en", "h:mm A"],

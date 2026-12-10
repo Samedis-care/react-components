@@ -4,7 +4,7 @@ import { ModelRenderParams } from "../index";
 import FilterType from "../FilterType";
 import ccI18n from "../../../i18n";
 import getCurrentLocale from "../../../utils/getCurrentLocale";
-import { ToLocaleStringCalendarOptions } from "../../../constants";
+import { formatDateTime } from "../../../utils/internal/dateTimeFormat";
 
 /**
  * Type for non-nullable dates with time
@@ -30,11 +30,16 @@ abstract class TypeDateTime implements Type<Date> {
 		return new Date();
 	}
 
+	/**
+	 * Writes the date and time as the renderers show it, in the current
+	 * locale: the short date the date renderers show and the time as the
+	 * locale writes it, with its AM/PM on a 12-hour clock
+	 * (`01/05/2026, 1:30:07 PM` in en-US, `05.01.2026, 13:30:07` in de-DE)
+	 * @param value The date and time
+	 * @returns The text
+	 */
 	stringify(value: Date): string {
-		return value.toLocaleString(
-			getCurrentLocale(ccI18n),
-			ToLocaleStringCalendarOptions,
-		);
+		return formatDateTime(value, getCurrentLocale(ccI18n));
 	}
 
 	serialize = (value: Date): unknown => {

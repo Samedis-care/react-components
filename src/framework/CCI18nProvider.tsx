@@ -41,8 +41,9 @@ export interface CCI18nProviderProps {
  * moment has the region, its `L` is changed.
  *
  * In the same way, moment's time formats (`LT`, `LTS`) are the ones the
- * date-time renderers display times in (Intl's, as `toLocaleString` writes
- * them): their 12- or 24-hour clock and the text between the parts. The
+ * date-time renderers display times in (Intl's, with the AM/PM on a 12-hour
+ * clock, also in es-AR, where Intl's own time with seconds has none): their
+ * 12- or 24-hour clock and the text between the parts. The
  * date-time pickers take a time on the clock of `LT` (MUI's default `ampm`),
  * so on the clock the time is shown on: 24 hours in en-ZA, where moment
  * falls back to en's 12, and 12 hours in es-MX, where moment's own locale has

@@ -1,5 +1,6 @@
 import moment from "moment";
 import { ToDateLocaleStringOptions } from "../constants";
+import { createTimeFormat } from "../utils/internal/dateTimeFormat";
 
 /** A date to read the format from: only the order of its parts matters */
 const SAMPLE_DATE = new Date(Date.UTC(2026, 11, 31, 12));
@@ -76,10 +77,10 @@ const getIntlDateFormat = (locale: string): string | null => {
 
 /**
  * The time format the date-time renderers display times in for a locale
- * (Intl's, as `toLocaleString` writes the time), as a moment format: its
- * 12- or 24-hour clock, where the AM/PM goes, whether the hour has a leading
- * zero, and the text between the parts, with plain spaces where Intl writes
- * no-break ones, as moment's formats do.
+ * (`createTimeFormat`'s: Intl's, with its AM/PM on a 12-hour clock), as a
+ * moment format: its 12- or 24-hour clock, where the AM/PM goes, whether the
+ * hour has a leading zero, and the text between the parts, with plain spaces
+ * where Intl writes no-break ones, as moment's formats do.
  * @param locale The locale, e.g. "en-ZA"
  * @param withSeconds Whether the time has seconds (`LTS`) or not (`LT`)
  * @returns The moment format, e.g. "HH:mm", "h:mm A", "HH.mm.ss",
@@ -94,12 +95,12 @@ const getIntlTimeFormat = (
 ): string | null => {
 	let formatter: Intl.DateTimeFormat;
 	try {
-		formatter = new Intl.DateTimeFormat(locale, {
-			hour: "numeric",
-			minute: "numeric",
-			second: withSeconds ? "numeric" : undefined,
-			timeZone: "UTC",
-		});
+		formatter = createTimeFormat(
+			locale,
+			withSeconds
+				? { timeZone: "UTC" }
+				: { second: undefined, timeZone: "UTC" },
+		);
 	} catch {
 		return null;
 	}
@@ -138,7 +139,8 @@ const getIntlTimeFormat = (
  * they are shown and the date-time pickers' clock (MUI's default `ampm`, read
  * from `LT`) is the one the times are shown on:
  * - where moment's format for the locale is another one, it is changed: `L`
- *   of es-US, `LT` of es-MX (`H:mm`, where 1:30 p.m. is shown)
+ *   of es-US, `LT` of es-MX (`H:mm`, where 1:30 p.m. is shown), `LTS` of
+ *   es-AR (`H:mm:ss`, where 1:30:00 p. m. is shown)
  * - a region moment has no locale for (en-ZA) gets one of that name, based on
  *   the language's (en), with the renderers' formats (`LT` `HH:mm`, where en's
  *   is `h:mm A`)
