@@ -3,6 +3,7 @@ import React, {
 	SetStateAction,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -78,12 +79,22 @@ const TAB_STOPS = [
 const firstTabStop = (container: HTMLElement): HTMLElement | null =>
 	container.querySelector<HTMLElement>(TAB_STOPS);
 
+/**
+ * The middle of the grid header: the app's filter bar (DataGridProps.filterBar)
+ * with inDialog false or, while the bar's container is narrower than
+ * enableFilterDialogWidth, the "Filter" button that toggles the filter panel
+ * (CustomFilterDialog). The width is measured before the browser paints, so
+ * the header shows one of the two from its first paint on, and it mounts the
+ * bar only to show it. Without filterBar it renders an empty container and
+ * measures nothing.
+ * @internal
+ */
 const FilterBar = () => {
 	const props = useDataGridProps();
 	const { filterBar } = props;
-	const enableFilterDialogWidth =
-		props.enableFilterDialogWidth ??
-		(filterBar ? DEFAULT_FILTER_DIALOG_WIDTH : undefined);
+	const enableFilterDialogWidth = filterBar
+		? (props.enableFilterDialogWidth ?? DEFAULT_FILTER_DIALOG_WIDTH)
+		: undefined;
 	const { classes } = props;
 	const [state, setState] = useDataGridState();
 	const filterBarContainer = useRef<HTMLDivElement>(null);
@@ -92,18 +103,26 @@ const FilterBar = () => {
 	// one that is removed moves to the one that comes, instead of falling to
 	// the page. So does focus on a control the app's bar removes itself.
 	useKeepFocusInside(filterBarContainer, firstTabStop);
-	const enableDialogWidthRef = useRef(false);
-	const [enableDialogWidth, setEnableDialogWidth] = useState<boolean>(
-		enableDialogWidthRef.current,
+	// The mode the bar's container was measured in: true while it is narrower
+	// than enableFilterDialogWidth (the "Filter" button), false for the bar,
+	// null until it is measured (the header shows neither before)
+	const [enableDialogWidth, setEnableDialogWidth] = useState<boolean | null>(
+		() => (enableFilterDialogWidth ? null : false),
 	);
-	useEffect(() => {
+	const enableDialogWidthRef = useRef(enableDialogWidth);
+	// a layout effect: the mode is known before the browser paints, so a narrow
+	// grid never mounts the bar's filters, which would start loading options
+	useLayoutEffect(() => {
 		if (!enableFilterDialogWidth) return;
 		const resizeHandler = () => {
 			const container = filterBarContainer.current;
+			if (!container) return;
 			// a hidden bar keeps its mode: switching would remount the app's
-			// filters, and it measures again once it is shown
-			if (!container || hasNoLayoutBox(container)) return;
-			const showDialog = container.clientWidth < enableFilterDialogWidth;
+			// filters, and it measures again once it is shown. One hidden from
+			// the start (a grid in a hidden tab) shows the bar until then.
+			const showDialog = hasNoLayoutBox(container)
+				? (enableDialogWidthRef.current ?? false)
+				: container.clientWidth < enableFilterDialogWidth;
 			if (showDialog !== enableDialogWidthRef.current) {
 				enableDialogWidthRef.current = showDialog;
 				setEnableDialogWidth(showDialog);
@@ -118,7 +137,8 @@ const FilterBar = () => {
 		};
 	}, [enableFilterDialogWidth]);
 
-	const enableDialog = enableFilterDialogWidth != null && enableDialogWidth;
+	const enableDialog =
+		enableFilterDialogWidth != null && enableDialogWidth === true;
 
 	const setCustomData = useCallback(
 		(
@@ -149,14 +169,15 @@ const FilterBar = () => {
 		}));
 	}, [setState]);
 
-	// hide dialog if user resizes window
+	// close the panel when the bar replaces the "Filter" button; a closed
+	// panel leaves the grid state as it is, so the grid does not render again
 	useEffect(() => {
-		if (!enableDialog) {
-			setState((prevState) => ({
-				...prevState,
-				showFilterDialog: false,
-			}));
-		}
+		if (enableDialog) return;
+		setState((prevState) =>
+			prevState.showFilterDialog
+				? { ...prevState, showFilterDialog: false }
+				: prevState,
+		);
 	}, [enableDialog, setState]);
 
 	const FilterBarView = filterBar;
@@ -177,6 +198,7 @@ const FilterBar = () => {
 				])}
 			>
 				{FilterBarView &&
+					enableDialogWidth !== null &&
 					(enableDialog ? (
 						<Grid>
 							<CustomFiltersButton onClick={openDialog} />

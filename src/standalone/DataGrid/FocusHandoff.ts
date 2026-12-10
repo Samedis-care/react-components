@@ -140,6 +140,9 @@ const tryFocus = (element: HTMLElement | SVGElement): boolean => {
  *
  * Called by the component that renders the root element (DataGrid): the
  * layout effects of the elements inside it run before React sets its ref.
+ * The focus moves once the renders React does before the browser paints are
+ * done, so an element that the filter bar shows only after it has measured
+ * its room is found too.
  * @param rootRef The grid's root element
  */
 export const useDataGridFocusHandoff = (
@@ -156,18 +159,23 @@ export const useDataGridFocusHandoff = (
 		const doc = root.ownerDocument;
 		const pending = handoff.current;
 		handoff.current = null;
-		const active = doc.activeElement;
-		if (
-			pending &&
-			pending.mount !== mount &&
-			(!active || active === doc.body)
-		) {
-			const same = find(root, pending);
-			if (!same || !tryFocus(same))
-				Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).find(
-					tryFocus,
-				);
-		}
+		/** Is the focus on the page, with nothing in particular focused? */
+		const onPage = () => {
+			const active = doc.activeElement;
+			return !active || active === doc.body;
+		};
+		if (pending && pending.mount !== mount && onPage())
+			// after the renders React does right after this one, before the
+			// browser paints: the filter bar renders its filters or its "Filter"
+			// button once it has measured its room
+			queueMicrotask(() => {
+				if (!root.isConnected || !onPage()) return;
+				const same = find(root, pending);
+				if (!same || !tryFocus(same))
+					Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).find(
+						tryFocus,
+					);
+			});
 		return () => {
 			const focused = doc.activeElement;
 			if (focused && focused !== root && root.contains(focused))

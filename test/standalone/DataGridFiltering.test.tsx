@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
 	afterEach,
 	beforeAll,
@@ -994,6 +994,13 @@ const Bar = (p: IDataGridFilterBarProps) => {
 		/>
 	);
 };
+const barMounts: boolean[] = [];
+const MountLogBar = (p: IDataGridFilterBarProps) => {
+	useEffect(() => {
+		barMounts.push(p.inDialog);
+	}, [p.inDialog]);
+	return <Bar {...p} />;
+};
 
 const ok = (): DataGridData => ({
 	rowsTotal: 1,
@@ -1082,6 +1089,65 @@ const barSelectors = () =>
 const OUTLINED = "Mui-active";
 
 describe("FilterBar, CustomFiltersButton, CustomFilterDialog", () => {
+	it("[ISSUE-3494-ITEM-28] a dialog-mode grid never mounts the bar in the header", async () => {
+		barMounts.length = 0;
+		render(<Grid filterBar={MountLogBar} enableFilterDialogWidth={500} />);
+		await filterButton();
+		await flush();
+		expect(barMounts).toEqual([]);
+	});
+	it("[ISSUE-3494-ITEM-28] a switch from the Filter button to the bar does not replace the grid state with a copy of it", async () => {
+		/** the grid states the bar rendered with, each new one once */
+		const states: IDataGridState[] = [];
+		const StateLogBar = (p: IDataGridFilterBarProps) => {
+			const [state] = useDataGridState();
+			if (states.at(-1) !== state) states.push(state);
+			return <Bar {...p} />;
+		};
+		/** the states that hold the same values as the one before them */
+		const copies = () =>
+			states.slice(1).filter((state, i) => {
+				const before = states[i] as unknown as Record<string, unknown>;
+				const keys = Object.keys(state);
+				return (
+					keys.length === Object.keys(before).length &&
+					keys.every((key) =>
+						Object.is(
+							(state as unknown as Record<string, unknown>)[key],
+							before[key],
+						),
+					)
+				);
+			});
+		let width = 0;
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+			() => width,
+		);
+		render(<Grid filterBar={StateLogBar} enableFilterDialogWidth={500} />);
+		await filterButton();
+		width = 800;
+		act(() => observers.forEach((observer) => observer()));
+		await waitFor(() => expect(barSelectors()).toHaveLength(1));
+		await flush();
+		expect(states.length).toBeGreaterThan(0);
+		expect(copies()).toEqual([]);
+	});
+	it("[ISSUE-3494-ITEM-28] a switch to the bar still closes an open panel", async () => {
+		let width = 0;
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+			() => width,
+		);
+		render(<Grid enableFilterDialogWidth={500} />);
+		fireEvent.click(await filterButton());
+		expect(panelOpen()).toBe(true);
+		// jsdom gives the bar's container a layout box also while the open panel
+		// hides the header (a browser measures nothing then)
+		width = 800;
+		act(() => observers.forEach((observer) => observer()));
+		await waitFor(() => expect(panelOpen()).toBe(false));
+		expect(document.querySelector(FILTER_BUTTON)).toBeNull();
+		expect(barSelectors()).toHaveLength(1);
+	});
 	it("[ISSUE-3494-ITEM-4] dialog mode: an active custom filter marks the Filter button before the panel was ever opened", async () => {
 		render(
 			<Grid

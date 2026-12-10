@@ -2081,6 +2081,70 @@ describe("keyboard focus across a storage key change", () => {
 		expect(screen.getByRole("button", { name: "Two" })).toHaveFocus();
 	});
 
+	// the bar measures its room (it has none in jsdom) before it shows its
+	// controls, in a render after the grid's first one, before the browser paints
+	const MeasuringGrid = () => (
+		<Grid filterBar={Buttons} enableFilterDialogWidth={100} />
+	);
+
+	it("[ISSUE-3494-ITEM-28] focus on a control of a filter bar that measures its room moves to the same control of the grid mounted for the new storage keys", async () => {
+		mountWith = ["One", "Two"];
+		const { rerender } = render(smp({ model: "a" }, <MeasuringGrid />));
+		await gridIdle();
+		const two = screen.getByRole("button", { name: "Two" });
+		act(() => two.focus());
+		const search = screen.getByRole("textbox");
+		rerender(smp({ model: "a", tenant: "t2" }, <MeasuringGrid />));
+		await nextSearch(search);
+		expect(two).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Two" })).toHaveFocus();
+	});
+
+	it("[ISSUE-3494-ITEM-28] in StrictMode, focus on a control of a filter bar that measures its room moves to the same control of the grid mounted for the new storage keys", async () => {
+		mountWith = ["One", "Two"];
+		const { rerender } = render(
+			<StrictMode>{smp({ model: "a" }, <MeasuringGrid />)}</StrictMode>,
+		);
+		await gridIdle();
+		const two = screen.getByRole("button", { name: "Two" });
+		act(() => two.focus());
+		const search = screen.getByRole("textbox");
+		rerender(
+			<StrictMode>
+				{smp({ model: "a", tenant: "t2" }, <MeasuringGrid />)}
+			</StrictMode>,
+		);
+		await nextSearch(search);
+		expect(two).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Two" })).toHaveFocus();
+	});
+
+	it("[ISSUE-3494-ITEM-28] a control that the measuring filter bar of the grid mounted for the new storage keys focuses itself keeps focus", async () => {
+		// One and Two; One focuses itself in the grids mounted after the switch
+		let autoFocusOne = false;
+		const AutoFocusBar = (props: IDataGridFilterBarProps) => {
+			const [autoFocus] = useState(autoFocusOne);
+			return (
+				<>
+					<ProbeBar {...props} />
+					<button autoFocus={autoFocus}>One</button>
+					<button>Two</button>
+				</>
+			);
+		};
+		const grid = (
+			<Grid filterBar={AutoFocusBar} enableFilterDialogWidth={100} />
+		);
+		const { rerender } = render(smp({ model: "a" }, grid));
+		await gridIdle();
+		act(() => screen.getByRole("button", { name: "Two" }).focus());
+		const search = screen.getByRole("textbox");
+		autoFocusOne = true;
+		rerender(smp({ model: "a", tenant: "t2" }, grid));
+		await nextSearch(search);
+		expect(screen.getByRole("button", { name: "One" })).toHaveFocus();
+	});
+
 	it("[ISSUE-3496-ITEM-15] focus on a control which the grid mounted for the new storage keys lacks moves to the grid's first control", async () => {
 		mountWith = ["One", "Two"];
 		const { rerender } = render(
