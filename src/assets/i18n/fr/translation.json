@@ -201,6 +201,7 @@
 		},
 		"selector": {
 			"add-new": "Créer",
+			"ignored": "inactif",
 			"base-selector": {
 				"no-options-text": "Aucune option",
 				"close-icon-text": "Fermer",

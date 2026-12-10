@@ -199,6 +199,7 @@
 		},
 		"selector": {
 			"add-new": "Erstellen",
+			"ignored": "inaktiv",
 			"base-selector": {
 				"no-options-text": "Keine Optionen",
 				"close-icon-text": "Schließen",

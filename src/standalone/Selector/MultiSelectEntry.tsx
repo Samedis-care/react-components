@@ -20,6 +20,7 @@ import {
 } from "@mui/icons-material";
 import combineClassNames from "../../utils/combineClassNames";
 import useCCTranslations from "../../utils/useCCTranslations";
+import visuallyHidden from "../../utils/internal/visuallyHidden";
 
 /**
  * A selected entry's change that is not saved yet: "added" to the selection, or "removed"
@@ -66,7 +67,9 @@ export interface MultiSelectEntryProps<DataT extends MultiSelectorData> {
 	 */
 	handleRestore?: (evt: React.MouseEvent | React.KeyboardEvent) => void;
 	/**
-	 * The data entry to render
+	 * The data entry to render. With `ignore` set, the entry is inactive: it is struck
+	 * through, and screen readers read ", inactive" after its label (visually hidden
+	 * text, `standalone.selector.ignored`).
 	 */
 	data: DataT;
 	/**
@@ -92,6 +95,9 @@ const Root = styled(ListItem, { name: "CcMultiSelectEntry", slot: "root" })({
 
 export interface MultiSelectEntrySelectedOwnerState {
 	unClickable: boolean;
+	/**
+	 * `data.ignore` is set: the entry is inactive, and its row is struck through
+	 */
 	ignore: boolean;
 }
 const selectedStyles = ({
@@ -141,6 +147,13 @@ const Label = styled(ListItemText, {
 		textDecoration: "line-through",
 	},
 });
+
+// ", inactive" after the label of an entry with data.ignore: read by screen readers, which
+// don't announce the strike-through, and not shown
+const IgnoredText = styled("span", {
+	name: "CcMultiSelectEntry",
+	slot: "ignoredText",
+})(visuallyHidden);
 
 // the text of a change that is not saved yet, after the label
 const ChangeState = styled(Chip, {
@@ -195,6 +208,7 @@ export type MultiSelectEntryClassKey =
 	| "root"
 	| "selected"
 	| "label"
+	| "ignoredText"
 	| "changeState"
 	| "icon"
 	| "iconSvg"
@@ -208,7 +222,9 @@ export type MultiSelectEntryClassKey =
  * optional icon, the label and the text of a change that is not saved yet
  * (`changeState`), and beside it the remove button (`icon`) when `handleDelete`
  * is set, or for a removed entry the restore button when `handleRestore` is set.
- * With `data.onClick` the row is a button, otherwise plain text.
+ * With `data.onClick` the row is a button, otherwise plain text. The row of an
+ * entry with `data.ignore` is struck through, and its label is followed by the
+ * visually hidden text ", inactive" (`ignoredText`), which screen readers read.
  */
 const MultiSelectEntry = <DataT extends MultiSelectorData>(
 	inProps: MultiSelectEntryProps<DataT>,
@@ -250,6 +266,12 @@ const MultiSelectEntry = <DataT extends MultiSelectorData>(
 				])}
 			>
 				{data.label}
+				{data.ignore && (
+					// the comma makes screen readers pause between the label and the word
+					<IgnoredText className={classes?.ignoredText}>
+						{`, ${t("standalone.selector.ignored")}`}
+					</IgnoredText>
+				)}
 			</Label>
 			{changeState && (
 				<ChangeState

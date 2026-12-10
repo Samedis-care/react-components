@@ -203,6 +203,7 @@
 		},
 		"selector": {
 			"add-new": "Создавать",
+			"ignored": "неактивно",
 			"base-selector": {
 				"no-options-text": "Нет вариантов",
 				"close-icon-text": "Закрыть",

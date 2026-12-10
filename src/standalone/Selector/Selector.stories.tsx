@@ -1501,3 +1501,103 @@ export const Issue3465Item2MultiSelectWithoutGroupSwitchRow: StoryObj = {
 		);
 	},
 };
+
+const PEAR = FRUITS[1];
+
+const CHERRY = FRUITS[6];
+
+/** the elements from `element` up to its entry's list item, both included */
+const upToEntry = (element: HTMLElement) => {
+	const elements: HTMLElement[] = [];
+	for (
+		let current: HTMLElement | null = element;
+		current;
+		current = current.parentElement
+	) {
+		elements.push(current);
+		if (current.tagName === "LI") return elements;
+	}
+	throw new Error("not inside an entry");
+};
+
+/**
+ * Is the text of `element` struck through: by its own style, or by an element around it in
+ * its entry, whose decoration the browser draws through the text of its children too?
+ */
+const struckThrough = (element: HTMLElement) =>
+	upToEntry(element).some((current) =>
+		getComputedStyle(current).textDecorationLine.includes("line-through"),
+	);
+
+export const Issue3488Item31IgnoredEntriesSayInactive: StoryObj = {
+	parameters: {
+		a11y: { test: "error" },
+		docs: {
+			description: {
+				story:
+					'ISSUE-3488-ITEM-31: an entry flagged `ignore` (Pear, Cherry) is struck through, and screen readers read ", inactive" after its label: visually hidden text, so nothing changes on screen, also in a narrow field. Cherry was also removed and is not saved yet; Banana was added.',
+			},
+		},
+	},
+	render: () => {
+		const [selected, setSelected] = useState<MultiSelectorData[]>([
+			APPLE,
+			{ ...PEAR, ignore: true, onClick: () => {} },
+			BANANA,
+		]);
+		const removed = [{ ...CHERRY, ignore: true }].filter(
+			(fruit) => !selected.some((entry) => entry.value === fruit.value),
+		);
+		return (
+			<div style={{ width: 260 }}>
+				<MultiSelect<MultiSelectorData>
+					label="Fruits"
+					selected={selected}
+					added={[BANANA.value]}
+					removed={removed}
+					onSelect={setSelected}
+					onLoad={loadFruitOptions}
+				/>
+			</div>
+		);
+	},
+	play: async ({ canvas }) => {
+		const entryOf = (fruit: string) => {
+			const entry = canvas.getByText(fruit).closest("li");
+			if (!entry) throw new Error(`no entry for ${fruit}`);
+			return entry;
+		};
+		const rowHeight = (fruit: string) =>
+			entryOf(fruit).getBoundingClientRect().height;
+		await expect(entryOf("Pear")).toHaveTextContent(/^Pear, inactive$/);
+		await expect(entryOf("Cherry")).toHaveTextContent(
+			/^Cherry, inactiveRemoved$/,
+		);
+		await expect(entryOf("Apple")).toHaveTextContent(/^Apple$/);
+		await expect(entryOf("Banana")).toHaveTextContent(/^BananaAdded$/);
+		// a clickable row is named by it; browsers put a space before the comma, as the
+		// hidden text is a box of its own
+		await expect(
+			canvas.getByRole("button", { name: /^Pear\s?, inactive$/ }),
+		).toBeVisible();
+		for (const fruit of ["Pear", "Cherry"]) {
+			const hidden = within(entryOf(fruit)).getByText(", inactive");
+			const box = hidden.getBoundingClientRect();
+			// out of sight: a clipped 1px box, out of the flow of the label's text
+			await expect(getComputedStyle(hidden).clipPath, fruit).toBe("inset(50%)");
+			await expect(getComputedStyle(hidden).position, fruit).toBe("absolute");
+			await expect(box.width, fruit).toBeLessThanOrEqual(1);
+			await expect(box.height, fruit).toBeLessThanOrEqual(1);
+			await expect(edgesPast(hidden), fruit).toEqual([]);
+			// the label is shown in full, on one line, and still struck through
+			const label = canvas.getByText(fruit);
+			await expect(label.scrollWidth, fruit).toBeLessThanOrEqual(
+				label.clientWidth,
+			);
+			await expect(rowHeight(fruit), fruit).toBe(rowHeight("Apple"));
+			await expect(struckThrough(label), fruit).toBe(true);
+		}
+		await expect(struckThrough(canvas.getByText("Apple")), "Apple").toBe(false);
+		await expect(pageScrollsSideways()).toBe(false);
+	},
+};

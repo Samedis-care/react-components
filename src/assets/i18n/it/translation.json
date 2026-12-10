@@ -207,6 +207,7 @@
 		},
 		"selector": {
 			"add-new": "Crea",
+			"ignored": "inattivo",
 			"base-selector": {
 				"no-options-text": "Nessuna opzione",
 				"close-icon-text": "Chiudi",

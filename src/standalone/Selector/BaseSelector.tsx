@@ -81,7 +81,11 @@ export interface BaseSelectorData {
 	 */
 	icon?: React.ReactNode | string;
 	/**
-	 * Should the entry be ignored?
+	 * The entry is inactive, e.g. a record that is no longer in use. A selected entry of
+	 * MultiSelect is struck through, and screen readers read ", inactive" after its label
+	 * (visually hidden text, `standalone.selector.ignored`). The options and the other
+	 * selectors show it like any other entry.
+	 * @default false
 	 */
 	ignore?: boolean;
 	/**

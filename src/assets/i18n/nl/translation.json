@@ -199,6 +199,7 @@
 		},
 		"selector": {
 			"add-new": "Creëren",
+			"ignored": "inactief",
 			"base-selector": {
 				"no-options-text": "Geen opties",
 				"close-icon-text": "Sluiten",
