@@ -1,6 +1,5 @@
 import React from "react";
 import {
-	Box,
 	Button,
 	buttonClasses,
 	ButtonProps,
@@ -196,10 +195,12 @@ export interface ActionButtonProps extends Omit<ButtonProps, "children"> {
 	 */
 	small?: boolean | "true";
 	/**
-	 * The label, already translated: a string or any other node (no
-	 * interactive content). It names the button, also with `small`, where it
-	 * is visually hidden and shows as a tooltip. An `aria-label` or
-	 * `aria-labelledby` replaces that name, also while the tooltip is open.
+	 * The label, already translated: a string or any other phrasing content,
+	 * which is all a `<button>` may hold (no `div` or `p`, nothing
+	 * interactive). It is rendered in a `<span>` next to the icon. It names
+	 * the button, also with `small`, where it is visually hidden and shows as
+	 * a tooltip. An `aria-label` or `aria-labelledby` replaces that name, also
+	 * while the tooltip is open.
 	 */
 	children: React.ReactNode;
 	/**
@@ -292,7 +293,8 @@ const ActionButton = (
 			{small ? (
 				<span className={HIDDEN_LABEL_CLASS}>{children}</span>
 			) : (
-				<Box>{children}</Box>
+				// one flex item, so a label of several nodes stays one run of text
+				<span>{children}</span>
 			)}
 		</StyledButton>
 	);

@@ -259,6 +259,22 @@ describe("UIKit", () => {
 				),
 			).toBe(false);
 		});
+		it("[ISSUE-3482-ITEM-33] keeps phrasing content only inside the button (no div)", () => {
+			wrap(<ActionButton icon={<SaveIcon />}>Save</ActionButton>);
+			expect(screen.getByRole("button").querySelector("div")).toBeNull();
+		});
+		it("[ISSUE-3482-ITEM-33] keeps a label of several nodes in one span, so its spaces stay", () => {
+			wrap(
+				<ActionButton icon={<SaveIcon />}>
+					Save <b>all</b> changes
+				</ActionButton>,
+			);
+			// each node a flex item of its own would drop the spaces between them
+			const label = screen.getByText("all").parentElement!;
+			expect(label.tagName).toBe("SPAN");
+			expect(label.parentElement).toBe(screen.getByRole("button"));
+			expect(label).toHaveTextContent("Save all changes");
+		});
 	});
 	describe("SubActionButton", () => {
 		it("renders with text", () => {
