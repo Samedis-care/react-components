@@ -1741,8 +1741,6 @@ export const Issue3465Item2MultiSelectWithoutGroupSwitchRow: StoryObj = {
 
 const PEAR = FRUITS[1];
 
-const CHERRY = FRUITS[6];
-
 /** the elements from `element` up to its entry's list item, both included */
 const upToEntry = (element: HTMLElement) => {
 	const elements: HTMLElement[] = [];
