@@ -649,6 +649,70 @@ describe("InputDialog validation", () => {
 	});
 });
 
+describe("InputDialog: a validator replaced after mount", () => {
+	/** rendered without pushDialog, its validator closing over names that load later */
+	const props = (taken: string[], handlerButtonYes = vi.fn()) =>
+		inputProps({
+			textFieldValidator: (v) => !taken.includes(v),
+			textFieldErrorText: "The name is taken",
+			handlerButtonYes,
+		});
+
+	it("[ISSUE-3497-ITEM-29] rendered with a validator that now accepts the value, the field shows no error text and Yes calls the handler", () => {
+		const yes = vi.fn();
+		const { rerender } = render(<InputDialog {...props(["Pump"], yes)} />);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		fireEvent.change(input, { target: { value: "Pump" } });
+		expect(input).toHaveAttribute("aria-invalid", "true");
+		expect(input).toHaveAccessibleDescription("The name is taken");
+
+		rerender(<InputDialog {...props([], yes)} />);
+		expect(input).toHaveAttribute("aria-invalid", "false");
+		expect(input).not.toHaveAttribute("aria-describedby");
+		expect(screen.queryByText("The name is taken")).not.toBeInTheDocument();
+
+		fireEvent.click(btn("Save"));
+		expect(yes).toHaveBeenCalledExactlyOnceWith("Pump");
+	});
+
+	it("[ISSUE-3497-ITEM-29] rendered with a validator that now rejects the value, the field shows the error text at once and Yes does not call the handler", () => {
+		const yes = vi.fn();
+		const { rerender } = render(<InputDialog {...props([], yes)} />);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		fireEvent.change(input, { target: { value: "Pump" } });
+		expect(input).toHaveAttribute("aria-invalid", "false");
+
+		rerender(<InputDialog {...props(["Pump"], yes)} />);
+		expect(input).toHaveAttribute("aria-invalid", "true");
+		expect(input).toHaveAccessibleDescription("The name is taken");
+
+		btn("Save").focus();
+		fireEvent.click(btn("Save"));
+		expect(yes).not.toHaveBeenCalled();
+		expect(input).toHaveFocus();
+	});
+
+	it("[ISSUE-3497-ITEM-29] rendered with a validator that now accepts the value, the status region no longer holds the error text", async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<InputDialog {...props(["Pump"])} />);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		const status = within(screen.getByRole("dialog")).getByRole("status");
+		await user.type(input, "Pump{Enter}");
+		expect(status).toHaveTextContent(/^The name is taken$/);
+
+		rerender(<InputDialog {...props([])} />);
+		expect(status).toBeEmptyDOMElement();
+	});
+
+	it("[ISSUE-3497-ITEM-29] a validator replaced before anything was typed or submitted marks nothing yet", () => {
+		const { rerender } = render(<InputDialog {...props([])} />);
+		rerender(<InputDialog {...props([""])} />);
+		const input = screen.getByRole("textbox", { name: "Name" });
+		expect(input).toHaveAttribute("aria-invalid", "false");
+		expect(input).not.toHaveAttribute("aria-describedby");
+	});
+});
+
 describe("InputDialog: Enter in the field", () => {
 	it("[ISSUE-3497-ITEM-25] Yes is the submit button of the field's form, and No is not", () => {
 		mount();

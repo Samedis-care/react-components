@@ -279,10 +279,13 @@ export interface IDialogConfigInput extends Omit<
 	 */
 	textFieldHelperText?: React.ReactNode;
 	/**
-	 * The validator for the input field. Runs on every change and on Yes or Enter in the
-	 * field. While it returns false, the field is marked invalid and shows
-	 * `textFieldErrorText`, and Yes and Enter keep the dialog open: Yes moves focus to the
-	 * field, Enter has the error text read out.
+	 * The validator for the input field. It judges the value once the user has changed it or
+	 * pressed Yes or Enter (an untouched empty field is not marked), on every render from
+	 * then on, so a validator passed in place of another, e.g. one that closes over data
+	 * that loaded, judges the value at once: keep it fast and free of side effects. While it
+	 * returns false, the field is marked invalid and shows `textFieldErrorText`, and Yes and
+	 * Enter keep the dialog open: Yes moves focus to the field, Enter has the error text
+	 * read out.
 	 * @param value The current input
 	 * @returns Value valid?
 	 */

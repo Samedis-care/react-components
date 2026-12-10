@@ -77,8 +77,13 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 	// button handlers
 	const pushedClose = useContext(PushedDialogCloseContext);
 	const closeThisDialog = pushedClose?.pushed ? pushedClose.close : null;
-	const [valid, setValid] = useState(true);
 	const [value, setValue] = useState("");
+	// whether the field shows the validator's verdict: once the user changed the value or
+	// pressed Yes, so an untouched empty field is not marked as wrong
+	const [touched, setTouched] = useState(false);
+	// the verdict of the current validator, also of one passed after the last change (e.g.
+	// one that closes over data that loaded since)
+	const valid = !touched || textFieldValidator(value);
 	// how often the error text was read out since the last change, 0 for not read out:
 	// each time is a new node in the status region, which screen readers read again
 	const [errorAnnouncement, setErrorAnnouncement] = useState(0);
@@ -92,14 +97,11 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 	// described by the message
 	const dialogProps = useDialogSlotProps(slotProps?.dialog, messageId, false);
 
-	const updateValue = useCallback(
-		(evt: ChangeEvent<HTMLInputElement>) => {
-			setValue(evt.target.value);
-			setValid(textFieldValidator(evt.target.value));
-			setErrorAnnouncement(0);
-		},
-		[textFieldValidator],
-	);
+	const updateValue = useCallback((evt: ChangeEvent<HTMLInputElement>) => {
+		setValue(evt.target.value);
+		setTouched(true);
+		setErrorAnnouncement(0);
+	}, []);
 
 	const removeDialog = React.useCallback(() => {
 		closeThisDialog?.();
@@ -123,7 +125,7 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 				handlerButtonYes(value);
 				return;
 			}
-			setValid(false);
+			setTouched(true);
 			const input = inputRef.current;
 			if (!input) return;
 			if (input.ownerDocument.activeElement === input) {
@@ -135,7 +137,7 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 				input.focus();
 			}
 		},
-		[value, handlerButtonYes, textFieldValidator, closeThisDialog, setValid],
+		[value, handlerButtonYes, textFieldValidator, closeThisDialog],
 	);
 
 	const errorText =
@@ -186,7 +188,8 @@ const InputDialogRaw = (inProps: IDialogConfigInput) => {
 						}
 					/>
 					<Status role="status" className={classes?.status}>
-						{errorAnnouncement > 0 && (
+						{/* gone once the value is valid, also to a validator passed since */}
+						{!valid && errorAnnouncement > 0 && (
 							<span key={errorAnnouncement}>{errorText}</span>
 						)}
 					</Status>
