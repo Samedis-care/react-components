@@ -20,7 +20,11 @@ export type RendererEnumMultiSelectProps = DistributiveOmit<
 >;
 
 /**
- * Renders TypeEnumMulti as selector
+ * Renders TypeEnumMulti as selector.
+ * An invisible value is left out of the options unless the field holds it,
+ * which then lists it with the other selected values, marked disabled
+ * (isDisabled, as ModelDataTypeEnumSelectRenderer marks it): the user can
+ * remove it, but not pick it again.
  */
 class RendererEnumMultiSelect<
 	T extends string = string,
@@ -66,12 +70,15 @@ class RendererEnumMultiSelect<
 		if (visibility.editable) {
 			if (visibility.grid) throw new Error("Not supported");
 
-			const data: BaseSelectorData[] = this.values
+			// the values the constructor took
+			const data: BaseSelectorData[] = (
+				this.values as AdvancedMultiEnumValue<T>[]
+			)
 				.filter((entry) => !entry.invisible || value.includes(entry.value))
 				.map((entry) => ({
 					...entry,
 					label: entry.getLabel(),
-					disabled: entry.invisible,
+					isDisabled: entry.invisible || entry.isDisabled,
 				}));
 			// the options are the enum's values
 			const selected = data.filter((entry) => value.includes(entry.value as T));
