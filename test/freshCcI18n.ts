@@ -1,18 +1,25 @@
 import { vi } from "vitest";
 import type { i18n as I18nInstance } from "i18next";
+import type * as CcI18nModule from "../src/i18n";
 
 /**
  * Imports a fresh copy of the library's i18next instance, as an app does when it loads
  * the library, and resolves once that copy has initialized and loaded its translations.
  * test/setup.ts has already imported the copy that every other import in the test file
  * gets.
+ * @param beforeDetection Called with the fresh copy's module right after the import,
+ * before the copy detects its language, as an app's entry point runs its own code right
+ * after its imports. Default: none.
  */
-export const loadFreshCcI18n = async (): Promise<I18nInstance> => {
+export const loadFreshCcI18n = async (
+	beforeDetection?: (freshModule: typeof CcI18nModule) => void,
+): Promise<I18nInstance> => {
 	vi.resetModules();
-	const { default: freshI18n } = await import("../src/i18n");
+	const freshModule = await import("../src/i18n");
+	beforeDetection?.(freshModule);
 	const { waitForCcI18n } = await import("./waitForCcI18n");
 	await waitForCcI18n();
-	return freshI18n;
+	return freshModule.default;
 };
 
 /**
