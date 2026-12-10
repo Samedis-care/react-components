@@ -115,29 +115,29 @@ export const useImportStep4Logic = (props: CrudImporterStepProps) => {
 						);
 						modelRecord = row.record;
 
-						if (updateKey) {
+						// a row without an update key value creates a record, as the review
+						// validated it; only a row with one is looked up
+						if (updateKey && !isImportCreate(updateKey, modelRecord)) {
 							const filterKey = model.fields[updateKey].type.stringify(
 								getValueByDot(updateKey, modelRecord),
 							);
-							if (filterKey) {
-								const [records, meta] = await model.index({
-									rows: 2,
-									page: 1,
-									fieldFilter: {
-										[updateKey]: {
-											type: "equals",
-											value1: filterKey,
-											value2: "",
-										},
+							const [records, meta] = await model.index({
+								rows: 2,
+								page: 1,
+								fieldFilter: {
+									[updateKey]: {
+										type: "equals",
+										value1: filterKey,
+										value2: "",
 									},
-									additionalFilters: additionalUpdateKeyFilters,
-								});
-								const rows = meta.filteredRows ?? meta.totalRows;
-								if (rows == 1) {
-									modelRecord.id = records[0].id;
-								} else if (rows >= 2) {
-									throw new Error("Update key not unique: " + filterKey);
-								}
+								},
+								additionalFilters: additionalUpdateKeyFilters,
+							});
+							const rows = meta.filteredRows ?? meta.totalRows;
+							if (rows == 1) {
+								modelRecord.id = records[0].id;
+							} else if (rows >= 2) {
+								throw new Error("Update key not unique: " + filterKey);
 							}
 						}
 

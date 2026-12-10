@@ -321,6 +321,12 @@ describe("Step 4: the run", () => {
 });
 
 describe("Step 4: the update key", () => {
+	const EXISTING = [
+		{ id: "1", first_name: "Old", email: "a@x.de", count: 7, dept: "eng" },
+		{ id: "2", first_name: "B1", email: "b@x.de" },
+		{ id: "3", first_name: "B2", email: "b@x.de" },
+	];
+
 	it("[ISSUE-3508-ITEM-2] does not create a record without a required value for a row whose update key value no record has, and updates one without it", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const connector = new KeyConnector([
@@ -351,6 +357,59 @@ describe("Step 4: the update key", () => {
 			error: "Error: First Name: The First Name field is required",
 			destRecord: { email: "c@x.de" },
 			sourceRecord: { "Name ": "Cleo", m: "c@x.de" },
+		});
+	});
+
+	it("[ISSUE-3508-ITEM-13] creates a row whose number update key has no value", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const connector = new KeyConnector(EXISTING);
+		const create = vi.spyOn(connector, "create");
+		const { result } = await importRows(
+			connector,
+			[{ n: "NoNr" }],
+			{
+				first_name: script((r) => r.n),
+				count: script((r) => (r.Nr ? Number(r.Nr) : undefined)),
+			},
+			{ updateKey: "count" },
+		);
+		expect(result.current.result.lastError).toBe("");
+		expect(create).toHaveBeenCalledTimes(1);
+	});
+
+	it("[ISSUE-3508-ITEM-13] looks a row up by a number update key of 0, and no row without one", async () => {
+		const connector = new KeyConnector(EXISTING);
+		const create = vi.spyOn(connector, "create");
+		const update = vi.spyOn(connector, "update");
+		const { result } = await importRows(
+			connector,
+			[{ n: "Seven", Nr: 7 }, { n: "Zero", Nr: 0 }, { n: "NoNr" }],
+			{ first_name: script((r) => r.n), count: script((r) => r.Nr) },
+			{ updateKey: "count" },
+		);
+		// the rows run concurrently, so the order of the lookups is not the file's
+		expect(
+			connector.indexCalls
+				.map((params) => params.fieldFilter?.count.value1)
+				.sort(),
+		).toEqual(["0", "7"]);
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(update.mock.calls[0][0]).toEqual({
+			id: "1",
+			first_name: "Seven",
+			count: 7,
+		});
+		expect(create.mock.calls.map((call) => call[0])).toEqual(
+			expect.arrayContaining([
+				{ first_name: "Zero", count: 0 },
+				{ first_name: "NoNr" },
+			]),
+		);
+		expect(create).toHaveBeenCalledTimes(2);
+		expect(result.current.result.counters).toEqual({
+			todo: 0,
+			success: 3,
+			failed: 0,
 		});
 	});
 });
