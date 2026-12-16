@@ -51,9 +51,17 @@ export interface CurrencyInputProps extends TextFieldWithHelpProps {
      * Typing does not call it, emptying the field and the touch Clear button
      * included, and neither does a blur or Enter without an edit. `onBlur`, if
      * given, runs first on a blur. Not called when the text is no number
-     * (`"abc"`, `"-"`, `"."`): the field keeps the previous amount and shows a
+     * (`"abc"`, `"-"`, `"."`), or has a "." or "," after the decimal separator
+     * (`"1,234.5"` in de): the field keeps the previous amount and shows a
      * message in place of `helperText` until a valid edit or a new `value`,
      * `currency` or language.
+     *
+     * The language's group separator is ignored wherever it stands before the
+     * decimal separator, so digits can be added to a grouped amount and deleted
+     * from it: in de, `"1.2345,00 €"` is 12345, `"1.23 €"` is 123 and `"1.5"` is 15.
+     * The decimals start at the language's decimal separator, or at a "." or ","
+     * it writes nowhere in a number (`"1.5"` in fr, which groups with a blank, is
+     * 1.5).
      * @param evt The last change event of the edit, not the blur or keydown event
      * @param value The amount, or `null` for an empty field
      */

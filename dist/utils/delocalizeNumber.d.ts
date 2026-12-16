@@ -5,12 +5,14 @@
  * value is empty, and "NaN" if it is no number:
  * - text without a digit that is not empty ("abc", ".", "-"); blanks and the format's own symbols,
  *   which is what is left when the user deletes the digits of a formatted number, count as empty
- * - a value whose . and , don't fit the locale's format (see fitsLocaleFormat), so that a typo
- *   such as "1.234.5" in de is not read as another number.
+ * - text with a . or , after the decimal separator: the group separator ("1,234.5" in de,
+ *   "1.234,5" in en), or the decimal separator again ("1.234.5" in en)
  *
- * The decimal separator is the locale's one, or a single . or , that can't be a group separator
- * (see getDecimalSeparator). A minus sign before the first digit ("-" or "−", also after a
- * currency symbol: "€ -5,00") becomes a leading "-".
+ * The locale's group separator is left out wherever it stands before the decimal separator,
+ * whatever the number of digits around it: in de "1.234", "1.23" and "1.5" are 1234, 123 and 15.
+ * The decimal separator is the locale's one, or a . or , that is neither of the locale's
+ * separators ("1.5" in fr is 1.5; see getDecimalSeparators). A minus sign before the first digit
+ * ("-" or "−", also after a currency symbol: "€ -5,00") becomes a leading "-".
  * @param value The value to "delocalize"
  * @param options The number formatting options used to format the number
  */

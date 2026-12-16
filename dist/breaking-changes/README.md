@@ -20,6 +20,7 @@ One file per change, so this never grows into a single unreadable log.
 
 | Date       | Change                                                                                                                         | Kind     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 2026-12-16 | [Localized numbers: the language's group separator is always ignored](2026-12-16-localized-numbers-ignore-group-separator.md) | behavior |
 | 2026-12-10 | [ImageBox's full-screen image leaves room for the dots only when it shows them](2026-12-10-image-box-full-screen-room-for-dots.md) | behavior, theme |
 | 2026-12-10 | [MultiSelectWithoutGroup adds typed text only with `freeSolo`](2026-12-10-multi-select-without-group-adds-typed-text-only-with-free-solo.md) | behavior |
 | 2026-12-10 | [Tree entries call onAuxClick for the middle button only](2026-12-10-tree-entry-aux-click-middle-button-only.md) | behavior |
