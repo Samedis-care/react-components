@@ -49,8 +49,16 @@ export interface DecimalInputFieldProps extends TextFieldWithHelpProps {
 	 * after a blur, and the next blur calls it only after a further edit).
 	 * Typing alone, and a blur or Enter without an edit, never call it. Not
 	 * called when the text does not parse (a separator without a digit, such
-	 * as `"."`): the field keeps the text and the previous value, and shows a
-	 * message in place of `helperText` until a valid edit or a new `value`.
+	 * as `"."`, or a "." or "," after the decimal separator, such as
+	 * `"1,234.5"` in de): the field keeps the text and the previous value, and
+	 * shows a message in place of `helperText` until a valid edit or a new
+	 * `value`.
+	 *
+	 * The language's group separator is ignored wherever it stands before the
+	 * decimal separator, so digits can be added to a grouped number and deleted
+	 * from it: in de, `"1.2345"` is 12345, `"1.23"` is 123 and `"1.5"` is 15. The
+	 * decimals start at the language's decimal separator, or at a "." or "," it
+	 * writes nowhere in a number (`"1.5"` in fr, which groups with a blank, is 1.5).
 	 * @param evt The blur event, or the keydown event of Enter, although typed
 	 * as a change event; `evt.target` is the input, so `evt.target.name` is its
 	 * `name`

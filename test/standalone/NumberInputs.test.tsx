@@ -117,15 +117,13 @@ const invalidMessage = (lng: string, example: string) =>
 		: `Enter a number, such as ${example}`;
 
 /**
- * several . and , that don't fit the language's format, typed into a field
- * holding 1234 (de and en show it grouped as "1.234" and "1,234")
+ * a . or , after the decimal separator, typed into a field holding 1234 (de
+ * and en show it grouped as "1.234" and "1,234")
  */
 const MIXED_SEPARATORS: [string, string][] = [
-	// a keypad that only offers the other region's separator, after the grouping
-	["de", "1.234.5"],
-	["en", "1,234,5"],
-	// a separator too many
-	["de", "7.5."],
+	// the decimal separator twice
+	["de", "7,5,"],
+	["en", "1.234.5"],
 	// the other region's format
 	["de", "1,234.5"],
 	["en", "1.234,5"],
@@ -1798,35 +1796,13 @@ describe("DecimalInputField", () => {
 			expect(reported(onValue).filter((value) => value !== -5)).toEqual([]);
 		});
 
-		it("[ISSUE-3484-ITEM-5] reads a fraction typed with the other region's separator after group separators", async () => {
-			await setLanguage("de");
-			const onValue: ValueSpy = vi.fn();
-			render(
-				<Controlled initial={1234} onValue={onValue}>
-					{(value, onChange) => (
-						<DecimalInputField
-							label="Hours"
-							value={value}
-							onChange={onChange}
-						/>
-					)}
-				</Controlled>,
-			);
-			expect(field("Hours")).toHaveValue("1.234");
-			// a keypad that only offers "." appends ".5"
-			fireEvent.change(field("Hours"), { target: { value: "1.234.5" } });
-			fireEvent.blur(field("Hours"));
-			// 1234.5, or nothing while the text is flagged
-			expect(reported(onValue).filter((value) => value !== 1234.5)).toEqual([]);
-		});
-
 		it.each([
 			["en", "-3.5", -3.5],
 			["en", "-5", -5],
 			["en", "-.5", -0.5],
 			["en", "-0", 0],
 			["de", "-1.234,5", -1234.5],
-			["de", "-7.5", -7.5],
+			["de", "-7,5", -7.5],
 		])(
 			"[ISSUE-3484-ITEM-3] commits %s text %j as %j",
 			async (lng, text, expected) => {
@@ -2091,6 +2067,217 @@ describe("DecimalInputField", () => {
 			},
 		);
 	});
+});
+
+describe("an edit of the grouped number a field shows", () => {
+	/**
+	 * key presses in the shown text: the range selected before them (the caret
+	 * at the end of the text by default), and the keys
+	 */
+	type Edit = { from?: number; to?: number; keys: string };
+
+	/** the field's text, with its non-breaking spaces as spaces */
+	const shownText = (name: string) => field(name).value.replace(/\s/g, " ");
+
+	/** edits the text the field shows key by key, and leaves the field */
+	const editText = async (name: string, shown: string, edit: Edit) => {
+		const user = userEvent.setup();
+		expect(shownText(name)).toBe(shown);
+		const { from = shown.length, to = from, keys } = edit;
+		field(name).focus();
+		field(name).setSelectionRange(from, to);
+		await user.keyboard(keys);
+		await user.tab();
+	};
+
+	const expectCommitted = (
+		name: string,
+		value: number,
+		text: string,
+		onValue: ValueSpy,
+	) => {
+		// IntegerInputField reports every key press
+		expect(reported(onValue).at(-1)).toBe(value);
+		expect(shownText(name)).toBe(text);
+		expect(field(name)).toHaveAttribute("aria-invalid", "false");
+	};
+
+	/** renders a field that holds `initial`, named "Number" */
+	const renderNumber = (
+		Field: typeof DecimalInputField | typeof IntegerInputField,
+		initial: number | null,
+		onValue: ValueSpy,
+	) =>
+		render(
+			<Controlled initial={initial} onValue={onValue}>
+				{(value, onChange) => (
+					<Field label="Number" value={value} onChange={onChange} />
+				)}
+			</Controlled>,
+		);
+
+	const renderPrice = (currency: string, initial: number, onValue: ValueSpy) =>
+		render(
+			<Controlled initial={initial} onValue={onValue}>
+				{(value, onChange) => (
+					<CurrencyInput
+						label="Price"
+						currency={currency}
+						disableErrorReporting
+						value={value}
+						onChange={onChange}
+					/>
+				)}
+			</Controlled>,
+		);
+
+	// IntegerInputField groups the digits again on every key press, DecimalInputField
+	// when the user leaves it
+	describe.each([
+		["DecimalInputField", DecimalInputField],
+		["IntegerInputField", IntegerInputField],
+	])("%s", (_name, Field) => {
+		it.each<[string, number | null, string, Edit, number, string]>([
+			// a digit more
+			["de", 1234, "1.234", { keys: "5" }, 12345, "12.345"],
+			["en", 1234, "1,234", { keys: "5" }, 12345, "12,345"],
+			["de", -1234, "-1.234", { keys: "5" }, -12345, "-12.345"],
+			["de", 1234, "1.234", { from: 3, keys: "5" }, 12534, "12.534"],
+			["de", 123456, "123.456", { from: 0, keys: "1" }, 1123456, "1.123.456"],
+			["de", 1234567, "1.234.567", { keys: "8" }, 12345678, "12.345.678"],
+			// a digit less
+			["de", 1234, "1.234", { keys: "{Backspace}" }, 123, "123"],
+			["en", 1234, "1,234", { keys: "{Backspace}" }, 123, "123"],
+			["de", 12345, "12.345", { keys: "{Backspace}" }, 1234, "1.234"],
+			["de", 1234, "1.234", { from: 0, keys: "{Delete}" }, 234, "234"],
+			["de", 1234567, "1.234.567", { keys: "{Backspace}" }, 123456, "123.456"],
+			// another digit, so that the groups still fit
+			["de", 1234, "1.234", { from: 4, to: 5, keys: "5" }, 1235, "1.235"],
+			// deleted up to the group separator, and typed on
+			["de", 1234, "1.234", { from: 2, to: 5, keys: "{Delete}5" }, 15, "15"],
+			// typed from scratch, or in place of the number
+			["de", null, "", { keys: "1.5" }, 15, "15"],
+			["en", null, "", { keys: "1,5" }, 15, "15"],
+			[
+				"de",
+				1234,
+				"1.234",
+				{ from: 0, to: 5, keys: "1.2345" },
+				12345,
+				"12.345",
+			],
+			// a language that groups with a space
+			["fr", 1234, "1 234", { keys: "5" }, 12345, "12 345"],
+		])(
+			"[ISSUE-3484-ITEM-47] %s: %j (%j) becomes with the edit %j the number %d (%j)",
+			async (lng, value, shown, edit, expected, text) => {
+				await setLanguage(lng);
+				const onValue: ValueSpy = vi.fn();
+				renderNumber(Field, value, onValue);
+				await editText("Number", shown, edit);
+				expectCommitted("Number", expected, text, onValue);
+			},
+		);
+	});
+
+	it.each<[string, number | null, string, Edit, number, string]>([
+		["de", 1234, "1.234", { keys: ",5" }, 1234.5, "1.234,5"],
+		["en", 1234, "1,234", { keys: ".5" }, 1234.5, "1,234.5"],
+		["de", 1234, "1.234", { keys: "5,5" }, 12345.5, "12.345,5"],
+		["de", null, "", { keys: "1,5" }, 1.5, "1,5"],
+		["en", null, "", { keys: "1.2345" }, 1.2345, "1.235"],
+		["fr", null, "", { keys: "1.5" }, 1.5, "1,5"],
+		// the decimal separator deleted
+		[
+			"de",
+			1234.5,
+			"1.234,5",
+			{ from: 5, to: 6, keys: "{Delete}" },
+			12345,
+			"12.345",
+		],
+	])(
+		"[ISSUE-3484-ITEM-47] DecimalInputField, %s: %j (%j) becomes with the edit %j, which has the decimal separator, the number %d (%j)",
+		async (lng, value, shown, edit, expected, text) => {
+			await setLanguage(lng);
+			const onValue: ValueSpy = vi.fn();
+			renderNumber(DecimalInputField, value, onValue);
+			await editText("Number", shown, edit);
+			expectCommitted("Number", expected, text, onValue);
+		},
+	);
+
+	it.each<[string, string, number, string, Edit, number, string]>([
+		["en", "JPY", 1234, "¥1,234", { keys: "5" }, 12345, "¥12,345"],
+		["en", "JPY", 1234, "¥1,234", { keys: "{Backspace}" }, 123, "¥123"],
+		// a digit after the 4
+		[
+			"de",
+			"EUR",
+			1234,
+			"1.234,00 €",
+			{ from: 5, keys: "5" },
+			12345,
+			"12.345,00 €",
+		],
+		// the decimals deleted, and then a digit more or less
+		[
+			"de",
+			"EUR",
+			1234,
+			"1.234,00 €",
+			{ from: 5, to: 8, keys: "5" },
+			12345,
+			"12.345,00 €",
+		],
+		[
+			"de",
+			"EUR",
+			1234,
+			"1.234,00 €",
+			{ from: 4, to: 8, keys: "{Delete}" },
+			123,
+			"123,00 €",
+		],
+		[
+			"de",
+			"EUR",
+			1234,
+			"1.234,00 €",
+			{ from: 0, to: 8, keys: "1,5" },
+			1.5,
+			"1,50 €",
+		],
+		// a "." in the symbol too
+		[
+			"de",
+			"XCG",
+			1234,
+			"1.234,00 Cg.",
+			{ from: 5, to: 8, keys: "5" },
+			12345,
+			"12.345,00 Cg.",
+		],
+		// a malformed currency
+		[
+			"en",
+			"€",
+			1234,
+			"€ 1,234.00",
+			{ from: 7, to: 10, keys: "5" },
+			12345,
+			"€ 12,345.00",
+		],
+	])(
+		"[ISSUE-3484-ITEM-47] CurrencyInput, %s, %s: %d (%j) becomes with the edit %j the amount %d (%j)",
+		async (lng, currency, value, shown, edit, expected, text) => {
+			await setLanguage(lng);
+			const onValue: ValueSpy = vi.fn();
+			renderPrice(currency, value, onValue);
+			await editText("Price", shown, edit);
+			expectCommitted("Price", expected, text, onValue);
+		},
+	);
 });
 
 type CommonProps = Omit<

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import ccI18n from "../../src/i18n";
+import delocalizeNumber from "../../src/utils/delocalizeNumber";
 import parseLocalizedNumber from "../../src/utils/parseLocalizedNumber";
 import getNumberSeparator from "../../src/utils/getNumberSeparator";
 
@@ -19,14 +20,13 @@ const CASES: Record<
 	"de-DE": [
 		["", undefined, null],
 		["7,5", undefined, 7.5],
-		// a keypad offering the separator of another region
-		["7.5", undefined, 7.5],
-		["19.99", undefined, 19.99],
-		["7.5 €", EUR, 7.5],
-		// can't be group separators
-		["0.500", undefined, 0.5],
-		["1234.5", undefined, 1234.5],
-		["1.2345", undefined, 1.2345],
+		// the group separator is ignored, whatever the digits around it
+		["7.5", undefined, 75],
+		["19.99", undefined, 1999],
+		["7.5 €", EUR, 75],
+		["0.500", undefined, 500],
+		["1234.5", undefined, 12345],
+		["1.2345", undefined, 12345],
 		// group separators as the locale formats them
 		["1.234", undefined, 1234],
 		["12.345", undefined, 12345],
@@ -36,8 +36,8 @@ const CASES: Record<
 	],
 	"en-US": [
 		["7.5", undefined, 7.5],
-		["7,5", undefined, 7.5],
-		["7,50", undefined, 7.5],
+		["7,5", undefined, 75],
+		["7,50", undefined, 750],
 		["1,234", undefined, 1234],
 		["1,234.5", undefined, 1234.5],
 		["1,234,567", undefined, 1234567],
@@ -148,23 +148,15 @@ describe("parseLocalizedNumber", () => {
 	);
 
 	it.each<[string, string, number | null, Intl.NumberFormatOptions?]>([
-		// several . and , that don't fit the locale's format
-		["de", "1.234.5", NaN],
-		["de", "1.234.5 €", NaN, EUR],
+		// a . or , after the decimal separator
 		["de", "1,234.5", NaN],
 		["de", "1,234,567", NaN],
-		["de", "7.5.", NaN],
-		["de", "1.234.", NaN],
-		["de", "1.23.456", NaN],
-		["de", "0.123.456", NaN],
-		["en", "1,234,5", NaN],
 		["en", "1.234,5", NaN],
 		["en", "1.234.567", NaN],
 		["en", "7.5.", NaN],
 		["fr", "1.234.567", NaN],
 		["fr", "1.234,5", NaN],
-		["en-IN", "1,234,567", NaN],
-		// several that do
+		// group separators before it
 		["de", "1.234,5", 1234.5],
 		["de", "1.234.567", 1234567],
 		["de", "-1.234.567,25 €", -1234567.25, EUR],
@@ -172,7 +164,7 @@ describe("parseLocalizedNumber", () => {
 		["en", "1,234.5", 1234.5],
 		["en", "1,234,567", 1234567],
 		["en-IN", "12,34,567.5", 1234567.5],
-		// a single one keeps its rule
+		// a single one
 		["de", "1.234", 1234],
 		["en", "1.234", 1.234],
 	])(
@@ -254,7 +246,7 @@ describe("parseLocalizedNumber", () => {
 		["en", "1.1%", 0.011, PERCENT],
 		["de", "75\u00a0%", 0.75, PERCENT],
 		["de", "12,5 %", 0.125, PERCENT],
-		["de", "1.234.5 %", NaN, PERCENT],
+		["de", "1,234.5 %", NaN, PERCENT],
 		["en", "%", null, PERCENT],
 		// a percent unit shows the number itself
 		["en", "75%", 75, { style: "unit", unit: "percent" }],
@@ -273,6 +265,112 @@ describe("parseLocalizedNumber", () => {
 				const formatted = num.toLocaleString(locale, PERCENT);
 				expect(parseLocalizedNumber(formatted, PERCENT), formatted).toBe(num);
 			}
+		},
+	);
+});
+
+describe("the group separator in a localized number", () => {
+	/** a language the library doesn't have would be parsed as en */
+	const setLocale = async (locale: string) => {
+		await ccI18n.changeLanguage(locale);
+		expect(ccI18n.language).toBe(locale);
+	};
+
+	it.each<[string, string, number, Intl.NumberFormatOptions?]>([
+		// a digit typed after or deleted from a grouped number
+		["de", "1.2345", 12345],
+		["de", "1.23", 123],
+		["de", ".234", 234],
+		["de", "1123.456", 1123456],
+		["de", "1.234.5678", 12345678],
+		["de", "1.2345,00 €", 12345, EUR],
+		["en", "1,2345", 12345],
+		["en", "¥1,23", 123, { style: "currency", currency: "JPY" }],
+		// typed from scratch
+		["de", "1.5", 15],
+		["de", "-1.5", -15],
+		["de", "0.5", 5],
+		["de", "7.5.", 75],
+		["de", "1.234.5", 12345],
+		["en", "1,5", 15],
+		["en", "1,234,5", 12345],
+		["de", "1.5 %", 0.15, { style: "percent" }],
+		// groups of other sizes than the locale's
+		["en-IN", "1,234,567", 1234567],
+		["de", "0.123.456", 123456],
+		// before the decimal separator
+		["de", "1.2.3,5", 123.5],
+		["en", "1,2,3.5", 123.5],
+		// other languages that group with "." or ","
+		["es", "1.5", 15],
+		["it", "1.5", 15],
+		["nl", "1.5", 15],
+		// de-AT groups amounts of money with ".", and other numbers with a blank
+		["de-AT", "1.5", 15, EUR],
+	])(
+		"[ISSUE-3484-ITEM-47] is ignored in %s text %j, read as %d",
+		async (locale, text, expected, options) => {
+			await setLocale(locale);
+			expect(parseLocalizedNumber(text, options)).toBe(expected);
+		},
+	);
+
+	it.each<[string, string, number]>([
+		["en", "1.5", 1.5],
+		["en", "1.2345", 1.2345],
+		["en", ".5", 0.5],
+		["en", "5.", 5],
+		["de", "1,5", 1.5],
+		["de", "1,2345", 1.2345],
+		["de", "1234,5", 1234.5],
+		// a . or , the locale writes nowhere in a number, from another region's keypad
+		["fr", "1.5", 1.5],
+		["fr", "1.2345", 1.2345],
+		["fr", "1 234.5", 1234.5],
+		["ru", "1.5", 1.5],
+		["uz", "1.5", 1.5],
+		["de-AT", "1.5", 1.5],
+		["de-CH", "1,5", 1.5],
+		["de-CH", "1'234,5", 1234.5],
+	])(
+		"[ISSUE-3484-ITEM-47] leaves the decimal separator of %s text %j, read as %d",
+		async (locale, text, expected) => {
+			await setLocale(locale);
+			expect(parseLocalizedNumber(text)).toBe(expected);
+		},
+	);
+
+	it.each<[string, string]>([
+		// the group separator after the decimal separator
+		["de", "1,234.5"],
+		["en", "1.234,5"],
+		// the decimal separator twice
+		["de", "1,5,5"],
+		["en", "1.234.5"],
+		["fr", "1.5,5"],
+		["de-CH", "1,234.5"],
+		// no digit
+		["de", "."],
+		["en", ",,"],
+	])(
+		"[ISSUE-3484-ITEM-47] makes no number of %s text %j",
+		async (locale, text) => {
+			await setLocale(locale);
+			expect(parseLocalizedNumber(text)).toBe(NaN);
+			expect(delocalizeNumber(text)).toBe("NaN");
+		},
+	);
+
+	it.each<[string, string, string]>([
+		["de", "-1.2345,50", "-12345.50"],
+		["de", "1.5", "15"],
+		["en", "1.", "1."],
+		["fr", ".5", ".5"],
+	])(
+		"[ISSUE-3484-ITEM-47] is left out of %s text %j delocalized as %j",
+		async (locale, text, expected) => {
+			await setLocale(locale);
+			expect(delocalizeNumber(text)).toBe(expected);
 		},
 	);
 });
