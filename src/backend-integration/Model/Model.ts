@@ -6,6 +6,7 @@ import Connector, {
 } from "../Connector/Connector";
 import {
 	hashKey,
+	notifyManager,
 	QueryKey,
 	useMutation,
 	UseMutationResult,
@@ -922,17 +923,21 @@ class Model<
 	 * Cache index records for batched requests
 	 * @param records The records to cache (from index response)
 	 * @returns records Same as input
+	 * @remarks The records reach the queries that show them in one react-query notification,
+	 *          so those components render them in one commit, not one commit per record
 	 * @private
 	 */
 	private cacheIndexRecords(
 		records: Record<string, unknown>[],
 	): ModelRecord<this>[] {
 		// cache records for batching
-		records.forEach((record) => {
-			ModelDataStore.setQueryData(
-				this.getReactQueryKey(record.id as string, true),
-				[record, {}],
-			);
+		notifyManager.batch(() => {
+			records.forEach((record) => {
+				ModelDataStore.setQueryData(
+					this.getReactQueryKey(record.id as string, true),
+					[record, {}],
+				);
+			});
 		});
 
 		return this.asRecords(records);
@@ -1209,6 +1214,9 @@ class Model<
 	 * @remarks A failure is reported as index reports it, with the source "Model.getRaw",
 	 *          unless options.dontReportNotFoundInBatch skips a RequestBatchingError. The
 	 *          caller gets the rejection either way.
+	 * @remarks A batched get also puts its record into its query
+	 *          (getReactQueryKeyGet(id, options)) if that query is fetching, together with the
+	 *          other records of its batch (see RequestBatching.get)
 	 */
 	public async getRaw(
 		id: string | null,
@@ -1224,6 +1232,7 @@ class Model<
 					id,
 					this.asModelUnknown,
 					this.isGetBatchedForEdit(options) ? "edit" : "overview",
+					this.getReactQueryKeyGet(id, options),
 				);
 				return [this.asRecord(rawData), {}];
 			} else {

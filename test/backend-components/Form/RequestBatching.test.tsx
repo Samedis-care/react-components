@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import React from "react";
-import { act, fireEvent, screen } from "@testing-library/react";
+import React, { Profiler } from "react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import Form from "../../../src/backend-components/Form/Form";
 import FormField from "../../../src/backend-components/Form/Field";
+import DefaultErrorComponent from "../../../src/backend-components/Form/DefaultErrorComponent";
+import ModelDataStore from "../../../src/backend-integration/Store";
 import MockConnector from "../../../src/stories/test-utils/MockConnector";
 import {
 	Model,
@@ -16,6 +19,7 @@ import {
 import {
 	capture,
 	loaded,
+	makeModel,
 	mountForm,
 	setupFormTests,
 	Sink,
@@ -131,6 +135,93 @@ describe("Form on a model with request batching", () => {
 		expect(record).toMatchObject({ title: "T1 saved", internal: "Secret 1" });
 		expect(index).not.toHaveBeenCalled();
 		expect(read).not.toHaveBeenCalled();
+	});
+});
+
+/**
+ * A connector whose index answers only once the test opens it
+ */
+class HeldConnector extends MockConnector {
+	private release: () => void = () => {};
+	private readonly released = new Promise<void>((resolve) => {
+		this.release = resolve;
+	});
+
+	/**
+	 * Lets the index requests answer
+	 */
+	open() {
+		this.release();
+	}
+
+	async index(
+		...args: Parameters<MockConnector["index"]>
+	): ReturnType<MockConnector["index"]> {
+		await this.released;
+		return super.index(...args);
+	}
+}
+
+describe("nested Forms on a model with request batching", () => {
+	it("[FOUND-BATCH-ONE-NOTIFICATION] more than 50 of them load together, in a few commits", async () => {
+		// more than the 50 nested updates React 19 allows in a row
+		const ids = Array.from({ length: 60 }, (_, index) => String(index + 1));
+		const connector = new HeldConnector(
+			ids.map((id) => ({ id, title: "T" + id, internal: "Secret " + id })),
+		);
+		const index = vi.spyOn(connector, "index");
+		const model = batchedModel(connector);
+		const commits = { count: 0 };
+		const onRender = () => {
+			commits.count++;
+		};
+		const EntryPage = () => <FormField name={"title"} />;
+		// a page that lists one nested form per record, as an app lists the entries of a parent
+		const ParentPage = () => (
+			<Profiler id={"entries"} onRender={onRender}>
+				{ids.map((id) => (
+					<Form
+						key={id}
+						model={model}
+						id={id}
+						nestedFormName={"entry_" + id}
+						errorComponent={DefaultErrorComponent}
+						customProps={undefined}
+					>
+						{EntryPage}
+					</Form>
+				))}
+			</Profiler>
+		);
+		mountForm(makeModel(), ParentPage);
+		// the forms are mounted and wait for their batch, as they do while a backend answers
+		await waitFor(() => expect(index).toHaveBeenCalledTimes(1), {
+			timeout: 10000,
+		});
+		const mounted = commits.count;
+		connector.open();
+		await waitFor(
+			() =>
+				expect(
+					screen
+						.queryAllByRole("textbox", { name: "Title" })
+						.map((input) => (input as HTMLInputElement).value),
+				).toEqual(ids.map((id) => "T" + id)),
+			{ timeout: 10000 },
+		);
+		// outside React's act() environment, which would render what the forms' queries still
+		// notify in one commit
+		await waitFor(() =>
+			expect(
+				ModelDataStore.getQueryCache().findAll({
+					queryKey: [model.modelId],
+					fetchStatus: "fetching",
+				}),
+			).toEqual([]),
+		);
+		expect(index).toHaveBeenCalledTimes(1);
+		// one commit per record before: 60, or React's "Maximum update depth exceeded"
+		expect(commits.count - mounted).toBeLessThanOrEqual(10);
 	});
 });
 
