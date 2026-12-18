@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import filterSortPaginate from "../../src/utils/filterSortPaginate";
 import type { IFilterDef } from "../../src/standalone/DataGrid/Content/FilterEntry";
 import type {
@@ -106,5 +106,35 @@ describe("filterSortPaginate", () => {
 				namesFor({ type: "notEmpty", value1: "notEmpty", value2: "" }),
 			).toEqual(["apple", "banana", "cherry", "kiwi"]);
 		});
+	});
+});
+
+describe("filterSortPaginate and serializeFilterValue", () => {
+	it("[FOUND-FILTER-VALUE-SERIALIZE] compares the filter values as the rows show them: a column's serializeFilterValue doesn't apply", () => {
+		// shown in euros, stored in cents
+		const serializeFilterValue = vi.fn((value: string) => value + "00");
+		const [kept] = filterSortPaginate(
+			[5, 450, 49999].map((price, index) => ({ id: index.toString(), price })),
+			{
+				page: 1,
+				rows: 100,
+				quickFilter: "",
+				additionalFilters: {},
+				fieldFilter: {
+					price: { type: "greaterThan", value1: "400", value2: "" },
+				},
+				sort: [],
+			},
+			[
+				{
+					field: "price",
+					headerName: "Price",
+					type: "number",
+					serializeFilterValue,
+				},
+			],
+		);
+		expect(kept.map((row) => row.price)).toEqual([450, 49999]);
+		expect(serializeFilterValue).not.toHaveBeenCalled();
 	});
 });

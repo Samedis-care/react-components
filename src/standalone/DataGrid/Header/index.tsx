@@ -107,7 +107,14 @@ export interface IDataGridExporter<T> {
 	 * @param additionalFilters Additional user-defined fields
 	 * @param fieldFilter Field specific filters
 	 * @param sort The sort settings
-	 * @param column The currently visible columns in correct order
+	 * @param columns The currently visible columns in correct order
+	 * @param allColumns Every column of the grid (DataGridProps.columns),
+	 *                   hidden ones included, in the order they are defined.
+	 *                   Each field of fieldFilter and sort is among them, also
+	 *                   one whose column is hidden and so missing in columns:
+	 *                   read a filter's or a sort's column definition here (its
+	 *                   type, its serializeFilterValue), as a connector's index
+	 *                   reads it from the model.
 	 * @returns The data onDownload gets. Reject with an error whose message is
 	 *          meant for the user: the failed entry shows it (see getErrorLabel)
 	 */
@@ -117,6 +124,7 @@ export interface IDataGridExporter<T> {
 		fieldFilter: IDataGridFieldFilter,
 		sort: DataGridSortSetting[],
 		columns: IDataGridColumnDef[],
+		allColumns: IDataGridColumnDef[],
 	) => Promise<T>;
 	/**
 	 * Frontend handler to download data based off metadata supplied by backend

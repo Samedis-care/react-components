@@ -1603,6 +1603,71 @@ describe("export", () => {
 		fireEvent.click(ready);
 		expect(onDownload).toHaveBeenCalledExactlyOnceWith({ file: 2 }, undefined);
 	});
+
+	it("[FOUND-EXPORT-ALL-COLUMNS] onRequest gets every column of the grid, so the filter and the sort of a hidden column can be resolved, and the filter values as the user set them", async () => {
+		// shown in euros, stored in cents
+		const serializeFilterValue = vi.fn((value: string) => value + "00");
+		const columns: IDataGridColumnDef[] = [
+			...COLUMNS,
+			{
+				field: "price",
+				headerName: "Price",
+				type: "number",
+				filterable: true,
+				sortable: true,
+				hidden: true,
+				serializeFilterValue,
+			},
+			{
+				field: "created",
+				headerName: "Created",
+				type: "date",
+				sortable: true,
+				hidden: true,
+			},
+		];
+		const onRequest = vi.fn<IDataGridExporter<unknown>["onRequest"]>(() =>
+			Promise.resolve({}),
+		);
+		const loadData = loadSpy();
+		render(
+			<Grid
+				columns={columns}
+				loadData={loadData}
+				defaultFilter={[
+					{
+						field: "price",
+						filter: { type: "greaterThan", value1: "400", value2: "" },
+					},
+				]}
+				defaultSort={[{ field: "created", direction: -1 }]}
+				exporters={[makeExporter({ onRequest })]}
+			/>,
+		);
+		await idle();
+		await openMenu("Export", "Excel");
+		await waitFor(() => expect(onRequest).toHaveBeenCalledOnce());
+		const [, , fieldFilter, sort, shown, all] = onRequest.mock.calls[0];
+		expect(sort).toEqual([{ field: "created", direction: -1 }]);
+		// the hidden column sorts the list, but is not exported
+		expect(shown.map((column) => column.field)).not.toContain("created");
+		expect(all).toEqual(columns);
+		// the grid doesn't convert the values: the connector does
+		expect(fieldFilter.price).toMatchObject({ value1: "400" });
+		expect(loadData.mock.lastCall![0].fieldFilter.price).toMatchObject({
+			value1: "400",
+		});
+		expect(serializeFilterValue).not.toHaveBeenCalled();
+		// what a connector does with them: every filter and sort is resolved
+		const columnOf = (field: string) =>
+			all.find((column) => column.field === field);
+		expect(sort.map(({ field }) => columnOf(field)?.type)).toEqual(["date"]);
+		expect(
+			Object.entries(fieldFilter).map(([field, filter]) =>
+				columnOf(field)?.serializeFilterValue?.(filter.value1),
+			),
+		).toEqual(["40000"]);
+	});
 });
 
 describe("header action bar", () => {

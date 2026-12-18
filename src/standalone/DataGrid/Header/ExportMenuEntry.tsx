@@ -254,6 +254,8 @@ const ExportMenuEntry = React.forwardRef(
 					fieldFilter,
 					sorts,
 					getActiveDataGridColumns(columns, columnHidden, columnPinned),
+					// hidden ones too: they may sort or filter the list
+					columns,
 				);
 				// dropped meanwhile: the query changed
 				if (currentRun.current !== working) return;

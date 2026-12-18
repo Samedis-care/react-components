@@ -92,6 +92,44 @@ export interface Type<T> {
 	 * Custom filter props for data grid column filter if filter type is custom
 	 */
 	customFilter?: ModelCustomFilterData;
+	/**
+	 * Turns one value of a data grid column filter into the value the backend
+	 * compares with, for a type that stores its values in another unit or
+	 * format than it shows them (see serialize). Shown in euros and stored in
+	 * cents, it turns "499.99" into "49999". A value it can't convert it
+	 * returns as it is.
+	 *
+	 * Components-Care doesn't call it. Model.toDataGridColumnDefinition copies
+	 * it, bound to the type, into the column definition
+	 * (IDataGridColumnDef.serializeFilterValue), where the connector that
+	 * builds the backend's filter (its index and index2, an exporter's
+	 * onRequest) finds it. The connector applies it in every condition of the
+	 * column's filter (the first one and each nextFilter) to value1 (for inSet
+	 * and notInSet to each of its comma-separated values) and, for inRange, to
+	 * value2; not to an empty value and not to the value1 of empty and
+	 * notEmpty, which only marks the condition. The grid's own filtering
+	 * (filterSortPaginate) compares the values as they are shown.
+	 *
+	 * What the value holds, by getFilterType():
+	 * - "number": a number as text, such as "499.99". It can also be the text
+	 *   as the user typed it, "499,99" in a language with a decimal comma.
+	 * - "date": the day as an ISO string at 12:00 UTC,
+	 *   "2026-12-18T12:00:00.000Z"
+	 * - "datetime": the moment as an ISO string in UTC,
+	 *   "2026-12-18T08:30:00.000Z"
+	 * - "string", "localized-string", "combined-string", "currency": the text
+	 *   as typed
+	 * - "boolean": "true" or "false"
+	 * - "enum": the value of a ticked entry (EnumValue.value)
+	 * - "id": an id; with manual ID entry (idFilter null) the text as typed
+	 * - "custom": the JSON the custom filter stored
+	 *
+	 * A filter an app sets (defaultFilter, overrideFilter) or one restored
+	 * from storage holds its values as they were set or stored.
+	 * @param value One value of a filter condition, not ""
+	 * @returns The value the backend compares with
+	 */
+	serializeFilterValue?: (value: string) => string;
 
 	/**
 	 * Initial size info for data grid
