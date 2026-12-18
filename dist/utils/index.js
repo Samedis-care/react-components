@@ -5,6 +5,7 @@ export { default as measureText } from "./measureText";
 export { default as colorToRgba } from "./colorToRgba";
 export { default as combineColors } from "./combineColors";
 export { default as combineColorsCss } from "./combineColorsCss";
+export { default as readableTextColor } from "./internal/readableTextColor";
 export { default as combineClassNames } from "./combineClassNames";
 export { default as fileToData } from "./fileToData";
 export { default as getDataUriMime } from "./getDataUriMime";
