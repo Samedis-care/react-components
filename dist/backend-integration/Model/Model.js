@@ -1,5 +1,5 @@
 import { getVisibility } from "./Visibility";
-import { hashKey, useMutation, useQuery, } from "@tanstack/react-query";
+import { hashKey, notifyManager, useMutation, useQuery, } from "@tanstack/react-query";
 import ModelDataStore from "../Store";
 import { dotToObject, getValueByDot } from "../../utils/dotUtils";
 import deepAssign from "../../utils/deepAssign";
@@ -376,12 +376,16 @@ class Model {
      * Cache index records for batched requests
      * @param records The records to cache (from index response)
      * @returns records Same as input
+     * @remarks The records reach the queries that show them in one react-query notification,
+     *          so those components render them in one commit, not one commit per record
      * @private
      */
     cacheIndexRecords(records) {
         // cache records for batching
-        records.forEach((record) => {
-            ModelDataStore.setQueryData(this.getReactQueryKey(record.id, true), [record, {}]);
+        notifyManager.batch(() => {
+            records.forEach((record) => {
+                ModelDataStore.setQueryData(this.getReactQueryKey(record.id, true), [record, {}]);
+            });
         });
         return this.asRecords(records);
     }
@@ -607,6 +611,9 @@ class Model {
      * @remarks A failure is reported as index reports it, with the source "Model.getRaw",
      *          unless options.dontReportNotFoundInBatch skips a RequestBatchingError. The
      *          caller gets the rejection either way.
+     * @remarks A batched get also puts its record into its query
+     *          (getReactQueryKeyGet(id, options)) if that query is fetching, together with the
+     *          other records of its batch (see RequestBatching.get)
      */
     async getRaw(id, options) {
         try {
@@ -614,7 +621,7 @@ class Model {
                 return [this.asRecord(await this.getDefaultValues()), {}];
             const batch = options?.batch ?? this.requestBatchingEnabled;
             if (batch) {
-                const rawData = await RequestBatching.get(id, this.asModelUnknown, this.isGetBatchedForEdit(options) ? "edit" : "overview");
+                const rawData = await RequestBatching.get(id, this.asModelUnknown, this.isGetBatchedForEdit(options) ? "edit" : "overview", this.getReactQueryKeyGet(id, options));
                 return [this.asRecord(rawData), {}];
             }
             else {

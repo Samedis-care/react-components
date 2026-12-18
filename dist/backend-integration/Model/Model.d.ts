@@ -479,6 +479,8 @@ declare class Model<FieldsT extends ModelFields = ModelFields, KeyT extends Mode
      * Cache index records for batched requests
      * @param records The records to cache (from index response)
      * @returns records Same as input
+     * @remarks The records reach the queries that show them in one react-query notification,
+     *          so those components render them in one commit, not one commit per record
      * @private
      */
     private cacheIndexRecords;
@@ -603,6 +605,9 @@ declare class Model<FieldsT extends ModelFields = ModelFields, KeyT extends Mode
      * @remarks A failure is reported as index reports it, with the source "Model.getRaw",
      *          unless options.dontReportNotFoundInBatch skips a RequestBatchingError. The
      *          caller gets the rejection either way.
+     * @remarks A batched get also puts its record into its query
+     *          (getReactQueryKeyGet(id, options)) if that query is fetching, together with the
+     *          other records of its batch (see RequestBatching.get)
      */
     getRaw(id: string | null, options?: ModelGetOptions): Promise<ModelGetResponse<this>>;
     /**
