@@ -129,7 +129,9 @@ const ExportMenuEntry = React.forwardRef((props, ref) => {
         try {
             const [sorts] = dataGridPrepareFiltersAndSorts(columnsState);
             const { quickFilter, additionalFilters, fieldFilter } = dataGridGetFilterParameters({ search, customData }, columnsState, getAdditionalFilters);
-            const data = await onRequest(quickFilter, additionalFilters, fieldFilter, sorts, getActiveDataGridColumns(columns, columnHidden, columnPinned));
+            const data = await onRequest(quickFilter, additionalFilters, fieldFilter, sorts, getActiveDataGridColumns(columns, columnHidden, columnPinned), 
+            // hidden ones too: they may sort or filter the list
+            columns);
             // dropped meanwhile: the query changed
             if (currentRun.current !== working)
                 return;

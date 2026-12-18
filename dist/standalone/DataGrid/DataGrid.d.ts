@@ -568,6 +568,47 @@ export interface IDataGridColumnDef {
      */
     filterData?: DataGridSetFilterData | DataGridIdFilterData | DataGridCustomFilterData;
     /**
+     * Turns one value of this column's filter into the value the backend
+     * compares with, for a column that shows its values in another unit or
+     * format than the backend stores them. Shown in euros and stored in
+     * cents, it turns "499.99" into "49999". A value it can't convert it
+     * returns as it is. Model.toDataGridColumnDefinition sets it from the
+     * field's type (Type.serializeFilterValue).
+     *
+     * The grid doesn't call it: loadData and the exporters
+     * (IDataGridExporter.onRequest) get the filter as the user set it, and
+     * filterSortPaginate compares the values as they are, as its rows hold
+     * what the grid shows. What builds the backend's filter from fieldFilter
+     * (a connector's index and index2, an exporter's onRequest) applies it in
+     * every condition of the column's filter, the first one and each
+     * nextFilter:
+     * - to value1, or for inSet and notInSet to each of its comma-separated
+     *   values
+     * - to value2 for inRange
+     * - not to an empty value, and not to the value1 of empty and notEmpty,
+     *   which only marks the condition
+     *
+     * What a value holds, by the column's type:
+     * - "number": a number as text, such as "499.99". It can also be the text
+     *   as the user typed it, "499,99" in a language with a decimal comma.
+     * - "date": the day as an ISO string at 12:00 UTC,
+     *   "2026-12-18T12:00:00.000Z"
+     * - "datetime": the moment as an ISO string in UTC,
+     *   "2026-12-18T08:30:00.000Z"
+     * - "string", "localized-string", "combined-string", "currency": the text
+     *   as typed
+     * - "boolean": "true" or "false"
+     * - "enum": the value of a ticked entry (DataGridSetFilterDataEntry.value)
+     * - "id": an id; without filterData (manual ID entry) the text as typed
+     * - "custom": the JSON the filterComponent stored with setFilter
+     *
+     * A filter an app sets (defaultFilter, overrideFilter) or one restored
+     * from storage holds its values as they were set or stored.
+     * @param value One value of a filter condition, not ""
+     * @returns The value the backend compares with
+     */
+    serializeFilterValue?: (value: string) => string;
+    /**
      * Hidden by default? The user shows and hides columns in the column
      * settings. Showing or hiding a column leaves the sort and filter as they
      * are: a hidden column keeps sorting and filtering the list (a

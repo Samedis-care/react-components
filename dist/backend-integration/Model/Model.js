@@ -814,6 +814,8 @@ class Model {
                 headerLabel: value.getColumnLabel ? value.getColumnLabel() : undefined,
                 type: value.type.getFilterType(),
                 filterData,
+                // bound, as the type may implement it as a method that reads `this`
+                serializeFilterValue: value.type.serializeFilterValue?.bind(value.type),
                 hidden: value.visibility.overview.hidden,
                 filterable: value.filterable,
                 sortable: value.sortable,

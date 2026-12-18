@@ -10,6 +10,9 @@
  *          (IDataGridLoadDataParameters.fieldFilter), so a filter whose first
  *          condition has none filters nothing. The empty and notEmpty conditions
  *          carry their type as value1, as the DataGrid's filter popup sets them.
+ *          The filter values are compared as they are: a column's
+ *          serializeFilterValue doesn't apply, as the rows hold the values as
+ *          the grid shows them.
  */
 export const filterSortPaginate2 = (rowData, params, columnDef) => {
     const { offset, rows: amountRows, quickFilter, fieldFilter, sort } = params;
